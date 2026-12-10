@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- cartwheel-engine v0.126.5 (from v0.126.3; three.c v0.187.69): a game with more than 512 debug fields no longer
+  writes over the engine's memory, and native WebGPU no longer crashes now and then drawing with triangle culling on.
+- The program tables are surveyed again with the new survey, which also walks Auto's in-between quality rungs (High
+  with shadows Medium, Medium with ambient occlusion off, Low with effects Very Low), so no mesh draws without its
+  shadows or fog when Auto steps onto one of them.
+
 ## 0.2.0
 
 - **Touch and the mouse**: tap a cell to put the piece there and drop it, drag to move it without dropping, and turn,
