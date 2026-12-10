@@ -1,0 +1,18 @@
+# Working in rainfield
+
+One game on [cartwheel-engine](https://github.com/monteslu/cartwheel-engine), built against the prebuilt engine SDKs
+pinned in `scripts/deps.lock`, shipped as one dual GL + WebGPU cart (`build/cart-wgpu/carts/rainfield.wasc`).
+
+| Path | What |
+|---|---|
+| `games/rainfield/src/sim.c` | the rules (no engine calls): the plot, the pieces, the water's flow, lakes, the spill, the stone weight and its settling, scoring |
+| `games/rainfield/src/bot.c` | the newcomer bot: reads only what the screen shows (the hint, the footprint, leaks, the marked peaks) |
+| `games/rainfield/src/view.c` | the 3D view: land and water heightfields, pieces, footprint, effects, the dome |
+| `games/rainfield/src/main.c` | the app: shell, controls, HUD, debug fields and commands (`stage`, `seed`, `water`) |
+| `games/rainfield/src/sound.c` | every sound synthesised at load |
+| `games/rainfield/shaders/rfwater.mjs` | the water's surface (tint by depth, the foam edge) |
+| `games/rainfield/programs/rainfield.txt` | the program table; `scripts/survey.sh` refreshes it (native runs off the desktop, then the carts through romdev) |
+
+Rules for changes: pad first (prompts through `cartwheel/prompt.h`, no key names, no `key:` bindings); no strobe (flashes
+swell and fade); no screen shake (the pad rumbles); every gate through romdev on GL and WebGPU; perf bar 8.33 ms a frame
+on the Radeon 890M at 1080p.

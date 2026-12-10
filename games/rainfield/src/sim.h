@@ -80,6 +80,7 @@ typedef struct rf_game {
   rf_kind next[RF_QUEUE];
   int next_shape[RF_QUEUE];
   int pieces;             /* pieces landed */
+  bool drop_lock;         /* the drop still held from the last piece: the next one waits for a fresh press */
   int intro;              /* index into the opening sequence */
   int rain_t, rain_on_at;
   int64_t score, best;

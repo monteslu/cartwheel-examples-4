@@ -153,7 +153,10 @@ static void build_land(const rf_game *g) {
       y += (vnoise((float)i / S * 2.8f, (float)j / S * 2.8f) - 0.5f) * 0.035f;
       float *p = pos + (j * G + i) * 3;
       p[0] = (float)i / S - HALF, p[1] = y, p[2] = (float)j / S - HALF;
+      float *u = t3_attribute_f32(V.land_geo->attributes[T3_ATTR_UV]) + (j * G + i) * 2;
+      u[0] = p[0] * 0.45f, u[1] = p[2] * 0.45f + y * 0.6f; /* the slopes take the grain up their faces */
     }
+  V.land_geo->attributes[T3_ATTR_UV]->version++;
   V.land_geo->attributes[T3_ATTR_POSITION]->version++;
   t3_geometry_compute_vertex_normals(V.land_geo);
   t3_geometry_compute_bounding_sphere(V.land_geo);
@@ -171,8 +174,8 @@ static void colour_land(const rf_game *g) {
       float wx = (float)i / S, wz = (float)j / S;
       float n = vnoise(wx * 1.8f + 11, wz * 1.8f) * 0.6f + vnoise(wx * 7.0f, wz * 7.0f + 3) * 0.4f, n2 = vnoise(wx * 6.8f, wz * 6.8f + 5);
       /* slate (slopes) and moss (flats) */
-      float slate[3] = { 0.30f + 0.05f * n2, 0.29f + 0.04f * n2, 0.31f + 0.05f * n2 };
-      float moss[3] = { 0.16f + 0.06f * n, 0.30f + 0.08f * n, 0.11f + 0.03f * n };
+      float slate[3] = { 0.40f + 0.07f * n2, 0.38f + 0.06f * n2, 0.42f + 0.07f * n2 };
+      float moss[3] = { 0.17f + 0.08f * n, 0.36f + 0.10f * n, 0.10f + 0.03f * n };
       float flat = ny > 0.93f ? 1 : ny < 0.75f ? 0 : (ny - 0.75f) / 0.18f;
       float c[3];
       for (int q = 0; q < 3; q++) c[q] = slate[q] + (moss[q] - slate[q]) * flat;
@@ -196,7 +199,7 @@ static void colour_land(const rf_game *g) {
         float e = glow * (0.45f + 0.55f * pulse);
         c[0] += (0.95f - c[0]) * e * 0.8f, c[1] += (0.30f - c[1]) * e * 0.7f, c[2] += (0.10f - c[2]) * e * 0.7f;
       }
-      col[k * 3] = c[0], col[k * 3 + 1] = c[1], col[k * 3 + 2] = c[2];
+      col[k * 3] = c[0] * 1.25f, col[k * 3 + 1] = c[1] * 1.25f, col[k * 3 + 2] = c[2] * 1.25f;
     }
   V.land_geo->attributes[T3_ATTR_COLOR]->version++;
 }
@@ -298,7 +301,7 @@ static void build_water(const rf_game *g) {
   for (int z = 0; z < N; z++)
     for (int x = 0; x < N; x++) {
       float d = V.wd[z][x];
-      on[z][x] = d > 0.03f && !g->hole[z][x];
+      on[z][x] = d > 0.1f && !g->hole[z][x];
       lvl[z][x] = on[z][x] ? (rf_ground(g, x, z) * RF_UNIT + fmaxf(d * RF_UNIT, 0.03f)) : -100;
     }
   float shore[N][N];
@@ -335,7 +338,7 @@ static void build_water(const rf_game *g) {
       float *p = pos + (j * G + i) * 3;
       float wx = (float)i / S - HALF, wz = (float)j / S - HALF;
       p[0] = wx, p[1] = y, p[2] = wz;
-      uv[(j * G + i) * 2] = wx * 0.22f + V.time * 0.012f, uv[(j * G + i) * 2 + 1] = wz * 0.22f + V.time * 0.008f;
+      uv[(j * G + i) * 2] = wx * 0.55f + V.time * 0.02f, uv[(j * G + i) * 2 + 1] = wz * 0.55f + V.time * 0.013f;
     }
   V.water_geo->attributes[T3_ATTR_POSITION]->version++;
   V.water_geo->attributes[T3_ATTR_UV]->version++;
@@ -361,6 +364,35 @@ static void build_water(const rf_game *g) {
   V.water->base.visible = n > 0;
   t3_geometry_compute_vertex_normals(V.water_geo);
   t3_geometry_compute_bounding_sphere(V.water_geo);
+}
+
+/* a tiling grain for the land: moss tufts and stone grit, multiplied into its colours */
+static t3_texture *grain_texture(void) {
+  enum { R = 256 };
+  uint8_t *px = malloc(R * R * 4);
+  for (int y = 0; y < R; y++)
+    for (int x = 0; x < R; x++) {
+      float v = 0, amp = 0.5f, tot = 0;
+      for (int o = 0; o < 5; o++) {
+        int per = 8 << o; /* tiling: the lattice wraps at the texture's edge */
+        float fx = (float)x / R * per, fy = (float)y / R * per;
+        int ix = (int)fx, iy = (int)fy;
+        float tx = fx - ix, ty = fy - iy;
+        tx = tx * tx * (3 - 2 * tx), ty = ty * ty * (3 - 2 * ty);
+        float a = hash2(ix % per, iy % per), b = hash2((ix + 1) % per, iy % per), c = hash2(ix % per, (iy + 1) % per), d = hash2((ix + 1) % per, (iy + 1) % per);
+        v += (a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty) * amp, tot += amp, amp *= 0.6f;
+      }
+      v /= tot;
+      float g = 0.62f + 0.38f * v;
+      uint8_t *p = px + (y * R + x) * 4;
+      p[0] = (uint8_t)lroundf(g * 255), p[1] = (uint8_t)lroundf(fminf(1, g * 1.02f) * 255), p[2] = (uint8_t)lroundf(g * 0.97f * 255), p[3] = 255;
+    }
+  t3_texture *t = t3_data_texture_new(R, R, px);
+  free(px);
+  t->wrap_s = t->wrap_t = T3_REPEAT;
+  t->mag_filter = T3_LINEAR, t->min_filter = T3_LINEAR_MIPMAP_LINEAR;
+  t->generate_mipmaps = true, t->anisotropy = 8;
+  return t;
 }
 
 /* a tiling normal map of soft ripples */
@@ -650,7 +682,7 @@ void rf_view_events(const rf_game *g) {
       for (int zz = 0; zz < N; zz++)
         for (int xx = 0; xx < N; xx++)
           if (V.wd[zz][xx] > 0.03f && g->w[zz][xx] < 0.01f) {
-            int k = 2 + (int)fminf(6, V.wd[zz][xx] * 4);
+            int k = 1 + (int)fminf(3, V.wd[zz][xx] * 2);
             for (int q = 0; q < k; q++) puff(cell_x((float)xx), (rf_ground(g, xx, zz) + V.wd[zz][xx]) * RF_UNIT, cell_x((float)zz), 0.9f);
           }
       for (int q = 0; q < 40; q++) spark(x, y + 0.2f, z, 1.0f, 0.55f, 0.2f, 3.0f);
@@ -729,7 +761,7 @@ static void step_effects(const rf_game *g, float dt, bool playing) {
   for (int i = 0; i < V.nsteam; i++) {
     particle *p = &V.steam[i];
     float a = p->t / p->life, fade = a < 0.15f ? a / 0.15f : 1 - (a - 0.15f) / 0.85f;
-    fade = fade * fade * 0.32f;
+    fade = fade * fade * 0.11f;
     float s = p->size * (1 + a * 2.6f);
     set_inst(V.steam_im, k++, p->x, p->y, p->z, s, s * 0.8f, s, a * 2, rgb(p->r * fade, p->gc * fade, p->b * fade));
   }
@@ -769,7 +801,7 @@ static void step_effects(const rf_game *g, float dt, bool playing) {
   for (int z = 0; z < N && k < MAX_STREAM; z++)
     for (int x = 0; x < N && k < MAX_STREAM; x++) {
       float l = g->leak_glow[z][x];
-      if (l < 0.0015f) continue;
+      if (l < 0.004f) continue;
       float amt = fminf(1, l * 30);
       float top = rf_surface(g, x, z) * RF_UNIT;
       float cx = cell_x((float)x), cz = cell_x((float)z);
@@ -784,7 +816,8 @@ static void step_effects(const rf_game *g, float dt, bool playing) {
           if (nx >= 0 && nz >= 0 && nx < N && nz < N) continue;
           float ex = cx + (float)sides[s][0] * 0.55f, ez = cz + (float)sides[s][1] * 0.55f;
           float len = 2.2f + 1.5f * amt;
-          set_inst(V.stream_im, k++, ex, top - len * 0.5f, ez, sides[s][0] ? 0.12f : 0.55f * (0.5f + amt), len, sides[s][1] ? 0.12f : 0.55f * (0.5f + amt), 0, c);
+          float wdt = 0.12f + 0.3f * amt;
+          set_inst(V.stream_im, k++, ex, top - len * 0.5f, ez, sides[s][0] ? 0.06f : wdt, len, sides[s][1] ? 0.06f : wdt, 0, c);
         }
       }
       if (kr < MAX_STREAM && amt > 0.15f) {
@@ -804,7 +837,7 @@ static void step_effects(const rf_game *g, float dt, bool playing) {
 
 /* ── moonlilies and the veil ───────────────────────────────────────────── */
 static void build_lilies(void) {
-  t3_material *petal = standard(rgb(0.95f, 0.80f, 0.88f), 0.6f, 0, rgb(1.0f, 0.55f, 0.75f), 0.9f);
+  t3_material *petal = standard(rgb(0.95f, 0.80f, 0.88f), 0.6f, 0, rgb(1.0f, 0.55f, 0.75f), 1.6f);
   t3_material *pad = standard(rgb(0.12f, 0.30f, 0.14f), 0.7f, 0, rgb(0, 0, 0), 0);
   t3_material *heart = standard(rgb(1.0f, 0.9f, 0.5f), 0.4f, 0, rgb(1.0f, 0.85f, 0.4f), 2.5f);
   t3_geometry *ball = t3_sphere_geometry_new(1, 16, 10);
@@ -853,7 +886,7 @@ static void frame_lilies(const rf_game *g, float dt) {
     int cx = (int)floorf(V.lily_x[k] + HALF), cz = (int)floorf(V.lily_z[k] + HALF);
     cx = cx < 0 ? 0 : cx >= N ? N - 1 : cx, cz = cz < 0 ? 0 : cz >= N ? N - 1 : cz;
     float y = (rf_ground(g, cx, cz) + V.wd[cz][cx]) * RF_UNIT + 0.005f;
-    float s = a * a * (3 - 2 * a) * 1.7f;
+    float s = a * a * (3 - 2 * a) * 2.6f;
     t3_object_set_position(grp, V.lily_x[k] + 0.08f * sinf(V.time * 0.4f + (float)k), y + 0.015f * sinf(V.time * 1.3f + (float)k), V.lily_z[k] + 0.08f * cosf(V.time * 0.33f + (float)k));
     t3_object_set_rotation(grp, 0, V.time * 0.12f + (float)k, 0);
     t3_object_set_scale(grp, s, s, s);
@@ -898,7 +931,7 @@ static void frame_veil(const rf_game *g, float dt) {
     for (int u = 0; u < U; u++) {
       float s = (float)u / (U - 1), v = (float)w / (W - 1);
       /* an arc of curtain behind and over the island, rippling slowly */
-      float ang = -2.4f + s * 2.2f + V.yaw;
+      float ang = V.yaw + 0.42f + (s - 0.5f) * 2.4f;
       float r = 11.5f + 1.2f * sinf(s * 7 + t * 0.35f);
       float *p = pos + (w * U + u) * 3;
       p[0] = sinf(ang) * r * -1, p[2] = cosf(ang) * r * -1;
@@ -917,7 +950,7 @@ static void frame_camera(float dt, int quarter) {
   V.yaw_goal = (float)quarter * PI * 0.5f;
   float d = V.yaw_goal - V.yaw;
   V.yaw += d * fminf(1, dt * 6);
-  float yaw = V.yaw + 0.42f, pitch = 0.74f, dist = 27.0f;
+  float yaw = V.yaw + 0.42f, pitch = 0.74f, dist = 30.0f;
   V.at[0] = 0, V.at[1] = -0.9f, V.at[2] = 0;
   V.eye[0] = V.at[0] + sinf(yaw) * cosf(pitch) * dist;
   V.eye[1] = V.at[1] + sinf(pitch) * dist;
@@ -949,7 +982,7 @@ bool rf_view_project(float x, float y, float z, float *sx, float *sy) {
 /* ── the dome: the dusk sky round the island and the sea of cloud far under it ── */
 static float smooth01(float a, float b, float x) { float t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
 static void build_dome(void) {
-  enum { AZ = 96, EL = 48 };
+  enum { AZ = 128, EL = 160 };
   int nv = (AZ + 1) * (EL + 1);
   float *pos = malloc(sizeof(float) * 3 * (size_t)nv), *col = malloc(sizeof(float) * 3 * (size_t)nv);
   /* the warm side: where the camera first looks (the sun is low behind the island) */
@@ -1068,9 +1101,14 @@ void rf_view_init(cw_node root) {
   V.land_version = -1;
   V.cam = cw_node_get(root, "Main/Camera");
   /* the land */
-  V.land_geo = grid_geometry(true, false);
+  V.land_geo = grid_geometry(true, true);
   V.land_mat = t3_mesh_standard_material_new(0xffffff);
   V.land_mat->vertex_colors = true, V.land_mat->roughness = 0.92f;
+  {
+    t3_texture *gt = grain_texture();
+    t3_material_set_map(V.land_mat, gt);
+    t3_release(gt);
+  }
   V.land = t3_mesh_new(V.land_geo, V.land_mat);
   proc_node("Land", V.land, true);
   t3_release(V.land);
@@ -1086,7 +1124,7 @@ void rf_view_init(cw_node root) {
     static const cw_surface_param wp[] = {
       { "shallow", CW_SURFACE_COLOR, .value = { 0.80f, 0.97f, 0.95f, 1 } },
       { "deep", CW_SURFACE_COLOR, .value = { 0.06f, 0.30f, 0.36f, 1 } },
-      { "foam", CW_SURFACE_COLOR, .value = { 0.30f, 0.34f, 0.36f, 0.07f } },
+      { "foam", CW_SURFACE_COLOR, .value = { 0.10f, 0.12f, 0.13f, 0.06f } },
     };
     cw_surface_register(&(cw_surface_desc){ .name = "rfwater", .params = wp, .param_count = 3 });
   }
@@ -1097,7 +1135,7 @@ void rf_view_init(cw_node root) {
   V.water_mat->specular_intensity = 1.0f;
   V.ripples = ripple_texture();
   t3_material_set_texture(V.water_mat, T3_NORMAL_MAP, V.ripples);
-  V.water_mat->normal_scale = (t3_vec2){ 0.5f, 0.5f };
+  V.water_mat->normal_scale = (t3_vec2){ 0.8f, 0.8f };
   cw_surface_apply(V.water_mat, "rfwater");
   V.water = t3_mesh_new(V.water_geo, V.water_mat);
   V.water->base.cast_shadow = false, V.water->base.receive_shadow = true;

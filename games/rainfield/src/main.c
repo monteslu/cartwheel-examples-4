@@ -139,6 +139,9 @@ static void bot_filter(cw_raw_input *in, uint64_t frame, void *u) {
     if (G.over_t > 180) in->pads[0].buttons |= 1u << CW_PAD_SOUTH, in->pads[0].pressed |= 1u << CW_PAD_SOUTH;
     return;
   }
+  /* RAINFIELD_BOT=idle: the newcomer gate's control, a player who never moves a piece */
+  const char *mode = cw_test_env("RAINFIELD_BOT");
+  AB.bot.idle = mode && !strcmp(mode, "idle");
   rf_input want;
   rf_bot_step(&AB.bot, &G.g, &want);
   uint32_t b = 0;

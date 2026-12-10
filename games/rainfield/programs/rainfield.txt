@@ -16,3 +16,20 @@ standard+instbig+shadow+senv+l1101+s100
 standard+instbig+senv+l1101
 standard+senv+l1101
 standard+vcol+shadow+senv+l1101+s100
+# surveyed (tools/programs.mjs): 6 state(s) the runs drew
+basic+vcol+ds
+physical+nmap+shadow+senv+transm+l1101+s100+xplain_rfwater
+standard+instbig+shadow+senv+l1101+s100+xplain
+standard+vcol+senv+l1101+xplain
+standard+shadow+senv+l1101+s100+xplain
+physical+nmap+shadow+senv+transm+l1101+s100+xrfwater
+# closure (tools/programs.mjs): 3 state(s), the surveyed materials in the environments surveyed for their class
+standard+instbig+senv+l1101+xplain
+standard+senv+l1101+xplain
+standard+vcol+shadow+senv+l1101+s100+xplain
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+map+vcol+rep+senv+l1101+xplain
+standard+map+vcol+rep+senv+l1101
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+vcol+rep+shadow+senv+l1101+s100
+standard+map+vcol+rep+shadow+senv+l1101+s100+xplain

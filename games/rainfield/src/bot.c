@@ -105,7 +105,7 @@ void rf_bot_step(rf_bot *b, const rf_game *g, rf_input *out) {
   if (g->state != RF_PLAY) return;
   if (b->passive) return;
   if (b->idle) {
-    out->drop = true;
+    out->drop = (g->tick & 1) != 0; /* pressed afresh for every piece */
     return;
   }
   if (g->pieces != b->piece_seen) {

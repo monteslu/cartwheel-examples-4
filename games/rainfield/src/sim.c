@@ -426,6 +426,7 @@ static void land_piece(rf_game *g) {
   default: break;
   }
   g->land_version++;
+  g->drop_lock = true;
   spawn(g);
 }
 
@@ -468,6 +469,7 @@ void rf_new(rf_game *g, uint32_t seed) {
   g->rain_on_at = 50 * RF_TPS;
   for (int i = 0; i < RF_QUEUE; i++) pick_next(g, &g->next[i], &g->next_shape[i]);
   spawn(g);
+  g->drop_lock = true; /* the press that started the game is not a drop */
   g->state = RF_PLAY;
   g->cue = cue(g);
 }
@@ -507,7 +509,8 @@ void rf_tick(rf_game *g, const rf_input *in) {
 
   move_piece(g, in);
   rf_piece *p = &g->cur;
-  if (in->drop && !p->fast) {
+  if (!in->drop) g->drop_lock = false;
+  if (in->drop && !p->fast && !g->drop_lock) {
     p->fast = true;
     float bonus = p->y - rf_landing_y(g, p);
     if (bonus > 0) gain(g, (int64_t)lroundf(bonus * 3.0f) * g->level);
