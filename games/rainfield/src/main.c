@@ -383,8 +383,8 @@ static const char *cue_text(rf_cue c) {
 static void hud(const rf_game *g, float dt) {
   char b[96], c2[64];
   float t = (float)cw_time();
-  /* left: the score, the multiplier, what comes next */
-  panel(40, 36, 420, 330);
+  /* top left: the score, the multiplier */
+  panel(40, 36, 420, 320);
   text(sans, "SCORE", 70, 56, 24, QUIET, CW_ALIGN_LEFT, 4);
   fmt_num(g->score, b, sizeof b);
   float pop = g->last_gain_t > 0 ? 1 + 0.08f * (float)g->last_gain_t / 90.0f : 1;
@@ -408,51 +408,66 @@ static void hud(const rf_game *g, float dt) {
   text(sans, b, 220, ly + 34, 26, INK, CW_ALIGN_LEFT, 0);
   if (g->lilies) { snprintf(b, sizeof b, "x%d moonlil%s", rf_mult_lilies(g), g->lilies == 1 ? "y" : "ies"); text(sans, b, 220, ly + 68, 26, rgba(1, 0.75f, 0.88f, 1), CW_ALIGN_LEFT, 0); }
   if (g->aurora) text(sans, "x3 veil of light", 220, ly + (g->lilies ? 102 : 68), 26, rgba(0.6f, 1, 0.8f, 1), CW_ALIGN_LEFT, 0);
-  /* next */
-  panel(40, 390, 420, 250);
-  text(sans, "NEXT", 70, 408, 24, QUIET, CW_ALIGN_LEFT, 4);
-  text(sans, KIND_NAME[g->next[0]], 430, 408, 24, rgba(KIND_RGB[g->next[0]][0], KIND_RGB[g->next[0]][1], KIND_RGB[g->next[0]][2], 1), CW_ALIGN_RIGHT, 2);
-  shape_tiles(g->next[0], g->next_shape[0], 160, 530, 46, 1);
-  shape_tiles(g->next[1], g->next_shape[1], 320, 515, 24, 0.6f);
-  shape_tiles(g->next[2], g->next_shape[2], 320, 590, 24, 0.4f);
-  /* right: the level clock, the spill, the tremor, the calms */
-  panel(1460, 36, 420, 420);
+  /* bottom left: what comes next (the touch buttons are all on the right) */
+  float nx = 40, ny = 826;
+  panel(nx, ny, 360, 214);
+  text(sans, "NEXT", nx + 26, ny + 16, 24, QUIET, CW_ALIGN_LEFT, 4);
+  text(sans, KIND_NAME[g->next[0]], nx + 334, ny + 16, 24, rgba(KIND_RGB[g->next[0]][0], KIND_RGB[g->next[0]][1], KIND_RGB[g->next[0]][2], 1), CW_ALIGN_RIGHT, 2);
+  shape_tiles(g->next[0], g->next_shape[0], nx + 118, ny + 126, 44, 1);
+  shape_tiles(g->next[1], g->next_shape[1], nx + 278, ny + 96, 24, 0.6f);
+  shape_tiles(g->next[2], g->next_shape[2], nx + 278, ny + 166, 24, 0.4f);
+  /* top right: the level and its clock */
+  panel(1530, 36, 350, 108);
   snprintf(b, sizeof b, "LEVEL %d", g->level);
-  text(serif, b, 1490, 52, 44, INK, CW_ALIGN_LEFT, 2);
+  text(serif, b, 1556, 54, 40, INK, CW_ALIGN_LEFT, 2);
   int left = (RF_LEVEL_TICKS - g->level_t) / RF_TPS;
   if (g->level < RF_LEVEL_MAX) {
     snprintf(b, sizeof b, "next in %d:%02d", left / 60, left % 60);
-    text(sans, b, 1850, 64, 24, QUIET, CW_ALIGN_RIGHT, 0);
+    text(sans, b, 1854, 64, 22, QUIET, CW_ALIGN_RIGHT, 0);
   }
-  cw_r2d_round_rect(cw_rect_make(1490, 112, 360, 8), 4, 0, rgba(0, 0, 0, 0.4f));
-  cw_r2d_round_rect(cw_rect_make(1490, 112, 360 * (float)g->level_t / RF_LEVEL_TICKS, 8), 4, 0, rgba(0.9f, 0.8f, 0.6f, 0.8f));
+  cw_r2d_round_rect(cw_rect_make(1556, 112, 298, 8), 4, 0, rgba(0, 0, 0, 0.4f));
+  cw_r2d_round_rect(cw_rect_make(1556, 112, 298 * (float)g->level_t / RF_LEVEL_TICKS, 8), 4, 0, rgba(0.9f, 0.8f, 0.6f, 0.8f));
+  /* bottom right: the spill, the stone weight, the calms (under the level when the touch buttons have that corner) */
+  float gy = G.touch_ui && !host_draws_pad() ? 160 : 750;
+  panel(1530, gy, 350, 290);
   float spill = g->spill / g->spill_max;
   G.shown_spill += (spill - G.shown_spill) * fminf(1, dt * 6);
   snprintf(b, sizeof b, "%d%%", (int)lroundf(spill * 100));
   float sg = spill > 0.7f ? 0.35f + 0.3f * sinf(t * 2.2f) : 0;
-  meter(1490, 140, 360, "SPILL", G.shown_spill, rgba(0.30f, 0.62f, 1.0f, 0.95f), b, sg);
+  meter(1556, gy + 22, 298, "SPILL", G.shown_spill, rgba(0.30f, 0.62f, 1.0f, 0.95f), b, sg);
   float trem = g->land / g->tremor_cap;
   G.shown_tremor += (trem - G.shown_tremor) * fminf(1, dt * 6);
   if (g->warn_t > 0) snprintf(b, sizeof b, "settles in %d", (g->warn_t + RF_TPS - 1) / RF_TPS);
   else snprintf(b, sizeof b, "%d%%", (int)lroundf(trem * 100));
   float tg = g->warn_t > 0 ? 0.45f + 0.35f * sinf(t * 2.4f) : 0;
-  meter(1490, 230, 360, "STONE WEIGHT", G.shown_tremor, g->warn_t > 0 ? rgba(1.0f, 0.42f, 0.18f, 0.95f) : rgba(0.95f, 0.70f, 0.35f, 0.9f), b, tg);
-  text(sans, "CALMS", 1490, 330, 24, QUIET, CW_ALIGN_LEFT, 3);
+  meter(1556, gy + 112, 298, "STONE WEIGHT", G.shown_tremor, g->warn_t > 0 ? rgba(1.0f, 0.42f, 0.18f, 0.95f) : rgba(0.95f, 0.70f, 0.35f, 0.9f), b, tg);
+  text(sans, "CALMS", 1556, gy + 206, 24, QUIET, CW_ALIGN_LEFT, 3);
   for (int i = 0; i < RF_CALM_MAX && i < 9; i++) {
     bool have = i < g->calms;
-    cw_r2d_circle(cw_v2(1508 + (float)i * 30, 385), 11, 0, have ? rgba(0.75f, 0.9f, 1, 0.95f) : rgba(1, 1, 1, 0.1f));
+    cw_r2d_circle(cw_v2(1567 + (float)i * 34, gy + 262), 11, 0, have ? rgba(0.75f, 0.9f, 1, 0.95f) : rgba(1, 1, 1, 0.1f));
   }
-  if (g->calms > 0) cw_prompt_text(sans, "{calm} calm", -1, cw_v2(1850, 326), 26, INK, CW_ALIGN_RIGHT);
-  /* the hint, bottom middle */
+  if (g->calms > 0) cw_prompt_text(sans, "{calm} calm", -1, cw_v2(1854, gy + 202), 26, INK, CW_ALIGN_RIGHT);
+  /* the hint, right of the next piece, under the island: a long one on two lines, so no line runs under the land */
   const char *cue = cue_text(g->cue);
   if (cue) {
-    cw_vec2 sz = cw_prompt_text_size(sans, cue, -1, 34);
-    cw_r2d_round_rect(cw_rect_make(960 - sz.x * 0.5f - 28, 912, sz.x + 56, 60), 30, 0, rgba(0.06f, 0.05f, 0.1f, 0.6f));
+    char l1[96];
+    const char *l2 = NULL;
+    size_t n = strlen(cue), cut = 0;
+    if (n > 34)
+      for (size_t i = 0; i < n; i++)
+        if (cue[i] == ' ' && (!cut || abs((int)(2 * i) - (int)n) < abs((int)(2 * cut) - (int)n))) cut = i;
+    snprintf(l1, sizeof l1, "%.*s", (int)(cut ? cut : n), cue);
+    if (cut) l2 = cue + cut + 1;
+    float w = cw_prompt_text_size(sans, l1, -1, 26).x, h = l2 ? 84 : 50, hx = 420, hy = 1040 - h;
+    if (l2) w = fmaxf(w, cw_prompt_text_size(sans, l2, -1, 26).x);
+    cw_r2d_round_rect(cw_rect_make(hx, hy, w + 48, h), 18, 0, rgba(0.06f, 0.05f, 0.1f, 0.6f));
     cw_color cc = g->cue == RF_CUE_LEAK || g->cue == RF_CUE_HOLE || g->cue == RF_CUE_TREMOR ? rgba(1, 0.8f, 0.6f, 1) : INK;
-    cw_prompt_text(sans, cue, -1, cw_v2(960, 922), 34, cc, CW_ALIGN_CENTER);
+    cw_prompt_text(sans, l1, -1, cw_v2(hx + 24, hy + 8), 26, cc, CW_ALIGN_LEFT);
+    if (l2) cw_prompt_text(sans, l2, -1, cw_v2(hx + 24, hy + 42), 26, cc, CW_ALIGN_LEFT);
   }
   if (G.touch_ui && !host_draws_pad()) {
-    text(sans, "tap a cell: put the piece there    drag: move it", 960, 986, 26, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_CENTER, 0);
+    text(sans, "tap a cell: drop there", 66, 730, 24, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_LEFT, 0);
+    text(sans, "drag: move it", 66, 768, 24, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_LEFT, 0);
     for (int i = 0; i < TB_COUNT; i++) {
       if (i == TB_CALM && g->calms <= 0) continue;
       bool held = G.tp.down && G.tp.btn == i;
@@ -470,9 +485,11 @@ static void hud(const rf_game *g, float dt) {
       } else cw_r2d_circle_lines(cw_v2(c.x, c.y - 10), 16, 3, 0, SKY); /* calm: a still ring */
       text(sans, TB[i].label, c.x, c.y + TB[i].r * 0.28f, 24, INK, CW_ALIGN_CENTER, 1);
     }
-  } else
-    cw_prompt_text(sans, "{move_left|move_right|move_up|move_down} move    {turn_left|turn_right} turn    {drop} drop    {view_left|view_right} view", -1,
-                   cw_v2(960, 1000), 26, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_CENTER);
+  } else { /* the controls, a column over the next piece: the left side is open sky there */
+    static const char *const keys[] = { "{move_left|move_right|move_up|move_down} move", "{turn_left|turn_right} turn", "{drop} drop", "{view_left|view_right} view" };
+    for (int i = 0; i < 4; i++)
+      cw_prompt_text(sans, keys[i], -1, cw_v2(66, 654 + (float)i * 40), 24, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_LEFT);
+  }
   /* the end */
   if (g->state == RF_OVER) {
     float a = fminf(1, (float)G.over_t / 40.0f);

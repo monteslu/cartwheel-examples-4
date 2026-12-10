@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- **A larger island**: the camera stands closer and the island is in the middle of the screen. The next piece is at the
+  lower left, the level has a small box of its own at the upper right, and the spill, the stone weight and the calms are
+  at the lower right.
+- No text over the island: the controls are a column on the left, and the hint is beside the next piece, on two lines
+  when it is long.
+
 ## 0.2.1
 
 - cartwheel-engine v0.126.5 (from v0.126.3; three.c v0.187.69): a game with more than 512 debug fields no longer

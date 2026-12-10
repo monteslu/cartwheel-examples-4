@@ -1198,8 +1198,11 @@ static void frame_camera(float dt, int quarter) {
   V.yaw_goal = (float)quarter * PI * 0.5f;
   float d = V.yaw_goal - V.yaw;
   V.yaw += d * fminf(1, dt * 6);
-  float yaw = V.yaw + 0.42f, pitch = 0.74f, dist = 30.0f;
-  V.at[0] = 0, V.at[1] = -0.9f, V.at[2] = 0;
+  float yaw = V.yaw + 0.42f, pitch = 0.74f, dist = 25.2f;
+  /* the look point stands a little left of the island's middle: seen at this yaw its outline leans left, and this puts
+   * the outline's own middle in the middle of the screen */
+  float side = -0.7f;
+  V.at[0] = cosf(yaw) * side, V.at[1] = -0.4f, V.at[2] = -sinf(yaw) * side;
   V.eye[0] = V.at[0] + sinf(yaw) * cosf(pitch) * dist;
   V.eye[1] = V.at[1] + sinf(pitch) * dist;
   V.eye[2] = V.at[2] + cosf(yaw) * cosf(pitch) * dist;
