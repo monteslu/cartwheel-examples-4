@@ -19,7 +19,8 @@ convert "$T/lake-00475.png" -quality 90 "$A/shot-3.jpg"
 convert "$T/fill-00300.png" -quality 90 "$A/shot-4.jpg"
 convert "$T/clean-00300.png" -quality 90 "$A/background.jpg"
 FONT=games/rainfield/assets/fonts/Cinzel.ttf
-convert -size 1600x420 xc:none -font "$FONT" -pointsize 240 -fill '#ffd9a8' -stroke '#3a2440' -strokewidth 6 -gravity center -annotate 0 'rainfield' -trim +repage -bordercolor none -border 40 -resize 1600x "$A/logo.png"
+# the outline under the letters, never over them (a stroke on the fill eats the font's thin strokes)
+convert -size 1800x420 xc:none -font "$FONT" -pointsize 240 -gravity center -fill '#3a2440' -stroke '#3a2440' -strokewidth 10 -annotate 0 'rainfield' -fill '#ffd9a8' -stroke '#ffd9a8' -strokewidth 2 -annotate 0 'rainfield' -trim +repage -bordercolor none -border 40 -resize 1600x "$A/logo.png"
 convert "$T/clean-00300.png" \( "$A/logo.png" -resize 1100x \) -gravity north -geometry +0+60 -composite -quality 90 "$A/title.jpg"
 # the cover: the whole table (never a crop), the logo over it, on the dusk
 convert -size 1200x1800 gradient:'#2a2048'-'#140f26' \( "$T/clean-00300.png" -resize 1200x \) -gravity center -geometry +0+60 -composite \( "$A/logo.png" -resize 1000x \) -gravity north -geometry +0+210 -composite -quality 90 "$A/cover.jpg"
