@@ -21,7 +21,8 @@ convert "$T/clean-00300.png" -quality 90 "$A/background.jpg"
 FONT=games/rainfield/assets/fonts/Cinzel.ttf
 convert -size 1600x420 xc:none -font "$FONT" -pointsize 240 -fill '#ffd9a8' -stroke '#3a2440' -strokewidth 6 -gravity center -annotate 0 'rainfield' -trim +repage -bordercolor none -border 40 -resize 1600x "$A/logo.png"
 convert "$T/clean-00300.png" \( "$A/logo.png" -resize 1100x \) -gravity north -geometry +0+60 -composite -quality 90 "$A/title.jpg"
-convert "$T/clean-00300.png" -gravity center -crop 1080x1080+0+0 +repage -resize 1200x1200 \( -size 1200x600 gradient:'#1a1430'-'#3c2c58' \) -append \( "$A/logo.png" -resize 1000x \) -gravity south -geometry +0+170 -composite -quality 90 "$A/cover.jpg"
+# the cover: the whole table (never a crop), the logo over it, on the dusk
+convert -size 1200x1800 gradient:'#2a2048'-'#140f26' \( "$T/clean-00300.png" -resize 1200x \) -gravity center -geometry +0+60 -composite \( "$A/logo.png" -resize 1000x \) -gravity north -geometry +0+210 -composite -quality 90 "$A/cover.jpg"
 convert "$T/clean-00300.png" -gravity center -crop 620x620+0+0 +repage -resize 512x512 "$A/icon.png"
 cat > "$A/art.json" <<'JSON'
 {

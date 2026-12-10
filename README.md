@@ -22,6 +22,17 @@ moonlilies that open on deep lakes, and the veil of light that hangs over the is
 Every piece shows exactly where it will land on the island, the next pieces are shown whole, leaks glow on the rim
 and pour over it, and a hint line says what to do next.
 
+## Screenshots
+
+<p align="center"><img src="games/rainfield/art/cover.jpg" alt="rainfield: the island over the sea of cloud at dusk" width="300"></p>
+
+| | |
+|---|---|
+| ![A minute in: the rim walled with stone, inner walls going up](games/rainfield/art/shot-1.jpg) | ![A walled lake with a moonlily on it and an ember falling](games/rainfield/art/shot-2.jpg) |
+| A minute in: the rim walled with stone, inner walls going up | A walled lake with a moonlily, the veil of light behind the island, an ember falling |
+| ![The ember lands: the lake boils away in steam](games/rainfield/art/shot-3.jpg) | ![A rain cloud over its four landing cells](games/rainfield/art/shot-4.jpg) |
+| The ember lands: the lake boils away in steam | A rain cloud over its four landing cells, inside the walls |
+
 ## Controls
 
 Pad first: the d-pad or the left stick moves the piece (up is away from the camera), the left and right face
