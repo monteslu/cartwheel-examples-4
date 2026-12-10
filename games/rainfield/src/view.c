@@ -419,6 +419,36 @@ static void build_water(const rf_game *g) {
       p[0] = wx, p[1] = y, p[2] = wz;
       uv[(j * G + i) * 2] = wx * 0.22f + V.time * 0.015f, uv[(j * G + i) * 2 + 1] = wz * 0.22f + V.time * 0.01f;
     }
+  /* the depth the tint reads, smoothed across the cells (two passes of a box blur half a cell wide each way), so a lake
+   * shades from its shallows to its middle with no step where one cell's floor meets the next; a dry vertex stays dry */
+  {
+    static float tmp[G * G], sm[G * G];
+    const int R = S / 2;
+    for (int pass = 0; pass < 2; pass++) {
+      const float *src = pass ? sm : dep;
+      for (int j = 0; j < G; j++) {
+        float acc = 0;
+        int cnt = 0;
+        for (int i = -R; i < G + R; i++) {
+          int ia = i + R, ib = i - R - 1;
+          if (ia >= 0 && ia < G) acc += src[j * G + ia], cnt++;
+          if (ib >= 0 && ib < G) acc -= src[j * G + ib], cnt--;
+          if (i >= 0 && i < G) tmp[j * G + i] = acc / (float)cnt;
+        }
+      }
+      for (int i = 0; i < G; i++) {
+        float acc = 0;
+        int cnt = 0;
+        for (int j = -R; j < G + R; j++) {
+          int ja = j + R, jb = j - R - 1;
+          if (ja >= 0 && ja < G) acc += tmp[ja * G + i], cnt++;
+          if (jb >= 0 && jb < G) acc -= tmp[jb * G + i], cnt--;
+          if (j >= 0 && j < G) sm[j * G + i] = acc / (float)cnt;
+        }
+      }
+    }
+    for (int k = 0; k < G * G; k++) dep[k] = dep[k] > 0 ? fmaxf(sm[k], 0.0f) : 0;
+  }
   /* the shore: metres from each vertex to the nearest dry ground (the foam line), a two-pass chamfer over the grid */
   {
     t3_attribute *sa = t3_geometry_get_named_attribute(V.water_geo, "shore");
@@ -1343,8 +1373,9 @@ void rf_view_init(cw_node root) {
       { "foam", CW_SURFACE_COLOR, .value = { 0.95f, 0.97f, 1.0f, 0.28f } },
       { "sun", CW_SURFACE_VEC4, .value = { 0.88f, 0.26f, -0.39f, 0 } },
       { "noise", CW_SURFACE_TEXTURE },
+      { "ripples", CW_SURFACE_TEXTURE },
     };
-    cw_surface_register(&(cw_surface_desc){ .name = "rfwater", .params = wp, .param_count = 5 });
+    cw_surface_register(&(cw_surface_desc){ .name = "rfwater", .params = wp, .param_count = 6 });
   }
   V.water_mat = t3_mesh_physical_material_new(0xffffff);
   V.water_mat->roughness = 0.03f, V.water_mat->metalness = 0;
@@ -1352,10 +1383,9 @@ void rf_view_init(cw_node root) {
   V.water_mat->attenuation_color = rgb(0.45f, 0.80f, 0.80f), V.water_mat->attenuation_distance = 2.0f;
   V.water_mat->specular_intensity = 1.0f;
   V.ripples = ripple_texture();
-  t3_material_set_texture(V.water_mat, T3_NORMAL_MAP, V.ripples);
-  V.water_mat->normal_scale = (t3_vec2){ 0.6f, 0.6f };
   cw_surface_apply(V.water_mat, "rfwater");
   cw_surface_set_texture(V.water_mat, "rfwater", "noise", V.noise);
+  cw_surface_set_texture(V.water_mat, "rfwater", "ripples", V.ripples); /* read in world metres by the surface */
   V.water = t3_mesh_new(V.water_geo, V.water_mat);
   V.water->base.cast_shadow = false, V.water->base.receive_shadow = true;
   V.water->base.frustum_culled = false;

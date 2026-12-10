@@ -5,11 +5,11 @@
 # surveyed (tools/programs.mjs): 7 state(s) the runs drew
 depth+instbig+xplain
 depth+xplain
-physical+nmap+shadow+senv+transm+l1101+s100+xplain
+physical+shadow+senv+transm+l1101+s100+xplain
 basic+trans+instbig+icol
 basic+vcol+trans+ds
 basic+trans
-physical+nmap+shadow+senv+transm+l1101+s100
+physical+shadow+senv+transm+l1101+s100
 # surveyed (tools/programs.mjs): 3 state(s) the runs drew
 standard+vcol+senv+l1101
 standard+shadow+senv+l1101+s100
@@ -20,11 +20,11 @@ standard+senv+l1101
 standard+vcol+shadow+senv+l1101+s100
 # surveyed (tools/programs.mjs): 6 state(s) the runs drew
 basic+vcol+ds
-physical+nmap+shadow+senv+transm+l1101+s100+xplain_rfwater
+physical+shadow+senv+transm+l1101+s100+xplain_rfwater
 standard+instbig+shadow+senv+l1101+s100+xplain
 standard+vcol+senv+l1101+xplain
 standard+shadow+senv+l1101+s100+xplain
-physical+nmap+shadow+senv+transm+l1101+s100+xrfwater
+physical+shadow+senv+transm+l1101+s100+xrfwater
 # closure (tools/programs.mjs): 3 state(s), the surveyed materials in the environments surveyed for their class
 standard+instbig+senv+l1101+xplain
 standard+senv+l1101+xplain
@@ -40,7 +40,7 @@ basic+map+trans+instbig+icol
 # surveyed (tools/programs.mjs): 14 state(s) the runs drew
 lambert+bs+l2101+xrfsky
 standard+vcol+senv+l2101+xrfland
-physical+nmap+shadow+senv+transm+l2101+s100+xrfwater
+physical+shadow+senv+transm+l2101+s100+xrfwater
 standard+map+instbig+shadow+senv+l2101+s100
 standard+instbig+shadow+senv+l2101+s100
 standard+shadow+senv+l2101+s100
@@ -48,13 +48,13 @@ standard+map+instbig+shadow+senv+l2101+s100+xplain
 standard+vcol+senv+l2101+xplain_rfland
 standard+instbig+shadow+senv+l2101+s100+xplain
 standard+shadow+senv+l2101+s100+xplain
-physical+nmap+shadow+senv+transm+l2101+s100+xplain_rfwater
+physical+shadow+senv+transm+l2101+s100+xplain_rfwater
 standard+map+shadow+senv+l2101+s100
 standard+flat+shadow+senv+l2101+s100
 standard+flat+instbig+shadow+senv+l2101+s100
 # closure (tools/programs.mjs): 27 state(s), the surveyed materials in the environments surveyed for their class
-physical+nmap+shadow+senv+transm+l2101+s100
-physical+nmap+shadow+senv+transm+l2101+s100+xplain
+physical+shadow+senv+transm+l2101+s100
+physical+shadow+senv+transm+l2101+s100+xplain
 standard+flat+instbig+senv+l2101
 standard+flat+instbig+senv+l2101+xplain
 standard+flat+instbig+shadow+senv+l2101+s100+xplain
