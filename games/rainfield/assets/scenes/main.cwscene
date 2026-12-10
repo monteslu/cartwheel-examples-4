@@ -1,0 +1,33 @@
+[scene format=1]
+
+; rainfield's scene: the dusk light (the sky's sun drives the light and the reflections; the sky the camera sees is
+; the game's own dome, src/view.c), the camera. The island, its water, the pieces and the effects are built in code.
+[node name="Main" type="Node3D"]
+
+[node name="Env" parent="." type="WorldEnvironment"]
+ambient_energy = 0.18
+sky_color = color(0.55, 0.52, 0.9, 1)
+ground_color = color(0.32, 0.22, 0.24, 1)
+hemi_energy = 0.95
+
+[node name="Sky" parent="." type="ProceduralSky"]
+sun = "../Sun"
+time_of_day = 17.7
+latitude = 38
+declination = 12
+north = 210
+rayleigh = 1.8
+mie = 1.4
+ground_color = color(0.42, 0.36, 0.52, 1)
+background = false
+
+[node name="Sun" parent="." type="DirectionalLight3D"]
+shadow = true
+shadow_size = 2048
+shadow_extent = 11
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(8, 14, 14)
+fov = 34
+near = 0.2
+far = 600

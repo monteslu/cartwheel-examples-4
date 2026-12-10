@@ -1,0 +1,15 @@
+# rainfield (working name): shape a floating island with falling pieces so the rain pools into lakes.
+#   rainfield        the game
+#   rainfield_auto   the newcomer bot plays it through the controls (hosts that send no input, the gates)
+#   rainfield_soak   the rules and the bot with no window and no GPU (native only)
+set(RF_SIM src/sim.c src/bot.c)
+set(RF_SRC src/main.c src/view.c src/sound.c ${RF_SIM})
+set(CW_PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/rainfield.txt)
+cw_add_app(rainfield SOURCES ${RF_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt)
+cw_add_app(rainfield_auto SOURCES ${RF_SRC} PACK ${CMAKE_CURRENT_SOURCE_DIR}/assets/roots.txt)
+target_compile_definitions(rainfield_auto PRIVATE RAINFIELD_AUTOPILOT=1)
+add_dependencies(rainfield_auto_pack rainfield_pack)
+if(NOT CW_CART)
+  add_executable(rainfield_soak src/soak.c ${RF_SIM})
+  target_link_libraries(rainfield_soak PRIVATE m)
+endif()
