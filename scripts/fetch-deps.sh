@@ -55,6 +55,7 @@ case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) HOST=linux-x64 ;;
   Linux-aarch64) HOST=linux-arm64 ;;
   Darwin-arm64) HOST=macos-arm64 ;;
+  Darwin-x86_64) HOST=macos-x64 ;;
   *) echo "no prebuilt SDK runs on $(uname -s) $(uname -m): CARTWHEEL_ENGINE_SOURCE=1 builds the engine" >&2; exit 1 ;;
 esac
 TARGETS="$HOST"
