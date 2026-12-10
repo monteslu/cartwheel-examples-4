@@ -535,7 +535,9 @@ static void init(void *u) {
   ps->hdr = true;
   ps->tonemap = CW_TONEMAP_AGX;
   ps->exposure = 1.0f;
-  ps->bloom = true, ps->bloom_intensity = 0.05f, ps->bloom_threshold = 1.2f, ps->bloom_knee = 0.5f, ps->bloom_radius = 0.6f, ps->bloom_levels = 4;
+  ps->bloom = true, ps->bloom_intensity = 0.09f, ps->bloom_threshold = 1.1f, ps->bloom_knee = 0.5f, ps->bloom_radius = 0.65f, ps->bloom_levels = 5;
+  /* ambient occlusion in the crevices: the terraces' feet, the cliff's folds, the rock's hollows */
+  ps->ssao = true, ps->ssao_radius = 0.7f, ps->ssao_intensity = 1.2f, ps->ssao_power = 1.5f;
   ps->vignette = true, ps->vignette_intensity = 0.3f, ps->vignette_smoothness = 0.6f;
   static const char *names[] = { "game.state", "game.level", "game.score", "game.best", "game.pieces", "game.lakes", "game.lilies", "game.aurora", "game.mult",
                                  "game.calms", "game.cue", "piece.kind", "piece.x", "piece.z", "piece.rot", "game.warn", "game.settles", "game.boils",

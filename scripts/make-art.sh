@@ -10,19 +10,19 @@ mkdir -p "$T" "$A"
 CART=build/cart-wgpu/carts/rainfield.wasc
 AUTO=build/cart-wgpu/carts/rainfield_auto.wasc
 node scripts/look.mjs "$AUTO" "$T/play" 3000 >/dev/null
-node scripts/look.mjs "$CART" "$T/lake" 40,232 --cmd "stage lake" >/dev/null
-node scripts/look.mjs "$CART" "$T/fill" 140 --cmd "stage fill" >/dev/null
-node scripts/look.mjs "$CART" "$T/clean" 40 --cmd "env RAINFIELD_NO_HUD=1" --cmd "stage lake" >/dev/null
+node scripts/look.mjs "$CART" "$T/lake" 300,475 --wait 240 --cmd "stage lake" >/dev/null
+node scripts/look.mjs "$CART" "$T/fill" 300 --wait 240 --cmd "stage fill" >/dev/null
+node scripts/look.mjs "$CART" "$T/clean" 300 --wait 240 --cmd "env RAINFIELD_NO_HUD=1" --cmd "stage lake" >/dev/null
 convert "$T/play-03000.png" -quality 90 "$A/shot-1.jpg"
-convert "$T/lake-00040.png" -quality 90 "$A/shot-2.jpg"
-convert "$T/lake-00232.png" -quality 90 "$A/shot-3.jpg"
-convert "$T/fill-00140.png" -quality 90 "$A/shot-4.jpg"
-convert "$T/clean-00040.png" -quality 90 "$A/background.jpg"
+convert "$T/lake-00300.png" -quality 90 "$A/shot-2.jpg"
+convert "$T/lake-00475.png" -quality 90 "$A/shot-3.jpg"
+convert "$T/fill-00300.png" -quality 90 "$A/shot-4.jpg"
+convert "$T/clean-00300.png" -quality 90 "$A/background.jpg"
 FONT=games/rainfield/assets/fonts/Cinzel.ttf
 convert -size 1600x420 xc:none -font "$FONT" -pointsize 240 -fill '#ffd9a8' -stroke '#3a2440' -strokewidth 6 -gravity center -annotate 0 'rainfield' -trim +repage -bordercolor none -border 40 -resize 1600x "$A/logo.png"
-convert "$T/clean-00040.png" \( "$A/logo.png" -resize 1100x \) -gravity north -geometry +0+60 -composite -quality 90 "$A/title.jpg"
-convert "$T/clean-00040.png" -gravity center -crop 1080x1080+0+0 +repage -resize 1200x1200 \( -size 1200x600 gradient:'#1a1430'-'#3c2c58' \) -append \( "$A/logo.png" -resize 1000x \) -gravity south -geometry +0+170 -composite -quality 90 "$A/cover.jpg"
-convert "$T/clean-00040.png" -gravity center -crop 620x620+0+0 +repage -resize 512x512 "$A/icon.png"
+convert "$T/clean-00300.png" \( "$A/logo.png" -resize 1100x \) -gravity north -geometry +0+60 -composite -quality 90 "$A/title.jpg"
+convert "$T/clean-00300.png" -gravity center -crop 1080x1080+0+0 +repage -resize 1200x1200 \( -size 1200x600 gradient:'#1a1430'-'#3c2c58' \) -append \( "$A/logo.png" -resize 1000x \) -gravity south -geometry +0+170 -composite -quality 90 "$A/cover.jpg"
+convert "$T/clean-00300.png" -gravity center -crop 620x620+0+0 +repage -resize 512x512 "$A/icon.png"
 cat > "$A/art.json" <<'JSON'
 {
   "icon": "icon.png",

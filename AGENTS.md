@@ -10,7 +10,9 @@ pinned in `scripts/deps.lock`, shipped as one dual GL + WebGPU cart (`build/cart
 | `games/rainfield/src/view.c` | the 3D view: land and water heightfields, pieces, footprint, effects, the dome |
 | `games/rainfield/src/main.c` | the app: shell, controls, HUD, debug fields and commands (`stage`, `seed`, `water`) |
 | `games/rainfield/src/sound.c` | every sound synthesised at load |
-| `games/rainfield/shaders/rfwater.mjs` | the water's surface (tint by depth, the foam edge) |
+| `games/rainfield/shaders/rfwater.mjs` | the water's surface (tint by depth, the dusk in it, the foam line along the shore) |
+| `games/rainfield/shaders/rfland.mjs` | the ground, the cliffs and the hanging rock (moss, strata, caustics, the tremor's glow) |
+| `games/rainfield/shaders/rfsky.mjs` | the dome: the dusk sky and the sea of cloud under the island |
 | `games/rainfield/programs/rainfield.txt` | the program table; `scripts/survey.sh` refreshes it (native runs off the desktop, then the carts through romdev) |
 
 Rules for changes: pad first (prompts through `cartwheel/prompt.h`, no key names, no `key:` bindings); no strobe (flashes

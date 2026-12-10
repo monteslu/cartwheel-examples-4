@@ -8,20 +8,22 @@
 ambient_energy = 0.18
 sky_color = color(0.55, 0.52, 0.9, 1)
 ground_color = color(0.32, 0.22, 0.24, 1)
-hemi_energy = 0.95
+hemi_energy = 0.7
 
 [node name="Sky" parent="." type="ProceduralSky"]
-sun = "../Sun"
-time_of_day = 17.7
+time_of_day = 17.35
 latitude = 38
 declination = 12
 north = 210
 rayleigh = 1.8
 mie = 1.4
+sun_energy = 5.5
 ground_color = color(0.42, 0.36, 0.52, 1)
 background = false
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
+color = color(1.0, 0.66, 0.36, 1)
+energy = 3.2
 shadow = true
 shadow_size = 2048
 shadow_extent = 11

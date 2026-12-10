@@ -2,17 +2,18 @@
 // look.mjs: frames of a cart through romdev for looking at (development): load, send requests, then step to each
 // frame asked and capture it (one step a capture, never a call a frame), then shut the host down.
 //   node scripts/look.mjs <cart.wasc> <out-prefix> <frame,frame,...> [--gl] [--cmd "<request>"]... [--input file.json]
-// The input file is a romdev input timeline ([{frame, buttons:[...]}, ...]), applied from the load.
+// --wait N steps N frames before the requests (the shaders compile first). The input file is a romdev input timeline ([{frame, buttons:[...]}, ...]), applied from the load.
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 const args = process.argv.slice(2);
 const pos = [], cmds = [];
-let gl = false, input = null, session = `rf-look-${process.pid}`;
+let gl = false, input = null, wait = 0, session = `rf-look-${process.pid}`;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--gl') gl = true;
   else if (args[i] === '--cmd') cmds.push(args[++i]);
   else if (args[i] === '--input') input = JSON.parse(readFileSync(args[++i], 'utf8'));
   else if (args[i] === '--session') session = args[++i];
+  else if (args[i] === '--wait') wait = Number(args[++i]);
   else pos.push(args[i]);
 }
 const [cart, prefix, framesArg] = pos;
@@ -31,6 +32,7 @@ try {
   const r = await call('loadMedia', { platform: 'wasmcart', path: resolve(cart), ...(gl ? { wgpu: false } : {}) });
   console.log(`loaded on ${r.gpu}`);
   let at = 1;
+  if (wait > 0) await call('frame', { op: 'step', frames: wait }), at += wait;
   if (input) { await call('input', { op: 'timeline', timeline: input }).catch(async (e) => { console.error(String(e).slice(0, 400)); }); }
   for (const text of cmds) {
     const rep = await call('wasm', { op: 'command', text });
