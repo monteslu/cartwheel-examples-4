@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- **Show controls**: a new row in Settings, On by default, hides the list of controls on the left of the screen. The
+  touch buttons and the calm prompt stay.
+- The stone weight's warning no longer runs into its label: while the peaks glow it reads "PEAKS, falls in 6".
+- cartwheel-engine v0.127.0 (from v0.126.5).
+
 ## 0.3.0
 
 - **A larger island**: the camera stands closer and the island is in the middle of the screen. The next piece is at the

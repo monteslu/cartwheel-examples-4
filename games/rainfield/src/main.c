@@ -437,10 +437,10 @@ static void hud(const rf_game *g, float dt) {
   meter(1556, gy + 22, 298, "SPILL", G.shown_spill, rgba(0.30f, 0.62f, 1.0f, 0.95f), b, sg);
   float trem = g->land / g->tremor_cap;
   G.shown_tremor += (trem - G.shown_tremor) * fminf(1, dt * 6);
-  if (g->warn_t > 0) snprintf(b, sizeof b, "settles in %d", (g->warn_t + RF_TPS - 1) / RF_TPS);
+  if (g->warn_t > 0) snprintf(b, sizeof b, "falls in %d", (g->warn_t + RF_TPS - 1) / RF_TPS);
   else snprintf(b, sizeof b, "%d%%", (int)lroundf(trem * 100));
   float tg = g->warn_t > 0 ? 0.45f + 0.35f * sinf(t * 2.4f) : 0;
-  meter(1556, gy + 112, 298, "STONE WEIGHT", G.shown_tremor, g->warn_t > 0 ? rgba(1.0f, 0.42f, 0.18f, 0.95f) : rgba(0.95f, 0.70f, 0.35f, 0.9f), b, tg);
+  meter(1556, gy + 112, 298, g->warn_t > 0 ? "PEAKS" : "STONE WEIGHT", G.shown_tremor, g->warn_t > 0 ? rgba(1.0f, 0.42f, 0.18f, 0.95f) : rgba(0.95f, 0.70f, 0.35f, 0.9f), b, tg);
   text(sans, "CALMS", 1556, gy + 206, 24, QUIET, CW_ALIGN_LEFT, 3);
   for (int i = 0; i < RF_CALM_MAX && i < 9; i++) {
     bool have = i < g->calms;
@@ -466,8 +466,8 @@ static void hud(const rf_game *g, float dt) {
     if (l2) cw_prompt_text(sans, l2, -1, cw_v2(hx + 24, hy + 42), 26, cc, CW_ALIGN_LEFT);
   }
   if (G.touch_ui && !host_draws_pad()) {
-    text(sans, "tap a cell: drop there", 66, 730, 24, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_LEFT, 0);
-    text(sans, "drag: move it", 66, 768, 24, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_LEFT, 0);
+    if (cw_shell_prompts_shown()) text(sans, "tap a cell: drop there", 66, 730, 24, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_LEFT, 0);
+    if (cw_shell_prompts_shown()) text(sans, "drag: move it", 66, 768, 24, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_LEFT, 0);
     for (int i = 0; i < TB_COUNT; i++) {
       if (i == TB_CALM && g->calms <= 0) continue;
       bool held = G.tp.down && G.tp.btn == i;
@@ -485,7 +485,7 @@ static void hud(const rf_game *g, float dt) {
       } else cw_r2d_circle_lines(cw_v2(c.x, c.y - 10), 16, 3, 0, SKY); /* calm: a still ring */
       text(sans, TB[i].label, c.x, c.y + TB[i].r * 0.28f, 24, INK, CW_ALIGN_CENTER, 1);
     }
-  } else { /* the controls, a column over the next piece: the left side is open sky there */
+  } else if (cw_shell_prompts_shown()) { /* the controls (Settings > Show controls), a column over the next piece: the left side is open sky there */
     static const char *const keys[] = { "{move_left|move_right|move_up|move_down} move", "{turn_left|turn_right} turn", "{drop} drop", "{view_left|view_right} view" };
     for (int i = 0; i < 4; i++)
       cw_prompt_text(sans, keys[i], -1, cw_v2(66, 654 + (float)i * 40), 24, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_LEFT);
@@ -649,7 +649,7 @@ static void init(void *u) {
   serif = cw_font_load("fonts/Cinzel.ttf", &(cw_font_desc){ .sdf_padding = 8 });
   sans = cw_ui_font_sans();
   cw_prompt_set_font(sans);
-  cw_shell_init(&(cw_shell_desc){ .title = "RAINFIELD", .subtitle = "keep the rain on the island", .max_players = 1, .game_save_size = sizeof(save_data),
+  cw_shell_init(&(cw_shell_desc){ .title = "RAINFIELD", .subtitle = "keep the rain on the island", .max_players = 1, .prompts_setting = true, .game_save_size = sizeof(save_data),
                                   .game_save_version = 1, .start = start, .quit = shell_quit, .sound = shell_sound, .draw_background = draw_background,
                                   .pause_items = { PAUSE_ITEMS[0], PAUSE_ITEMS[1] }, .pause_item = pause_item, .menu_update = menu_update,
                                   .font = serif, .accent = (cw_color){ 1.0f, 0.74f, 0.42f, 1 } });
