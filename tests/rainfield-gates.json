@@ -1,0 +1,11 @@
+[
+  {
+    "name": "rainfield-auto",
+    "app": "rainfield_auto",
+    "frames": 3600,
+    "fields": ["game.level", "game.pieces", "game.lakes", "game.boils", "game.overs", "input.moves", "input.turns", "input.drops"],
+    "hosts": ["native", "romdev"],
+    "note": "The newcomer bot plays the first minute through the pad: walls the rim, pours the clouds inside, boils a lake.",
+    "webgpu": { "hosts": ["native", "romdev"] }
+  }
+]

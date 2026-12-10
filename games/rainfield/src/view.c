@@ -193,6 +193,15 @@ static void colour_land(const rf_game *g) {
         wet = fmaxf(wet, fminf(1, V.wd[cz[a]][cx[a]] * 4));
         glow = fmaxf(glow, V.glow[cz[a]][cx[a]]);
       }
+      /* crevices: a vertex lower than the ground round it (the foot of a wall) is shaded, so terraces read crisp */
+      {
+        int i0 = i > 2 ? i - 2 : 0, i1 = i < G - 3 ? i + 2 : G - 1, j0 = j > 2 ? j - 2 : 0, j1 = j < G - 3 ? j + 2 : G - 1;
+        float around = (pos[(j * G + i0) * 3 + 1] + pos[(j * G + i1) * 3 + 1] + pos[(j0 * G + i) * 3 + 1] + pos[(j1 * G + i) * 3 + 1]) * 0.25f;
+        float cav = fminf(1, fmaxf(0, (around - y) * 4.0f));
+        float ridge = fminf(1, fmaxf(0, (y - around) * 4.0f));
+        float ao = 1 - 0.45f * cav;
+        c[0] *= ao * (1 + 0.15f * ridge), c[1] *= ao * (1 + 0.15f * ridge), c[2] *= ao * (1 + 0.12f * ridge);
+      }
       float dk = 1 - 0.45f * wet;
       c[0] *= dk, c[1] *= dk * 0.97f, c[2] *= dk * 0.95f;
       if (glow > 0) {
@@ -479,7 +488,7 @@ static void build_pieces(void) {
   cw_node_add_child(V.root, pn);
   t3_object_add(cw_node3d_object(pn), V.piece);
   t3_release(V.piece);
-  V.block_mat = standard(rgb(0.46f, 0.42f, 0.38f), 0.75f, 0, rgb(1.0f, 0.55f, 0.18f), 0.0f);
+  V.block_mat = standard(rgb(0.34f, 0.31f, 0.33f), 0.7f, 0, rgb(1.0f, 0.55f, 0.18f), 0.0f);
   V.wedge_mat = standard(rgb(0.16f, 0.13f, 0.22f), 0.35f, 0.1f, rgb(0.55f, 0.35f, 1.0f), 0.0f);
   V.cloud_mat = standard(rgb(0.78f, 0.80f, 0.86f), 0.95f, 0, rgb(0.25f, 0.35f, 0.55f), 0.3f);
   V.ember_mat = standard(rgb(1.0f, 0.45f, 0.12f), 0.4f, 0, rgb(1.0f, 0.36f, 0.06f), 1.4f);
@@ -650,6 +659,32 @@ static void set_inst(t3_instanced_mesh *im, int i, float x, float y, float z, fl
   t3_instanced_mesh_set_color_at(im, i, c);
 }
 
+/* a camera-facing soft puff (the steam): a quad turned to the camera, its soft round texture added to the frame */
+static void set_billboard(t3_instanced_mesh *im, int i, float x, float y, float z, float size, float spin, t3_color c) {
+  float yaw = rf_view_yaw(), pitch = 0.74f;
+  t3_quat q = t3_quat_from_euler((t3_euler){ -pitch, yaw, spin, T3_YXZ });
+  t3_mat4 m;
+  t3_mat4_compose(&m, (t3_vec3){ x, y, z }, q, (t3_vec3){ size, size, size });
+  t3_instanced_mesh_set_matrix_at(im, i, &m);
+  t3_instanced_mesh_set_color_at(im, i, c);
+}
+static t3_texture *soft_texture(void) {
+  enum { R = 64 };
+  uint8_t *px = malloc(R * R * 4);
+  for (int y = 0; y < R; y++)
+    for (int x = 0; x < R; x++) {
+      float dx = ((float)x + 0.5f) / R * 2 - 1, dy = ((float)y + 0.5f) / R * 2 - 1, d = sqrtf(dx * dx + dy * dy);
+      float a = d >= 1 ? 0 : (1 - d * d) * (1 - d * d);
+      a *= 0.8f + 0.2f * vnoise((float)x * 0.3f, (float)y * 0.3f);
+      uint8_t *p = px + (y * R + x) * 4;
+      p[0] = p[1] = p[2] = (uint8_t)lroundf(a * 255), p[3] = 255;
+    }
+  t3_texture *t = t3_data_texture_new(R, R, px);
+  free(px);
+  t->mag_filter = T3_LINEAR, t->min_filter = T3_LINEAR_MIPMAP_LINEAR, t->generate_mipmaps = true;
+  return t;
+}
+
 static void puff(float x, float y, float z, float spread) {
   if (V.nsteam >= MAX_STEAM) return;
   particle *p = &V.steam[V.nsteam++];
@@ -682,7 +717,7 @@ void rf_view_events(const rf_game *g) {
       for (int zz = 0; zz < N; zz++)
         for (int xx = 0; xx < N; xx++)
           if (V.wd[zz][xx] > 0.03f && g->w[zz][xx] < 0.01f) {
-            int k = 1 + (int)fminf(3, V.wd[zz][xx] * 2);
+            int k = 2 + (int)fminf(4, V.wd[zz][xx] * 3);
             for (int q = 0; q < k; q++) puff(cell_x((float)xx), (rf_ground(g, xx, zz) + V.wd[zz][xx]) * RF_UNIT, cell_x((float)zz), 0.9f);
           }
       for (int q = 0; q < 40; q++) spark(x, y + 0.2f, z, 1.0f, 0.55f, 0.2f, 3.0f);
@@ -761,9 +796,9 @@ static void step_effects(const rf_game *g, float dt, bool playing) {
   for (int i = 0; i < V.nsteam; i++) {
     particle *p = &V.steam[i];
     float a = p->t / p->life, fade = a < 0.15f ? a / 0.15f : 1 - (a - 0.15f) / 0.85f;
-    fade = fade * fade * 0.11f;
-    float s = p->size * (1 + a * 2.6f);
-    set_inst(V.steam_im, k++, p->x, p->y, p->z, s, s * 0.8f, s, a * 2, rgb(p->r * fade, p->gc * fade, p->b * fade));
+    fade = fade * fade * 0.22f;
+    float s = p->size * 2.2f * (1 + a * 1.8f);
+    set_billboard(V.steam_im, k++, p->x, p->y, p->z, s, a * 1.5f + p->vx * 4, rgb(p->r * fade, p->gc * fade, p->b * fade));
   }
   V.steam_im->count = k;
   V.steam_im->instance_matrix->version++;
@@ -771,7 +806,7 @@ static void step_effects(const rf_game *g, float dt, bool playing) {
   k = 0;
   for (int i = 0; i < V.nrain; i++) {
     particle *p = &V.rain[i];
-    set_inst(V.rain_im, k++, p->x, p->y + 0.35f, p->z, 1, 1, 1, 0, rgb(0.30f, 0.38f, 0.48f));
+    set_inst(V.rain_im, k++, p->x, p->y + 0.35f, p->z, 1.6f, 1.2f, 1.6f, 0, rgb(0.55f, 0.65f, 0.80f));
   }
   V.rain_im->count = k;
   V.rain_im->instance_matrix->version++;
@@ -1156,7 +1191,13 @@ void rf_view_init(cw_node root) {
   build_pieces();
   /* effects */
   t3_geometry *puffg = t3_icosahedron_geometry_new(1, 1);
-  V.steam_im = instanced(puffg, MAX_STEAM, 2, 1, "Steam");
+  {
+    t3_geometry *quad = t3_plane_geometry_new(1, 1, 1, 1);
+    V.steam_im = instanced(quad, MAX_STEAM, 2, 1, "Steam");
+    t3_texture *soft = soft_texture();
+    t3_material_set_map(V.steam_im->mesh.materials[0], soft);
+    t3_release(soft), t3_release(quad);
+  }
   V.spark_im = instanced(puffg, MAX_SPARK, 2, 1, "Sparks");
   t3_release(puffg);
   t3_geometry *streak = t3_box_geometry_new(0.025f, 0.7f, 0.025f, 1, 1, 1);

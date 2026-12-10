@@ -33,3 +33,5 @@ standard+map+vcol+rep+senv+l1101
 # closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
 standard+map+vcol+rep+shadow+senv+l1101+s100
 standard+map+vcol+rep+shadow+senv+l1101+s100+xplain
+# surveyed (tools/programs.mjs): 1 state(s) the runs drew
+basic+map+trans+instbig+icol

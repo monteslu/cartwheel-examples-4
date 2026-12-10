@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# rainfield's launcher art from the cart itself, through romdev (scripts/look.mjs): the screenshots with the HUD, the
+# title, background and cover without it, the icon cut from the island, the logo set in the game's font.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+A=games/rainfield/art
+T=out/art
+mkdir -p "$T" "$A"
+CART=build/cart-wgpu/carts/rainfield.wasc
+AUTO=build/cart-wgpu/carts/rainfield_auto.wasc
+node scripts/look.mjs "$AUTO" "$T/play" 3000 >/dev/null
+node scripts/look.mjs "$CART" "$T/lake" 40,232 --cmd "stage lake" >/dev/null
+node scripts/look.mjs "$CART" "$T/fill" 140 --cmd "stage fill" >/dev/null
+node scripts/look.mjs "$CART" "$T/clean" 40 --cmd "env RAINFIELD_NO_HUD=1" --cmd "stage lake" >/dev/null
+convert "$T/play-03000.png" -quality 90 "$A/shot-1.jpg"
+convert "$T/lake-00040.png" -quality 90 "$A/shot-2.jpg"
+convert "$T/lake-00232.png" -quality 90 "$A/shot-3.jpg"
+convert "$T/fill-00140.png" -quality 90 "$A/shot-4.jpg"
+convert "$T/clean-00040.png" -quality 90 "$A/background.jpg"
+FONT=games/rainfield/assets/fonts/Cinzel.ttf
+convert -size 1600x420 xc:none -font "$FONT" -pointsize 240 -fill '#ffd9a8' -stroke '#3a2440' -strokewidth 6 -gravity center -annotate 0 'rainfield' -trim +repage -bordercolor none -border 40 -resize 1600x "$A/logo.png"
+convert "$T/clean-00040.png" \( "$A/logo.png" -resize 1100x \) -gravity north -geometry +0+60 -composite -quality 90 "$A/title.jpg"
+convert "$T/clean-00040.png" -gravity center -crop 1080x1080+0+0 +repage -resize 1200x1200 \( -size 1200x600 gradient:'#1a1430'-'#3c2c58' \) -append \( "$A/logo.png" -resize 1000x \) -gravity south -geometry +0+170 -composite -quality 90 "$A/cover.jpg"
+convert "$T/clean-00040.png" -gravity center -crop 620x620+0+0 +repage -resize 512x512 "$A/icon.png"
+cat > "$A/art.json" <<'JSON'
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "A minute in: the rim walled with stone, inner walls going up, the next pieces shown whole beside the island" },
+    { "path": "shot-2.jpg", "label": "A walled lake with a moonlily on it and an ember falling, its landing cell lit on the water" },
+    { "path": "shot-3.jpg", "label": "The ember lands: the whole lake boils away in steam and the score jumps" },
+    { "path": "shot-4.jpg", "label": "A rain cloud over its four landing cells, inside the walls" }
+  ]
+}
+JSON
+rm -rf "$T"
+echo "art written to $A"
