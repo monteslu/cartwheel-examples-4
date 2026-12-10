@@ -11,6 +11,11 @@ void rf_bot_init(rf_bot *b, int pace) {
   b->piece_seen = -1;
 }
 
+void rf_bot_competent(rf_bot *b) {
+  b->competent = true;
+  b->pace = 4;
+}
+
 static bool edge(int x, int z) { return x == 0 || z == 0 || x == N - 1 || z == N - 1; }
 
 /* the footprint of the current piece at (x, z, rot), or false when a cell is off the board */
@@ -34,7 +39,7 @@ static float score_raise(const rf_game *g, const int *cx, const int *cz, int n) 
   for (int i = 0; i < n; i++) {
     int x = cx[i], z = cz[i];
     float leak = g->leak_glow[z][x];
-    if (g->hole[z][x]) s += 60; /* mend a hole */
+    if (g->hole[z][x]) s += 60 + (g->cue == RF_CUE_HOLE ? 40 + leak * 2000 : 0); /* mend a hole, first the one draining */
     if (g->cue == RF_CUE_LEAK && leak > 0.008f) s += 80 + leak * 2000;
     if (edge(x, z)) s += g->h[z][x] == lo ? 20 : 4 - 3 * (g->h[z][x] - lo);
     else s -= 12 + g->w[z][x] * 4;

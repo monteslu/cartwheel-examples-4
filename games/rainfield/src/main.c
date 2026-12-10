@@ -311,6 +311,7 @@ static const char *cue_text(rf_cue c) {
   case RF_CUE_BREAKER: return "A breaker punches a hole. Keep it away from your lakes.";
   case RF_CUE_FROST: return "Frost freezes a lake for a while: ice cannot leak.";
   case RF_CUE_SPILL_HIGH: return "The spill is nearly full. {calm}: calm the field.";
+  case RF_CUE_HOLE: return "Water is draining through a hole: drop stone on it to mend it.";
   default: return NULL;
   }
 }
@@ -383,7 +384,7 @@ static void hud(const rf_game *g, float dt) {
   if (cue) {
     cw_vec2 sz = cw_prompt_text_size(sans, cue, -1, 34);
     cw_r2d_round_rect(cw_rect_make(960 - sz.x * 0.5f - 28, 912, sz.x + 56, 60), 30, 0, rgba(0.06f, 0.05f, 0.1f, 0.6f));
-    cw_color cc = g->cue == RF_CUE_LEAK || g->cue == RF_CUE_TREMOR ? rgba(1, 0.8f, 0.6f, 1) : INK;
+    cw_color cc = g->cue == RF_CUE_LEAK || g->cue == RF_CUE_HOLE || g->cue == RF_CUE_TREMOR ? rgba(1, 0.8f, 0.6f, 1) : INK;
     cw_prompt_text(sans, cue, -1, cw_v2(960, 922), 34, cc, CW_ALIGN_CENTER);
   }
   cw_prompt_text(sans, "{move_left|move_right|move_up|move_down} move    {turn_left|turn_right} turn    {drop} drop    {view_left|view_right} view", -1,

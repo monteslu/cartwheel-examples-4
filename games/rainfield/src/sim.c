@@ -72,20 +72,37 @@ static const struct { rf_kind k; int s; } INTRO[] = {
 };
 #define INTRO_N ((int)(sizeof INTRO / sizeof INTRO[0]))
 
+int rf_cloud_gap(int level) {
+  return 6 * RF_TPS - (level - 1) * 2 * RF_TPS / 9; /* 6 s at level 1 to 4 s at level 10 */
+}
+
 static void pick_next(rf_game *g, rf_kind *k, int *s) {
   if (!g->no_intro && g->intro < INTRO_N) {
     *k = INTRO[g->intro].k, *s = INTRO[g->intro].s;
     g->intro++;
+    if (*k == RF_CLOUD) g->cloud_at = g->tick;
+    return;
+  }
+  if (g->rebuild > 0) { /* after a calm: bars and hooks for the rim */
+    static const int rs[] = { 0, 1, 0, 2 };
+    *k = RF_RAISE, *s = rs[g->rebuild & 3];
+    g->rebuild--;
     return;
   }
   /* weights by level: frost from level 2, more breakers and carves later */
   int L = g->level;
-  int wt[RF_KIND_COUNT] = { 44, 7 + L, 22, 12, 4 + L, L >= 2 ? 4 : 0 };
-  /* an ember is owed when there is a lot of water and none is coming */
-  if (g->lake_volume > 12.0f) {
+  /* embers thin out as the levels go on (11 at level 1, 2 at level 10), so the lakes must be held longer */
+  int wt[RF_KIND_COUNT] = { 44, 7 + L, 22, 12 - L, 4 + L, L >= 2 ? 4 : 0 };
+  /* the clouds keep to the clock: none dealt within rf_cloud_gap of the last (the control deals them by weight alone) */
+  if (!g->no_intro && g->tick - g->cloud_at < rf_cloud_gap(L)) wt[RF_CLOUD] = 0;
+  /* so do the breakers, half as often again: quick hands earn more stones between them, not more holes */
+  if (!g->no_intro && g->tick - g->breaker_at < rf_cloud_gap(L) * 3 / 2) wt[RF_BREAKER] = 0;
+  if (g->spike_level == L) wt[RF_CLOUD] = 60, wt[RF_BREAKER] *= 4; /* the control's spike: clouds with no gap, breakers */
+  /* an ember is owed when there is a lot of water and none is coming (more water each level before it is) */
+  if (g->lake_volume > 12.0f + 5.0f * (float)L) {
     bool have = false;
     for (int i = 0; i < RF_QUEUE; i++) have |= g->next[i] == RF_EMBER;
-    if (!have && g->cur.kind != RF_EMBER) wt[RF_EMBER] += 30;
+    if (!have && g->cur.kind != RF_EMBER) wt[RF_EMBER] += 10;
   }
   int sum = 0;
   for (int i = 0; i < RF_KIND_COUNT; i++) sum += wt[i];
@@ -94,6 +111,8 @@ static void pick_next(rf_game *g, rf_kind *k, int *s) {
   while (r >= wt[kk]) r -= wt[kk++];
   *k = (rf_kind)kk;
   *s = (int)(rnd(g) % (uint32_t)rf_shape_count(*k));
+  if (*k == RF_CLOUD) g->cloud_at = g->tick;
+  if (*k == RF_BREAKER) g->breaker_at = g->tick;
 }
 
 static void place_cells(rf_piece *p) {
@@ -140,10 +159,10 @@ float rf_fall_speed(const rf_game *g) {
   return v > 4.2f ? 4.2f : v;
 }
 
-float rf_refund(int level) {
-  float r = 1.0f - 0.07f * (float)(level - 1);
-  return r < 0.35f ? 0.35f : r;
-}
+float rf_refund(int level) { return 1.0f - 0.05f * (float)(level - 1); }
+
+/* ticks between drops of rain: the rate climbs in even steps, from 2.1 a second at level 1 to 8 at level 10 */
+int rf_rain_every(int level) { return (int)lroundf(60.0f / (2.1f + 0.65f * (float)(level - 1))); }
 
 int rf_mult_lakes(const rf_game *g) { return g->lakes > 1 ? g->lakes : 1; }
 int rf_mult_lilies(const rf_game *g) { return 1 + g->lilies; }
@@ -166,8 +185,8 @@ static float land_volume(const rf_game *g) {
 }
 static float tremor_cap(int level) { return 150.0f - 4.0f * (float)(level - 1); }
 
-/* which cells a settling would lower: the tallest first, one unit at a time, until the land is under 72% of the
- * cap (so a low wall survives and only peaks fall). Fills drop[][] with the units each cell loses. */
+/* which cells a settling would lower: the tallest first (the rim only when it stands two above the inside), one unit
+ * at a time, until the land is under 72% of the cap (so a low wall survives and only peaks fall). Fills drop[][] with the units each cell loses. */
 static void plan_settle(const rf_game *g, int8_t drop[N][N]) {
   memset(drop, 0, sizeof(int8_t) * N * N);
   int8_t h[N][N];
@@ -180,7 +199,7 @@ static void plan_settle(const rf_game *g, int8_t drop[N][N]) {
     for (int z = 0; z < N; z++)
       for (int x = 0; x < N; x++) {
         int edge = x == 0 || z == 0 || x == N - 1 || z == N - 1;
-        int score = h[z][x] * 4 - edge * 2;
+        int score = h[z][x] * 4 - edge * 6; /* the rim goes only when it stands two above the rest */
         if (h[z][x] > 0 && score > best) best = score, bx = x, bz = z;
       }
     if (best < 0) break;
@@ -438,6 +457,11 @@ static rf_cue cue(const rf_game *g) {
     for (int x = 0; x < N; x++)
       if (g->leak_glow[z][x] > worst && !g->hole[z][x]) worst = g->leak_glow[z][x];
   if (worst > 0.012f && g->cur.kind == RF_RAISE) return RF_CUE_LEAK;
+  /* a hole the water drains through: a stone on it mends it */
+  if (g->cur.kind == RF_RAISE)
+    for (int z = 0; z < N; z++)
+      for (int x = 0; x < N; x++)
+        if (g->hole[z][x] && g->leak_glow[z][x] > 0.004f) return RF_CUE_HOLE;
   if (g->spill > g->spill_max * 0.7f && g->calms > 0) return RF_CUE_SPILL_HIGH;
   switch (g->cur.kind) {
   case RF_RAISE: {
@@ -457,9 +481,10 @@ static rf_cue cue(const rf_game *g) {
 /* ── the game ────────────────────────────────────────────────────────── */
 void rf_new(rf_game *g, uint32_t seed) {
   bool ni = g->no_intro, hq = g->harsh_quake;
+  int sl = g->spike_level;
   int64_t best = g->best;
   memset(g, 0, sizeof *g);
-  g->no_intro = ni, g->harsh_quake = hq, g->best = best;
+  g->no_intro = ni, g->harsh_quake = hq, g->spike_level = sl, g->best = best;
   g->seed = seed, g->rng = seed ? seed : 1;
   for (int i = 0; i < 8; i++) rnd(g);
   g->level = 1;
@@ -503,6 +528,11 @@ void rf_tick(rf_game *g, const rf_input *in) {
     memset(g->w, 0, sizeof g->w), memset(g->ice, 0, sizeof g->ice), memset(g->h, 0, sizeof g->h), memset(g->hole, 0, sizeof g->hole);
     memset(g->warn_cells, 0, sizeof g->warn_cells);
     g->warn_t = 0, g->frost_t = 0, g->spill = 0;
+    /* the plot is bare: the next pieces are stones for the rim (shown in the queue at once), and the rain holds off */
+    g->rebuild = 6;
+    for (int i = 0; i < RF_QUEUE; i++) pick_next(g, &g->next[i], &g->next_shape[i]);
+    g->cloud_at = g->tick + 8 * RF_TPS;
+    if (g->rain_on_at < g->tick + 15 * RF_TPS) g->rain_on_at = g->tick + 15 * RF_TPS;
     g->land_version++;
     ev(g, RF_EV_CALM, N / 2, N / 2, 0, 0);
   }
@@ -521,8 +551,8 @@ void rf_tick(rf_game *g, const rf_input *in) {
 
   /* rain */
   if (g->tick >= g->rain_on_at) {
-    int every = 30 - 2 * g->level;
-    if (every < 10) every = 10;
+    int every = rf_rain_every(g->level);
+    if (g->spike_level == g->level) every = every / 6 > 1 ? every / 6 : 1;
     if (++g->rain_t >= every) {
       g->rain_t = 0;
       int x = (int)(rnd(g) % N), z = (int)(rnd(g) % N);

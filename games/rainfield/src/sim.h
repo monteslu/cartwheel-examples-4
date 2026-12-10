@@ -28,7 +28,7 @@ typedef enum { RF_READY, RF_PLAY, RF_OVER } rf_state;
 /* the hint the HUD shows (what a newcomer reads to know what to do next) */
 typedef enum {
   RF_CUE_NONE, RF_CUE_BUILD_RING, RF_CUE_CLOUD_INSIDE, RF_CUE_EMBER_LAKE, RF_CUE_EMBER_DRY, RF_CUE_LEAK, RF_CUE_TREMOR,
-  RF_CUE_CARVE, RF_CUE_BREAKER, RF_CUE_FROST, RF_CUE_SPILL_HIGH, RF_CUE_COUNT
+  RF_CUE_CARVE, RF_CUE_BREAKER, RF_CUE_FROST, RF_CUE_SPILL_HIGH, RF_CUE_HOLE, RF_CUE_COUNT
 } rf_cue;
 
 typedef enum {
@@ -82,6 +82,9 @@ typedef struct rf_game {
   int pieces;             /* pieces landed */
   bool drop_lock;         /* the drop still held from the last piece: the next one waits for a fresh press */
   int intro;              /* index into the opening sequence */
+  int rebuild;            /* stones still owed after a calm (the plot is bare: the rim goes up before any cloud) */
+  int cloud_at;           /* the tick the last cloud was dealt: clouds come no closer together than rf_cloud_gap */
+  int breaker_at;         /* the same for breakers (1.5 x the gap) */
   int rain_t, rain_on_at;
   int64_t score, best;
   int64_t last_gain; int last_gain_t;
@@ -99,6 +102,8 @@ typedef struct rf_game {
   /* tuning (the rules checks' controls change these) */
   bool no_intro;          /* control: no gentle opening (raw random pieces from the first) */
   bool harsh_quake;       /* control: a tremor halves all the land at once, no warning */
+  int spike_level;        /* control: at this level the rain comes six times as fast, clouds keep no gap and breakers come four times as often
+                           * (a spike the balance check must catch) */
 } rf_game;
 
 void rf_new(rf_game *g, uint32_t seed);
@@ -116,6 +121,9 @@ int rf_mult_lakes(const rf_game *g);
 int rf_mult_lilies(const rf_game *g);
 int rf_mult_aurora(const rf_game *g);
 float rf_refund(int level);
+/* the least time between two clouds dealt, ticks: the water comes with the clock, not with how fast pieces are dropped */
+int rf_cloud_gap(int level);
+int rf_rain_every(int level);
 uint32_t rf_hash(const rf_game *g);
 const char *rf_kind_name(rf_kind k);
 #define RF_AURORA_VOLUME 26.0f
