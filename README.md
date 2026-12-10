@@ -30,8 +30,8 @@ and pour over it, and a hint line says what to do next.
 
 | | |
 |---|---|
-| ![A minute in: the rim walled with stone, inner walls going up](games/rainfield/art/shot-1.jpg) | ![A walled lake with a moonlily on it and an ember falling](games/rainfield/art/shot-2.jpg) |
-| A minute in: the rim walled with stone, inner walls going up | A walled lake with a moonlily, the veil of light behind the island, an ember falling |
+| ![A minute in: the rim walled with stone and the first lake held](games/rainfield/art/shot-1.jpg) | ![A walled lake with a moonlily on it and an ember falling](games/rainfield/art/shot-2.jpg) |
+| A minute in: the rim walled with stone and the first lake held | A walled lake with a moonlily, the veil of light behind the island, an ember falling |
 | ![The ember lands: the lake boils away in steam](games/rainfield/art/shot-3.jpg) | ![A rain cloud over its four landing cells](games/rainfield/art/shot-4.jpg) |
 | The ember lands: the lake boils away in steam | A rain cloud over its four landing cells, inside the walls |
 

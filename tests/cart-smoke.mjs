@@ -24,8 +24,10 @@ const FRAMES = +opt('--frames', 60);
 // is of the game, not the loading bar (beatsync: its style prewarm, about 90 frames; emberthrone: its shader warm-up under
 // the loading bar, which on lavapipe reaches past 60 frames since its table grew to 696 programs in 0.71.0, and past 150 on
 // a slow CI runner with 815 programs in 0.74.0; erosion: the ball's reflections baked, one a frame, about 80 frames after
-// the warm-up)
-const LOADING = {};
+// the warm-up; rainfield: since engine 0.126 the warm-up is spread over frames (the scene, init and the first step each
+// a frame of their own) and its programs compile under the loading bar, which on a slow CI runner's lavapipe reached
+// past 60 frames: 68 colours, the bar, on one run of 0.2.0's balance commit)
+const LOADING = { rainfield: 180 };
 const CARTS = resolve(opt('--carts', join(ROOT, 'build/cart-wgpu/carts')));
 const OUT = resolve(opt('--out', join(ROOT, 'out/cart-smoke')));
 const PLAYER = (process.env.WASMCART || 'npx --yes wasmcart@0.36.2').split(' ');

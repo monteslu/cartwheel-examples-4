@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0
+
+- **Touch and the mouse**: tap a cell to put the piece there and drop it, drag to move it without dropping, and turn,
+  drop and calm buttons the game draws (the host draws no pad for rainfield). Every pointer slot works: the mouse and
+  any finger. A new romdev gate plays a game by pointer alone through five slots, on GL and WebGPU.
+- **The water is one smooth sheet**: its tint follows a depth smoothed across the cells, the ripples are the same in
+  every direction and never streak, and the dusk sky is mirrored in it softly by fresnel. The foam line along the shore
+  stays.
+- **Balance through level 10**: rain clouds and breakers keep to the clock (a few seconds apart, closer each level), so
+  quicker hands earn more stone, not more water; rain rises in even steps; embers thin out level by level; a hole the
+  water drains through gets its own hint; a calm deals stones for a new rim and holds the rain off; a settling takes
+  the rim only when it stands two above the inside. The rules check now plays a newcomer and a competent bot through
+  levels 1 to 10 on 200 seeds each and fails on any spike (with a control that must fail).
+- cartwheel-engine v0.126.3 (from v0.120.0).
+
 ## 0.1.0
 
 The first release: one dual GL + WebGPU cart, `rainfield.wasc`.
