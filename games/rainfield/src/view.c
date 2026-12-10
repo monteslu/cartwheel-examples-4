@@ -1227,6 +1227,36 @@ bool rf_view_project(float x, float y, float z, float *sx, float *sy) {
   return true;
 }
 
+bool rf_view_cell_at(const rf_game *g, float sx, float sy, bool clamp, int *cx, int *cz) {
+  /* the camera's basis, as rf_view_project has it, and the ray through the point */
+  float f[3] = { V.at[0] - V.eye[0], V.at[1] - V.eye[1], V.at[2] - V.eye[2] };
+  float fl = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+  f[0] /= fl, f[1] /= fl, f[2] /= fl;
+  float r[3] = { -f[2], 0, f[0] }, rl = sqrtf(r[0] * r[0] + r[2] * r[2]);
+  r[0] /= rl, r[2] /= rl;
+  float u[3] = { r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0] };
+  float th = tanf(34.0f * PI / 180 * 0.5f);
+  float a = (sx - 960) / 960 * th * (16.0f / 9), b = -(sy - 540) / 540 * th;
+  float d[3] = { f[0] + r[0] * a + u[0] * b, f[1] + r[1] * a + u[1] * b, f[2] + r[2] * a + u[2] * b };
+  float dl = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  d[0] /= dl, d[1] /= dl, d[2] /= dl;
+  /* march it over the heightfield, a few centimetres a step */
+  for (float t = 10; t < 60; t += 0.04f) {
+    float x = V.eye[0] + d[0] * t, y = V.eye[1] + d[1] * t, z = V.eye[2] + d[2] * t;
+    int ix = (int)floorf(x + HALF), iz = (int)floorf(z + HALF);
+    if (ix < 0 || iz < 0 || ix >= N || iz >= N) {
+      if (y < -0.5f) break;
+      continue;
+    }
+    if (y <= rf_surface(g, ix, iz) * RF_UNIT) { *cx = ix, *cz = iz; return true; }
+  }
+  if (!clamp || d[1] > -0.01f) return false;
+  float t = -V.eye[1] / d[1];
+  int ix = (int)floorf(V.eye[0] + d[0] * t + HALF), iz = (int)floorf(V.eye[2] + d[2] * t + HALF);
+  *cx = ix < 0 ? 0 : ix >= N ? N - 1 : ix, *cz = iz < 0 ? 0 : iz >= N ? N - 1 : iz;
+  return true;
+}
+
 /* ── the dome: the dusk sky round the island and the sea of cloud far under it (shaders/rfsky.mjs) ── */
 static void build_dome(void) {
   t3_geometry *geo = t3_sphere_geometry_new(400, 48, 32);

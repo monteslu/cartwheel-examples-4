@@ -15,6 +15,9 @@ void rf_view_frame(const rf_game *g, float alpha, float dt, int cam_quarter, boo
 void rf_view_events(const rf_game *g);
 /* a cell's centre on the screen, in canvas pixels (1920 x 1080); false when behind the camera */
 bool rf_view_project(float x, float y, float z, float *sx, float *sy);
+/* the cell under a canvas point (1920 x 1080): the first cell whose land or water top the eye's ray meets; off the
+ * island, the nearest cell to where the ray crosses the island's base (clamp) or false (no clamp) */
+bool rf_view_cell_at(const rf_game *g, float sx, float sy, bool clamp, int *cx, int *cz);
 /* the camera's yaw in radians (the input maps the d-pad by it) */
 float rf_view_yaw(void);
 void rf_view_reset(void);

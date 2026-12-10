@@ -6,6 +6,9 @@
  *            buttons turn it, drop sends it down, calm (when there is one) clears the field, the shoulders turn the
  *            view a quarter at a time. Any pad; the keyboard is pad 0 (every host maps it with its keymap; the game
  *            binds no keys).
+ *   touch    (and the mouse, every pointer slot) tap a cell to put the piece there and drop it, drag to move it without
+ *            dropping, and the turn, drop and calm buttons the game draws at the bottom right (only where the host draws
+ *            no pad: the manifest declares none, so a cart's host never does).
  *   rainfield_auto plays itself through the same controls with the newcomer bot (bot.c), which reads only what the
  *            screen shows.
  * Debug commands: "stage <lake|fill|leak|tremor>" (a board set up for the look checks), "seed <n>" (a new game). */
@@ -47,6 +50,9 @@ static struct {
   bool in_match, built;
   cw_action mv[4], turn_l, turn_r, drop, calm, view_l, view_r;
   int held_dir, held_t;
+  /* the pointer: a press on the board (a tap, or a drag once it moves) or on one of the touch buttons */
+  struct { bool down, drag; int btn; cw_vec2 start, last; } tp;
+  bool touch_ui;  /* the touch buttons show: the player last used a finger or the mouse */
   int cam_quarter;
   uint32_t ticks;
   int over_t;
@@ -55,7 +61,8 @@ static struct {
   int last_lakes;
   /* debug fields */
   int32_t d_state, d_level, d_score, d_best, d_pieces, d_lakes, d_lilies, d_aurora, d_mult, d_calms, d_cue, d_kind, d_px, d_pz, d_rot, d_warn,
-      d_settles, d_boils, d_breaks, d_playing, d_tick, d_steam, d_rain, d_streams, d_overs, d_moves, d_turns, d_drops, d_cam, d_rumbles;
+      d_settles, d_boils, d_breaks, d_playing, d_tick, d_steam, d_rain, d_streams, d_overs, d_moves, d_turns, d_drops, d_cam, d_rumbles,
+      d_taps, d_drags, d_buttons, d_touch_ui;
   float d_spill, d_tremor, d_volume, d_boiled, d_leaked, d_level_left;
   uint32_t d_hash;
   int32_t d_h[RF_N * RF_N];
@@ -122,6 +129,60 @@ static void read_input(rf_input *in) {
   in->calm = cw_action_just_pressed(0, G.calm);
   if (cw_action_just_pressed(0, G.view_l)) G.cam_quarter--;
   if (cw_action_just_pressed(0, G.view_r)) G.cam_quarter++;
+}
+
+/* ── touch and the mouse: every pointer slot (the engine's pointer is the mouse, else the first finger down) ── */
+/* the touch buttons, canvas pixels: turn, drop, calm */
+enum { TB_TURN, TB_DROP, TB_CALM, TB_COUNT };
+static const struct { float x, y, r; const char *label; } TB[TB_COUNT] = {
+  { 1585, 815, 62, "turn" }, { 1775, 790, 86, "drop" }, { 1795, 590, 58, "calm" } };
+/* the host draws an on-screen pad only when the manifest lists controls; rainfield's lists none (project.cwproj), so
+ * the game draws its own buttons wherever the engine's touch controls are off (a cart) or on (native) alike */
+#define RF_MANIFEST_CONTROLS 0
+static bool host_draws_pad(void) { return RF_MANIFEST_CONTROLS && !cw_touch_controls_on(); }
+static int button_at(cw_vec2 p, const rf_game *g) {
+  if (host_draws_pad()) return -1;
+  for (int i = 0; i < TB_COUNT; i++) {
+    if (i == TB_CALM && g->calms <= 0) continue;
+    float dx = p.x - TB[i].x, dy = p.y - TB[i].y, r = TB[i].r * 1.2f; /* thumbs miss */
+    if (dx * dx + dy * dy <= r * r) return i;
+  }
+  return -1;
+}
+static void read_pointer(rf_input *in, bool over) {
+  /* RAINFIELD_TOUCH=off: the pointer gate's control, a game that reads no pointer */
+  const char *tm = cw_test_env("RAINFIELD_TOUCH");
+  if (tm && !strcmp(tm, "off")) return;
+  cw_pointer pt = cw_input_pointer();
+  if (!pt.present && !G.tp.down) return;
+  cw_vec2 p = cw_r2d_window_to_canvas(pt.pos);
+  if (pt.pressed) {
+    G.touch_ui = true;
+    G.tp.down = true, G.tp.drag = false, G.tp.start = G.tp.last = p;
+    G.tp.btn = over ? -1 : button_at(p, &G.g);
+    if (G.tp.btn == TB_TURN) in->turn = 1, G.d_turns++, G.d_buttons++;
+    if (G.tp.btn == TB_DROP) in->drop = true, G.d_drops++, G.d_buttons++;
+    if (G.tp.btn == TB_CALM) in->calm = true, G.d_buttons++;
+  }
+  if (!G.tp.down) return;
+  if (over) { /* the end: a tap is a new field */
+    if (pt.released) G.tp.down = false, in->drop = G.over_t > 60;
+    return;
+  }
+  /* where the press is: on the tick it lifts, the pointer may already be another slot (the mouse resting elsewhere) */
+  if (pt.down) G.tp.last = p;
+  p = G.tp.last;
+  if (G.tp.btn < 0) {
+    float dx = p.x - G.tp.start.x, dy = p.y - G.tp.start.y;
+    if (!G.tp.drag && dx * dx + dy * dy > 28.0f * 28.0f) G.tp.drag = true, G.d_drags++;
+    int cx, cz;
+    if (G.tp.drag && pt.down && rf_view_cell_at(&G.g, p.x, p.y, true, &cx, &cz)) in->to = true, in->tx = cx, in->tz = cz;
+    if (pt.released && !G.tp.drag && rf_view_cell_at(&G.g, p.x, p.y, false, &cx, &cz)) {
+      in->to = true, in->tx = cx, in->tz = cz, in->drop = true;
+      G.d_taps++, G.d_drops++;
+    }
+  } else if (G.tp.btn == TB_DROP && pt.down) in->drop = true; /* held, it keeps falling fast */
+  if (pt.released || !pt.down) G.tp.down = false;
 }
 
 /* ── the bot through the controls (rainfield_auto) ────────────────────── */
@@ -193,6 +254,7 @@ static void publish(void) {
     for (int x = 0; x < RF_N; x++) G.d_h[z * RF_N + x] = g->h[z][x] + (g->hole[z][x] ? 100 : 0);
   rf_view_counts(&G.d_steam, &G.d_rain, &G.d_streams);
   G.d_cam = G.cam_quarter;
+  G.d_touch_ui = G.touch_ui;
 }
 
 static char pending_stage[16];
@@ -216,9 +278,11 @@ static void fixed_update(void *u, double dt) {
   if (pending_stage[0]) stage(pending_stage), pending_stage[0] = 0;
   rf_input in;
   read_input(&in);
+  if (in.dx || in.dz || in.turn || in.calm || cw_action_just_pressed(0, G.drop)) G.touch_ui = false; /* the pad again */
+  read_pointer(&in, G.g.state == RF_OVER);
   if (G.g.state == RF_OVER) {
     G.over_t++;
-    if (G.over_t > 60 && cw_action_just_pressed(0, G.drop)) begin_game(0);
+    if (G.over_t > 60 && (cw_action_just_pressed(0, G.drop) || in.drop)) begin_game(0);
     publish();
     return;
   }
@@ -387,8 +451,28 @@ static void hud(const rf_game *g, float dt) {
     cw_color cc = g->cue == RF_CUE_LEAK || g->cue == RF_CUE_HOLE || g->cue == RF_CUE_TREMOR ? rgba(1, 0.8f, 0.6f, 1) : INK;
     cw_prompt_text(sans, cue, -1, cw_v2(960, 922), 34, cc, CW_ALIGN_CENTER);
   }
-  cw_prompt_text(sans, "{move_left|move_right|move_up|move_down} move    {turn_left|turn_right} turn    {drop} drop    {view_left|view_right} view", -1,
-                 cw_v2(960, 1000), 26, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_CENTER);
+  if (G.touch_ui && !host_draws_pad()) {
+    text(sans, "tap a cell: put the piece there    drag: move it", 960, 986, 26, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_CENTER, 0);
+    for (int i = 0; i < TB_COUNT; i++) {
+      if (i == TB_CALM && g->calms <= 0) continue;
+      bool held = G.tp.down && G.tp.btn == i;
+      cw_vec2 c = cw_v2(TB[i].x, TB[i].y);
+      cw_r2d_circle(c, TB[i].r, 0, rgba(0.06f, 0.05f, 0.10f, held ? 0.75f : 0.5f));
+      cw_r2d_circle_lines(c, TB[i].r, 2.5f, 0, i == TB_DROP ? rgba(AMBER.r, AMBER.g, AMBER.b, 0.7f) : rgba(1, 0.85f, 0.7f, 0.35f));
+      if (i == TB_TURN) { /* a quarter-turn arrow */
+        for (int k = 0; k < 10; k++) {
+          float a0 = -2.4f + 2.6f * (float)k / 10;
+          cw_r2d_circle(cw_v2(c.x + cosf(a0) * 24, c.y - 10 + sinf(a0) * 24), 4, 0, INK);
+        }
+        cw_r2d_circle(cw_v2(c.x + cosf(0.2f) * 24 + 4, c.y - 10 + sinf(0.2f) * 24 - 8), 6, 0, INK);
+      } else if (i == TB_DROP) { /* a chevron down */
+        for (int k = -4; k <= 4; k++) cw_r2d_circle(cw_v2(c.x + (float)k * 6, c.y - 18 + (float)(4 - abs(k)) * 6), 5, 0, AMBER);
+      } else cw_r2d_circle_lines(cw_v2(c.x, c.y - 10), 16, 3, 0, SKY); /* calm: a still ring */
+      text(sans, TB[i].label, c.x, c.y + TB[i].r * 0.28f, 24, INK, CW_ALIGN_CENTER, 1);
+    }
+  } else
+    cw_prompt_text(sans, "{move_left|move_right|move_up|move_down} move    {turn_left|turn_right} turn    {drop} drop    {view_left|view_right} view", -1,
+                   cw_v2(960, 1000), 26, rgba(0.85f, 0.83f, 0.9f, 0.85f), CW_ALIGN_CENTER);
   /* the end */
   if (g->state == RF_OVER) {
     float a = fminf(1, (float)G.over_t / 40.0f);
@@ -399,7 +483,10 @@ static void hud(const rf_game *g, float dt) {
     text(serif, b, 960, 470, 52, rgba(INK.r, INK.g, INK.b, a), CW_ALIGN_CENTER, 0);
     snprintf(b, sizeof b, "reached level %d", g->level);
     text(sans, b, 960, 545, 30, rgba(QUIET.r, QUIET.g, QUIET.b, a), CW_ALIGN_CENTER, 0);
-    if (G.over_t > 60) cw_prompt_text(sans, "{drop}: a new field", -1, cw_v2(960, 620), 34, rgba(INK.r, INK.g, INK.b, a), CW_ALIGN_CENTER);
+    if (G.over_t > 60) {
+      if (G.touch_ui) text(sans, "tap: a new field", 960, 600, 34, rgba(INK.r, INK.g, INK.b, a), CW_ALIGN_CENTER, 0);
+      else cw_prompt_text(sans, "{drop}: a new field", -1, cw_v2(960, 620), 34, rgba(INK.r, INK.g, INK.b, a), CW_ALIGN_CENTER);
+    }
   }
   (void)c2;
 }
@@ -495,6 +582,24 @@ static void cmd_water(int argc, const char **argv, cw_reply *r) {
   rf_view_water(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
   cw_reply_printf(r, "{\"water\":1}");
 }
+/* where a cell's top and a touch button are on the canvas (the pointer gate aims with these) */
+static void cmd_where(int argc, const char **argv, cw_reply *r) {
+  if (argc >= 3 && !strcmp(argv[1], "button")) {
+    int i = atoi(argv[2]);
+    if (i < 0 || i >= TB_COUNT) { cw_reply_error(r, "button 0 turn, 1 drop, 2 calm"); return; }
+    cw_reply_printf(r, "{\"x\":%.1f,\"y\":%.1f}", TB[i].x, TB[i].y);
+    return;
+  }
+  if (argc < 3) { cw_reply_error(r, "usage: where <x> <z> | where button <0 turn|1 drop|2 calm>"); return; }
+  int x = atoi(argv[1]), z = atoi(argv[2]);
+  if (x < 0 || z < 0 || x >= RF_N || z >= RF_N) { cw_reply_error(r, "off the board"); return; }
+  float sx, sy;
+  const rf_game *g = G.in_match ? &G.g : &G.demo;
+  rf_view_project((float)x + 0.5f - RF_N * 0.5f, rf_surface(g, x, z) * RF_UNIT, (float)z + 0.5f - RF_N * 0.5f, &sx, &sy);
+  int hx = -1, hz = -1;
+  rf_view_cell_at(g, sx, sy, false, &hx, &hz);
+  cw_reply_printf(r, "{\"x\":%.1f,\"y\":%.1f,\"hit_x\":%d,\"hit_z\":%d}", sx, sy, hx, hz);
+}
 static void cmd_seed(int argc, const char **argv, cw_reply *r) {
   uint32_t s = argc > 1 ? (uint32_t)strtoul(argv[1], NULL, 10) : 1;
   begin_game(s);
@@ -518,6 +623,7 @@ static bool warmup(void *u) {
 static void init(void *u) {
   (void)u;
   cw_project_load_input();
+  cw_input_pointer_channel(true); /* taps and drags are recorded, replayed and hashed with the pad */
   const char *mv[4] = { "move_left", "move_right", "move_up", "move_down" };
   for (int i = 0; i < 4; i++) G.mv[i] = cw_action_find(mv[i]);
   G.turn_l = cw_action_find("turn_left"), G.turn_r = cw_action_find("turn_right"), G.drop = cw_action_find("drop"), G.calm = cw_action_find("calm");
@@ -543,10 +649,12 @@ static void init(void *u) {
   static const char *names[] = { "game.state", "game.level", "game.score", "game.best", "game.pieces", "game.lakes", "game.lilies", "game.aurora", "game.mult",
                                  "game.calms", "game.cue", "piece.kind", "piece.x", "piece.z", "piece.rot", "game.warn", "game.settles", "game.boils",
                                  "game.breaks", "game.playing", "game.tick", "fx.steam", "fx.rain", "fx.streams", "game.overs", "input.moves",
-                                 "input.turns", "input.drops", "view.quarter", "fx.rumbles" };
+                                 "input.turns", "input.drops", "view.quarter", "fx.rumbles", "input.taps", "input.drags", "input.buttons",
+                                 "input.touch_ui" };
   int32_t *ptrs[] = { &G.d_state, &G.d_level, &G.d_score, &G.d_best, &G.d_pieces, &G.d_lakes, &G.d_lilies, &G.d_aurora, &G.d_mult, &G.d_calms, &G.d_cue,
                       &G.d_kind, &G.d_px, &G.d_pz, &G.d_rot, &G.d_warn, &G.d_settles, &G.d_boils, &G.d_breaks, &G.d_playing, &G.d_tick, &G.d_steam,
-                      &G.d_rain, &G.d_streams, &G.d_overs, &G.d_moves, &G.d_turns, &G.d_drops, &G.d_cam, &G.d_rumbles };
+                      &G.d_rain, &G.d_streams, &G.d_overs, &G.d_moves, &G.d_turns, &G.d_drops, &G.d_cam, &G.d_rumbles,
+                      &G.d_taps, &G.d_drags, &G.d_buttons, &G.d_touch_ui };
   for (int i = 0; i < (int)(sizeof names / sizeof names[0]); i++) cw_debug_i32(names[i], ptrs[i]);
   cw_debug_f32("game.spill", &G.d_spill);
   cw_debug_f32("game.tremor", &G.d_tremor);
@@ -559,6 +667,7 @@ static void init(void *u) {
   cw_debug_command("stage", "stage <lake|fill|leak|tremor>: a board set up for the look checks", cmd_stage);
   cw_debug_command("water", "water <transmission> <roughness> <attenuation m> <thickness> <normal scale> <r> <g> <b>: the water's material (look development)", cmd_water);
   cw_debug_command("seed", "seed <n>: a new game from that seed", cmd_seed);
+  cw_debug_command("where", "where <x> <z>: a cell's top on the canvas (and the cell a pointer there picks); where button <0 turn|1 drop|2 calm>", cmd_where);
 #if RAINFIELD_AUTOPILOT
   rf_bot_init(&AB.bot, 8);
   cw_set_raw_input_filter(bot_filter, NULL);

@@ -41,6 +41,9 @@ Pad first: the d-pad or the left stick moves the piece (up is away from the came
 buttons turn it, the bottom one drops it, the top one calms the field, the shoulders turn the view. The keyboard
 plays as pad 0 on every wasmcart host.
 
+Touch and the mouse: tap a cell to put the piece there and drop it, or drag to move it without dropping; the turn, drop
+and calm buttons at the bottom right show once a finger or the mouse is used. Any finger works, not only the first.
+
 ## Build
 
 ```
@@ -56,6 +59,7 @@ The cart is `build/cart-wgpu/carts/rainfield.wasc`; `rainfield_auto.wasc` plays 
 |---|---|
 | `node tests/rainfield-rules.mjs` | the rules with no GPU: a newcomer bot finishes level 1, the start is forgiving, every tremor is telegraphed, and the newcomer and a competent bot play levels 1 to 10 on 200 seeds each with no spike in the losses (the table goes to `out/balance.md`); each with a control that must fail |
 | `node tests/gate.mjs --gates-file rainfield-gates.json` | the cart on romdev, GL and WebGPU |
+| `node tests/rainfield-pointer.mjs` | a game played by pointer alone on romdev, GL and WebGPU: a tap, a drag and the three buttons, each through another pointer slot (the mouse and four fingers); the control (`RAINFIELD_TOUCH=off`) must fail every step |
 | `node tests/cart-smoke.mjs rainfield` | a short headless run of the cart |
 | `node tests/cart-art.mjs rainfield` | the launcher art |
 | `node tests/check-no-keys.mjs` | the game binds and names no keys |

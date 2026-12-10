@@ -55,6 +55,8 @@ typedef struct rf_input {
   int turn;         /* -1, 0, +1 */
   bool drop;        /* held: fall fast */
   bool calm;        /* pressed */
+  bool to;          /* a pointer put the piece on a cell: its pivot goes to (tx, tz), kept on the board */
+  int tx, tz;
 } rf_input;
 
 typedef struct rf_lake { int cells; float volume, depth_mean, cx, cz; bool lily; int id; } rf_lake;

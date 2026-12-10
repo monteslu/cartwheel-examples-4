@@ -501,6 +501,12 @@ void rf_new(rf_game *g, uint32_t seed) {
 
 static void move_piece(rf_game *g, const rf_input *in) {
   rf_piece *p = &g->cur;
+  if (in->to && (in->tx != p->x || in->tz != p->z)) {
+    int ox = p->x, oz = p->z;
+    p->x = in->tx, p->z = in->tz;
+    kick(p);
+    if (p->x != ox || p->z != oz) ev(g, RF_EV_MOVE, p->x, p->z, 0, 0);
+  }
   if (in->dx || in->dz) {
     int ox = p->x, oz = p->z;
     p->x += in->dx, p->z += in->dz;
