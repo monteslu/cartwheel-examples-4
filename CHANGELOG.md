@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.2 (patch)
+
+- The small map has moved to the bottom right of the screen, where it stands just over the right end of the bar, and
+  it is about a quarter bigger at rest (408 canvas pixels wide, from 330). With the focus on it it still grows by
+  half, up and to the left from its corner, with its gold rim; it is as see-through as before and its edge as soft.
+  The controls keep the top right to themselves.
+- No words run under it. The hint over the bar stays in the middle while it fits; where the map would be in its way
+  it moves left, and a hint too long for one line beside the map goes onto two. The name and line of the bar item
+  under the focus stand to the left of the map (for the flag, the Level tool and the map item, left of their own
+  button). The tooltip steps up over a hint of two lines. The marks over homes and walkers, the label on the rival's
+  hand and the families' names are not drawn where the map is.
+- At rest the map is clear of the banners in the middle of the screen, so it stays in view while one shows (before,
+  it went). Grown, with the focus on it, it still goes while a banner is up.
+- Engine: cartwheel-engine v0.127.3 (from v0.127.1). What stands on the terrain is posed again only where it is
+  new, and the terrain's followers and scatter share one look-up of the level per call, which is quicker; a native
+  build without WebGPU builds again. The rules are as they were: the same world gives the same hash as 0.8.1.
+- The frame cost, on a Radeon 780M at 1080p, every scene under 8.33 ms: the dearest on WebGPU is the last battle at
+  8.02 ms (a full world from the wide view 7.99), and on GL a full world from the wide view at 7.68 ms. Where the
+  small map stands and its size change nothing that can be measured: with it and without it, turn about, within
+  0.06 ms in a town, a full world and the last battle on both.
+- `tests/groundswell-pad.mjs` taps the small map where it now stands.
+- New README pictures.
+
 ## 0.8.1 (patch)
 
 - Where a home of yours has just fallen you can make its ground level again: your reach holds there for two minutes

@@ -1,6 +1,6 @@
 /* Groundswell's screen furniture, over the 3D view: the bottom bar (the mana and the powers it will buy, the
  * follower modes, the tools), the people's counts, the hint, the tooltip by the cursor, the intent marks over the
- * walkers near it, and the small map in the corner. Canvas pixels, 1920 x 1080. */
+ * walkers near it, and the small map in the corner at the bottom right, over the bar's end (the hint and the bar's words keep to its left). Canvas pixels, 1920 x 1080. */
 #ifndef GS_HUD_H
 #define GS_HUD_H
 #include <stdbool.h>
@@ -59,4 +59,6 @@ int hud_item_at(float x, float y);
 void hud_mini_update(const gs_world *g, int quarter);
 /* a canvas point on the small map as it was last drawn, in tiles; false off it, or when it is not shown */
 bool hud_mini_at(float x, float y, float *tx, float *tz);
+/* a canvas point is under the small map as it stands this frame (e: canvas pixels to spare round it) */
+bool hud_mini_over(float x, float y, float e);
 #endif

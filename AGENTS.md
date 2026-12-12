@@ -25,7 +25,7 @@ pinned in `scripts/deps.lock`, shipped as one dual GL + WebGPU cart (`build/cart
 | `games/groundswell/src/miniature.c` | the miniature blur: a pass of the engine's post chain |
 | `games/groundswell/src/soak.c` | `groundswell_soak`: the rules with no window (native), what `tests/groundswell-rules.mjs` runs |
 | `games/groundswell/src/view.c` | the 3D view: the land's chunks easing to the lattice, the water, people, homes, trees, the cursor, the settle preview, the walkers' ways |
-| `games/groundswell/src/hud.c` | the bottom bar, the counts, the hints, the tooltip, the small map in the corner (one texture, a few rows made again a frame) |
+| `games/groundswell/src/hud.c` | the bottom bar, the counts, the hints, the tooltip, the small map in the corner at the bottom right, which the hint and the bar's words keep to the left of (one texture, a few rows made again a frame) |
 | `games/groundswell/src/main.c` | the app: controls, the focus (the land, the bar, the small map), the bot through the pad (`groundswell_auto`), debug fields and commands |
 | `games/groundswell/shaders/` | `gsland.mjs` the ground, `gswater.mjs` the water, `gssway.mjs` what the wind moves, `gsghost.mjs` the homes (and the opening in one that hides the cursor), `gscloth.mjs` the people's clothes, `gssmoke.mjs` smoke and flame, `gslava.mjs` lava |
 | `games/groundswell/programs/groundswell.txt` | the program table; `scripts/survey.sh` refreshes it |

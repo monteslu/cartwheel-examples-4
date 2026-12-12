@@ -5,18 +5,18 @@ anyone an order. You raise and lower the land, and your people find the flat gro
 fields, and spread. Plant the rally flag and they come to it. Across the sea another god is doing the same for its own
 people, and the world is not big enough for both.
 
-![A town by the shore: castles, tiled houses and people at work in their fields](games/groundswell/art/corner-1.jpg)
+![A town by the shore: castles, tiled houses and people at work in their fields](games/groundswell/art/south-1.jpg)
 
 | | |
 |---|---|
-| ![Close: the people of a homestead dance on their green](games/groundswell/art/corner-2.jpg) | ![Wide: the whole shore and its villages](games/groundswell/art/corner-3.jpg) |
-| ![The last battle: two peoples meet in ranks on the hill in the middle of the world](games/groundswell/art/corner-4.jpg) | ![The small map with the focus on it: its cursor and the frame the view will go to](games/groundswell/art/corner-5.jpg) |
+| ![Close: the people of a homestead dance on their green](games/groundswell/art/south-2.jpg) | ![Wide: the whole shore and its villages](games/groundswell/art/south-3.jpg) |
+| ![The last battle: two peoples meet in ranks on the hill in the middle of the world](games/groundswell/art/south-4.jpg) | ![The small map with the focus on it: its cursor and the frame the view will go to](games/groundswell/art/south-5.jpg) |
 
 | | |
 |---|---|
-| ![The Firemount: lava runs down a new mountain to the sea, and the woods burn](games/groundswell/art/corner-power-3.jpg) | ![The Great Tide: the sea comes in over the low land and its homes](games/groundswell/art/corner-power-4.jpg) |
-| ![The Landbreak: the ground torn open under a town](games/groundswell/art/corner-power-1.jpg) | ![The Mire: homes going under in a bog](games/groundswell/art/corner-power-2.jpg) |
-| ![The Champion: one of the enemy made a hero, sword alight, at a castle gate](games/groundswell/art/corner-power-5.jpg) | ![The Call: the hill at the heart of the sea heaves up early](games/groundswell/art/corner-power-6.jpg) |
+| ![The Firemount: lava runs down a new mountain to the sea, and the woods burn](games/groundswell/art/south-power-3.jpg) | ![The Great Tide: the sea comes in over the low land and its homes](games/groundswell/art/south-power-4.jpg) |
+| ![The Landbreak: the ground torn open under a town](games/groundswell/art/south-power-1.jpg) | ![The Mire: homes going under in a bog](games/groundswell/art/south-power-2.jpg) |
+| ![The Champion: one of the enemy made a hero, sword alight, at a castle gate](games/groundswell/art/south-power-5.jpg) | ![The Call: the hill at the heart of the sea heaves up early](games/groundswell/art/south-power-6.jpg) |
 
 It ships as one cart, `groundswell.wasc`: the same file runs on WebGPU where a host has it and on GL where it does
 not. It is played on a pad (a touch host draws one on screen).
@@ -33,7 +33,7 @@ not. It is played on a pad (a touch host draws one on screen).
 | left shoulder, right shoulder | step the view out and in: close, normal, wide |
 | start | pause |
 
-The small map in the corner shows the whole world as you shape it: land and sea, your homes and people in blue, the
+The small map at the bottom right, just over the bar, shows the whole world as you shape it: land and sea, your homes and people in blue, the
 rival's in red, the hill once it is called, and a frame round what you see now. It is the quick way to anywhere: X
 twice puts the focus on it, the stick runs its cursor across the world in about a second (a gold frame shows what you
 will see from there), and A takes the view there at once and gives you the land again. A tap or a click on it goes

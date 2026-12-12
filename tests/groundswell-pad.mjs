@@ -2,7 +2,7 @@
 // control at a time, the state read after each: Play opens the campaign's map, A goes ashore and B comes back, X is a single match; the d-pad moves the cursor (and the stick the same way); A
 // raises, B lowers; the shoulders step the view out and in; Y jumps to a point of interest; X goes to the bar, the d-pad moves
 // along it, A picks a mode, B comes back; the flag tool then A plants the flag; X goes round: the bar, then the small map
-// in the corner (its cursor starts where the view is; the stick moves it fast, most of the world in three quarters of a
+// in the corner at the bottom right (its cursor starts where the view is; the stick moves it fast, most of the world in three quarters of a
 // second; B comes back), then the land again. A whole jump is timed: X, X, the stick across the world, A, and the view
 // stands where the map's cursor was, the focus on the land, nothing shaped, within a second and a half of the first
 // press. A tap on the small map takes the view to that place. Select is no second way to it: it does nothing. Start
@@ -161,11 +161,11 @@ async function run(gpu, start) {
     for (let i = 0; i < 3; i++) await press('west', 4, 12);
     got.cycle.push((await h.state())['ui.focus']);
     await h.step(50); /* (the small map back to its size at rest) */
-    /* a tap on the small map (at rest its middle is at 1719, 279 of the canvas, a tile 0.9115 pixels): 60 pixels right of
+    /* a tap on the small map (at rest its middle is at 1680, 770.6 of the canvas, a tile 1.127 pixels): 74 pixels right of
      * the middle of the world is the tile (174.5, 81.5) */
-    await call('input', { op: 'pointer', x: 1779, y: 279, left: true }, h.session);
+    await call('input', { op: 'pointer', x: 1754, y: 771, left: true }, h.session);
     await h.step(4);
-    await call('input', { op: 'pointer', x: 1779, y: 279, left: false }, h.session);
+    await call('input', { op: 'pointer', x: 1754, y: 771, left: false }, h.session);
     await h.step(10);
     s = await h.state();
     got.tap = [s['ui.focus'], Math.round(Math.hypot(s['cursor.fx'] - 174.5, s['cursor.fz'] - 81.5) * 10) / 10];

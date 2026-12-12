@@ -30,6 +30,10 @@ static void panel(float x, float y, float w, float h, float r) {
 /* ── the bar's places ────────────────────────────────────────────────── */
 #define BAR_Y 958.0f
 #define BAR_H 112.0f
+/* the small map stands over the bar's right end (further down): how far right a line of words between two heights of
+ * the canvas may come and stay clear of it, and whether a point is under it */
+static float mm_left(float y0, float y1);
+static bool mm_over(float x, float y, float e);
 static cw_rect item_rect(int i) {
   if (i <= HUD_POWER5) return cw_rect_make(420 + (float)(i - HUD_POWER0) * 78, BAR_Y + 12, 70, 70);
   if (i <= HUD_MODE3) return cw_rect_make(896 + (float)(i - HUD_MODE0) * 154, BAR_Y + 10, 146, 92);
@@ -222,7 +226,7 @@ static void bar(const hud_state *h) {
     cw_rect r = item_rect(h->item);
     float w1 = cw_font_measure(h->serif, name, &(cw_text_style){ .size = 32 }).width, w2 = cw_font_measure(h->sans, what, &(cw_text_style){ .size = 22 }).width;
     float cx = r.x + r.w * 0.5f, tw = fmaxf(380, fmaxf(w1, w2) + 56); /* (never narrower than what it says) */
-    cx = fminf(fmaxf(cx, 24 + tw * 0.5f), 1896 - tw * 0.5f);
+    cx = fmaxf(fminf(cx, mm_left(BAR_Y - 110, BAR_Y - 18) - tw * 0.5f), 24 + tw * 0.5f); /* (left of the small map) */
     panel(cx - tw * 0.5f, BAR_Y - 110, tw, 92, 16);
     text(h->serif, name, cx, BAR_Y - 102, 32, GOLD, CW_ALIGN_CENTER);
     text(h->sans, what, cx, BAR_Y - 60, 22, INK, CW_ALIGN_CENTER);
@@ -290,15 +294,41 @@ static void balance(const hud_state *h) {
   } else text(h->sans, g->phase == GS_RISING ? "The hill is rising" : "It is over", 960, y + 26, 34, GOLD, CW_ALIGN_CENTER);
 }
 
-static float HINT_LEFT = 1920; /* the hint's left edge on the line over the bar, 1920 when there is none there */
+/* a line of words broken in two at the space nearest its middle (never inside a prompt's braces); false when it has none */
+static bool two_lines(const char *s, char *out, size_t n) {
+  size_t len = strlen(s), best = 0;
+  if (len + 1 > n) return false;
+  int depth = 0;
+  for (size_t i = 0; i < len; i++) {
+    if (s[i] == '{') depth++;
+    else if (s[i] == '}') depth--;
+    else if (s[i] == ' ' && !depth && i > 0 && (!best || fabsf((float)i - (float)len * 0.5f) < fabsf((float)best - (float)len * 0.5f))) best = i;
+  }
+  if (!best) return false;
+  size_t a = best, b = best;
+  while (a > 0 && s[a - 1] == ' ') a--;
+  while (s[b] == ' ') b++;
+  memcpy(out, s, a), out[a] = '\n', memcpy(out + a + 1, s + b, len - b + 1);
+  return true;
+}
+static float HINT_LEFT = 1920, HINT_TOP = 1080; /* the hint's left edge and top on the line over the bar; 1920 when there is none there */
 static void hint(const hud_state *h) {
-  HINT_LEFT = 1920;
+  HINT_LEFT = 1920, HINT_TOP = 1080;
   if (h->hint) {
-    cw_vec2 sz = cw_prompt_text_size(h->sans, h->hint, -1, 34);
-    float w = sz.x + 64, x = 960 - w * 0.5f, y = BAR_Y - (h->bar_focus ? 214 : 88);
-    HINT_LEFT = x;
-    cw_r2d_round_rect(cw_rect_make(x, y, w, 64), 20, 0, rgba(0.05f, 0.06f, 0.09f, 0.80f));
-    cw_prompt_text(h->sans, h->hint, -1, cw_v2(960, y + 14), 34, INK, CW_ALIGN_CENTER);
+    /* in the middle over the bar; where the small map stands in its way, further left, and on two lines when one will
+     * not fit beside it */
+    static char two[320];
+    const char *says = h->hint;
+    cw_vec2 sz = cw_prompt_text_size(h->sans, says, -1, 34);
+    float bottom = BAR_Y - (h->bar_focus ? 150 : 24), bh = 64, w = sz.x + 64, right = mm_left(bottom - bh, bottom);
+    if (w > right - 24 && two_lines(says, two, sizeof two)) {
+      says = two, sz = cw_prompt_text_size(h->sans, says, -1, 34);
+      w = sz.x + 64, bh = sz.y + 30, right = mm_left(bottom - bh, bottom);
+    }
+    float cx = fmaxf(fminf(960, right - w * 0.5f), 24 + w * 0.5f), x = cx - w * 0.5f, y = bottom - bh;
+    HINT_LEFT = x, HINT_TOP = y;
+    cw_r2d_round_rect(cw_rect_make(x, y, w, bh), 20, 0, rgba(0.05f, 0.06f, 0.09f, 0.80f));
+    cw_prompt_text(h->sans, says, -1, cw_v2(cx, y + 14), 34, INK, CW_ALIGN_CENTER);
   }
   if (h->warn && h->warn_a > 0.01f) {
     float a = fminf(1, h->warn_a);
@@ -315,7 +345,7 @@ static void tooltip(const hud_state *h) {
   float w1 = cw_font_measure(h->serif, h->tip1, &(cw_text_style){ .size = 30 }).width;
   float w2 = h->tip2 ? cw_font_measure(h->sans, h->tip2, &(cw_text_style){ .size = 24 }).width : 0;
   float w = fmaxf(w1, w2) + 44, hh = h->tip2 ? 92 : 58, x = 24, y = BAR_Y - 18 - hh;
-  if (HINT_LEFT < x + w + 14) y -= 82; /* (a long hint comes this far: over it) */
+  if (HINT_LEFT < x + w + 14 && HINT_TOP < y + hh + 14) y = HINT_TOP - 18 - hh; /* (a long hint comes this far: over it) */
   panel(x, y, w, hh, 16);
   text(h->serif, h->tip1, x + 22, y + 10, 30, INK, CW_ALIGN_LEFT);
   if (h->tip2) text(h->sans, h->tip2, x + 22, y + 52, 24, QUIET, CW_ALIGN_LEFT);
@@ -331,7 +361,7 @@ static void intents(const hud_state *h) {
     const gs_settle *s = &g->st[i];
     float sx, sy;
     if (!s->alive || s->faction || !gs_wants_room(g, i) || !gv_project((float)s->tx + 0.5f, gv_ground((float)s->tx + 0.5f, (float)s->tz + 0.5f) + 1.7f + 0.35f * (float)s->tier, (float)s->tz + 0.5f, &sx, &sy)) continue;
-    if (sx < 0 || sx > 1920 || sy < 60 || sy > 930) continue;
+    if (sx < 0 || sx > 1920 || sy < 60 || sy > 930 || mm_over(sx, sy, 24)) continue;
     marks++;
     cw_r2d_circle(cw_v2(sx, sy), 20, 0, rgba(0.05f, 0.06f, 0.09f, 0.8f));
     pic_level(cw_v2(sx, sy), 28, rgba(1.0f, 0.66f, 0.2f, 1));
@@ -342,7 +372,7 @@ static void intents(const hud_state *h) {
     const gs_walker *w = &g->wk[h->ui->focus_walkers[i]];
     float sx, sy, dx = w->x - h->ui->cur_x, dz = w->z - h->ui->cur_z;
     if (!w->alive || dx * dx + dz * dz > 2.4f * 2.4f) continue;
-    if (!gv_project(w->x, gv_ground(w->x, w->z) + 1.25f, w->z, &sx, &sy)) continue;
+    if (!gv_project(w->x, gv_ground(w->x, w->z) + 1.25f, w->z, &sx, &sy) || mm_over(sx, sy - 34, 16)) continue;
     cw_color k = w->state == GS_W_SETTLE ? rgba(0.5f, 1.0f, 0.55f, 0.95f)
                  : w->state == GS_W_FLAG || w->state == GS_W_LEAD ? GOLD
                  : w->state == GS_W_GATHER ? rgba(0.45f, 0.9f, 1.0f, 0.95f)
@@ -356,7 +386,7 @@ static void intents(const hud_state *h) {
 }
 
 /* ── the small map ───────────────────────────────────────────────────── */
-/* The whole world in the corner under the controls, turned the way the view looks (so the stick's right is its right)
+/* The whole world in the corner at the bottom right, just over the bar's right end, turned the way the view looks (so the stick's right is its right)
  * and a little flattened as the view flattens the ground: a lozenge. One texture holds the land, the sea, whose ground
  * is whose, the homes and the people; a few rows of it are made again each frame, and it goes to the GPU when a pass
  * over it is done (about twice a second). Over it, drawn each frame: what the view sees (a frame), the rally flag, the
@@ -365,9 +395,11 @@ static void intents(const hud_state *h) {
 #define MM_TH 300
 #define MM_SQ ((float)MM_TH / (float)MM_TW) /* how flat it lies */
 #define MM_HALF 181.02f                     /* tiles from the middle of the world to a corner */
-#define MM_HW 165.0f                        /* half its width on the canvas, at rest */
+#define MM_HW 204.0f                        /* half its width on the canvas, at rest */
 #define MM_GROW 0.45f                       /* how much bigger with the focus on it */
 #define MM_RIGHT 1884.0f
+#define MM_BOTTOM (BAR_Y - 28.0f)           /* its lower point: its soft rim ends over the bar's panel */
+#define MM_RIM 20.0f                        /* its soft rim, past the lozenge */
 #define MM_ROWS 12                          /* rows made again a frame */
 static struct {
   uint8_t land[MM_TW * MM_TH * 4], px[MM_TW * MM_TH * 4];
@@ -376,8 +408,8 @@ static struct {
   uint32_t tick;
   bool made;
   /* where it was last drawn (a tap is read against it) */
-  float cx, cy, hw, grow;
-  bool shown;
+  float cx, cy, hw, grow, a;
+  bool shown, on; /* a tap finds it; it is drawn at all (words keep clear of it) */
 } MM;
 static void mm_dirs(int quarter, float *rx, float *rz, float *fx, float *fz) {
   float yaw = 0.78539816f + (float)quarter * 1.57079633f;
@@ -499,16 +531,34 @@ static void mm_lozenge(float e, cw_vec2 q[4]) {
   float hw = MM.hw + e, hh = MM.hw * MM_SQ + e * MM_SQ;
   q[0] = cw_v2(MM.cx, MM.cy - hh), q[1] = cw_v2(MM.cx + hw, MM.cy), q[2] = cw_v2(MM.cx, MM.cy + hh), q[3] = cw_v2(MM.cx - hw, MM.cy);
 }
-static void minimap(const hud_state *h) {
-  const gs_world *g = h->g;
-  /* it grows with the focus on it, and goes while a banner has the middle of the screen */
+/* where it stands this frame, before anything is drawn (the words keep clear of it): it grows with the focus on it, up
+ * and to the left from its corner, and grown it goes while a banner has the middle of the screen (its top would come up into the banner) */
+static void mm_place(const hud_state *h) {
+  MM.shown = MM.on = false;
+  if (!h->mini) return;
   MM.grow += ((h->mini_focus ? 1.0f : 0.0f) - MM.grow) * fminf(1, h->dt * 10);
   float ba = h->banner && h->banner_a > 0 ? fminf(1, fminf(h->banner_a, (7.0f - h->banner_a) * 1.5f)) : 0;
-  float a = 1 - fmaxf(0, fminf(1, ba * 1.5f));
-  MM.shown = a > 0.5f && MM.tex.id;
-  if (a <= 0.01f || !MM.tex.id) return;
+  MM.a = 1 - fmaxf(0, fminf(1, ba * 1.5f)) * fminf(1, MM.grow * 3); /* (at rest it is clear of the banner, and stays) */
+  MM.shown = MM.a > 0.5f && MM.tex.id;
+  MM.on = MM.a > 0.01f && MM.tex.id;
   MM.hw = MM_HW * (1 + MM_GROW * MM.grow);
-  MM.cx = MM_RIGHT - MM.hw, MM.cy = (cw_shell_prompts_shown() ? 150.0f : 30.0f) + MM.hw * MM_SQ;
+  MM.cx = MM_RIGHT - MM.hw, MM.cy = MM_BOTTOM - MM.hw * MM_SQ;
+}
+static float mm_left(float y0, float y1) {
+  if (!MM.on) return 1896;
+  float hw = MM.hw + MM_RIM + 14, hh = hw * MM_SQ, y = fminf(fmaxf(MM.cy, y0), y1), d = fabsf(y - MM.cy);
+  return d >= hh ? 1896 : fminf(1896, MM.cx - hw * (1 - d / hh));
+}
+static bool mm_over(float x, float y, float e) {
+  if (!MM.on) return false;
+  float hw = MM.hw + MM_RIM + e;
+  return fabsf(x - MM.cx) / hw + fabsf(y - MM.cy) / (hw * MM_SQ) < 1;
+}
+bool hud_mini_over(float x, float y, float e) { return mm_over(x, y, e); }
+static void minimap(const hud_state *h) {
+  const gs_world *g = h->g;
+  float a = MM.a;
+  if (!MM.on) return;
   cw_vec2 q[4];
   for (int i = 4; i >= 1; i--) mm_lozenge((float)i * 5, q), cw_r2d_polygon(q, 4, rgba(0.03f, 0.04f, 0.07f, 0.07f * a));
   mm_lozenge(3, q);
@@ -570,6 +620,9 @@ static void marks(const hud_state *h) {
     const char *s = GS_INTENT_SAYS[h->rival->intent];
     if (h->rival->intent == GS_INTENT_POWER && h->rival->pw >= 0) snprintf(said, sizeof said, "gathering: %s", GS_POWER_NAME[h->rival->pw]), s = said;
     float w = cw_font_measure(h->sans, s, &(cw_text_style){ .size = 24 }).width + 62;
+    /* (beside the small map, never under it: to its left) */
+    float lim = mm_left(sy - 40, sy);
+    if (sx + w * 0.5f > lim && sx - w * 0.5f < 1896) sx = lim - w * 0.5f;
     cw_r2d_round_rect(cw_rect_make(sx - w * 0.5f, sy - 40, w, 40), 14, 0, rgba(0.22f, 0.05f, 0.04f, 0.82f));
     pic_hand(cw_v2(sx - w * 0.5f + 24, sy - 20), 26, TEAM[1]);
     text(h->sans, s, sx - w * 0.5f + 44, sy - 35, 24, INK, CW_ALIGN_LEFT);
@@ -593,8 +646,10 @@ static void marks(const hud_state *h) {
         float t = fminf(fabsf(dx) > 0.001f ? 780 / fabsf(dx) : 1e9f, fabsf(dy) > 0.001f ? 300 / fabsf(dy) : 1e9f) + 8 * sinf((float)g->tick * 0.08f);
         cw_vec2 c = { 960 + dx * t, 520 + dy * t };
         cw_vec2 a[3] = { { c.x + dx * 46, c.y + dy * 46 }, { c.x - dx * 18 - dy * 34, c.y - dy * 18 + dx * 34 }, { c.x - dx * 18 + dy * 34, c.y - dy * 18 - dx * 34 } };
-        cw_r2d_circle(c, 62, 0, rgba(0.05f, 0.03f, 0.03f, 0.55f));
-        cw_r2d_polygon(a, 3, TEAM[1]);
+        if (!mm_over(c.x, c.y, 62)) { /* (never half under the small map) */
+          cw_r2d_circle(c, 62, 0, rgba(0.05f, 0.03f, 0.03f, 0.55f));
+          cw_r2d_polygon(a, 3, TEAM[1]);
+        }
       }
     }
   }
@@ -659,7 +714,8 @@ static void round_panel(const hud_state *h) {
 }
 
 void hud_draw(const hud_state *h) {
-  if (h->round) { if (!h->campaign) round_panel(h); return; }
+  if (h->round) { MM.shown = MM.on = false; if (!h->campaign) round_panel(h); return; }
+  mm_place(h);
   intents(h);
   marks(h);
   counts(h);
@@ -667,8 +723,7 @@ void hud_draw(const hud_state *h) {
   bar(h);
   hint(h);
   tooltip(h);
-  if (h->mini) minimap(h);
-  else MM.shown = false;
+  minimap(h);
   banner(h);
   /* the controls, at the top right, unless the player turned them off (Settings, Show controls); the hints stay */
   if (cw_shell_prompts_shown()) pad_row(h);

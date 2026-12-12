@@ -9,6 +9,7 @@
 
 #include "cartwheel/prompt.h"
 #include "cartwheel/shell.h"
+#include "hud.h"
 #include "view.h"
 
 /* ── the families ────────────────────────────────────────────────────── */
@@ -383,7 +384,7 @@ void gc_names(const gs_world *g, cw_font sans, float x, float z) {
     if (i < 0 || !gc_home(g, i)) continue;
     const gs_settle *s = &g->st[i];
     float hx = (float)s->tx + 0.5f, hz = (float)s->tz + 0.5f, d = sqrtf((hx - x) * (hx - x) + (hz - z) * (hz - z)), a = fminf(1, (7.5f - d) * 0.5f), sx, sy;
-    if (a <= 0 || !gv_project(hx, gv_ground(hx, hz) + gv_home(s, false) + 1.5f, hz, &sx, &sy) || sy < 150 || sy > 900) continue;
+    if (a <= 0 || !gv_project(hx, gv_ground(hx, hz) + gv_home(s, false) + 1.5f, hz, &sx, &sy) || sy < 150 || sy > 900 || hud_mini_over(sx, sy, 60)) continue;
     const char *n = many(f);
     float w = cw_font_measure(sans, n, &(cw_text_style){ .size = 24 }).width + 30;
     cw_r2d_round_rect(cw_rect_make(sx - w * 0.5f, sy - 19, w, 38), 14, 0, rgba(0.05f, 0.07f, 0.13f, 0.62f * a));
