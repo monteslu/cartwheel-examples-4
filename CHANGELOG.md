@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.3 (patch)
+
+- Engine: cartwheel-engine v0.127.4 (from v0.127.3). On WebGPU what goes to the GPU when a world is made (its
+  ground, its people, its trees) is sent in parts of 4 MiB at most; one very large write could stop a game on some
+  drivers. The buffers hold the same bytes, and the picture on GL and on WebGPU is the same as before. The rules are
+  as they were: the same world gives the same hash as 0.8.2.
+- The frame cost, on a Radeon 780M at 1080p, every scene under 8.33 ms: the dearest on WebGPU is a full world from
+  the wide view at 8.01 ms (the last battle 8.00), and on GL a full world from the wide view at 7.62 ms.
+
 ## 0.8.2 (patch)
 
 - The small map has moved to the bottom right of the screen, where it stands just over the right end of the bar, and
