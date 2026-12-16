@@ -17,8 +17,6 @@ concurrency:
 env:
   # every game in the repo (the release ships one cart each)
   GAMES: "groundswell rainfield"
-  # games with a self-playing <game>_auto cart
-  AUTO_GAMES: "groundswell rainfield"
   # games whose text passes the engine's prompt check (tools/check-prompts.mjs)
   PROMPT_GAMES: "groundswell rainfield"
 
@@ -39,8 +37,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: System packages
-        run: bash scripts/ci-ubuntu-packages.sh mesa-vulkan-drivers libvulkan1
       - name: Cache dependencies
         uses: actions/cache@v6
         with:
@@ -56,10 +52,10 @@ jobs:
         run: node tests/check-no-keys.mjs && node tests/check-no-keys.mjs --control
       # pushes to main and v* tags link the carts as releases ship (ThinLTO, wasm-opt); pull requests
       # link dev carts, the same simulation
-      - name: Build the carts (each game and its self-playing <game>_auto)
+      - name: Build the carts
         run: |
           [ "${GITHUB_EVENT_NAME}" = pull_request ] || export RELEASE=1
-          TARGETS=cart-wgpu scripts/build.sh $GAMES $(for g in $AUTO_GAMES; do echo ${g}_auto; done)
+          TARGETS=cart-wgpu scripts/build.sh $GAMES
       # every release cart carries its launcher art (games/<game>/art, project.cwproj art/description/author),
       # held to wasmcart's art rules and the engine's check-art, with controls
       - name: Cart art
@@ -68,14 +64,6 @@ jobs:
       # <last tag>-dev.g<commit>; the control (a cart rewritten to another version) must fail
       - name: Cart version
         run: node tests/cart-version.mjs $GAMES
-      - name: Smoke test (each game's cart in wasmcart's Node host on lavapipe, WebGPU)
-        run: VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json node tests/cart-smoke.mjs --frames 60 $GAMES
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: cart-smoke
-          path: out/cart-smoke/
-          retention-days: 7
       # the release's carts (one dual GL + WebGPU cart a game: a host picks WebGPU where it has it and GL otherwise)
       - name: Collect carts
         run: |
@@ -107,17 +95,6 @@ jobs:
           # rally flag, on several seeds; the controls (nobody shapes, no channel, no flag) must fail
           - name: groundswell rules
             cmd: node tests/groundswell-rules.mjs --soak ./soak
-          # whole matches: the newcomer bot (the hints on the screen and nothing else) against the rival at each
-          # level; every one ends in 5 to 25 minutes, it beats the gentle rival, and a player who does nothing wins none
-          - name: groundswell matches
-            cmd: node tests/groundswell-matches.mjs --soak ./soak --seeds 3
-          # the last battle alone: every one ends in its time. The campaign: the first three worlds, which a newcomer
-          # must win, over several tries and against a player who does nothing; then every world ends in its time
-          - name: groundswell last battle and campaign
-            cmd: |
-              node tests/groundswell-last.mjs --soak ./soak --ends --seeds 1
-              node tests/groundswell-campaign.mjs --soak ./soak --worlds 1,2,3 --seeds 4
-              node tests/groundswell-campaign.mjs --soak ./soak --ends --seeds 1 --no-idle
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

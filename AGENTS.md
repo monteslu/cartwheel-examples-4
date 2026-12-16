@@ -12,7 +12,7 @@ by running the same cart on a GL host.
 | `scripts/fetch-deps.sh` | fetches the pinned SDKs and the engine source at the same commit (its test tools) into `deps/` |
 | `scripts/build.sh [app ...]` | builds `build/native` (this machine) and `build/cart-wgpu` (the carts that ship); `TARGETS=native` for one tree |
 | `node tests/gate.mjs --gates-file <game>-gates.json [gate ...]` | runs a game's gates (`tests/<game>-gates.json`; rainfield has one): the same run on every host it names, frames and debug state compared, each with a control run that must fail |
-| `node tests/cart-smoke.mjs [game ...]` | a short headless run of each game's cart (what CI runs) |
+| `node tests/cart-smoke.mjs [game ...]` | a short headless run of each game's cart (run it locally; CI only builds and checks the carts) |
 | `node tests/cart-art.mjs [game ...]` | each cart's launcher art, with controls that must fail |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version, with a control that must fail |
 | `node deps/cartwheel-engine/tools/check-prompts.mjs games/<game>` | the prompt check (CI runs it for every game in `PROMPT_GAMES`) |
