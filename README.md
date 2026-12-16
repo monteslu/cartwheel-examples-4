@@ -220,11 +220,13 @@ software WebGPU, each game's rules), and on a `v*` tag publishes both carts as a
 
 ## Credits and licences
 
-- **Groundswell**: its code is under the MIT licence, in [games/groundswell/LICENSE](games/groundswell/LICENSE). The
+Both games are open source under the MIT licence: [LICENSE](LICENSE).
+
+- **Groundswell**: the
   stone, tile, timber, ground and leaf photographs are CC0, from [Poly Haven](https://polyhaven.com);
   [games/groundswell/assets-src/CREDITS.md](games/groundswell/assets-src/CREDITS.md) lists each. The buildings,
   people and trees are the game's own.
-- **rainfield**: no licence has been chosen for it yet. Sound and music are synthesised by the game at load.
+- **rainfield**: sound and music are synthesised by the game at load.
 - Both games use the font Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
 
 Each game's changes before it moved here are in `games/<game>/CHANGELOG.md`.

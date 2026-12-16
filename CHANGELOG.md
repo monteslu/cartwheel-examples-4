@@ -14,7 +14,7 @@ the history of both.
 - One build for both (`scripts/build.sh`), one CI run that builds and checks both carts, and one release that ships
   `groundswell.wasc` and `rainfield.wasc`, each a dual GL + WebGPU cart.
 - A game's own scripts carry its name (`scripts/groundswell-make-art.sh`, `scripts/rainfield-survey.sh` and so on),
-  Groundswell's asset sources are in `games/groundswell/assets-src`, and its licence in `games/groundswell/LICENSE`.
+  Groundswell's asset sources are in `games/groundswell/assets-src`, and both games are under the MIT licence in `LICENSE`.
 - Checked on the new engine: both games build natively and as carts; the prompt check, the keys guard, the carts'
   art and version, and a smoke run of each cart on software WebGPU; each game's rules with no GPU (rainfield's rules
   and balance; Groundswell's rules, matches, last battle and campaign); and on romdev, on GL and on WebGPU, every
