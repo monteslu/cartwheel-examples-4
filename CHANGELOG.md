@@ -11,9 +11,14 @@ The new cart includes a painted 1080p court, four rulers, an original score, sou
 and five gameplay screenshots. **Groundswell** and **Rainfield** join Crownfall on
 Cartwheel Engine 0.132.0. Each download supports both GL and WebGPU.
 
+**Groundswell** lets you hold to raise a mountain to height 24 or dig down to −3.
+Broad slopes cost at most two mana per step on land and four when lifting seabed.
+One hold confirms nearby demolition once at that point. New settlements no longer
+cancel the two minutes you have to reshape a fallen home's ground.
+
 Checks included all three cart smoke tests, embedded artwork and version comparisons,
 prompt and key guards, Crownfall match simulations and 300 balance rounds. Romdev
-replayed four-player input on GL and WebGPU, plus Groundswell and Rainfield input
+replayed four-player input and the full Landfall height range on GL and WebGPU, plus Groundswell and Rainfield input
 and exploration tests. The Groundswell sea check also passed.
 
 ## 0.2.2

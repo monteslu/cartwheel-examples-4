@@ -59,7 +59,7 @@ not. It is played on a pad (a touch host draws one on screen).
 |---|---|
 | d-pad | tap for one step or hold to travel. Hold left or right to scroll the bar |
 | left stick | steer continuously, with finer control at low tilt |
-| A | tap to raise one level or hold for up to three |
+| A | tap to raise one level or hold to build a mountain |
 | B | tap to lower one level or hold to keep digging |
 | X | goes round: the bottom bar (what your people should do, the powers, the rally flag, the Level tool), then the small map, then the land again; B comes back from either |
 | Y | jump to the next place that matters (the flag, your leader, a battle, your homes) |
@@ -75,12 +75,17 @@ straight there.
 Your people settle flat ground. The flat tiles round a home at its own height are its fields, and the more fields a
 home has, the bigger it grows: a camp, a lodge, a homestead, a hall, and with a whole level square round it, a
 citadel. Woods, scrub and stones are no field until you shape the ground or clear it with the Level tool. A full home
-sends out a walker to settle somewhere new, if there is room for one. Every person adds to your mana, and shaping the
-land spends it; land raised out of the sea costs double. You shape only where your own people are near.
+sends out a walker to settle somewhere new, if there is room for one. Every person adds to your mana.
+A step costs at most two mana on land or four when lifting seabed to the surface.
+You can shape near your people and for two minutes around a fallen home.
+
+Hold to keep raising or lowering. Each step pulls neighboring ground along with it, clearing
+trees and rocks across a widening slope. Heights run from −3 to 24. The outer rim and
+rival fields stay fixed. Digging back into a mountain makes a crater. Use Level for a flat field.
 
 To get a household moving, raise a corner of its tile. The home comes down immediately and
 its residents set out together. If a slope would knock down a home farther away, keep holding
-to confirm. The automatic Level tool avoids homes.
+to confirm once for that stroke at that point. The automatic Level tool avoids homes.
 
 #### The voyage
 
@@ -240,6 +245,7 @@ All three carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_a
 | Command | Does |
 |---|---|
 | `tests/water.sh` | all three puzzle solutions and idle losses, river flow, a dam and a breach |
+| `node tests/groundswell-height.mjs` | hold to the summit and back down to the seabed on Landfall in romdev, GL and WebGPU |
 | `node tests/pad-response.mjs --romdev` | one-tick taps, overlapping buttons, quick reversals and releasing a household on native, GL and WebGPU |
 | `node tests/explore.mjs` | search for pad inputs, reduce them and compare two native simulation traces |
 | `node tests/explore.mjs --romdev` | also replay the same inputs on the GL and WebGPU carts |

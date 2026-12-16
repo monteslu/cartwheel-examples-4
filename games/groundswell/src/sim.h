@@ -38,7 +38,7 @@
 #define GS_P (GS_W + 1)   /* lattice points a side */
 #define GS_TPS 60
 #define GS_HMIN (-3)
-#define GS_HMAX 14
+#define GS_HMAX 24
 #define GS_SEA 0.5f       /* the sea's surface, in levels */
 #define GS_WET 0.08f      /* a tile wetter than this (depth, levels) is water to a walker */
 #define GS_MAX_WALKERS 1200
@@ -123,7 +123,6 @@ typedef struct gs_settle {
   int32_t born, tier_t;    /* the tick it was founded, the tick its tier last changed */
   int32_t siege;           /* ticks under siege */
   int16_t sink, burn;      /* ticks in a bog; ticks alight */
-  int32_t fell;            /* not alive: the tick it fell (0: never one, or taken by the other people) */
 } gs_settle;
 
 typedef enum {
@@ -205,6 +204,9 @@ typedef struct gs_world {
   int16_t flag_x[GS_FACTIONS], flag_z[GS_FACTIONS]; /* the flag's tile */
   int32_t leader[GS_FACTIONS];  /* walker index or -1 */
   uint8_t reach[GS_FACTIONS][GS_W][GS_W]; /* how far inside a god's reach a tile is: 128 and over inside */
+  /* Settlement slots can be reused immediately by either faction. */
+  struct { int16_t x, z; uint32_t tick; } ruins[GS_FACTIONS][GS_MAX_SETTLE];
+  unsigned ruin_count[GS_FACTIONS];
   int fell_s;              /* how long a god still reaches the ground of a home of its people that fell (seconds; gs_new: GS_FELL_S) */
   int8_t site[GS_W][GS_W];        /* fields a home founded on the tile would have, -1 where none can be (a slice a tick) */
   uint16_t flow[GS_FACTIONS][GS_FLOWS][GS_W][GS_W]; /* steps to the flag, an enemy, room (GS_FAR: no way) */

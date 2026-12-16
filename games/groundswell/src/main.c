@@ -70,6 +70,7 @@ static struct {
   int lev_x, lev_z, lev_h;          /* the level tool's square */
   bool lev_on;                      /* its button is down */
   int shape_px, shape_pz;           /* the point the press is on */
+  bool slope_ok;                    /* one confirmation per continuous stroke at this point */
   int doomed;                       /* the home that would fall (guard > 0) */
   float guard;                      /* how long the button has been held on a home of the player's own, 0..1 */
   int barred_t;                     /* counts down from a refusal for want of reach: the edge of it shows */
@@ -104,7 +105,7 @@ static struct {
       d_met, d_people, d_world, d_at;
   float d_hand_x, d_hand_z;
   float d_cur_x, d_cur_z;
-  int32_t d_shaped_mine;
+  int32_t d_shaped_mine, d_height;
   uint32_t d_hash;
 } G;
 
@@ -343,22 +344,20 @@ static void refused(int why) {
   else if (why == GS_NO_REACH) G.barred_t = 100, warn("None of your people are near enough: you shape the land inside the blue edge.");
   else if (why == GS_NO_THEIRS) warn("The rival's fields will not move for you.");
 }
-#define PRESS_MOST 3 /* levels */
-#define GUARD_T 100 /* only for a slope spreading to a home away from the cursor */
+#define GUARD_T 48 /* only for a slope spreading to a home away from the cursor */
 static void shape_hold(void) {
   bool up = cw_action_pressed(0, G.raise), dn = cw_action_pressed(0, G.lower);
   int edge = cw_action_just_pressed(0, G.raise) - cw_action_just_pressed(0, G.lower);
   /* Releasing the newer button must not fire the older one a second time. */
   int dir = edge ? edge : G.shape_dir > 0 && up ? 1 : G.shape_dir < 0 && dn ? -1 : 0;
-  if (edge || dir != G.shape_dir) G.shape_dir = dir, G.shape_wait = 0, G.shape_n = 0, G.guard = 0;
+  if (edge || dir != G.shape_dir) G.shape_dir = dir, G.shape_wait = 0, G.shape_n = 0, G.guard = 0, G.slope_ok = false;
   if (!dir) { G.guard = 0; return; }
   if (G.shape_wait > 0) { G.shape_wait--; return; }
   int px = (int)lroundf(G.cur_x), pz = (int)lroundf(G.cur_z);
-  /* a press heaves or digs so far and no further (its slopes widen with every level): the next press goes on */
-  if (G.shape_n >= PRESS_MOST && px == G.shape_px && pz == G.shape_pz) return;
-  if (px != G.shape_px || pz != G.shape_pz) G.shape_px = px, G.shape_pz = pz, G.guard = 0, G.shape_n = G.shape_n < 2 ? G.shape_n : 2;
+  if (px != G.shape_px || pz != G.shape_pz) G.shape_px = px, G.shape_pz = pz, G.guard = 0, G.slope_ok = false;
   /* A point is shared by up to four tiles. Direct shaping frees their residents. */
-  bool felled = G.guard >= 1;
+  if (G.guard >= 1) G.slope_ok = true;
+  bool felled = G.slope_ok;
   for (int z = pz - 1; z <= pz; z++)
     for (int x = px - 1; x <= px; x++)
       if (x >= 0 && z >= 0 && x < GS_W && z < GS_W && G.g.occ[z][x]) felled = true;
@@ -368,7 +367,7 @@ static void shape_hold(void) {
     cw_input_rumble(0, 0.25f, 0.12f, 60);
     /* faster the longer it is held */
     G.shape_wait = G.shape_n < 2 ? 18 : G.shape_n < 4 ? 12 : G.shape_n < 8 ? 8 : 5;
-    if (felled) G.shape_wait = 40;
+    if (felled && !G.slope_ok) G.shape_wait = 16;
     G.guard = 0;
   } else if (r == GS_NO_OWN) {
     /* The slope reaches a home beyond the tile being shaped. */
@@ -377,7 +376,10 @@ static void shape_hold(void) {
     if (G.guard > 0.28f && G.guard < 0.28f + 1.5f / GUARD_T) warn("That pulls down your own home. Keep holding if you mean it.");
     if (G.ticks % 12 == 0) cw_input_rumble(0, 0.15f + 0.6f * G.guard, 0.1f, 90);
   } else {
-    refused(r);
+    if (r == GS_NO_MOVE) {
+      int h = G.g.h[pz][px];
+      warn(h == GS_HMAX ? "Peak height reached." : h == GS_HMIN ? "Lowest depth reached." : "The slope would cross the edge of the world.");
+    } else refused(r);
     G.guard = 0;
     G.shape_wait = r == GS_NO_MOVE ? 10 : 40; /* (the top of the world, or its rim; or a refusal) */
   }
@@ -559,6 +561,7 @@ static void publish(void) {
   G.d_pop = g->pop[0], G.d_rival = g->pop[1], G.d_settles = g->settles[0], G.d_walkers = g->walkers[0], G.d_mana = (int32_t)g->mana[0];
   G.d_mode = (int32_t)g->mode[0], G.d_flag = g->flag_set[0], G.d_fx = g->flag_x[0], G.d_fz = g->flag_z[0];
   G.d_cx = (int32_t)lroundf(G.cur_x), G.d_cz = (int32_t)lroundf(G.cur_z), G.d_quarter = G.quarter, G.d_step = G.step, G.d_focus = (int32_t)G.focus, G.d_item = G.item;
+  G.d_height = (unsigned)G.d_cx < GS_P && (unsigned)G.d_cz < GS_P ? g->h[G.d_cz][G.d_cx] : 0;
   G.d_tick = (int32_t)g->tick, G.d_shaped = g->shaped_points, G.d_shaped_mine = g->shaped_by[0], G.d_placing = G.placing;
   G.d_tier_max = 0;
   for (int t = 0; t <= GS_TIERS; t++) {
@@ -1390,6 +1393,7 @@ static void init(void *u) {
   cw_debug_f32("cursor.fx", &G.d_cur_x);
   cw_debug_f32("cursor.fz", &G.d_cur_z);
   cw_debug_i32("game.shaped_mine", &G.d_shaped_mine);
+  cw_debug_i32("cursor.height", &G.d_height);
   cw_debug_f32("ui.map_x", &G.map_x);
   cw_debug_f32("ui.map_z", &G.map_z);
   cw_debug_f32("rival.x", &G.d_hand_x);

@@ -172,6 +172,9 @@ static int shape_try(const gs_world *g, int faction, int px, int pz, int dir, bo
         }
     }
   if (own && !force) return GS_NO_OWN;
+  /* Charge for the hand stroke. A broad slope should never empty the mana bar. */
+  float rate = dir > 0 && TMPH(px, pz) <= 1 ? 2.0f : 1.0f;
+  *cost = fminf(*cost, 2 * GS_COST_LEVEL * rate);
   if (g->mana[faction] < *cost) return GS_NO_MANA;
   return moved;
 }
@@ -522,7 +525,11 @@ void gs_showcase(gs_world *g, int cx, int cz, bool few) {
 static void ruin(gs_world *g, int i, int why, float share) {
   gs_settle *s = &g->st[i];
   if (!s->alive) return;
-  s->alive = 0, s->fell = g->tick ? (int32_t)g->tick : 1;
+  s->alive = 0;
+  unsigned slot = g->ruin_count[s->faction]++ % GS_MAX_SETTLE;
+  g->ruins[s->faction][slot].x = s->tx;
+  g->ruins[s->faction][slot].z = s->tz;
+  g->ruins[s->faction][slot].tick = g->tick;
   g->occ[s->tz][s->tx] = 0;
   g->claims_dirty = true;
   g->settle_ver++;
@@ -586,8 +593,11 @@ static void reach_of(gs_world *g, int f) {
   for (int i = 0; i < g->nst; i++)
     if (g->st[i].alive && g->st[i].faction == f) stamp(g, f, 0, REACH_HOME + 5, g->st[i].tx, g->st[i].tz);
   /* and where a home of theirs fell, for a while: its ground can be made level again though nobody stands by it */
-  for (int i = 0; i < g->nst; i++)
-    if (!g->st[i].alive && g->st[i].fell && g->st[i].faction == f && (int32_t)g->tick - g->st[i].fell < g->fell_s * GS_TPS) stamp(g, f, 0, REACH_HOME + 5, g->st[i].tx, g->st[i].tz);
+  for (unsigned n = 0; n < g->ruin_count[f] && n < GS_MAX_SETTLE; n++) {
+    unsigned i = (g->ruin_count[f] - n - 1) % GS_MAX_SETTLE;
+    if (g->tick - g->ruins[f][i].tick >= (unsigned)(g->fell_s * GS_TPS)) break;
+    stamp(g, f, 0, REACH_HOME + 5, g->ruins[f][i].x, g->ruins[f][i].z);
+  }
   /* walkers on the same tile pair reach the same */
   static uint8_t seen[GS_W / 2][GS_W / 2];
   memset(seen, 0, sizeof seen);
