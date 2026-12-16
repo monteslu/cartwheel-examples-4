@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-The first release of cartwheel-examples4: two games that each had a repository of their own, now side by side, with
+The first release of cartwheel-examples-4: two games that each had a repository of their own, now side by side, with
 the history of both.
 
 - **Groundswell**, as it was at its 0.8.3, and **rainfield**, as it was at its 0.3.1. Neither game's rules, looks or

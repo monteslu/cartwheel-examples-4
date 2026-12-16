@@ -1,4 +1,4 @@
-# cartwheel-examples4
+# cartwheel-examples-4
 
 Two games built with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine), a 2D and 3D game engine in C,
 one directory each under `games/`:

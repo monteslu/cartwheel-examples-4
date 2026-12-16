@@ -1,4 +1,4 @@
-# Working in cartwheel-examples4
+# Working in cartwheel-examples-4
 
 Two games built with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine), one directory each under
 `games/`: `groundswell` and `rainfield`. They build against the prebuilt engine SDKs pinned in `scripts/deps.lock`

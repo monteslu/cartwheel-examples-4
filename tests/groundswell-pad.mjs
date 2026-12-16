@@ -15,7 +15,7 @@ import { openCart, call, ROOT } from './lib/romdev.mjs';
 const argv = process.argv.slice(2);
 const gpuArg = argv.includes('--gpu') ? argv[argv.indexOf('--gpu') + 1] : 'both';
 const gpus = gpuArg === 'both' ? ['webgpu', 'gl'] : [gpuArg];
-const OUT = join(ROOT, 'out/pad');
+const OUT = join(ROOT, 'out/groundswell-pad');
 mkdirSync(OUT, { recursive: true });
 
 async function run(gpu, start) {

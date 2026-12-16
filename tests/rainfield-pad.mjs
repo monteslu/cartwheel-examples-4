@@ -10,7 +10,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = join(ROOT, 'out/pad');
+const OUT = join(ROOT, 'out/rainfield-pad');
 mkdirSync(OUT, { recursive: true });
 const argv = process.argv.slice(2);
 const gpuArg = argv.includes('--gpu') ? argv[argv.indexOf('--gpu') + 1] : 'both';

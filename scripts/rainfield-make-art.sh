@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 A=games/rainfield/art
-T=out/art
+T=out/rainfield-art
 mkdir -p "$T" "$A"
 CART=build/cart-wgpu/carts/rainfield.wasc
 AUTO=build/cart-wgpu/carts/rainfield_auto.wasc

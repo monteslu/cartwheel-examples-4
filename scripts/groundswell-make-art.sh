@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 SET=${1:?the name of the new set of README shots}
 A=games/groundswell/art
-T=out/art
+T=out/groundswell-art
 mkdir -p "$T" "$A"
 B="node scripts/groundswell-burst.mjs"
 $B art-town --pre 10 --cmd showcase --settle 760 --frames 2 --every 2 >/dev/null

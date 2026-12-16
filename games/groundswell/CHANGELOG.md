@@ -1,4 +1,4 @@
-# Groundswell: changes before cartwheel-examples4
+# Groundswell: changes before cartwheel-examples-4
 
 The game's own versions, from its first release to 0.8.3, when it lived in a repository of its own. Later changes
 are in the [repository's changelog](../../CHANGELOG.md).

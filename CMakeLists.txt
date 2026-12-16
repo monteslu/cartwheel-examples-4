@@ -6,7 +6,7 @@
 # apps with cw_add_app.
 if(NOT COMMAND cw_add_app)
   cmake_minimum_required(VERSION 3.20)
-  project(cartwheel_examples4 C CXX)
+  project(cartwheel_examples_4 C CXX)
   find_package(cartwheel REQUIRED CONFIG)
 endif()
 

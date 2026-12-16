@@ -1,4 +1,4 @@
-# rainfield: changes before cartwheel-examples4
+# rainfield: changes before cartwheel-examples-4
 
 The game's own versions, from its first release to 0.3.1, when it lived in a repository of its own. Later changes
 are in the [repository's changelog](../../CHANGELOG.md).
