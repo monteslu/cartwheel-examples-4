@@ -1,0 +1,22 @@
+; rainfield project settings (packed into the carts: the actions and their bindings)
+name = rainfield
+app = rainfield
+main_scene = scenes/main.cwscene
+app_id = org.cartwheel.rainfield
+; the piece moves on the d-pad and the left stick (up is away from the camera); the face buttons turn it, drop it and
+; calm the field; the shoulders turn the view. The menus' actions come from the engine's shell. The game binds no
+; keys: every host maps the keyboard to pad 0.
+input.move_left = pad:left, axis:lx-@0.5
+input.move_right = pad:right, axis:lx+@0.5
+input.move_up = pad:up, axis:ly-@0.5
+input.move_down = pad:down, axis:ly+@0.5
+input.turn_left = pad:west
+input.turn_right = pad:east
+input.drop = pad:south
+input.calm = pad:north
+input.view_left = pad:lshoulder
+input.view_right = pad:rshoulder
+render.width = 1920
+render.height = 1080
+render.msaa = 4
+render.vsync = true

@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deflateSync, crc32 } from 'node:zlib';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const GAMES = ['groundswell'];
+const GAMES = ['groundswell', 'rainfield'];
 const games = process.argv.slice(2).length ? process.argv.slice(2) : GAMES;
 // the checks the cart SDK's pack tool uses (wasmcart src/cartArt.js)
 const lib = join(ROOT, 'deps', 'cartwheel-sdk', 'cart-wgpu', 'deps', 'wasmcart-wgpu', 'src', 'cartArt.js');

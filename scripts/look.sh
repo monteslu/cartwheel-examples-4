@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # look: the cart on this machine's romdev, from its title into play, then debug commands and shots (development).
-#   scripts/look.sh <out.png> [frames] [command ...]
+#   scripts/groundswell-look.sh <out.png> [frames] [command ...]
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 OUT=$1; FRAMES=${2:-600}; shift; shift || true

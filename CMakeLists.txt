@@ -1,11 +1,12 @@
-# Groundswell: one game on cartwheel-engine, built against a prebuilt engine SDK
-# (scripts/build.sh), or with the engine from source (CARTWHEEL_ENGINE=<checkout> scripts/fetch-deps.sh).
+# Two games on cartwheel-engine, built the same way as the other example repositories
+# (scripts/build.sh): against a prebuilt engine SDK, or with the engine from
+# source (CARTWHEEL_ENGINE=<checkout> scripts/fetch-deps.sh).
 #
 # Every games/<name>/CMakeLists.txt is picked up here; a game declares its
 # apps with cw_add_app.
 if(NOT COMMAND cw_add_app)
   cmake_minimum_required(VERSION 3.20)
-  project(groundswell C CXX)
+  project(cartwheel_examples4 C CXX)
   find_package(cartwheel REQUIRED CONFIG)
 endif()
 

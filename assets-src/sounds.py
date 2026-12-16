@@ -1,6 +1,6 @@
 # The sounds, made here (no recordings): the village's tune in three layers that loop together (the lute and the fiddle's
 # drone; the whistle's melody; the drums of danger), the morning's birds, the sea, the bell, a dog, steel, a horn, earth.
-#   python3 assets-src/sounds.py <out dir>    writes 32 kHz .wav; scripts then make .ogg of them (ffmpeg -q:a 4)
+#   python3 games/groundswell/assets-src/sounds.py <out dir>    writes 32 kHz .wav; scripts then make .ogg of them (ffmpeg -q:a 4)
 import sys, wave
 import numpy as np
 OUT = sys.argv[1]; SR = 32000; rng = np.random.default_rng(5)

@@ -1,7 +1,7 @@
 // Groundswell's smoke, steam, ash and dust: one billow in sixteen stages of its life, from a tight cauliflower to a
 // torn wisp, marched through as a volume of noise under the game's own sun (the view looks one way and the sun stands
 // still, so its light can be baked in). Made by this script alone: the game's own.
-//   node assets-src/smoke.mjs <out.png>
+//   node games/groundswell/assets-src/smoke.mjs <out.png>
 // 4 x 4 frames, row 0 first. Red: the sun on it. Green: the sky on it. Blue: how thick it is. Alpha: how much it hides.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writePng } from '../deps/cartwheel-engine/tools/lib/png.mjs';

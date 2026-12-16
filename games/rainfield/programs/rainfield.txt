@@ -1,0 +1,88 @@
+# r187 program states rainfield draws (tools/programs.mjs fills this list from the game's runs)
+# extend: ../shaders/rfwater.mjs
+# extend: ../shaders/rfland.mjs
+# extend: ../shaders/rfsky.mjs
+# surveyed (tools/programs.mjs): 7 state(s) the runs drew
+depth+instbig+xplain
+depth+xplain
+physical+shadow+senv+transm+l1101+s100+xplain
+basic+trans+instbig+icol
+basic+vcol+trans+ds
+basic+trans
+physical+shadow+senv+transm+l1101+s100
+# surveyed (tools/programs.mjs): 3 state(s) the runs drew
+standard+vcol+senv+l1101
+standard+shadow+senv+l1101+s100
+standard+instbig+shadow+senv+l1101+s100
+# closure (tools/programs.mjs): 3 state(s), the surveyed materials in the environments surveyed for their class
+standard+instbig+senv+l1101
+standard+senv+l1101
+standard+vcol+shadow+senv+l1101+s100
+# surveyed (tools/programs.mjs): 6 state(s) the runs drew
+basic+vcol+ds
+physical+shadow+senv+transm+l1101+s100+xplain_rfwater
+standard+instbig+shadow+senv+l1101+s100+xplain
+standard+vcol+senv+l1101+xplain
+standard+shadow+senv+l1101+s100+xplain
+physical+shadow+senv+transm+l1101+s100+xrfwater
+# closure (tools/programs.mjs): 3 state(s), the surveyed materials in the environments surveyed for their class
+standard+instbig+senv+l1101+xplain
+standard+senv+l1101+xplain
+standard+vcol+shadow+senv+l1101+s100+xplain
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+map+vcol+rep+senv+l1101+xplain
+standard+map+vcol+rep+senv+l1101
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+vcol+rep+shadow+senv+l1101+s100
+standard+map+vcol+rep+shadow+senv+l1101+s100+xplain
+# surveyed (tools/programs.mjs): 1 state(s) the runs drew
+basic+map+trans+instbig+icol
+# surveyed (tools/programs.mjs): 14 state(s) the runs drew
+lambert+bs+l2101+xrfsky
+standard+vcol+senv+l2101+xrfland
+physical+shadow+senv+transm+l2101+s100+xrfwater
+standard+map+instbig+shadow+senv+l2101+s100
+standard+instbig+shadow+senv+l2101+s100
+standard+shadow+senv+l2101+s100
+standard+map+instbig+shadow+senv+l2101+s100+xplain
+standard+vcol+senv+l2101+xplain_rfland
+standard+instbig+shadow+senv+l2101+s100+xplain
+standard+shadow+senv+l2101+s100+xplain
+physical+shadow+senv+transm+l2101+s100+xplain_rfwater
+standard+map+shadow+senv+l2101+s100
+standard+flat+shadow+senv+l2101+s100
+standard+flat+instbig+shadow+senv+l2101+s100
+# closure (tools/programs.mjs): 27 state(s), the surveyed materials in the environments surveyed for their class
+physical+shadow+senv+transm+l2101+s100
+physical+shadow+senv+transm+l2101+s100+xplain
+standard+flat+instbig+senv+l2101
+standard+flat+instbig+senv+l2101+xplain
+standard+flat+instbig+shadow+senv+l2101+s100+xplain
+standard+flat+senv+l2101
+standard+flat+senv+l2101+xplain
+standard+flat+shadow+senv+l2101+s100+xplain
+standard+instbig+senv+l2101
+standard+instbig+senv+l2101+xplain
+standard+map+instbig+senv+l2101
+standard+map+instbig+senv+l2101+xplain
+standard+map+senv+l2101
+standard+map+senv+l2101+xplain
+standard+map+shadow+senv+l2101+s100+xplain
+standard+map+vcol+rep+senv+l2101
+standard+map+vcol+rep+senv+l2101+xplain
+standard+map+vcol+rep+shadow+senv+l2101+s100
+standard+map+vcol+rep+shadow+senv+l2101+s100+xplain
+standard+senv+l2101
+standard+senv+l2101+xplain
+standard+vcol+senv+l2101
+standard+vcol+senv+l2101+xplain
+standard+vcol+shadow+senv+l2101+s100
+standard+vcol+shadow+senv+l2101+s100+xplain
+standard+vcol+shadow+senv+l2101+s100+xplain_rfland
+standard+vcol+shadow+senv+l2101+s100+xrfland
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+depth+xplain_rfland
+depth+xrfland
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+depth
+depth+instbig

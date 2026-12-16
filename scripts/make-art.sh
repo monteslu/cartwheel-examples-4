@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Groundswell's launcher art and README shots from the cart itself, through romdev (scripts/burst.mjs): the town by the
+# Groundswell's launcher art and README shots from the cart itself, through romdev (scripts/groundswell-burst.mjs): the town by the
 # shore (the showcase command) with the HUD for the shots, without it for the background, title, cover and icon; close
 # and wide; the last battle of a match; the small map with the focus on it. ROMDEV_URL picks the server.
-#   scripts/make-art.sh <set>     the README shots are named for the set (art/<set>-1.jpg ...): a new one each time, as
+#   scripts/groundswell-make-art.sh <set>     the README shots are named for the set (art/<set>-1.jpg ...): a new one each time, as
 #                                 browsers keep the old pictures; the last set goes, and the README names the new one
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,7 +11,7 @@ SET=${1:?the name of the new set of README shots}
 A=games/groundswell/art
 T=out/art
 mkdir -p "$T" "$A"
-B="node scripts/burst.mjs"
+B="node scripts/groundswell-burst.mjs"
 $B art-town --pre 10 --cmd showcase --settle 760 --frames 2 --every 2 >/dev/null
 $B art-clean --env GROUNDSWELL_NO_HUD=1 --pre 10 --cmd showcase --settle 760 --frames 2 --every 2 >/dev/null
 $B art-close --env GROUNDSWELL_NO_HUD=1 --pre 10 --cmd "showcase few" --cmd "goto 72.2 127.2" --cmd "step 0" --settle 2560 --frames 2 --every 2 >/dev/null

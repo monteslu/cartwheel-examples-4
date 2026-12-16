@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# The photographed materials, from Poly Haven's CC0 sets (assets-src/CREDITS.md lists each) to what the game packs:
+# The photographed materials, from Poly Haven's CC0 sets (games/groundswell/assets-src/CREDITS.md lists each) to what the game packs:
 # games/groundswell/assets/tex/<name>_c.jpg the colour, _n.jpg the normals, _p.jpg occlusion, roughness (cwpack makes
-# them KTX2). The sources are fetched into out/src/tex by assets-src/fetch.py.
+# them KTX2). The sources are fetched into out/src/tex by games/groundswell/assets-src/fetch.py.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 S=out/src/tex; T=games/groundswell/assets/tex
 mkdir -p $T
 # name, source, size, crop (of the 2048 source), colour grade

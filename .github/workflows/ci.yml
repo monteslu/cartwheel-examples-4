@@ -15,13 +15,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  GAMES: "groundswell"
+  # every game in the repo (the release ships one cart each)
+  GAMES: "groundswell rainfield"
+  # games with a self-playing <game>_auto cart
+  AUTO_GAMES: "groundswell rainfield"
+  # games whose text passes the engine's prompt check (tools/check-prompts.mjs)
+  PROMPT_GAMES: "groundswell rainfield"
 
-# groundswell ships as one dual GL + WebGPU cart (.wasc), built against the prebuilt cart SDK pinned in
-# scripts/deps.lock (cartwheel-engine's release asset): only the game compiles.
+# The games ship as dual GL + WebGPU carts (.wasc), built against the prebuilt cart SDK pinned in
+# scripts/deps.lock (cartwheel-engine's release asset): only the games compile.
 jobs:
   carts:
-    name: Cart
+    name: Carts
+    # a v* tag builds its own carts: each cart's manifest carries the version its checkout is (the
+    # engine's cw_add_app: the tag on a tag build, <last tag>-dev.g<commit> on any other)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -33,9 +40,7 @@ jobs:
         with:
           node-version: 24
       - name: System packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build mesa-vulkan-drivers libvulkan1 libgles2 libegl1 libegl-mesa0 libgl1-mesa-dri
+        run: bash scripts/ci-ubuntu-packages.sh mesa-vulkan-drivers libvulkan1
       - name: Cache dependencies
         uses: actions/cache@v6
         with:
@@ -45,41 +50,74 @@ jobs:
         run: scripts/fetch-deps.sh
       # controls are shown with the engine's button prompts (cartwheel/prompt.h), never a maker's button names
       - name: Check prompts
-        run: node deps/cartwheel-engine/tools/check-prompts.mjs games/groundswell
-      # the game binds no keys and names none: every wasmcart host maps the keyboard to pad 0 (the control must fail)
+        run: for g in $PROMPT_GAMES; do node deps/cartwheel-engine/tools/check-prompts.mjs games/$g || exit 1; done
+      # the games bind no keys and name none: every wasmcart host maps the keyboard to pad 0 (the control must fail)
       - name: Keys guard
         run: node tests/check-no-keys.mjs && node tests/check-no-keys.mjs --control
-      - name: Build the carts (the game and its self-playing groundswell_auto)
+      # pushes to main and v* tags link the carts as releases ship (ThinLTO, wasm-opt); pull requests
+      # link dev carts, the same simulation
+      - name: Build the carts (each game and its self-playing <game>_auto)
         run: |
           [ "${GITHUB_EVENT_NAME}" = pull_request ] || export RELEASE=1
-          TARGETS=cart-wgpu scripts/build.sh groundswell groundswell_auto
+          TARGETS=cart-wgpu scripts/build.sh $GAMES $(for g in $AUTO_GAMES; do echo ${g}_auto; done)
+      # every release cart carries its launcher art (games/<game>/art, project.cwproj art/description/author),
+      # held to wasmcart's art rules and the engine's check-art, with controls
       - name: Cart art
-        run: node tests/cart-art.mjs groundswell
+        run: node tests/cart-art.mjs $GAMES
+      # every cart's manifest version is this build's: the tag on a v* tag, else this checkout's
+      # <last tag>-dev.g<commit>; the control (a cart rewritten to another version) must fail
       - name: Cart version
-        run: node tests/cart-version.mjs groundswell
-      - name: Smoke test (the cart in wasmcart's Node host on lavapipe, WebGPU)
-        run: VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json node tests/cart-smoke.mjs --frames 60 groundswell
+        run: node tests/cart-version.mjs $GAMES
+      - name: Smoke test (each game's cart in wasmcart's Node host on lavapipe, WebGPU)
+        run: VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json node tests/cart-smoke.mjs --frames 60 $GAMES
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: cart-smoke
           path: out/cart-smoke/
           retention-days: 7
-      - uses: actions/upload-artifact@v7
-        with:
-          name: carts
-          path: build/cart-wgpu/carts/groundswell.wasc
-          retention-days: 30
-      # the release's cart (one dual GL + WebGPU cart: a host picks WebGPU where it has it and GL otherwise)
+      # the release's carts (one dual GL + WebGPU cart a game: a host picks WebGPU where it has it and GL otherwise)
+      - name: Collect carts
+        run: |
+          mkdir -p carts
+          for g in $GAMES; do cp build/cart-wgpu/carts/$g.wasc carts/$g.wasc; done
+          ls -l carts
       - uses: actions/upload-artifact@v7
         with:
           name: release-carts
-          path: build/cart-wgpu/carts/groundswell.wasc
+          path: carts/*.wasc
           retention-days: 30
           if-no-files-found: error
 
-  rules:
-    name: Rules
+  checks:
+    name: Rules (${{ matrix.name }})
+    # each game's rules with no engine and no GPU, as their own jobs beside the carts job. A tag skips them: a tag
+    # releases only a commit whose run on main is green, these jobs included
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # rainfield: the newcomer bot finishes level 1 on every seed, the start is forgiving, every tremor is
+          # telegraphed, and levels 1 to 10 have no spike in the losses; the controls (a player who never moves a
+          # piece, the old all-at-once tremor, a spiked level) must fail
+          - name: rainfield
+            cmd: node tests/rainfield-rules.mjs
+          # groundswell: the newcomer bot grows homes a tier, the sea runs up a dug channel and the people reach the
+          # rally flag, on several seeds; the controls (nobody shapes, no channel, no flag) must fail
+          - name: groundswell rules
+            cmd: node tests/groundswell-rules.mjs --soak ./soak
+          # whole matches: the newcomer bot (the hints on the screen and nothing else) against the rival at each
+          # level; every one ends in 5 to 25 minutes, it beats the gentle rival, and a player who does nothing wins none
+          - name: groundswell matches
+            cmd: node tests/groundswell-matches.mjs --soak ./soak --seeds 3
+          # the last battle alone: every one ends in its time. The campaign: the first three worlds, which a newcomer
+          # must win, over several tries and against a player who does nothing; then every world ends in its time
+          - name: groundswell last battle and campaign
+            cmd: |
+              node tests/groundswell-last.mjs --soak ./soak --ends --seeds 1
+              node tests/groundswell-campaign.mjs --soak ./soak --worlds 1,2,3 --seeds 4
+              node tests/groundswell-campaign.mjs --soak ./soak --ends --seeds 1 --no-idle
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -87,23 +125,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # the rules with no engine and no GPU: the newcomer bot grows homes a tier, the sea runs up a dug channel and the
-      # people reach the rally flag, on several seeds; the controls (nobody shapes, no channel, no flag) must fail
-      - name: Build the soak
+      # groundswell's rules as one program (rainfield's check builds its own)
+      - name: Build groundswell's soak
         run: cc -O2 -std=c11 -Wall -o soak games/groundswell/src/soak.c games/groundswell/src/sim.c games/groundswell/src/powers.c games/groundswell/src/battle.c games/groundswell/src/god.c games/groundswell/src/worlds.c -lm
-      - name: Rules check
-        run: node tests/groundswell-rules.mjs --soak ./soak
-      # whole matches: the newcomer bot (the hints on the screen and nothing else) against the rival at each level; every
-      # one ends in 5 to 25 minutes, it beats the gentle rival, and a player who does nothing wins none
-      - name: Matches
-        run: node tests/groundswell-matches.mjs --soak ./soak --seeds 3
-      # the campaign: the first three worlds, which a newcomer must win, over several tries and against a player who does
-      # nothing; then every world ends in its time
-      # the last battle alone: every one ends in its time
-      - name: The last battle
-        run: node tests/groundswell-last.mjs --soak ./soak --ends --seeds 1
-      - name: The campaign
-        run: node tests/groundswell-campaign.mjs --soak ./soak --worlds 1,2,3 --seeds 4 && node tests/groundswell-campaign.mjs --soak ./soak --ends --seeds 1 --no-idle
+      - name: Check
+        run: |
+          set -e
+          ${{ matrix.cmd }}
 
   release:
     name: Release
@@ -111,7 +139,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # a v* tag publishes the cart as a GitHub release
+      contents: write # a v* tag publishes the carts as a GitHub release
       actions: read # the tagged commit's run on main
     steps:
       - uses: actions/checkout@v7 # CHANGELOG.md: the release notes
@@ -133,11 +161,12 @@ jobs:
             esac
           done
           echo "no green CI run on main for $GITHUB_SHA after 90 minutes" >&2; exit 1
+      # the carts this tag built, each carrying the tag's version
       - uses: actions/download-artifact@v7
         with:
           name: release-carts
           path: files
-      - name: The cart is the tag's version
+      - name: Every cart is the tag's version
         run: node tests/cart-version.mjs --dir files
       - name: Release (v* tags)
         env:

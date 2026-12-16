@@ -1,6 +1,6 @@
 # The foliage's atlas (games/groundswell/assets/tex/leaf.png: colour and cut-out, 2048 square, four by four cells),
-# composed from Poly Haven's photographed leaves (CC0; assets-src/CREDITS.md): sprays of leaves for the crowns of the
-# trees, tufts of grass, ferns, and bark.   python3 assets-src/foliage.py <leaf sources dir> <texture sources dir> <out png>
+# composed from Poly Haven's photographed leaves (CC0; games/groundswell/assets-src/CREDITS.md): sprays of leaves for the crowns of the
+# trees, tufts of grass, ferns, and bark.   python3 games/groundswell/assets-src/foliage.py <leaf sources dir> <texture sources dir> <out png>
 #   row 0  oak, apple blossom, birch, hawthorn       row 1  spruce, spruce, pine, willow
 #   row 2  grass, long grass, fern/weeds, wheat      row 3  bark of oak, birch, pine, (plain)
 import sys, math, random

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // burst: a moment of play as a frame burst (development): the cart on romdev, into play, debug commands to set the
 // scene, then the pad held while shots are taken every few frames, and a GIF of them.
-//   node scripts/burst.mjs <name> --frames 120 --every 6 [--pad south,right] [--cmd "goto 40 60"]... [--then-pad ...]
+//   node scripts/groundswell-burst.mjs <name> --frames 120 --every 6 [--pad south,right] [--cmd "goto 40 60"]... [--then-pad ...]
 //       [--pre n] [--gpu gl|webgpu] [--app groundswell] [--env K=V]
 // --first "<command>": a command before the --pre frames. --pre n: frames of play before the commands; --settle n: frames after them, before the burst; --then "<command>": one as it starts.
 import { mkdirSync, rmSync } from 'node:fs';
