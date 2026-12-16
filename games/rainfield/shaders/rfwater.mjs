@@ -40,13 +40,22 @@ export function surface({ TSL, p, base, caster }) {
   const a = xz.sub(slip.mul(phase));
   const b = xz.sub(slip.mul(TSL.fract(phase.add(0.5))));
   const blend = TSL.abs(phase.mul(2).sub(1));
-  const froth = mix(texture(p.noise,a.mul(1.6)).x,texture(p.noise,b.mul(1.6)).x,blend);
-  const veins = float(1).sub(smoothstep(0.004,0.038,TSL.abs(texture(p.noise,xz.mul(0.75)).x.sub(0.5))));
+  // The patch mask covers the island once. Its two channels move
+  // independently even when the boiled lake has no horizontal current.
+  const drift = vec2(TSL.sin(t.mul(0.91)), TSL.sin(t.mul(1.27))).mul(0.021);
+  const field = texture(p.noise, xz.mul(1 / 16).add(0.5).add(drift)).yz.toVar();
+  const warp = field.sub(0.5);
+  const bubbles = q => texture(p.noise, q.mul(1.17).add(warp.mul(0.86)).sub(drift.mul(3))).x;
+  const flecks = mix(bubbles(a), bubbles(b), blend);
+  const patches = smoothstep(0.34, 0.71, field.x.mul(0.46).add(field.y.mul(0.54)));
+  const froth = smoothstep(0.53, 0.92, flecks).mul(patches);
+  const veins = float(1).sub(smoothstep(0.004,0.038,TSL.abs(texture(p.noise,xz.mul(0.75)
+    .add(texture(p.noise,xz.mul(1 / 16).add(0.5)).yz)).x.sub(0.5))));
   const uv1 = xz.mul(0.16).add(vec2(t.mul(0.011), t.mul(0.006)));
   const uv2 = vec2(xz.x.mul(0.8).sub(xz.y.mul(0.6)), xz.x.mul(0.6).add(xz.y.mul(0.8))).mul(0.29).sub(vec2(t.mul(0.007), t.mul(0.012)));
   const r1 = texture(p.ripples, uv1).xy.mul(2).sub(1);
   const r2 = texture(p.ripples, uv2).xy.mul(2).sub(1);
-  const surge = mix(texture(p.ripples,a.mul(0.48)).xy,texture(p.ripples,b.mul(0.48)).xy,blend);
+  const surge = mix(texture(p.ripples,a.mul(0.48).add(warp.mul(0.24))).xy,texture(p.ripples,b.mul(0.48).add(warp.mul(0.24))).xy,blend);
   const slope = r1.add(r2).mul(0.16).add(surge.sub(0.5).mul(speed).mul(0.56)).mul(frost.oneMinus());
   const nW = normalize(vec3(slope.x, float(1), slope.y));
   const n = normalize(cameraViewMatrix.mul(vec4(nW, 0)).xyz).toVar();
@@ -61,9 +70,9 @@ export function surface({ TSL, p, base, caster }) {
   const sky = mix(mix(vec3(0.46, 0.30, 0.50), vec3(1.15, 0.58, 0.30), pow(hs, 2.0)), vec3(0.20, 0.16, 0.38), smoothstep(0.0, 0.75, R.y))
     .add(vec3(1.0, 0.50, 0.22).mul(pow(g, 5))).add(vec3(2.2, 1.3, 0.6).mul(pow(g, 60)));
   // foam: a line along the shore, broken and drifting
-  const fn = texture(p.noise, xz.mul(1.3).add(vec2(t.mul(0.05), t.mul(0.03)))).x;
+  const fn = texture(p.noise, xz.mul(1.3).add(warp).add(vec2(t.mul(0.05), t.mul(0.03)))).x;
   const line = float(1).sub(smoothstep(p.foam.a.mul(0.25), p.foam.a, shore));
-  const foam = clamp(line.mul(fn.mul(0.5).add(0.55)).add(speed.mul(smoothstep(0.48,0.84,froth)).mul(0.82)), 0, 1).toVar();
+  const foam = clamp(line.mul(fn.mul(0.5).add(0.55)).add(speed.mul(froth).mul(0.54)), 0, 1).toVar();
   const body = p.deep.rgb.mul(k.mul(0.22));
   const ice = vec3(0.26,0.68,0.87).add(veins.mul(0.47));
   return {

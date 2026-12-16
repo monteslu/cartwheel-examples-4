@@ -110,7 +110,7 @@ static cw_node proc_node(const char *name, t3_mesh *m, bool cast) {
 }
 
 static float hash2(int x, int z) {
-  uint32_t h = (uint32_t)(x * 73856093) ^ (uint32_t)(z * 19349663);
+  uint32_t h = (uint32_t)x * 73856093u ^ (uint32_t)z * 19349663u;
   h ^= h >> 13, h *= 0x5bd1e995u, h ^= h >> 15;
   return (float)(h & 0xffff) / 65535.0f;
 }
@@ -540,7 +540,20 @@ static t3_texture *noise_texture(void) {
       v = (v / tot - 0.5f) * 1.9f + 0.5f;
       v = v < 0 ? 0 : v > 1 ? 1 : v;
       uint8_t *p = px + (y * R + x) * 4;
-      p[0] = p[1] = p[2] = (uint8_t)lroundf(v * 255), p[3] = 255;
+      /* Red wraps for the sky. Green and blue are unique fields spanning
+       * the whole plot, with a two-metre margin for current and wind. */
+      float u = (float)x / R * 16, w = (float)y / R * 16;
+      float a = u + 0.85f * vnoise(u * 0.62f, w * 0.62f + 73);
+      float b = w + 0.85f * vnoise(u * 0.57f + 28, w * 0.57f);
+      float moss = 0.56f * vnoise(a * 0.51f + b * 0.33f, b * 0.51f - a * 0.33f)
+                 + 0.28f * vnoise(a * 1.34f - b * 0.7f, b * 1.34f + a * 0.7f)
+                 + 0.16f * vnoise(a * 3.6f, b * 3.6f);
+      float fleck = 0.61f * vnoise(a * 2.31f + b * 1.2f, b * 2.31f - a * 1.2f)
+                  + 0.39f * vnoise(u * 5.31f - w * 3.7f, w * 5.31f + u * 3.7f);
+      p[0] = (uint8_t)lroundf(v * 255);
+      p[1] = (uint8_t)lroundf(moss * 255);
+      p[2] = (uint8_t)lroundf(fleck * 255);
+      p[3] = 255;
     }
   t3_texture *t = t3_data_texture_new(R, R, px);
   free(px);

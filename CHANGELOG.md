@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+**Rainfield** fixes visible tiling in the cistern banks and the white foam covering a boiling lake.
+Moss and flecks now vary across the whole island. Foam collects in moving patches, and light
+on the water no longer draws repeating lines down the walls. The launcher gallery and README
+show the updated game. Puzzle rules, scores and saved settings are unchanged.
+
+**Groundswell** is unchanged apart from the release version.
+
 ## 0.2.0
 
 **Rainfield** adds three timed cistern puzzles. Choose **Settings → Next field** and start a game.
