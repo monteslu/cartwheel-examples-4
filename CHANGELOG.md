@@ -15,3 +15,15 @@ the history of both.
   `groundswell.wasc` and `rainfield.wasc`, each a dual GL + WebGPU cart.
 - A game's own scripts carry its name (`scripts/groundswell-make-art.sh`, `scripts/rainfield-survey.sh` and so on),
   Groundswell's asset sources are in `games/groundswell/assets-src`, and its licence in `games/groundswell/LICENSE`.
+- Checked on the new engine: both games build natively and as carts; the prompt check, the keys guard, the carts'
+  art and version, and a smoke run of each cart on software WebGPU; each game's rules with no GPU (rainfield's rules
+  and balance; Groundswell's rules, matches, last battle and campaign); and on romdev, on GL and on WebGPU, every
+  gate both games have: rainfield's self-playing gate against the native build, its newcomer, pad and pointer gates;
+  Groundswell's pad, opening, twins, sea, save, grounding and flash gates, each with its controls failing as they
+  must. Both release carts were then looked at in play on GL and on WebGPU, where neither asks for a shader program
+  its table lacks. The gates' controls that need an old build of a game (Groundswell's twins, opening and flash) were
+  not run: the old carts are not kept here. Display resolution itself was not tried: romdev's seeded runs keep a
+  fixed size.
+- Groundswell's frame cost on the new engine, release cart, Radeon 890M at 1080p (`tests/groundswell-perf.mjs`, 14
+  scenes on each of GL and WebGPU): every scene's mean GPU time is under 8.33 ms; the dearest is a full world from
+  the wide view, 7.15 ms on GL and 6.86 ms on WebGPU.
