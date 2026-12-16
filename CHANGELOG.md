@@ -13,6 +13,7 @@ Cartwheel Engine 0.132.0. Each download supports both GL and WebGPU.
 
 **Groundswell** lets you hold to raise a mountain to height 24 or dig down to −3.
 Broad slopes cost at most two mana per step on land and four when lifting seabed.
+Patchy snow leaves the rock faces visible on high peaks.
 One hold confirms nearby demolition once at that point. New settlements no longer
 cancel the two minutes you have to reshape a fallen home's ground.
 

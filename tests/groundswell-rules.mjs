@@ -91,10 +91,14 @@ check(run('--scenario', 'hero', '--seed', 2, '--rival', 'fair', '--at', 200, '--
 // a home that fell can be made level again: the rival's landbreak on the player's homes while the player's people are
 // away at war, and fifteen seconds on the player's god still reaches every ground a home fell on (two minutes: GS_FELL_S).
 // CONTROL: without that rule (--fell 0) some of them are out of its reach, as nobody stands by them
-const struck = (...more) => run('--scenario', 'quake', '--struck', 1, '--seed', 3, '--rival', 'fair', '--at', 510, '--seconds', 526, '--every', 1, ...more).filter((x) => 'fallen' in x).at(-1);
+// Seed 7 leaves an isolated ruin. On seed 3 three nearby homes still cover all six sites.
+const struck = (...more) => run('--scenario', 'quake', '--struck', 1, '--seed', 7, '--rival', 'fair', '--at', 510, '--seconds', 526, '--every', 1, ...more).filter((x) => 'fallen' in x).at(-1);
 const fell = struck(), gone = struck('--fell', 0);
 check(fell.fallen >= 3 && fell.fallen_reach === fell.fallen, `homes struck down while their people are away: the ground of all ${fell.fallen} can be made level again (${fell.fallen_reach} in reach)`);
 check(gone.fallen === fell.fallen && gone.fallen_reach < gone.fallen, `control (a fallen home gives no reach): ${gone.fallen_reach} of ${gone.fallen} in reach`);
+const reuse = run('--scenario', 'reuse')[0], off = run('--scenario', 'reuse', '--fell', 0)[0];
+check(reuse.reused && reuse.before && !reuse.after, 'reusing a home slot preserves reach until the two-minute deadline');
+check(off.reused && !off.before && !off.after, 'control with grace disabled and no nearby people has no reach');
 const a = run('--seed', 5, '--seconds', 400, '--rival', 'fair').at(-1), b = run('--seed', 5, '--seconds', 400, '--rival', 'fair').at(-1);
 check(a.hash === b.hash, `deterministic: seed 5 twice, hash ${a.hash} and ${b.hash}`);
 process.exit(failed ? 1 : 0);

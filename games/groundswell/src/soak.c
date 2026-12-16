@@ -30,6 +30,7 @@
 #include <string.h>
 #include <time.h>
 #include "god.h"
+#include "sim_in.h"
 #include "powers.h"
 #include "worlds.h"
 
@@ -184,6 +185,20 @@ int main(int argc, char **argv) {
   else gs_new(g, seed);
   if (mask >= 0) g->allow[0] = (uint8_t)mask;
   if (fell >= 0) g->fell_s = fell;
+  if (!strcmp(scen, "reuse")) {
+    /* No walkers or surviving homes to grant local reach. Force immediate slot reuse. */
+    int x = g->start_x[0], z = g->start_z[0], home = g->occ[z][x] - 1;
+    g->nwk = g->alive_walkers = 0;
+    gsi_ruin(g, home, 0, 0);
+    int next = gs_found(g, 1, g->start_x[1] + GS_ROOM, g->start_z[1], 2);
+    g->tick = GS_FELL_S * GS_TPS - 1;
+    gsi_begin(g);
+    int before = gs_reach(g, 0, x, z);
+    g->tick++;
+    gsi_begin(g);
+    printf("{\"reused\":%d,\"before\":%d,\"after\":%d}\n", next == home, before, gs_reach(g, 0, x, z));
+    return 0;
+  }
   int pl = level_of(player), rl = level_of(rival);
   if (pl >= 0) gs_god_init(&P, g, 0, (gs_level)pl);
   if (world >= 0 && strcmp(rival, "quiet")) gw_rival(&R, g, world), rl = 0;

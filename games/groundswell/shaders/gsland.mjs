@@ -88,7 +88,13 @@ export function surface({ TSL, p, base, caster }) {
   const sand = texture(p.sandc, P.xz.mul(0.40)).rgb.mul(vec3(1.18, 1.06, 0.86));
   const shore = smoothstep(mix(float(1.02), float(0.62), p.cover.w), mix(float(0.70), float(0.44), p.cover.w), L.add(nB.sub(0.5).mul(0.7))).toVar();
   col = mix(col, sand.mul(mix(float(0.55), float(1.0), smoothstep(0.42, 0.70, deep))), shore.mul(float(1).sub(bare.mul(0.75)))); // (wet by the water)
-  col = mix(col, vec3(0.80, 0.83, 0.88), smoothstep(8.6, 9.6, L.add(nB.sub(0.5))).mul(smoothstep(0.6, 0.85, up)).mul(p.cover.y.oneMinus())); // (no snow on a dry land's heights)
+  // Broad patches of wind-scoured slate break up the snow on long player-made slopes.
+  const drift = nA.sub(0.5).mul(0.55).add(nB.sub(0.5).mul(0.34)).add(nC.sub(0.5).mul(0.11)).toVar();
+  const alpine = smoothstep(8.2, 13.5, L.add(drift.mul(8))).mul(p.cover.y.oneMinus()).toVar();
+  const slate = mix(vec3(0.082, 0.092, 0.114), vec3(0.22, 0.245, 0.26), smoothstep(-0.26, 0.24, drift)).mul(wl.mul(1.1).add(0.68));
+  const powder = mix(vec3(0.235, 0.305, 0.38), vec3(0.48, 0.54, 0.58), smoothstep(-0.14, 0.27, drift));
+  const cap = smoothstep(0.65, 0.94, up).mul(smoothstep(-0.19, 0.08, drift.add(smoothstep(12, 22, L).mul(0.12))));
+  col = mix(col, mix(slate, powder, cap), alpine);
   // what is grown
   const lay = texture(p.lay, P.xz.mul(0.0078125)).toVar();
   const open = float(1).sub(bank);
