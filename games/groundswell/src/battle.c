@@ -250,15 +250,7 @@ void gsi_battle_tick(gs_world *g) {
     if (n) g->high += (s / (float)n - g->high) * 0.25f;
     else if (!g->met_t && a->n && b->n) g->high += (ground(g, a->x, a->z) - ground(g, b->x, b->z) - g->high) * 0.25f;
   }
-  /* it ends when there is hardly anybody to stand against the rest (there is no clock on it) */
-  for (int f = 0; f < GS_FACTIONS; f++) {
-    int me = g->pop[f], o = g->pop[1 - f];
-    if (o > 0 && (g->met_t || age > MUSTER_T) && me * 10 < o) {
-      g->winner = 1 - f;
-      gsi_phase(g, GS_OVER);
-      return;
-    }
-  }
+  /* gs_tick decides victory after counting everyone still alive. */
 }
 
 static void lose(gs_world *g, int i, int n) {

@@ -120,12 +120,14 @@ static void read_input(rf_input *in) {
   int dir = -1;
   for (int d = 0; d < 4; d++)
     if (cw_action_pressed(0, G.mv[d])) { dir = d; break; }
+  /* Keep the newest direction while both are down, including through a reversal. */
+  if (G.held_dir >= 0 && cw_action_pressed(0, G.mv[G.held_dir])) dir = G.held_dir;
   for (int d = 0; d < 4; d++)
     if (cw_action_just_pressed(0, G.mv[d])) dir = d, G.held_t = 0;
   bool step = false;
   if (dir >= 0) {
     if (dir != G.held_dir) G.held_t = 0;
-    step = G.held_t == 0 || (G.held_t >= 14 && (G.held_t - 14) % 5 == 0);
+    step = G.held_t == 0 || (G.held_t >= 10 && (G.held_t - 10) % 4 == 0);
     G.held_t++;
   } else G.held_t = 0;
   G.held_dir = dir;

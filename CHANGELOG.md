@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.2
+
+**Groundswell** moves one terrain point on a d-pad tap. Hold to travel or scroll through
+the tool bar. Quick reversals and alternating raise and lower presses follow the newest input.
+Raise a corner of your own home to release its residents immediately.
+
+On Landfall, Drowse waits 90 seconds, works more slowly and calls the final battle later.
+All battles continue until one side has nobody left. An 80-second harp and strings score
+replaces the whistle loop, with quieter combat music and shorter alarms.
+
+**Rainfield** keeps the newest direction when presses overlap, repeats sooner when held,
+and accepts a fresh drop on the first tick after a piece lands.
+
 ## 0.2.1
 
 **Rainfield** fixes visible tiling in the cistern banks and the white foam covering a boiling lake.

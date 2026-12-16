@@ -462,7 +462,6 @@ static void land_piece(rf_game *g) {
   default: break;
   }
   g->land_version++;
-  g->drop_lock = true;
   spawn(g);
 }
 
@@ -603,7 +602,10 @@ void rf_tick(rf_game *g, const rf_input *in) {
     ev(g, RF_EV_DROP, p->x, p->z, 0, 0);
   }
   p->y -= p->fast ? 0.45f : rf_fall_speed(g) / RF_TPS;
-  if (p->y <= rf_landing_y(g, p)) land_piece(g);
+  if (p->y <= rf_landing_y(g, p)) {
+    land_piece(g);
+    g->drop_lock = in->drop; /* only a held drop carries over to the next piece */
+  }
 
   /* rain */
   if (g->tick >= g->rain_on_at) {

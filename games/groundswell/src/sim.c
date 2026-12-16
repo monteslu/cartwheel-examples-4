@@ -203,9 +203,17 @@ int gs_shape(gs_world *g, int faction, int px, int pz, int dir, bool force) {
       if (TMPH(x, z) != g->h[z][x]) {
         g->h[z][x] = TMPH(x, z);
         mark_land(g, x, z);
-        for (int dz = -1; dz <= 0; dz++)
-          for (int dx = -1; dx <= 0; dx++)
-            if (x + dx >= 0 && z + dz >= 0 && x + dx < GS_W && z + dz < GS_W) g->wood[z + dz][x + dx] = g->rock[z + dz][x + dx] = g->mire[z + dz][x + dx] = 0;
+        for (int tz = imax(0, z - 1); tz <= imin(GS_W - 1, z); tz++)
+          for (int tx = imax(0, x - 1); tx <= imin(GS_W - 1, x); tx++)
+            g->wood[tz][tx] = g->rock[tz][tx] = g->mire[tz][tx] = 0;
+      }
+  /* Release residents before a quick reversal can flatten the tile again.
+   * The normal settlement pass handles flooding and distant slopes. */
+  if (force && dir > 0)
+    for (int z = imax(0, pz - 1); z <= imin(GS_W - 1, pz); z++)
+      for (int x = imax(0, px - 1); x <= imin(GS_W - 1, px); x++) {
+        int home = g->occ[z][x] - 1;
+        if (home >= 0 && g->st[home].faction == faction) gsi_ruin(g, home, 0, 1);
       }
   g->shaped_points += moved;
   g->shaped_by[faction] += moved;

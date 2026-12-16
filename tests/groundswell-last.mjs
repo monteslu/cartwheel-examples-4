@@ -48,6 +48,7 @@ for (const row of ROWS) {
   row.n = rs.length, row.wins = rs.filter((r) => r.winner === 0).length;
   console.log(`     ${row.who} with ${Math.round(row.share * 1000) / 10} in a hundred against ${row.rival ? 'a rival that does nothing' : 'fair'}${row.ground ?? ''}: won ${row.wins} of ${row.n} (${Math.round(100 * row.wins / row.n)}%); a battle of ${long[0]} to ${long.at(-1)} seconds, the middle one ${long[long.length >> 1]}`);
   check(rs.length === jobs.filter((j) => j.row === row).length && rs.every((r) => r.over) && long.at(-1) <= 420, `every one ends of itself (no clock), within seven minutes (${long.at(-1)} seconds the longest)`);
+  check(rs.every(r => r.left[1 - r.winner] === 0), 'no survivors on the losing side');
   if (row.band && !ENDS) check(row.wins >= row.n * row.band[0] && row.wins <= row.n * row.band[1], `within ${row.band.map((b) => Math.round(b * 100)).join(' to ')} in a hundred`);
 }
 if (!ENDS) {

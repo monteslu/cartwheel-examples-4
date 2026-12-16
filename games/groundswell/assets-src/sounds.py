@@ -1,5 +1,5 @@
-# The sounds, made here (no recordings): the village's tune in three layers that loop together (the lute and the fiddle's
-# drone; the whistle's melody; the drums of danger), the morning's birds, the sea, the bell, a dog, steel, a horn, earth.
+# The sounds, made here (no recordings): the village's tune in three layers that loop together (harp and strings,
+# a solo and distant drums), the morning's birds, the sea, the bell, a dog, steel, a horn, earth.
 #   python3 games/groundswell/assets-src/sounds.py <out dir>    writes 32 kHz .wav; scripts then make .ogg of them (ffmpeg -q:a 4)
 import sys, wave
 import numpy as np
@@ -25,37 +25,66 @@ def hall(buf, wet=0.28):  # a soft room, looped
         h = np.zeros(n); h[:len(ir)] = ir
         out[:, c] += wet * np.fft.irfft(np.fft.rfft(buf[:, c]) * np.fft.rfft(h), n)
     return out
-Q = 0.66; BARS = 16; LEN = int(BARS * 3 * Q * SR)
-def lute(m, dur=2.2):
-    n = int(SR * dur); p = int(SR / hz(m)); d = low(rng.standard_normal(p), 5000); y = np.zeros(n); y[:p] = d
-    for i in range(p, n, p):
-        k = min(p, n - i); prev = y[i - p:i][:k]; y[i:i + k] = 0.4975 * (prev + np.roll(y[i - p:i], 1)[:k])
-    return y * np.minimum(1, (n - np.arange(n)) / (0.2 * SR))
-def whistle(m, dur):
-    n = int(SR * (dur + 0.12)); t = np.arange(n) / SR
-    vib = 1 + 0.006 * np.sin(2 * np.pi * 5.2 * t) * np.clip((t - 0.22) * 4, 0, 1); ph = 2 * np.pi * np.cumsum(hz(m) * vib * (1 - 0.02 * np.exp(-t * 40))) / SR
-    e = np.clip(t / 0.045, 0, 1) * np.clip((dur + 0.10 - t) / 0.10, 0, 1) * (0.85 + 0.15 * np.exp(-t * 6))
-    return (np.sin(ph) + 0.16 * np.sin(2 * ph) + 0.05 * np.sin(3 * ph) + 0.05 * band(rng.standard_normal(n), hz(m) * 0.9, hz(m) * 2.4) * 3) * e
-def fiddle(m, dur):
-    n = int(SR * (dur + 0.5)); t = np.arange(n) / SR; ph = 2 * np.pi * hz(m) * np.cumsum(1 + 0.004 * np.sin(2 * np.pi * 5.6 * t + m)) / SR
-    y = sum(np.sin(k * ph) / k ** 1.25 * (1.25 if k in (2, 3, 5) else 1) for k in range(1, 12)); return low(y, 2600) * np.clip(t / 0.30, 0, 1) * np.clip((dur + 0.45 - t) / 0.45, 0, 1)
-D, G, A, Bm = (50, 57, 62, 66), (43, 55, 59, 62), (45, 57, 61, 64), (47, 54, 59, 62)
-CH = [D, G, D, A, D, G, A, D, Bm, G, D, A, D, G, A, D]
-TUNE = [[(74, 1), (76, .5), (78, .5), (81, 1)], [(79, 1.5), (78, .5), (76, 1)], [(78, 1), (74, 1), (69, 1)], [(76, 2.5)], [(74, 1), (76, .5), (78, .5), (81, 1)], [(83, 1.5), (81, .5), (79, 1)], [(78, 1), (76, 1), (73, 1)], [(74, 2.5)],
-  [(83, 1), (81, .5), (83, .5), (86, 1)], [(83, 1.5), (81, .5), (79, 1)], [(81, 1), (78, 1), (74, 1)], [(76, 2.5)], [(74, 1), (76, .5), (78, .5), (81, 1)], [(79, 1), (78, .5), (76, .5), (74, 1)], [(76, 1), (73, 1), (69, 1)], [(74, 2.5)]]
-base, lead, dread = np.zeros((LEN, 2)), np.zeros((LEN, 2)), np.zeros((LEN, 2))
-for b in range(BARS):
-    c, t0 = CH[b], b * 3 * Q
-    for k, m in enumerate((c[0], c[2], c[1], c[3], c[2], c[1])): add(base, lute(m), t0 + k * Q / 2 + rng.uniform(0, .012), -0.3 + 0.1 * (k % 3), 0.55 if k else 0.8)
-    for m in (c[0], c[1]): add(base, fiddle(m, 3 * Q), t0, 0.35, 0.055)
-    t = t0
-    for m, l in TUNE[b]: add(lead, whistle(m, l * Q * 0.94), t + rng.uniform(0, .012), 0.12, 0.5); t += l * Q
-    if b >= 8: add(lead, fiddle(c[3], 3 * Q), t0, -0.35, 0.10)
-    for k, g in ((0, 1.0), (1.5, 0.55), (2, 0.8)):
-        n = int(SR * 0.9); tt = np.arange(n) / SR; dr = np.sin(2 * np.pi * (46 * tt + 7 * (1 - np.exp(-tt * 18)))) * np.exp(-tt * 5) + 0.25 * low(rng.standard_normal(n), 700) * np.exp(-tt * 30)
-        add(dread, dr, t0 + k * Q, 0, g)
-    for m, g in ((38, .5), (45, .3), (46 if b % 4 == 3 else 41, .22)): add(dread, low(fiddle(m, 3 * Q), 600), t0, -0.2, g * 0.6)
-save('tune_base', hall(base), 0.55); save('tune_lead', hall(lead, 0.4), 0.50); save('tune_dread', hall(dread), 0.70)
+# A coastal air in D. Four eight-bar phrases, with room for the village between answers.
+Q = 0.625
+D, G, A, Bm = (38, 50, 57, 66), (43, 50, 59, 62), (45, 52, 57, 61), (47, 54, 57, 62)
+Em, Fsm, Df, Asus = (40, 52, 55, 62), (42, 49, 57, 61), (42, 50, 57, 62), (45, 52, 59, 62)
+chords = [D, Df, G, Asus, Bm, G, Em, A,
+          D, Fsm, G, Df, Em, Bm, Asus, A,
+          Bm, Fsm, G, D, Em, G, Asus, A,
+          G, Df, Em, Bm, G, Asus, D, D]
+# beat, pitch, length in beats
+air = [
+    [(1.5,57,.5),(2,62,1.8)], [(0,64,1),(1,66,2.4)], [(0,67,1.5),(1.5,66,.5),(2,62,1.5)], [],
+    [(0,59,2),(2,62,1),(3,66,.8)], [(0,64,.8),(1,62,2.6)], [(1,59,1),(2,57,1.6)], [],
+    [(0,54,1.5),(1.5,57,.5),(2,62,1.7)], [(0,61,2.8)], [(0,59,2),(2,55,1)], [(0,54,2)],
+    [], [(2,57,.8),(3,59,.8)], [(0,62,2),(2,64,1.8)], [(0,61,2.2)],
+    [(0,66,2.6),(3,69,.9)], [(0,68,.5),(0.5,66,.5),(1,64,2.5)], [(0,62,1),(1,59,1),(2,55,1.8)], [],
+    [(1,55,.8),(2,59,1),(3,62,.8)], [(0,67,2.8)], [(0,64,1.5),(1.5,62,1.5)], [],
+    [(0,59,1.6),(2,62,1.6)], [(0,57,2.8)], [(0,55,1.4),(1.5,57,.5),(2,59,1.8)], [(0,54,2.4)],
+    [(1,55,1),(2,59,1.7)], [(0,57,1.6),(2,64,1.5)], [(0,62,3)], []
+]
+def harp(m):
+    t = np.arange(3 * SR) / SR
+    p = 2 * np.pi * hz(m) * t
+    y = sum(a * np.sin(p * k * (1 + .00007*k*k)) * np.exp(-t * (.95 + .38*k))
+            for k, a in enumerate((0, 1, .4, .19, .07, .025)) if k)
+    return y * (1 - np.exp(-t * 100)) * np.minimum(1, (3 - t) * 6)
+
+def bowed(m, beats, solo=False):
+    dur = beats * Q
+    t = np.arange(int((dur + .38) * SR)) / SR
+    vibrato = np.sin(2*np.pi*4.6*t + m) * np.clip((t - .2)*2, 0, 1)
+    p = 2*np.pi*hz(m)*np.cumsum(1 + .0016*vibrato)/SR
+    env = np.sin(np.minimum(1, t / (.12 if solo else .48))*np.pi/2)**2
+    env *= np.clip((dur + .38 - t)/.48, 0, 1)**2
+    return env * (np.sin(p) + .25*np.sin(2*p+.3) + .12*np.sin(3*p) + .04*np.sin(4*p+.7))
+
+patterns = [[(0,0),(1,2),(1.5,3),(3,1)], [(0,1),(.5,2),(2,3)],
+            [(0,0),(.75,1),(2,2),(2.5,3),(3.5,2)], [(0,0),(1.5,2)]]
+length = int(len(chords)*4*Q*SR)
+base, lead, dread = (np.zeros((length, 2)) for _ in range(3))
+for b, c in enumerate(chords):
+    at = b*4*Q
+    for beat, k in patterns[(b + b//8) % 4]:
+        add(base, harp(c[k]), at + beat*Q + rng.uniform(0,.018), -.3+.14*k,
+            (.55 if k == 0 else .37)*rng.uniform(.8,1))
+    add(base, bowed(c[1], 3.6), at, -.23, .13)
+    if b % 8 not in (3, 7):
+        add(base, bowed(c[2], 3.2), at+.16, .32, .085)
+    for beat, m, beats in air[b]:
+        add(lead, bowed(m, beats, True), at + beat*Q, .15, .38 if b < 24 else .29)
+    # Harmony follows the village layer throughout the crossfade into battle.
+    add(dread, bowed(c[0], 3.9), at, -.12, .26)
+    add(dread, bowed(c[2]-12, 3.5), at+.1, .25, .14)
+    for beat in ([0,2.5,3] if b % 4 == 2 else [0,2] if b % 4 != 3 else [0]):
+        t = np.arange(SR) / SR
+        drum = np.sin(2*np.pi*(61*t + 2*(1-np.exp(-32*t)))) * np.exp(-6*t)
+        add(dread, drum, at + beat*Q, 0, .62 if beat == 0 else .29)
+save('tune_base', hall(base, .21), .44)
+save('tune_lead', hall(lead, .24), .29)
+save('tune_dread', hall(dread, .19), .45)
+del base, lead, dread
 # the birds: little phrases, each bird its own, over twenty seconds
 n = 20 * SR; bd = np.zeros((n, 2))
 for _ in range(26):

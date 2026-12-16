@@ -39,9 +39,10 @@ not. It is played on a pad (a touch host draws one on screen).
 
 | Pad | |
 |---|---|
-| d-pad or left stick | move the cursor (the view follows near the edges) |
-| A (hold) | raise the land, up to three levels a press |
-| B (hold) | lower the land |
+| d-pad | tap for one step or hold to travel. Hold left or right to scroll the bar |
+| left stick | steer continuously, with finer control at low tilt |
+| A | tap to raise one level or hold for up to three |
+| B | tap to lower one level or hold to keep digging |
 | X | goes round: the bottom bar (what your people should do, the powers, the rally flag, the Level tool), then the small map, then the land again; B comes back from either |
 | Y | jump to the next place that matters (the flag, your leader, a battle, your homes) |
 | left shoulder, right shoulder | step the view out and in: close, normal, wide |
@@ -59,7 +60,14 @@ citadel. Woods, scrub and stones are no field until you shape the ground or clea
 sends out a walker to settle somewhere new, if there is room for one. Every person adds to your mana, and shaping the
 land spends it; land raised out of the sea costs double. You shape only where your own people are near.
 
+To get a household moving, raise a corner of its tile. The home comes down immediately and
+its residents set out together. If a slope would knock down a home farther away, keep holding
+to confirm. The automatic Level tool avoids homes.
+
 #### The voyage
+
+On Landfall, Drowse waits 90 seconds before starting work. Use that time to level ground
+beside your first home. The rival can call the last battle after eight and a half minutes.
 
 Play opens a map of the sea and twenty islands, each a world to win; winning one opens the next, and the cart keeps
 what has been won. Six families sail from one to the next. They are the first to settle every world, and their homes are
@@ -134,9 +142,8 @@ neither people able to finish the other; a gentle rival waits long, a fierce one
 heaves up out of the sea in the middle of the world, every home empties, and both peoples march to one last battle. They draw up in ranks on either side of the hill, and meet. You
 can still shape the land under them: whoever stands higher strikes harder, whoever stands in water hardly strikes at
 all, and where dry ground is narrow the bigger host cannot bring all its people to bear. Plant the flag and your people
-stand there; choose Fight and they go for the rival. The first four powers can still be cast. When one people has ten
-times the other's, it is over: the battle has no clock either, and two hosts that will not come to each other are
-drawn together.
+stand there; choose Fight and they go for the rival. The first four powers can still be cast. The battle continues until one side has
+no people left. There is no time limit. If the two armies stay apart, they eventually advance.
 
 ## rainfield (working name)
 
@@ -215,6 +222,7 @@ For both games:
 | Command | Does |
 |---|---|
 | `tests/water.sh` | all three puzzle solutions and idle losses, river flow, a dam and a breach |
+| `node tests/pad-response.mjs --romdev` | one-tick taps, overlapping buttons, quick reversals and releasing a household on native, GL and WebGPU |
 | `node tests/explore.mjs` | search for pad inputs, reduce them and compare two native simulation traces |
 | `node tests/explore.mjs --romdev` | also replay the same inputs on the GL and WebGPU carts |
 | `node tests/cart-smoke.mjs [game ...]` | a short headless run of each cart |

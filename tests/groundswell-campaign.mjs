@@ -45,6 +45,7 @@ for (const w of worlds) {
   const check = (ok, what) => { if (!ok) failed++, bad.push(`${w + 1} ${names[w].name}: ${what}`); };
   check(rs.every((r) => r.over) && idle.every((r) => r.over), 'a match never ended');
   check(len[0] >= 5 * 60 && len.at(-1) <= 18 * 60, `a match lasted ${mmss(len[0])} to ${mmss(len.at(-1))}`);
+  check([...rs, ...idle, ...without].every(r => r.left[1 - r.winner] === 0), 'loser still has survivors');
   if (process.argv.includes('--ends')) continue;
   check(wins >= 1 && (w > 2 || wins >= rs.length * 0.75), `won only ${wins} of ${rs.length}`);
   if (without.length) check(wins >= won(without) + SEEDS / 4, `won ${wins} with its power, and ${won(without)} without`);

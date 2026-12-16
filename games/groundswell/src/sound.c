@@ -35,7 +35,7 @@ void gm_sound_init(void) {
 }
 void gm_sound(float mood, bool alarm, bool fight, int shaped, int taken, float dt) {
   if (!S.on) return;
-  /* the whistle and the birds stop at once, and are slow to come back; after a home falls, nothing plays for a while */
+  /* the solo and the birds stop at once, and are slow to come back; after a home falls, nothing plays for a while */
   if (taken > S.taken) S.hush = 9, hit(S.door, 0.8f, 0.8f);
   S.taken = taken, S.hush = fmaxf(0, S.hush - dt);
   float want = mood > 0.15f || S.hush > 0 ? 0 : 1;
@@ -43,14 +43,14 @@ void gm_sound(float mood, bool alarm, bool fight, int shaped, int taken, float d
   float quiet = S.hush > 0 && !fight ? 0 : 1;
   static float q = 1;
   q += (quiet - q) * fminf(1, dt * 0.8f);
-  cw_voice_set_volume(S.base, 0.60f * q * (1 - 0.55f * mood)), cw_voice_set_volume(S.lead, 0.62f * S.calm), cw_voice_set_volume(S.dread, 0.75f * mood * q);
-  cw_voice_set_volume(S.birds, 0.40f * S.calm), cw_voice_set_volume(S.sea, 0.22f + 0.75f * S.tide);
+  cw_voice_set_volume(S.base, 0.60f * q * (1 - 0.55f * mood)), cw_voice_set_volume(S.lead, 0.41f * S.calm), cw_voice_set_volume(S.dread, 0.52f * mood * q);
+  cw_voice_set_volume(S.birds, 0.18f * S.calm), cw_voice_set_volume(S.sea, 0.22f + 0.75f * S.tide);
   /* the alarm: a horn far off, the dogs, the bell */
-  if (alarm && !S.alarm) S.rings = 9, S.t_bell = 0.5f, S.t_bark = 0.35f, hit(S.horn, 0.35f, 1);
+  if (alarm && !S.alarm) S.rings = 3, S.t_bell = 0.5f, S.t_bark = 0.35f, hit(S.horn, 0.35f, 1);
   S.alarm = alarm;
-  if (S.rings > 0 && (S.t_bell -= dt) < 0) S.t_bell = 0.82f, S.rings--, hit(S.bell, 0.45f, 1);
-  if (S.rings > 5 && (S.t_bark -= dt) < 0) S.t_bark = 0.42f + 0.2f * (float)(S.n++ % 3), hit(S.bark, 0.40f, 1 + 0.05f * (float)(S.n % 4));
-  if (fight && (S.t_clash -= dt) < 0) S.n = (S.n * 5 + 3) & 1023, S.t_clash = 0.16f + 0.05f * (float)(S.n % 7), hit(S.clash[S.n % 3], 0.20f + 0.04f * (float)(S.n % 4), 0.88f + 0.06f * (float)(S.n % 5));
+  if (S.rings > 0 && (S.t_bell -= dt) < 0) S.t_bell = 0.82f, S.rings--, hit(S.bell, 0.23f, 0.85f);
+  if (S.rings > 2 && (S.t_bark -= dt) < 0) S.t_bark = 0.42f + 0.2f * (float)(S.n++ % 3), hit(S.bark, 0.22f, 1 + 0.05f * (float)(S.n % 4));
+  if (fight && (S.t_clash -= dt) < 0) S.n = (S.n * 5 + 3) & 1023, S.t_clash = 0.16f + 0.05f * (float)(S.n % 7), hit(S.clash[S.n % 3], 0.12f + 0.025f * (float)(S.n % 4), 0.88f + 0.06f * (float)(S.n % 5));
   if ((S.t_earth -= dt) < 0 && shaped > S.shaped) S.t_earth = 0.13f, S.n++, hit(S.earth, 0.55f, 0.85f + 0.08f * (float)(S.n % 4));
   S.shaped = shaped;
 }

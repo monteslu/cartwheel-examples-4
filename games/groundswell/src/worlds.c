@@ -18,7 +18,7 @@
 
 const gw_world GW[GW_WORLDS] = {
   { .name = "Landfall", .story = "Six families, four boats, and the first dry land in a month.", .brings = "Raise and lower the land. Your people settle where it is level.", .foe = "Drowse, an old god, slow to wake",
-    .shape = GW_ISLES, .look = GW_COAST, .level = GS_GENTLE, .manner = GW_SLEEPER, .seed = 11, .mana = 160, .wood = 1 },
+    .shape = GW_ISLES, .look = GW_COAST, .level = GS_GENTLE, .manner = GW_SLEEPER, .seed = 11, .mana = 160, .pace = 3.0f, .wood = 1 },
   { .name = "The Skerries", .story = "Little islands, like crumbs on a cloth. Somebody has to join them up.", .brings = "Raise land out of the sea, and your people will cross it.", .foe = "Drowse, an old god, slow to wake",
     .shape = GW_STONES, .look = GW_DUSK, .level = GS_GENTLE, .manner = GW_SLEEPER, .seed = 5, .homes = { 1, 0 }, .mana = 220, .pace = 1.2f, .wood = 0.8f },
   { .name = "Long Valley", .story = "We raised the bank by the spring. For once our beds stayed dry.", .brings = "The rally flag, and what your people should do: Settle, Gather, Fight.", .foe = "Orla, who tends her fields and waits",
@@ -345,6 +345,10 @@ void gw_rival(gs_god *d, const gs_world *g, int i) {
   }
   if (w->pace > 0) m->speed /= w->pace, m->press = (int)((float)m->press * w->pace), m->rest = (int)((float)m->rest * w->pace);
   d->rest_until = m->rest;
+  if (i == 0) { /* Landfall gives the player time to learn shaping before Drowse starts work. */
+    d->rest_until = 90 * GS_TPS;
+    m->patience = 510;
+  }
 }
 
 /* ── the map ─────────────────────────────────────────────────────────── */

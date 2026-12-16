@@ -10,6 +10,11 @@ input.move_left = pad:left, axis:lx-@0.2
 input.move_right = pad:right, axis:lx+@0.2
 input.move_up = pad:up, axis:ly-@0.2
 input.move_down = pad:down, axis:ly+@0.2
+; Digital taps step between vertices. Keep analog travel continuous even at full tilt.
+input.step_left = pad:left
+input.step_right = pad:right
+input.step_up = pad:up
+input.step_down = pad:down
 input.raise = pad:south
 input.lower = pad:east
 input.bar = pad:west

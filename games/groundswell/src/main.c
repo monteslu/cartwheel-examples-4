@@ -51,7 +51,7 @@ typedef enum { F_MAP, F_BAR, F_MINI, F_ROUND, F_CHART, F_END } focus_t; /* F_MAP
 static struct {
   gs_world g;
   bool in_match, built;
-  cw_action mv[4], raise, lower, bar, poi, view_out, view_in;
+  cw_action mv[4], pad[4], raise, lower, bar, poi, view_out, view_in;
   /* the cursor, the view, the focus */
   float cur_x, cur_z, cam_x, cam_z;
   int quarter;                      /* the view's quarter turns (a debug command's: play looks one way) */
@@ -83,6 +83,8 @@ static struct {
   int32_t over_t;                   /* ticks since the match ended */
   const char *banner, *banner2;
   float banner_a;
+  int pad_x, pad_y, bar_t;
+  bool wait_raise, wait_lower;
   int hold_t;                       /* ticks the cursor has moved */
   int shape_dir, shape_wait, shape_n; /* the shaping hold */
   int poi_i;
@@ -137,6 +139,8 @@ static void enter(void) {
   G.cur_x = G.cam_x + 4.5f, G.cur_z = G.cam_z + 0.5f;
   G.quarter = 0, G.step = 1, G.zoom = 1, G.item = HUD_MODE0, G.placing = G.levelling = false, G.power = -1, G.omen = 0;
   G.focus = !GS_MATCH || GROUNDSWELL_AUTOPILOT || cw_test_env("GROUNDSWELL_STAGE") ? F_MAP : F_ROUND;
+  G.pad_x = G.pad_y = G.bar_t = 0;
+  G.wait_raise = G.wait_lower = false;
   G.hold_t = G.shape_dir = G.shape_wait = G.shape_n = 0;
   G.warn = NULL, G.warn_a = 0, G.banner = NULL, G.banner_a = 0, G.guard = 0, G.over_t = 0;
   memset(&G.hints, 0, sizeof G.hints);
@@ -233,19 +237,43 @@ static bool near_target(void) {
 static void clamp_cam(void) {
   G.cam_x = fminf(fmaxf(G.cam_x, 8), GS_W - 8), G.cam_z = fminf(fmaxf(G.cam_z, 8), GS_W - 8);
 }
+/* When the thumb rolls across opposite directions, follow the newer press. */
+static int pad_axis(int i, int last) {
+  cw_action neg = G.pad[i], pos = G.pad[i + 1];
+  bool a = cw_action_pressed(0, neg), b = cw_action_pressed(0, pos);
+  if (!a || !b) return b - a;
+  int edge = cw_action_just_pressed(0, pos) - cw_action_just_pressed(0, neg);
+  return edge ? edge : last;
+}
 static void move_cursor(cw_vec2 v, float dt) {
+  int x = pad_axis(0, G.pad_x), y = pad_axis(2, G.pad_y);
+  bool digital = x || y;
+  bool tap = digital && !G.pad_x && !G.pad_y;
+  for (int i = 0; i < 4; i++)
+    if (digital && cw_action_just_pressed(0, G.pad[i])) tap = true;
+  if (tap || (!digital && (G.pad_x || G.pad_y))) G.hold_t = 0;
+  G.pad_x = x, G.pad_y = y;
+  if (digital) v.x = x, v.y = y;
   float mag = sqrtf(v.x * v.x + v.y * v.y);
   if (mag < 0.05f) { G.hold_t = 0; return; }
   if (mag > 1) v.x /= mag, v.y /= mag, mag = 1;
   G.hold_t++;
   G.d_moved++;
-  float ramp = fminf(1, (float)G.hold_t / 40.0f);
-  float speed = (4.5f + 13.0f * ramp * ramp) * mag * (0.45f + 0.55f * G.zoom);
-  if (near_target()) speed *= 0.5f;
   float rx, rz, fx, fz;
   ground_dirs(&rx, &rz, &fx, &fz);
-  G.cur_x += (rx * v.x - fx * v.y) * speed * dt;
-  G.cur_z += (rz * v.x - fz * v.y) * speed * dt;
+  float dx = rx * v.x - fx * v.y, dz = rz * v.x - fz * v.y;
+  if (tap) {
+    /* At 45 degrees a cardinal press crosses a diamond, a diagonal follows its edge. */
+    G.cur_x = roundf(G.cur_x) + roundf(dx);
+    G.cur_z = roundf(G.cur_z) + roundf(dz);
+  } else {
+    if (digital && G.hold_t <= 7) return;
+    float ramp = fminf(1, (float)G.hold_t / 44.0f);
+    float speed = (6.0f + 13.0f * ramp * ramp * ramp) * (0.45f + 0.55f * G.zoom);
+    if (!digital && mag < 0.7f && near_target()) speed *= 0.5f;
+    G.cur_x += dx * speed * dt;
+    G.cur_z += dz * speed * dt;
+  }
   G.cur_x = fminf(fmaxf(G.cur_x, 1.0f), GS_W - 1.01f), G.cur_z = fminf(fmaxf(G.cur_z, 1.0f), GS_W - 1.01f);
 }
 /* the view follows the cursor near its edge: the cursor stays in a box in the view's own directions */
@@ -316,18 +344,24 @@ static void refused(int why) {
   else if (why == GS_NO_THEIRS) warn("The rival's fields will not move for you.");
 }
 #define PRESS_MOST 3 /* levels */
-#define GUARD_T 100 /* ticks of holding before a home of the player's own falls */
+#define GUARD_T 100 /* only for a slope spreading to a home away from the cursor */
 static void shape_hold(void) {
   bool up = cw_action_pressed(0, G.raise), dn = cw_action_pressed(0, G.lower);
-  int dir = up == dn ? 0 : up ? 1 : -1;
-  if (dir != G.shape_dir) G.shape_dir = dir, G.shape_wait = 0, G.shape_n = 0, G.guard = 0;
+  int edge = cw_action_just_pressed(0, G.raise) - cw_action_just_pressed(0, G.lower);
+  /* Releasing the newer button must not fire the older one a second time. */
+  int dir = edge ? edge : G.shape_dir > 0 && up ? 1 : G.shape_dir < 0 && dn ? -1 : 0;
+  if (edge || dir != G.shape_dir) G.shape_dir = dir, G.shape_wait = 0, G.shape_n = 0, G.guard = 0;
   if (!dir) { G.guard = 0; return; }
   if (G.shape_wait > 0) { G.shape_wait--; return; }
   int px = (int)lroundf(G.cur_x), pz = (int)lroundf(G.cur_z);
   /* a press heaves or digs so far and no further (its slopes widen with every level): the next press goes on */
   if (G.shape_n >= PRESS_MOST && px == G.shape_px && pz == G.shape_pz) return;
-  if (px != G.shape_px || pz != G.shape_pz) G.shape_px = px, G.shape_pz = pz, G.shape_n = G.shape_n < 2 ? G.shape_n : 2;
+  if (px != G.shape_px || pz != G.shape_pz) G.shape_px = px, G.shape_pz = pz, G.guard = 0, G.shape_n = G.shape_n < 2 ? G.shape_n : 2;
+  /* A point is shared by up to four tiles. Direct shaping frees their residents. */
   bool felled = G.guard >= 1;
+  for (int z = pz - 1; z <= pz; z++)
+    for (int x = px - 1; x <= px; x++)
+      if (x >= 0 && z >= 0 && x < GS_W && z < GS_W && G.g.occ[z][x]) felled = true;
   int r = gs_shape(&G.g, 0, px, pz, dir, felled);
   if (r > 0) {
     G.shape_n++;
@@ -337,7 +371,7 @@ static void shape_hold(void) {
     if (felled) G.shape_wait = 40;
     G.guard = 0;
   } else if (r == GS_NO_OWN) {
-    /* a home of the player's own would fall: only a long, felt press does it */
+    /* The slope reaches a home beyond the tile being shaped. */
     G.doomed = gs_shape_falls();
     G.guard = fminf(1, G.guard + 1.0f / GUARD_T);
     if (G.guard > 0.28f && G.guard < 0.28f + 1.5f / GUARD_T) warn("That pulls down your own home. Keep holding if you mean it.");
@@ -368,7 +402,7 @@ static void level_square(void) {
 }
 static void level_hold(void) {
   bool down = cw_action_pressed(0, G.raise);
-  if (!down) G.lev_on = false;
+  if (!down || cw_action_just_pressed(0, G.raise)) G.lev_on = false, G.shape_wait = 0;
   if (!G.lev_on) level_square(); /* (the square stays put while the button is down) */
   if (!down) { G.shape_dir = 0; return; }
   G.lev_on = true;
@@ -672,6 +706,10 @@ static void fixed_update(void *u, double dt) {
       }
     }
   }
+  if (G.focus != F_MAP || jp_bar) G.pad_x = G.pad_y = G.hold_t = 0;
+  if (G.focus != F_BAR) G.bar_t = 0;
+  if (jp_raise || !cw_action_pressed(0, G.raise)) G.wait_raise = false;
+  if (jp_lower || !cw_action_pressed(0, G.lower)) G.wait_lower = false;
   switch (G.focus) {
   case F_CHART: {
     int dx = cw_action_just_pressed(0, G.mv[1]) - cw_action_just_pressed(0, G.mv[0]), dy = cw_action_just_pressed(0, G.mv[3]) - cw_action_just_pressed(0, G.mv[2]);
@@ -686,7 +724,7 @@ static void fixed_update(void *u, double dt) {
   case F_ROUND:
     if (gc_world() >= 0) {
       if (!G.over_t) {
-        if (jp_raise) G.focus = F_MAP, G.shape_wait = 20, G.shape_dir = 1;
+        if (jp_raise) G.focus = F_MAP, G.wait_raise = true;
         else if (jp_lower) go(GO_CHART);
       } else if (jp_raise) go(G.g.winner != 0 ? GO_WORLD + gc_world() : gc_end_due() ? GO_END : GO_CHART);
       else if (jp_lower) go(gc_end_due() ? GO_END : GO_CHART);
@@ -699,13 +737,12 @@ static void fixed_update(void *u, double dt) {
       if (G.over_t) begin(0);
       else gs_god_init(&G.rival, &G.g, 1, (gs_level)G.level);
       G.focus = F_MAP;
-      G.shape_wait = 20; /* (this press shapes nothing) */
-      G.shape_dir = 1;
+      G.wait_raise = true;
     }
     break;
   case F_MINI: /* (the bar button goes round: the land, the bar, the small map, the land) */
     if (jp_lower || jp_bar) { G.focus = F_MAP; break; }
-    if (jp_raise) { jump_to(G.map_x, G.map_z); G.focus = F_MAP, G.shape_wait = 20, G.shape_dir = 1; break; } /* (this press shapes nothing) */
+    if (jp_raise) { jump_to(G.map_x, G.map_z); G.focus = F_MAP, G.wait_raise = true; break; } /* (this press shapes nothing) */
     {
       /* the map lies as the view does, so its cursor moves the way the stick is pushed; quickly, and quicker held: the
        * world from corner to corner in a second and a quarter, and a short push still a short way */
@@ -717,29 +754,36 @@ static void fixed_update(void *u, double dt) {
       G.map_x = fminf(fmaxf(G.map_x + (rx * v.x - fx * v.y) * sp, 1), GS_W - 1), G.map_z = fminf(fmaxf(G.map_z + (rz * v.x - fz * v.y) * sp, 1), GS_W - 1);
     }
     break;
-  case F_BAR:
+  case F_BAR: {
     if (jp_lower) { G.focus = F_MAP; break; }
     if (jp_bar) { G.focus = F_MINI, G.map_x = G.cur_x, G.map_z = G.cur_z; break; }
-    if (cw_action_just_pressed(0, G.mv[0])) do G.item = (G.item + HUD_ITEMS - 1) % HUD_ITEMS; while (!hud_has(&G.g, G.item));
-    if (cw_action_just_pressed(0, G.mv[1])) do G.item = (G.item + 1) % HUD_ITEMS; while (!hud_has(&G.g, G.item));
-    if (jp_raise) use_item(G.item);
+    int dir = cw_action_just_pressed(0, G.mv[1]) - cw_action_just_pressed(0, G.mv[0]);
+    int held = cw_action_pressed(0, G.mv[1]) - cw_action_pressed(0, G.mv[0]);
+    if (dir || !held) G.bar_t = 0;
+    if (held && ++G.bar_t >= 16 && (G.bar_t - 16) % 6 == 0) dir = held;
+    if (dir) do G.item = (G.item + HUD_ITEMS + dir) % HUD_ITEMS; while (!hud_has(&G.g, G.item));
+    if (jp_raise) {
+      use_item(G.item);
+      G.wait_raise = true;
+    }
     break;
+  }
   default:
-    if (jp_bar) { G.focus = F_BAR, G.placing = G.levelling = false, G.power = -1; break; }
+    if (jp_bar) { G.focus = F_BAR, G.shape_dir = 0, G.guard = 0, G.placing = G.levelling = false, G.power = -1; break; }
     if (cw_action_just_pressed(0, G.poi)) next_poi();
     move_cursor(v, 1.0f / GS_TPS);
     edge_scroll();
+    if ((G.wait_raise || G.wait_lower) && !jp_raise && !jp_lower) break;
     if (G.power >= 0) {
-      if (jp_lower) G.power = -1, G.shape_dir = -1, G.shape_wait = 20, G.shape_n = 99;
-      else if (jp_raise) cast_power(), G.shape_wait = 30;
-      if (G.power >= 0) G.shape_dir = 0;
-      else G.shape_dir = jp_lower ? -1 : 1;
+      if (jp_lower) G.power = -1, G.wait_lower = true;
+      else if (jp_raise) cast_power(), G.wait_raise = true;
+      G.shape_dir = 0;
     } else if (G.placing) {
       if (jp_lower) G.placing = false;
       else if (jp_raise) plant_flag();
       G.shape_dir = 0;
     } else if (G.levelling) {
-      if (jp_lower) G.levelling = false, G.shape_dir = -1, G.shape_wait = 20; /* (this press lowers nothing) */
+      if (jp_lower) G.levelling = false, G.shape_dir = 0, G.wait_lower = true; /* (this press lowers nothing) */
       else level_hold();
     } else shape_hold();
     break;
@@ -989,7 +1033,7 @@ static void bot_filter(cw_raw_input *in, uint64_t frame, void *u) {
   }
   if (G.focus == F_BAR || G.focus == F_MINI) { TAP(CW_PAD_EAST); return; } /* (back to the land: the bar button goes on to the map) */
   if (!got || (o.kind != GS_DO_SHAPE && o.kind != GS_DO_POWER)) return;
-  float dx = (float)o.px - G.cur_x, dz = (float)o.pz - G.cur_z;
+  float dx = (float)o.px - roundf(G.cur_x), dz = (float)o.pz - roundf(G.cur_z);
   if (fabsf(dx) > 0.35f || fabsf(dz) > 0.35f) {
     /* the d-pad toward the point, in the view's own directions */
     float rx, rz, fx, fz;
@@ -1305,7 +1349,11 @@ static void init(void *u) {
   (void)u;
   cw_project_load_input();
   const char *mv[4] = { "move_left", "move_right", "move_up", "move_down" };
-  for (int i = 0; i < 4; i++) G.mv[i] = cw_action_find(mv[i]);
+  const char *pad[4] = { "step_left", "step_right", "step_up", "step_down" };
+  for (int i = 0; i < 4; i++) {
+    G.mv[i] = cw_action_find(mv[i]);
+    G.pad[i] = cw_action_find(pad[i]);
+  }
   G.raise = cw_action_find("raise"), G.lower = cw_action_find("lower"), G.bar = cw_action_find("bar"), G.poi = cw_action_find("poi");
   G.view_out = cw_action_find("zoom_out"), G.view_in = cw_action_find("zoom_in");
   serif = cw_font_load("fonts/Cinzel.ttf", &(cw_font_desc){ .sdf_padding = 8 });

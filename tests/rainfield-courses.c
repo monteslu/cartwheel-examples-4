@@ -3,7 +3,22 @@
 #include <assert.h>
 #include <stdio.h>
 
+static void drop_on_spawn(void) {
+  for (int held = 0; held <= 1; held++) {
+    rf_game g = {0};
+    rf_new(&g, 42);
+    rf_tick(&g, NULL);
+    rf_input press = {.drop = true};
+    rf_tick(&g, &press);
+    for (int i = 0; i < 100 && !g.pieces; i++) rf_tick(&g, held ? &press : NULL);
+    assert(g.pieces == 1 && !g.cur.fast);
+    rf_tick(&g, &press);
+    assert(g.cur.fast == !held);
+  }
+}
+
 int main(void) {
+  drop_on_spawn();
   for (int c = 1; c <= 3; c++) for (int play = 0; play <= 1; play++) {
     rf_game g = {0};
     rf_course(&g, c);
