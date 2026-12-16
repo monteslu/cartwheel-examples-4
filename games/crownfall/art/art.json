@@ -5,6 +5,7 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
+    { "path": "opening.jpg", "label": "The camera rises over the four keeps before the opening serve" },
     { "path": "aim.jpg", "label": "Ember lines up a strike on Amber's wall" },
     { "path": "impact.jpg", "label": "A charged shot breaks the first stones and reveals a rune" },
     { "path": "four.jpg", "label": "Four players take the shields in a running match" },

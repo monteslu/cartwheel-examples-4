@@ -2,6 +2,7 @@
 
 ![A charged strike opens a breach](art/impact.jpg)
 
+The opening view rises over the four towers and settles before play starts.
 Take the red shield in the upper left for your first solo game. The opening serve comes to you.
 Hold Catch before it arrives, then follow the dotted line as you aim for the gold wall below.
 A strike through a breach can knock out a ruler while most of their castle is still standing.
@@ -40,10 +41,22 @@ run `node tests/crownfall-pad.mjs` to start solo, catch, aim, break the wall and
 three more pads on both renderers. Run `scripts/crownfall-make-art.sh` with ImageMagick
 to refresh the launcher screenshots from that run. Rebuild to embed them.
 
+## Rendering
+
+[arena.c](src/arena.c) builds the 3D court, towers, walls, shields, ball and flying rubble
+as indexed meshes. A perspective camera projects the 2D match coordinates onto the court.
+The title portraits, prompts, aiming guide, rune symbols, sparks and score remain 2D.
+The court texture covers the floor once. Contact shadows and the glow of the moving ball
+are calculated on the floor mesh. Every stone has its own crop of the masonry texture.
+
+The romdev check also verifies that the 3D scene pass runs on both backends, the mesh
+buffers stay within capacity and no draw is skipped for a missing program.
+The shader tables in `programs/` come from the engine SDK's `tools/programs.mjs`.
+
 ## Credits
 
 The [Godot example](https://github.com/wasmcart/wasmcart-godot-examples) inspired the four-corner
-gameplay. Crownfall uses a new C simulation and a painted 2D court at 1920 × 1080.
+gameplay. Crownfall uses a new C simulation and a 3D arena at 1920 × 1080.
 The court, rulers, blocks, shields and wordmark were generated for this game with OpenAI ImageGen.
 The original score and sound effects come from [score.py](assets-src/score.py) and the particle
 light from [forge.py](assets-src/forge.py). The scripts use NumPy, FFmpeg and Pillow.

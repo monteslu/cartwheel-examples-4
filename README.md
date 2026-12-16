@@ -13,9 +13,9 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Crownfall
 
-![Crownfall and the four rulers](games/crownfall/art/title.jpg)
+![The first serve on Crownfall’s 3D court](games/crownfall/art/opening.jpg)
 
-Four castles share a single burning star. Ride your shield around the corner to protect your ruler,
+The camera rises above four castles before the first serve. Each castle has 42 breakable stones. Ride your shield around the corner to protect your ruler,
 then catch the star and aim for a weak spot in a rival's wall. The last ruler standing earns a crown.
 Win three crowns to take the match.
 

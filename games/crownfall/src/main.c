@@ -1,7 +1,9 @@
+#include "arena.h"
 #include "match.h"
 #include <math.h>
 #include <stdio.h>
 #include "cartwheel/audio.h"
+#include "cartwheel/quality.h"
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/input.h"
@@ -21,7 +23,7 @@ static const unsigned team[] = {0xff5653ff, 0x52bdffff, 0x43efa4ff, 0xffbf3fff};
 static const char *names[] = {"Ember", "Azure", "Jade", "Amber"};
 static Match g;
 static cw_font serif, sans;
-static cw_texture court, glow, rulers, logo, shields, blocks;
+static cw_texture court, glow, rulers, logo;
 static cw_action left, right, up, down, grab, cast;
 static cw_sound cue[7];
 static int clock_t, title, playing, mask, joiners, charges, saved_wins, positions[4], human[4];
@@ -110,8 +112,13 @@ static void particles(void) {
       cw_input_rumble(e.who, .25f, .19f, 65);
     for (int j = 0; j < n; j++) {
       float a = j * 2.39996f + clock_t, sp = 1 + (j * 27 % 17) * .47f, life = 20 + j % 20;
-      sparks[at++ % 360] = (Spark){
-          50 + e.p.x, 100 + e.p.y, cosf(a) * sp, sinf(a) * sp - 1, life, life, j % 4 && e.who >= 0 ? C(team[e.who]) : GOLD};
+      sparks[at++ % 360] = (Spark){screen_at(e.p, 28).x,
+                                   screen_at(e.p, 28).y,
+                                   cosf(a) * sp,
+                                   sinf(a) * sp - 1,
+                                   life,
+                                   life,
+                                   j % 4 && e.who >= 0 ? C(team[e.who]) : GOLD};
     }
   }
 }
@@ -231,21 +238,11 @@ static void portrait(int i, float x, float y, float size) {
 static void rail(int i) {
   Lord *l = &g.l[i];
   Shield h = l->shield;
-  float x = h.p.x + 50, y = h.p.y + 100, len = h.length + 26;
+  Pt screen = screen_at(h.p, 32);
+  float x = screen.x, y = screen.y, len = h.length + 8;
   float rot = atan2f(-h.n.x, h.n.y);
   cw_color c = l->fire ? C(0xff762eff) : C(team[i]);
   float a = cosf(rot), b = sinf(rot);
-  for (int k = -1; k <= 1; k++)
-    halo(x + k * a * len * .33f, y + k * b * len * .33f, 115, alpha(c, .55f));
-  cw_rect src = {0, 103 + 278 * i, 1254, 227};
-  for (int k = 1; k >= 0; k--)
-    cw_r2d_sprite(&(cw_sprite){.texture = shields,
-                               .src = src,
-                               .pos = {x, y + k * 7},
-                               .size = {len, 40},
-                               .rotation = rot,
-                               .pivot = {.5f, .5f},
-                               .color = k ? C(0x05020abb) : CW_WHITE});
   if (l->cool) {
     float p = 1 - l->cool / 420.f;
     sprite((cw_texture){0}, x - 22 * b, y + 22 * a, len * .74f, 7, rot, INK);
@@ -262,50 +259,17 @@ static void rail(int i) {
 static void fortress(int i) {
   Lord *l = &g.l[i];
   cw_color c = C(team[i]);
-  Pt p = corner(i, KX, KY);
+  Pt p = screen_at(corner(i, KX, KY), 24);
+  float x = p.x, y = p.y;
   if (!l->alive) {
-    rect(p.x + 50, p.y + 100, 205, 46, 15, C(0x050c17cc));
-    label(serif, "FALLEN", p.x + 50, p.y + 98, 26, 4, c);
+    label(serif, "FALLEN", x, y, 26, 4, c);
     return;
   }
-  float x = p.x + 50, y = p.y + 100;
-  halo(x, y, 250, alpha(c, .65f));
-  disc(x, y + 4, 55, INK);
-  cw_r2d_circle_lines(V(x, y), 54, 2, 56, GOLD);
-  portrait(i, x, y - 4 + sinf(clock_t * .046f + i) * 2, 124);
-  for (int j = 0; j < WALL; j++) {
-    Stone *b = &l->wall[j];
-    if (!b->hp)
-      continue;
-    rect(51 + b->p.x, 105 + b->p.y, b->w + 3, b->h + 2, 4, C(0x070914aa));
-  }
-  for (int j = 0; j < WALL; j++) {
-    Stone *b = &l->wall[j];
-    if (!b->hp)
-      continue;
-    // Different crops, brightness, orientation and stone for each place in the wall.
-    unsigned k = (j + 1) * 2654435761u + i * 33679u;
-    k ^= k >> 15;
-    k *= 2246822519u;
-    k ^= k >> 13;
-    float shade = .78f + .22f * (k & 31) / 31.f;
-    float inset = (k >> 5) % 56;
-    float u = 20 + 482 * (k % 3) + ((k >> 12) & 1 ? inset : 0), v = 31 + 266 * i + (k >> 13) % 13;
-    float dx = 50 + b->p.x, dy = 100 + b->p.y;
-    cw_r2d_sprite(&(cw_sprite){.texture = blocks,
-                               .src = {u, v, 443 - inset, 222 - (k >> 18) % 18},
-                               .pos = {dx, dy},
-                               .pivot = {.5, .5},
-                               .size = {b->w + 1, b->h + 2},
-                               .flip_x = (k >> 23) & 1,
-                               .color = cw_rgba(shade, shade, shade, 1)});
-    float dist = hypotf(g.ball.x - b->p.x, g.ball.y - b->p.y);
-    if (!title && dist < 136)
-      halo(dx, dy, 94, alpha(GOLD, .34f * (1 - dist / 136)));
-  }
   for (int j = 0; j < WALL; j++)
-    if (l->wall[j].hp && l->wall[j].rune)
-      jewel(50 + l->wall[j].p.x, 99 + l->wall[j].p.y, l->wall[j].rune, 12);
+    if (l->wall[j].hp && l->wall[j].rune) {
+      Pt r = screen_at(l->wall[j].p, wall_top(j) + 4);
+      jewel(r.x, r.y, l->wall[j].rune, 12);
+    }
   if (l->wear < 2)
     rail(i);
   if (g.age >= 3000 && l->wear < 2) {
@@ -349,20 +313,21 @@ static void hud(int i) {
 static void star(void) {
   cw_color c = g.owner < 0 ? GOLD : C(team[g.owner]);
   for (int j = 19; j >= 1; j--) {
-    Pt p = trail[j];
+    Pt p = screen_at(trail[j], 24);
     float z = (20 - j) / 20.f;
-    disc(p.x + 50, p.y + 100, 15 * z, alpha(c, z * .65f));
+    disc(p.x, p.y, 13 * z, alpha(c, z * .65f));
   }
-  float x = g.ball.x + 50, y = g.ball.y + 100;
-  halo(x, y, g.charged ? 270 : 190, c);
-  disc(x, y, 21, c);
-  disc(x, y, 14, CW_WHITE);
+  Pt ball = screen_at(g.ball, 24);
+  float x = ball.x, y = ball.y;
+  halo(x, y, g.charged ? 185 : 125, alpha(c, .52f));
   if (g.charged)
     cw_r2d_circle_lines(V(x, y), 26, 2, 36, GOLD);
   if (g.caught >= 0) {
     Pt n = aim(&g);
-    for (int j = 1; j <= 12; j++)
-      disc(x + n.x * (25 + j * 20), y + n.y * (25 + j * 20), 5 - j * .22f, GOLD);
+    for (int j = 1; j <= 12; j++) {
+      Pt q = screen_at((Pt){g.ball.x + n.x * (25 + j * 20), g.ball.y + n.y * (25 + j * 20)}, 24);
+      disc(q.x, q.y, 5 - j * .22f, GOLD);
+    }
     cw_r2d_arc(V(x, y), 32, 36, -1.571f, 4.712f - g.held * .0349f, 40, CW_WHITE);
   }
 }
@@ -379,13 +344,10 @@ static void card(float w, float h) {
 static void draw(void *u, double alpha_time) {
   (void)u;
   (void)alpha_time;
-  cw_r2d_begin(&(cw_r2d_pass_desc){.clear = true,
-                                   .clear_color = INK,
-                                   .virtual_width = 1920,
-                                   .virtual_height = 1080,
-                                   .scale = CW_SCALE_FIT,
-                                   .scale_filter = CW_SCALE_FILTER_LINEAR});
-  sprite(court, 960, 540, 1920, 1080, 0, CW_WHITE);
+  arena_frame(&g, clock_t, title);
+  cw_r2d_begin(NULL);
+  if (title)
+    sprite(court, 960, 540, 1920, 1080, 0, CW_WHITE);
   for (int k = 0; k < 46; k++) {
     float u = fmodf(k * 759.27f + 6 * sinf(clock_t * .018f + k * 4.f), 1920),
           v = 980 - fmodf(k * 491.7f + clock_t *(.34f + .015f * k), 875);
@@ -400,7 +362,6 @@ static void draw(void *u, double alpha_time) {
       rect(960, 98 + 884 * j, 1830, 3, 1, C(0xa47942ff));
       for (int side = -1; side <= 1; side += 2)
         diamond(960 + side * 345, 98 + 884 * j, 15, GOLD);
-      rect(48 + j * 1824, 540, 3, 880, 1, C(0xa47942ff));
     }
     for (int i = 0; i < 4; i++) {
       halo(i == 0 || i == 3 ? 165 : 1755, i < 2 ? 18 : 1062, 485, alpha(C(team[i]), .26f));
@@ -414,7 +375,8 @@ static void draw(void *u, double alpha_time) {
     Orb *a = &g.items[k];
     if (!a->kind)
       continue;
-    float x = 50 + a->p.x, y = 100 + a->p.y;
+    Pt item = screen_at(a->p, 32);
+    float x = item.x, y = item.y;
     halo(x, y, 107, GOLD);
     jewel(x, y, a->kind, 24);
   }
@@ -463,7 +425,8 @@ static void draw(void *u, double alpha_time) {
         if (!b->hit)
           continue;
         float t = 1 - b->hit / 22.f;
-        cw_r2d_circle_lines(V(50 + b->p.x, 100 + b->p.y), 12 + t * 53, 3 * (1 - t), 28, alpha(GOLD, (1 - t) * .78f));
+        cw_r2d_circle_lines(V(screen_at(b->p, 28).x, screen_at(b->p, 28).y), 12 + t * 53, 3 * (1 - t), 28,
+                            alpha(GOLD, (1 - t) * .78f));
       }
     if (g.state >= RESULT) {
       card(660, 290);
@@ -496,6 +459,7 @@ static void draw(void *u, double alpha_time) {
 static void init(void *u) {
   (void)u;
   cw_project_load_input();
+  cw_quality_full_resolution(true);
   left = cw_action_find("slide_left");
   right = cw_action_find("slide_right");
   up = cw_action_find("tilt_up");
@@ -518,9 +482,7 @@ static void init(void *u) {
   saved_wins = *(int *)cw_shell_game_save();
   court = cw_texture_load("court.png", NULL);
   glow = cw_texture_load("glow.png", NULL);
-  blocks = cw_texture_load("blocks.png", NULL);
   rulers = cw_texture_load("rulers.png", NULL);
-  shields = cw_texture_load("shields.png", NULL);
   logo = cw_texture_load("crownfall.png", NULL);
   for (int i = 0; i < 7; i++) {
     char path[32];
@@ -561,6 +523,7 @@ cw_app_desc cw_main(int argc, char **argv) {
                           .height = 1080,
                           .debug = true,
                           .init = init,
+                          .warmup = arena_init,
                           .fixed_update = fixed,
                           .render = draw,
                           .touch_pointer = false};

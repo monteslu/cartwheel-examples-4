@@ -10,6 +10,11 @@ for (const gpu of ['webgpu', 'gl']) {
   const h = await openCart('crownfall', { gpu, seed: 42, tag: 'crownfall' });
   const shot = async name => {
     const s = await h.state();
+    if (name !== "title") {
+      assert.equal(s["arena.overflow"], 0);
+      assert.ok(s["arena.triangles"] > 0);
+      assert.equal(s["cw.three.undrawn"], 0);
+    }
     const state = Object.fromEntries(Object.entries(s).filter(([k]) => /^(game|star|rail|human)\./.test(k)));
     if (states.has(name)) assert.deepEqual(state, states.get(name), name);
     states.set(name, state);
@@ -22,7 +27,9 @@ for (const gpu of ['webgpu', 'gl']) {
     await h.step(90);
     assert.equal((await shot('title'))['game.playing'], 0);
     const f = h.frame + 2;
-    await h.timeline([{ frame: f, buttons: ['south'], until: f + 4 }], f + 60);
+    await h.timeline([{ frame: f, buttons: ['south'], until: f + 4 }], f + 12);
+    await shot('opening');
+    await h.step(48);
     assert.equal((await shot('ready'))['game.playing'], 1);
     await pad([{ south: true }]);
     await h.step(104);
@@ -48,5 +55,8 @@ for (const gpu of ['webgpu', 'gl']) {
     for (let i = 1; i <= 4; i++) assert.equal(four['human.' + i], 1);
     await h.step(490);
     await shot('late');
+    const pipeline = await h.command("pipeline");
+    assert.ok(pipeline.passes.some(p => p.name === "scene" && p.ran));
+    assert.equal(pipeline.missing_states, "");
   } finally { await h.close(); }
 }

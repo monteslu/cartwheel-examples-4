@@ -1,2 +1,8 @@
 [scene format=1]
-[node name="Court" type="Node2D"]
+[node name="Court" type="Node3D"]
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(910, 4659, 3130)
+fov = 12
+near = 200
+far = 9000

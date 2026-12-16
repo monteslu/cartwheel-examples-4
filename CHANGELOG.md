@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+**Crownfall** now uses a 3D arena. The camera rises over four keeps and stops before
+the first serve. The ball, shields, breakable walls and flying debris are meshes.
+The rules, CPU progression and local multiplayer controls are unchanged.
+
+Romdev checks cover the opening shot, catch, aim, wall impact and four-player input
+on GL and WebGPU. The tests check for missing shader programs and geometry overflow.
+The README and six embedded gameplay screenshots show the new arena.
+
 ## 0.3.0
 
 **Crownfall** brings one to four local players to a four-corner siege. Catch the burning
