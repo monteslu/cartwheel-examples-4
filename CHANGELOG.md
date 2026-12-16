@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0
+
+**Crownfall** brings one to four local players to a four-corner siege. Catch the burning
+star, aim a charged shot through a castle wall and knock out its ruler. Three crowns
+win the match. Friends can join mid-round. CPU rivals start easy and improve over
+seven levels. A solo opening serve goes straight to your shield.
+
+The new cart includes a painted 1080p court, four rulers, an original score, sound effects
+and five gameplay screenshots. **Groundswell** and **Rainfield** join Crownfall on
+Cartwheel Engine 0.132.0. Each download supports both GL and WebGPU.
+
+Checks included all three cart smoke tests, embedded artwork and version comparisons,
+prompt and key guards, Crownfall match simulations and 300 balance rounds. Romdev
+replayed four-player input on GL and WebGPU, plus Groundswell and Rainfield input
+and exploration tests. The Groundswell sea check also passed.
+
 ## 0.2.2
 
 **Groundswell** moves one terrain point on a d-pad tap. Hold to travel or scroll through

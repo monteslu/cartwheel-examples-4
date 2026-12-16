@@ -1,4 +1,4 @@
-# Two games on cartwheel-engine, built the same way as the other example repositories
+# Three games on cartwheel-engine, built the same way as the other example repositories
 # (scripts/build.sh): against a prebuilt engine SDK, or with the engine from
 # source (CARTWHEEL_ENGINE=<checkout> scripts/fetch-deps.sh).
 #

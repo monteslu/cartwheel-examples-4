@@ -16,9 +16,9 @@ concurrency:
 
 env:
   # every game in the repo (the release ships one cart each)
-  GAMES: "groundswell rainfield"
+  GAMES: "groundswell rainfield crownfall"
   # games whose text passes the engine's prompt check (tools/check-prompts.mjs)
-  PROMPT_GAMES: "groundswell rainfield"
+  PROMPT_GAMES: "groundswell rainfield crownfall"
 
 # The games ship as dual GL + WebGPU carts (.wasc), built against the prebuilt cart SDK pinned in
 # scripts/deps.lock (cartwheel-engine's release asset): only the games compile.
@@ -93,6 +93,8 @@ jobs:
           # piece, the old all-at-once tremor, a spiked level) must fail
           - name: rainfield
             cmd: node tests/rainfield-rules.mjs
+          - name: crownfall
+            cmd: tests/crownfall-rules.sh
           # groundswell: the newcomer bot grows homes a tier, the sea runs up a dug channel and the people reach the
           # rally flag, on several seeds; the controls (nobody shapes, no channel, no flag) must fail
           - name: groundswell rules

@@ -17,7 +17,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { deflateSync, crc32 } from 'node:zlib';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const GAMES = ['groundswell', 'rainfield'];
+const GAMES = ['groundswell', 'rainfield', 'crownfall'];
 const args = process.argv.slice(2);
 const dir = args[0] === '--dir' ? resolve(args.splice(0, 2)[1]) : join(ROOT, 'build', 'cart-wgpu', 'carts');
 const games = args.length ? args : GAMES;

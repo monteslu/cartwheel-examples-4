@@ -1,7 +1,7 @@
 # Working in cartwheel-examples-4
 
-Two games built with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine), one directory each under
-`games/`: `groundswell` and `rainfield`. They build against the prebuilt engine SDKs pinned in `scripts/deps.lock`
+Three games built with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine), one directory each under
+`games/`: `groundswell`, `rainfield` and `crownfall`. They build against the prebuilt engine SDKs pinned in `scripts/deps.lock`
 and ship as one dual GL + WebGPU cart each (`build/cart-wgpu/carts/<game>.wasc`). There is no GL-only cart: test GL
 by running the same cart on a GL host.
 
@@ -19,9 +19,9 @@ by running the same cart on a GL host.
 | `node tests/check-no-keys.mjs` | the keys guard: no `key:` binding in any game's input map and no key name in a game's strings (`--control` runs it on `tests/keys-guard-fixture`, which it must catch line for line) |
 
 Layout: a game's own tests are `tests/<game>-*.mjs`, its own scripts `scripts/<game>-*` (`-make-art.sh`, `-survey.sh`;
-groundswell also `-burst.mjs` and `-look.sh`). What both share has no game in its name: `scripts/build.sh`,
+groundswell also `-burst.mjs` and `-look.sh`). What the games share has no game in its name: `scripts/build.sh`,
 `scripts/fetch-deps.sh`, `scripts/look.mjs`, `scripts/rd.mjs`, `tests/gate.mjs`, `tests/cart-*.mjs`,
-`tests/check-no-keys.mjs`, `tests/lib/`. A new game goes into `GAMES`, `AUTO_GAMES` and `PROMPT_GAMES` in
+`tests/check-no-keys.mjs`, `tests/lib/`. A new game goes into `GAMES` and `PROMPT_GAMES` in
 `.github/workflows/ci.yml`, and into the lists in `tests/cart-art.mjs` and `tests/cart-smoke.mjs`.
 
 Gates and screenshots that use the GPU go through the engine's GPU lock, which also keeps them off the desktop:
@@ -29,15 +29,15 @@ Gates and screenshots that use the GPU go through the engine's GPU lock, which a
 (127.0.0.1:7331, or `ROMDEV_URL`), in ranges: one frame step or one input timeline a span, never a call a frame.
 Split a game's whole suite into short lock holds rather than one long one.
 
-The repository pins one engine release for both games. When you move the pin, change the engine commit and every
-SDK line (with its sha256) in `scripts/deps.lock`, run `scripts/fetch-deps.sh`, build both games, and run the smoke,
+The repository pins one engine release for all three games. When you move the pin, change the engine commit and every
+SDK line (with its sha256) in `scripts/deps.lock`, run `scripts/fetch-deps.sh`, build all three games, and run the smoke,
 art, version and prompt checks plus the gates of whatever the engine's changelog between the two pins can change.
 Say in the CHANGELOG which checks ran.
 
 Releases: `CHANGELOG.md` has one section a released version (`## <version>`, no section for unreleased work); a `v*`
-tag on a commit that is green on main publishes both carts. Fixes are a patch version, features a minor one.
+tag on a commit that is green on main publishes all three carts. Fixes are a patch version, features a minor one.
 
-## Rules for both games
+## Rules for all three games
 
 - Prompts through `cartwheel/prompt.h`: text names the action and the engine draws the glyph. No key names, no `key:`
   bindings, never a button's letter or colour in text or art.
@@ -102,6 +102,14 @@ Rules for changes:
   (`GV_DEPTH_FIRST`, view.h); a full-screen pass that only changes part of the picture blends onto it in place
   (miniature.c).
 - All text in plain words and no em-dashes.
+
+## Crownfall
+
+Keep the fixed-step simulation in `games/crownfall/src/match.c` independent of the engine.
+Run `tests/crownfall-rules.sh` to check matches and CPU progression. Input, sound, save data and
+drawing live in `main.c`. Run `node tests/crownfall-pad.mjs` through the remote GPU pool for
+GL and WebGPU. Use `scripts/crownfall-make-art.sh` after that run to refresh launcher captures,
+then rebuild and verify the packed images.
 
 ## rainfield
 

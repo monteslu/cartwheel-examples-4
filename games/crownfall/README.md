@@ -1,0 +1,50 @@
+# Crownfall
+
+![A charged strike opens a breach](art/impact.jpg)
+
+Take the red shield in the upper left for your first solo game. The opening serve comes to you.
+Hold Catch before it arrives, then follow the dotted line as you aim for the gold wall below.
+A strike through a breach can knock out a ruler while most of their castle is still standing.
+
+| Pad | Action |
+|---|---|
+| Left or right on the stick or d-pad | Ride the shield rail around the corner |
+| Bottom face button | Start, hold to catch, release to strike |
+| Up or down while holding | Aim the charged shot |
+| Left face button | Spend a cast to attack a rival |
+| Start | Pause |
+
+A catch lasts up to three seconds and needs seven seconds to recharge. Strike with the end
+of the shield to change the angle of a normal return. Every third return earns a cast.
+You can bank two. Watch for runes from broken stones. They can widen or shrink a shield,
+refill both casts or temporarily prevent catches.
+
+Move or use an action on another pad to join. Empty seats belong to CPUs. They react faster,
+look further ahead and aim better each round. After 35 seconds the walls start crumbling.
+After 50 seconds each shield has two blocks left. Once all human rulers fall, press Catch
+to fast-forward. The last survivor earns a crown. First to three wins. A rematch resets CPU difficulty.
+
+## Build and test
+
+From the repository root, run the following commands.
+
+```sh
+scripts/fetch-deps.sh
+scripts/build.sh crownfall
+tests/crownfall-rules.sh
+node tests/cart-art.mjs crownfall
+```
+
+The cart is `build/cart-wgpu/carts/crownfall.wasc`. On a GPU test host with romdev on port 7331,
+run `node tests/crownfall-pad.mjs` to start solo, catch, aim, break the wall and bring in
+three more pads on both renderers. Run `scripts/crownfall-make-art.sh` with ImageMagick
+to refresh the launcher screenshots from that run. Rebuild to embed them.
+
+## Credits
+
+The [Godot example](https://github.com/wasmcart/wasmcart-godot-examples) inspired the four-corner
+gameplay. Crownfall uses a new C simulation and a painted 2D court at 1920 × 1080.
+The court, rulers, blocks, shields and wordmark were generated for this game with OpenAI ImageGen.
+The original score and sound effects come from [score.py](assets-src/score.py) and the particle
+light from [forge.py](assets-src/forge.py). The scripts use NumPy, FFmpeg and Pillow.
+Cinzel is bundled under the [SIL Open Font License](assets/fonts/Cinzel-OFL.txt).

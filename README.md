@@ -1,16 +1,34 @@
 # cartwheel-examples-4
 
-Two games built with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine), a 2D and 3D game engine in C,
-one directory each under `games/`:
+Three games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.132.0.
+Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU and GL.
 
-- [Groundswell](#groundswell): a god game for one player. Shape the land and your people settle it.
-- [rainfield](#rainfield-working-name): a puzzle game. Shape a floating island so the rain pools into lakes.
+| Game | Players | Download |
+|---|---|---|
+| [Crownfall](#crownfall) | 1–4 local | [crownfall.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/crownfall.wasc) |
+| [Groundswell](#groundswell) | 1 | [groundswell.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/groundswell.wasc) |
+| [Rainfield](#rainfield-working-name) | 1 | [rainfield.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/rainfield.wasc) |
 
-Each ships as one [wasmcart](https://github.com/wasmcart/wasmcart) cart (`groundswell.wasc`, `rainfield.wasc`): the
-same file runs on WebGPU where a host has it and on GL where it does not. Both are played on a pad; rainfield also
-plays by touch and the mouse.
+[All releases and changelogs](https://github.com/monteslu/cartwheel-examples-4/releases)
 
-[Download both carts from GitHub Releases](https://github.com/monteslu/cartwheel-examples-4/releases/latest)
+## Crownfall
+
+![Crownfall and the four rulers](games/crownfall/art/title.jpg)
+
+Four castles share a single burning star. Ride your shield around the corner to protect your ruler,
+then catch the star and aim for a weak spot in a rival's wall. The last ruler standing earns a crown.
+Win three crowns to take the match.
+
+| Aiming a charged return | Breaking Amber's wall |
+|---|---|
+| ![Ember lines up the dotted shot](games/crownfall/art/aim.jpg) | ![Stones fly as the star hits](games/crownfall/art/impact.jpg) |
+| ![Four local players join the match](games/crownfall/art/four.jpg) | ![Jade sends the star back](games/crownfall/art/late.jpg) |
+
+Start solo in the top left or join from another pad during play. CPUs cover the other corners.
+They start easy and get quicker and more accurate each round. The first solo serve goes straight to
+your shield. Hold Catch as it arrives, aim with up or down, then release to punch through the wall.
+
+[Controls, tactics and build instructions](games/crownfall/README.md)
 
 ## Groundswell
 
@@ -212,12 +230,12 @@ scripts/build.sh                    # build/native (this machine) and build/cart
 scripts/build.sh rainfield          # only some apps
 ```
 
-The carts are `build/cart-wgpu/carts/groundswell.wasc` and `rainfield.wasc`; `groundswell_auto.wasc` and
+All three carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_auto.wasc` and
 `rainfield_auto.wasc` play themselves.
 
 ## Tests
 
-For both games:
+### Shared checks
 
 | Command | Does |
 |---|---|
@@ -231,7 +249,7 @@ For both games:
 | `node tests/check-no-keys.mjs` | the games bind and name no keys |
 
 Run the exploration checks after a native build. The plans in `tests/explore/` use engine
-v0.130.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
+v0.132.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
 Each run writes the reduced inputs, search report and per-frame traces under `out/gate/search-*/`.
 The romdev check also saves a screenshot from each renderer.
 
@@ -260,18 +278,24 @@ rainfield:
 | `node tests/rainfield-pad.mjs` | the cart on the pad alone, on romdev |
 | `node tests/rainfield-pointer.mjs` | a game played by pointer alone on romdev, GL and WebGPU: a tap, a drag and the three buttons, each through another pointer slot (the mouse and four fingers); the control (`RAINFIELD_TOUCH=off`) must fail every step |
 
-CI builds both carts, runs the checks that need no GPU of its own (prompts, keys, art, version, a smoke run on
-software WebGPU, each game's rules), and on a `v*` tag publishes both carts as a GitHub release.
+### Crownfall
+
+Run `tests/crownfall-rules.sh` for match, shot and difficulty checks.
+Run `node tests/crownfall-pad.mjs` against romdev to compare four-player input on GL and WebGPU.
+
+CI builds all three carts and checks prompts, input bindings, artwork, versions and game rules.
+A release tag publishes all three files to GitHub Releases.
 
 ## Credits and licences
 
-Both games are open source under the MIT licence: [LICENSE](LICENSE).
+The game code uses the [MIT licence](LICENSE).
 
+- See [Crownfall credits](games/crownfall/README.md#credits) for the illustrations, music and game reference.
 - **Groundswell**: the
   stone, tile, timber, ground and leaf photographs are CC0, from [Poly Haven](https://polyhaven.com);
   [games/groundswell/assets-src/CREDITS.md](games/groundswell/assets-src/CREDITS.md) lists each. The buildings,
   people and trees are the game's own.
 - **rainfield**: sound and music are synthesised by the game at load.
-- Both games use the font Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
+- All three games use the font Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
 
-Each game's changes before it moved here are in `games/<game>/CHANGELOG.md`.
+Groundswell and Rainfield changes before their move here are in `games/<game>/CHANGELOG.md`.

@@ -1,0 +1,52 @@
+// Play the opening serve, aim and release, then bring the other three pads in together.
+// Capture the actual shipped renderer and require both hosts to agree on game state.
+import { mkdirSync } from 'node:fs';
+import { openCart, ROOT, call } from './lib/romdev.mjs';
+import assert from 'node:assert/strict';
+const dir = ROOT + '/out/gate/crownfall';
+mkdirSync(dir, { recursive: true });
+const states = new Map();
+for (const gpu of ['webgpu', 'gl']) {
+  const h = await openCart('crownfall', { gpu, seed: 42, tag: 'crownfall' });
+  const shot = async name => {
+    const s = await h.state();
+    const state = Object.fromEntries(Object.entries(s).filter(([k]) => /^(game|star|rail|human)\./.test(k)));
+    if (states.has(name)) assert.deepEqual(state, states.get(name), name);
+    states.set(name, state);
+    console.log(gpu, name, JSON.stringify(state));
+    await h.shot(dir + '/' + name + '-' + gpu + '.png');
+    return s;
+  };
+  const pad = ports => call('input', { op: 'set', ports }, h.session);
+  try {
+    await h.step(90);
+    assert.equal((await shot('title'))['game.playing'], 0);
+    const f = h.frame + 2;
+    await h.timeline([{ frame: f, buttons: ['south'], until: f + 4 }], f + 60);
+    assert.equal((await shot('ready'))['game.playing'], 1);
+    await pad([{ south: true }]);
+    await h.step(104);
+    await pad([{ south: true, up: true }]);
+    await h.step(15);
+    assert.equal((await shot('aim'))['game.caught'], 0);
+    await pad([{}]);
+    await h.step(15);
+    const shotState = await shot('release');
+    assert.equal(shotState['game.caught'], -1);
+    assert.ok(shotState['star.x'] < 420 && shotState['star.y'] > 343);
+    await h.step(25);
+    await shot('impact');
+    await h.step(400);
+    const siege = await shot('siege');
+    assert.ok(siege['game.broken'] > 0 && siege['game.returns'] > 0);
+    await pad([{ right: true }, { left: true }, { right: true }, { left: true }]);
+    await h.step(30);
+    await pad([{}, {}, {}, {}]);
+    const four = await shot('four');
+    assert.equal(four['game.humans'], 4);
+    assert.ok(four['rail.1'] > 600);
+    for (let i = 1; i <= 4; i++) assert.equal(four['human.' + i], 1);
+    await h.step(490);
+    await shot('late');
+  } finally { await h.close(); }
+}
