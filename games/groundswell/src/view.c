@@ -18,6 +18,7 @@
  *                cursor's own height), the square a home there would have or the level tool would level, the ways of
  *                the walkers near the cursor as dots to where they are going (coloured by what they are doing), the
  *                rally flags, and the rival's hand where it is at work. */
+#include "cartwheel/water.h"
 #include "view.h"
 
 #include <math.h>
@@ -563,7 +564,7 @@ static t3_texture *tile_texture(int R, const uint8_t *px) {
 /* two fields of soft noise (red, green): what the sea's colour, gusts and waves wander by */
 static t3_texture *sea_texture(void) {
   enum { R = 256 };
-  static const int8_t O[5][2] = { { 3, 1 }, { 4, -5 }, { 11, 3 }, { 13, -17 }, { 31, 12 } };
+  static const int8_t O[5][2] = { { 8, 5 }, { 7, -13 }, { 23, 9 }, { 19, -31 }, { 47, 22 } };
   uint8_t *px = malloc(R * R * 4);
   for (int y = 0; y < R; y++)
     for (int x = 0; x < R; x++) {
@@ -2838,11 +2839,15 @@ void gv_events(const gs_world *g) {
                  (frand() - 0.5f) * 0.6f, 1.6f, 0.5f + frand() * 0.3f, rgb(0.45f, 0.42f, 0.38f), false);
       break;
     case GS_EV_DROWN:
-    case GS_EV_FLOOD:
+    case GS_EV_FLOOD: {
+      float surface = (g->gr[e->z][e->x] + g->w[e->z][e->x]) * GV_UNIT;
+      float dx = g->vx[e->z][e->x], dz = g->vz[e->z][e->x];
+      add_ring(x, surface + 0.03f, z, 0.58f, 0.85f, rgb(0.42f, 0.40f, 0.35f));
       for (int k = 0; k < (e->kind == GS_EV_DROWN ? 8 : 3); k++)
-        add_puff(x + (frand() - 0.5f) * 0.7f, GS_SEA * GV_UNIT + 0.1f, z + (frand() - 0.5f) * 0.7f, 0, 0.6f + frand() * 0.4f, 0, 0.7f, 0.12f,
+        add_puff(x + (frand() - 0.5f) * 0.7f, surface + 0.1f, z + (frand() - 0.5f) * 0.7f, dx, 0.6f + frand() * 0.4f, dz, 0.7f, 0.12f,
                  rgb(0.8f, 0.92f, 1.0f), true);
       break;
+    }
     case GS_EV_BATTLE:
       for (int k = 0; k < 6; k++)
         add_puff(x + (frand() - 0.5f) * 0.4f, gv_ground(x, z) + 0.35f, z + (frand() - 0.5f) * 0.4f, (frand() - 0.5f) * 1.2f, 0.6f + frand() * 0.6f,
@@ -3167,15 +3172,26 @@ static void frame_reach(const gs_world *g, const gv_ui *ui, float dt) {
   if (!V.first && --V.reach_wait > 0) return;
   V.reach_wait = 4;
   bool changed = V.first;
-  for (int f = 0; f < GS_FACTIONS; f++) {
-    const uint8_t *src = &g->reach[f][0][0];
-    uint8_t *dst = V.reach_px + f;
-    for (int i = 0; i < GS_W * GS_W; i++, dst += 4) {
-      int d = (int)src[i] - (int)*dst;
-      if (!d) continue;
+  /* Red is the player's reach. Green remembers muddy banks for fifteen
+   * seconds of game time, including where a broken dam has drained away. */
+  static uint32_t last;
+  unsigned age = V.first ? 0 : g->tick - last;
+  unsigned fade = age / 4;
+  last = g->tick - age % 4;
+  for (int z = 0; z < GS_W; z++) for (int x = 0; x < GS_W; x++) {
+    uint8_t *dst = V.reach_px + 4 * (z * GS_W + x);
+    int d = g->reach[0][z][x] - dst[0];
+    if (d) {
       changed = true;
-      *dst = V.first ? src[i] : (uint8_t)((int)*dst + (d > 3 || d < -3 ? d * 3 / 8 : d > 0 ? 1 : -1));
+      dst[0] += V.first ? d : (d > 3 || d < -3 ? d * 3 / 8 : d > 0 ? 1 : -1);
     }
+    int mud = V.first || fade >= dst[1] ? 0 : dst[1] - fade;
+    if (g->gr[z][x] >= GS_SEA && g->w[z][x] > 0.04f) {
+      float flow = fabsf(g->vx[z][x]) + fabsf(g->vz[z][x]);
+      int stirred = (int)fminf(225, 48 + 88 * g->w[z][x] + 360 * flow);
+      if (mud < stirred) mud = stirred;
+    }
+    if (mud != dst[1]) dst[1] = mud, changed = true;
   }
   if (fx_paint(g, V.reach_px, V.first)) changed = true;
   if (changed) memcpy(V.reach->pixels, V.reach_px, sizeof V.reach_px), V.reach->version++;
@@ -3183,6 +3199,20 @@ static void frame_reach(const gs_world *g, const gv_ui *ui, float dt) {
 
 void gv_frame(const gs_world *g, const gv_ui *ui, float alpha, float dt) {
   WG = g;
+  static int season;
+  static uint32_t seed;
+  if (V.first || season != SEASON || seed != g->seed) {
+    season = SEASON, seed = g->seed;
+    float wind = season == GW_HIGHLAND ? 13 : season == GW_WOODLAND ? 7 : 10;
+    cw_waves waves = cw_water_wind_spectrum(wind, 20 + seed % 67, 1200 + seed % 2000);
+    static const char *names[] = { "wind0", "wind1", "wind2", "wind3" };
+    for (int i = 0; i < 4; i++) {
+      cw_water_wave w = waves.wave[i];
+      float k = 2 * PI / fmaxf(1.35f, w.wavelength * 2.4f), a = w.direction_deg * PI / 180;
+      float band[] = { k * cosf(a), k * sinf(a), sqrtf(9.81f * k), w.amplitude * 3.6f };
+      cw_surface_set_global("gswater", names[i], band, 4);
+    }
+  }
   V.time += dt;
   V.c_land = V.c_water = 0;
   {
@@ -3378,6 +3408,10 @@ void gv_init(cw_node root) {
   /* the water and the open sea */
   {
     static const cw_surface_param wp[] = {
+      { "wind0", CW_SURFACE_VEC4 },
+      { "wind1", CW_SURFACE_VEC4 },
+      { "wind2", CW_SURFACE_VEC4 },
+      { "wind3", CW_SURFACE_VEC4 },
       { "shallow", CW_SURFACE_COLOR, .value = { 0.20f, 0.56f, 0.49f, 1 } },
       { "deep", CW_SURFACE_COLOR, .value = { 0.010f, 0.120f, 0.215f, 1 } },
       { "sun", CW_SURFACE_VEC4, .value = { 0.5f, 0.7f, 0.3f, 0 } },
@@ -3387,7 +3421,7 @@ void gv_init(cw_node root) {
       { "unit", CW_SURFACE_VEC4, .value = { 0.78f, 0, 0, 0 } },
       { "air", CW_SURFACE_VEC4, .value = { 1, 1, 1, 0 } },
     };
-    cw_surface_register(&(cw_surface_desc){ .name = "gswater", .params = wp, .param_count = 8 });
+    cw_surface_register(&(cw_surface_desc){ .name = "gswater", .params = wp, .param_count = 12 });
     V.water_mat = t3_mesh_standard_material_new(0xffffff);
     V.water_mat->roughness = 0.42f, V.water_mat->metalness = 0;
     V.water_mat->transparent = true, V.water_mat->depth_write = true;

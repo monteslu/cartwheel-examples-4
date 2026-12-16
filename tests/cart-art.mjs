@@ -8,16 +8,19 @@
 // on a cart whose logo is 1140 x 333 (Detexto's before 0.67.1, which
 // describeArtProblems passed).
 //
-//   node tests/cart-art.mjs [game ...]     (default: every release game)
+//   node tests/cart-art.mjs [--dir <carts>] [game ...]     (default: every release game)
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { deflateSync, crc32 } from 'node:zlib';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const GAMES = ['groundswell', 'rainfield'];
-const games = process.argv.slice(2).length ? process.argv.slice(2) : GAMES;
+const args = process.argv.slice(2);
+const dir = args[0] === '--dir' ? resolve(args.splice(0, 2)[1]) : join(ROOT, 'build', 'cart-wgpu', 'carts');
+const games = args.length ? args : GAMES;
 // the checks the cart SDK's pack tool uses (wasmcart src/cartArt.js)
 const lib = join(ROOT, 'deps', 'cartwheel-sdk', 'cart-wgpu', 'deps', 'wasmcart-wgpu', 'src', 'cartArt.js');
 if (!existsSync(lib)) { console.log(`FAIL no ${lib}: the cart SDK is older than the art support`); process.exit(1); }
@@ -70,10 +73,23 @@ function openCart(file) {
 let failed = 0;
 let control = null;
 for (const g of games) {
-  const file = join(ROOT, 'build', 'cart-wgpu', 'carts', `${g}.wasc`);
+  const file = join(dir, `${g}.wasc`);
   if (!existsSync(file)) { failed++; console.log(`FAIL ${g}: no ${file}`); continue; }
   const { manifest, read } = openCart(file);
   const p = problems(manifest, read);
+  // A stale package can pass every shape check. Verify the catalogue,
+  // including captions and order, and every image against the checkout.
+  const source = join(ROOT, 'games', g, 'art');
+  const expected = JSON.parse(readFileSync(join(source, 'art.json'), 'utf8'));
+  for (const k of ['icon', 'cover', 'background', 'logo', 'title']) expected[k] = 'art/' + expected[k];
+  for (const shot of expected.screenshots) shot.path = 'art/' + shot.path;
+  if (!isDeepStrictEqual(expected, manifest?.art)) p.push('launcher catalogue differs from art.json');
+  const paths = [expected.icon, expected.cover, expected.background, expected.logo, expected.title,
+    ...expected.screenshots.map(s => s.path)];
+  for (const path of paths) {
+    const data = read(path);
+    if (!data || !readFileSync(join(ROOT, 'games', g, path)).equals(data)) p.push(path + ' differs from source');
+  }
   if (p.length) { failed++; console.log(`FAIL ${g}: ${p.join('; ')}`); } else {
     console.log(`ok   ${g}: ${manifest.art.screenshots.length} screenshots, by ${manifest.author}`);
     control ??= { manifest, read };

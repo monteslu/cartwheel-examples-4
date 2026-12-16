@@ -17,6 +17,7 @@ export const params = {
   reach: { texture: true, wrap: 'clamp', filter: 'linear' },
   unit: 'vec4',
   air: 'vec4',
+  wind0: 'vec4', wind1: 'vec4', wind2: 'vec4', wind3: 'vec4',
 };
 
 export function surface({ TSL, p, base, caster }) {
@@ -51,14 +52,15 @@ export function surface({ TSL, p, base, caster }) {
   // the sea's own waves: trains that all run more or less down the wind, no two of a length or quite of a way, their
   // fronts bent, each coming in sets of its own
   let heave = float(0), sl = vec2(0, 0);
-  const TRAINS = [[0.31, 9.7, 0.34], [1.27, 6.1, 0.27], [0.78, 4.03, 0.22], [1.69, 2.83, 0.13], [0.07, 2.11, 0.10], [1.02, 1.47, 0.06]]; // way, length (m), height
-  const SETS = [nA.x, nB.y, nB.x, nA.y, nA.x, nB.x];
-  TRAINS.forEach(([ang, len, amp], i) => {
-    const k = (2 * Math.PI) / len, kx = Math.cos(ang) * k, kz = Math.sin(ang) * k;
-    const ph = xz.x.mul(kx).add(xz.y.mul(kz)).add(t.mul(0.42 * Math.sqrt(9.8 * k))).add(bend.x.mul(i & 1 ? 9 : -7)).add(bend.y.mul(i & 2 ? 6 : -8)).toVar();
-    const h = SETS[i].sub(0.22).mul(2.0).max(0).mul(amp).toVar();
+  // Water3D's four wind bands, in world space. Break up their fronts
+  // with the same drifting gusts as the foam along the coast.
+  const SETS = [nA.x, nB.y, nB.x, nA.y];
+  [p.wind0,p.wind1,p.wind2,p.wind3].forEach((band,i) => {
+    const ph = dot(xz,band.xy).sub(t.mul(band.z)).add(bend.x.mul(i & 1 ? 11 : -9))
+      .add(bend.y.mul(i & 2 ? 7 : -10)).toVar();
+    const h = SETS[i].sub(0.22).mul(2.0).max(0).mul(band.w).toVar();
     heave = heave.add(sin(ph).mul(h));
-    sl = sl.add(vec2(kx, kz).mul(sin(ph.add(Math.PI / 2)).mul(h)));
+    sl = sl.add(band.xy.mul(sin(ph.add(Math.PI / 2)).mul(h)));
   });
   heave = heave.toVar();
   const slope = r.mul(mix(float(0.17), float(0.30), fast)).add(sl.mul(0.055));
@@ -70,7 +72,12 @@ export function surface({ TSL, p, base, caster }) {
   const lie = wd.w.min(2.4).add(nB.x.add(nA.y).sub(1).mul(1.1).mul(smoothstep(0.15, 0.9, wd.w))).max(0).toVar();
   const k = float(1).sub(pow(float(2.718), lie.mul(-0.95)));
   // its colour drifts, broad and slow; each swell a little darker in its trough and clearer along its back
-  const drifts = nA.x.mul(0.65).add(nB.y.mul(0.35)).toVar();
+  // A third, shorter field breaks up the long bands visible from high
+  // above. Its coordinates follow the gusts but share neither grid.
+  const patches = texture(p.sea, turned(1.791, 0.0563).add(bend.mul(0.18))
+    .add(vec2(t.mul(0.0031), t.mul(-0.0017)))).xy.toVar();
+  const drifts = nA.x.mul(0.16).add(nB.y.mul(0.20))
+    .add(patches.x.mul(0.37)).add(patches.y.mul(0.27)).toVar();
   // (a tide's water is the sea's, silted with the land it runs over: deep or shallow, it is brown, never the open sea's blue)
   const deeper = mix(p.deep.rgb, p.shallow.rgb.mul(0.62), p.unit.w.mul(p.shallow.a.oneMinus()).mul(0.75)).mul(mix(vec3(0.58, 0.68, 0.80), vec3(1.16, 1.20, 1.12), smoothstep(0.25, 0.75, drifts)));
   const swell = heave.mul(0.55).add(1);
@@ -96,7 +103,7 @@ export function surface({ TSL, p, base, caster }) {
   const run_ = depth.add(sin(t.mul(0.9).add(fm.mul(12.0))).mul(0.045)).add(fn.sub(0.5).mul(0.16)).toVar();
   // (the surf is the sea's: a pool or a film of water over flat low ground, with no sea under it to roll in, lies still
   // and dark with the sky in it. Its edge is wet ground, never a white lace that reads as frost)
-  const open = smoothstep(0.06, 0.42, wd.w).max(fast).toVar();
+  const open = smoothstep(0.06, 0.42, wd.w).toVar();
   const wash = float(1).sub(smoothstep(0.0, 0.09, run_)).add(float(1).sub(smoothstep(0.05, 0.26, run_)).mul(lace).mul(0.75)).min(1).mul(open.mul(0.85).add(0.15));
   // (a tide over the land is a sheet of brown water running in, not a field of foam: over its shallows the crests, the
   // wash and the white of its running fall nearly away, leaving a thin ragged hem where it runs out over the ground. The
@@ -104,7 +111,7 @@ export function surface({ TSL, p, base, caster }) {
   const flood = p.unit.w.mul(smoothstep(0.75, 0.45, depth)).toVar();
   const running = p.unit.w.mul(float(1).sub(smoothstep(40.0, 45.0, wd.x))).toVar(); // (the sea running in under a tide, not its wave: fx.c marks the wave)
   const hemFoam = float(1).sub(smoothstep(0.0, 0.05, run_)).mul(lace).mul(flood).mul(0.55);
-  const foam = clamp(crest.mul(0.38).add(wash.mul(fn.mul(0.5).add(0.45))).mul(flood.mul(-0.9).add(1)).add(fast.mul(smoothstep(0.38, 0.62, fn)).mul(0.8).mul(running.mul(-0.92).add(1))).add(hemFoam), 0, 1).mul(smoothstep(0.0, 0.01, depth)).toVar();
+  const foam = clamp(crest.mul(0.38).add(wash.mul(fn.mul(0.5).add(0.45))).mul(flood.mul(-0.9).add(1)).add(fast.mul(smoothstep(0.49, 0.72, fn)).mul(0.56).mul(running.mul(-0.92).add(1))).add(hemFoam), 0, 1).mul(smoothstep(0.0, 0.01, depth)).toVar();
   // the sun's sparkle: specks that come and go
   const spark = texture(p.ripples, vec2(xz.x.add(xz.y).mul(0.28), xz.x.sub(xz.y).mul(0.95)).add(vec2(t.mul(0.031), t.mul(0.017)))).x.add(fine.y).add(texture(p.ripples, turned(1.31, 1.9).add(vec2(t.mul(-0.05), t.mul(0.04)))).x.sub(0.5).mul(1.1));
   // (in a broad swathe down the water where the sun lies on it, and in patches; nowhere else)
@@ -121,6 +128,9 @@ export function surface({ TSL, p, base, caster }) {
   let col = mix(mix(tint, body, wave).add(sky.mul(fres).mul(wave.mul(-0.45).add(1))), mix(vec3(0.88, 0.94, 0.97), vec3(0.72, 0.68, 0.58), flood).mul(p.air.rgb.min(1).mul(0.6).add(0.4)), surf);
   col = mix(col, vec3(0.33, 0.37, 0.34), smoothstep(0.35, 0.65, nA.x.mul(0.5).add(nB.y.mul(0.5))).mul(p.air.w).mul(0.22));
   const rt = texture(p.reach, xz.mul(0.00390625).add(0.5)).toVar();
+  // Suspended soil gathers at the moving edge of a flood.
+  const silt = rt.y.mul(float(1).sub(surf)).mul(wave.oneMinus());
+  col = mix(col,vec3(0.29,0.17,0.067).mul(fn.mul(0.7).add(0.75)),silt.mul(0.36));
   const far = smoothstep(0.52, 0.44, rt.x).mul(p.unit.z).mul(p.unit.y);
   col = mix(col, col.mul(0.75).add(vec3(0.012, 0.016, 0.026)), far.mul(0.5));
   const line = float(1).sub(smoothstep(0.0, 0.011, abs(rt.x.sub(0.502)))).mul(p.unit.y).mul(smoothstep(-0.10, 0.10, sin(xz.x.mul(3.3)).mul(sin(xz.y.mul(3.3))))).mul(0.8);

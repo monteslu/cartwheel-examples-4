@@ -5,6 +5,7 @@
     "frames": 3600,
     "fields": [
       "game.level",
+      "game.seed",
       "game.pieces",
       "game.lakes",
       "game.boils",

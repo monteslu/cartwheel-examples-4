@@ -1075,6 +1075,17 @@ static void walker_tick(gs_world *g, int i, int *budget) {
   int tx = imin(GS_W - 1, imax(0, (int)w->x)), tz = imin(GS_W - 1, imax(0, (int)w->z));
   /* in the water: out to dry land, or drown */
   if (g->w[tz][tx] > 0.25f && g->phase != GS_CLASH) {
+    /* A stroke still beats a calm stream. A freshet or breaking tide
+     * can carry a swimmer downstream before the next step. */
+    if (g->spring_x || g->sea > GS_SEA + 0.05f) {
+      float dx = g->vx[tz][tx], dz = g->vz[tz][tx];
+      float speed = fmaxf(fabsf(dx), fabsf(dz));
+      if (speed > 0.03f) {
+        float k = fminf(0.14f, 0.012f / speed);
+        w->x = fmaxf(0.5f, fminf(GS_W - 0.5f, w->x + k * dx));
+        w->z = fmaxf(0.5f, fminf(GS_W - 0.5f, w->z + k * dz));
+      }
+    }
     if (++w->wet_t > (g->sea > GS_SEA + 0.05f ? 330 : 150)) {
       push_ev(g, GS_EV_DROWN, tx, tz, w->faction, w->str, 0);
       g->drowned_total += w->str;
@@ -1213,6 +1224,25 @@ static void ground_cache(gs_world *g, int x0, int z0, int x1, int z1) {
     for (int x = imax(0, x0); x <= imin(GS_W - 1, x1); x++) g->gr[z][x] = gs_ground(g, x, z);
 }
 typedef float v4 __attribute__((vector_size(16)));
+/* Head-limited sources. A closed dam backs up to the spring head,
+ * cutting off the supply. Breaching it releases the stored volume. */
+static void springs(gs_world *g) {
+  if (!g->spring_x || g->phase >= GS_RISING) return;
+  int period = g->freshet * GS_TPS;
+  int pulse = period ? (int)(g->tick % period) : 0;
+  float q = g->discharge;
+  if (period && pulse < period / 4)
+    q *= 1 + 3 * (1 - fabsf(8.0f * pulse / period - 1));
+  for (int side = 0; side < 2; side++) {
+    int x = side ? GS_W - 1 - g->spring_x : g->spring_x;
+    int z = side ? GS_W - 1 - g->spring_z : g->spring_z;
+    float room = 3.75f - g->gr[z][x] - g->w[z][x];
+    if (room <= 0) continue;
+    g->w[z][x] += fminf(q, room);
+    wake(g, x / GS_CHUNK, z / GS_CHUNK);
+  }
+}
+
 static void water(gs_world *g) {
   static const int DX[4] = { 1, -1, 0, 0 }, DZ[4] = { 0, 0, 1, -1 };
   /* the outflows, in awake chunks */
@@ -1420,6 +1450,7 @@ void gs_stage_clash(gs_world *g, int n0, int n1, int str) {
 void gs_tick(gs_world *g) {
   g->tick++;
   gs_powers_tick(g);
+  springs(g);
   water(g);
   sites(g, (int)(g->tick * 4 % GS_W), (int)(g->tick * 4 % GS_W) + 4);
   flow_tick(g);

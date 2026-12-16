@@ -21,6 +21,9 @@
 #define RF_FROST_TICKS (11 * RF_TPS)
 #define RF_MAX_EVENTS 32
 #define RF_QUEUE 3
+#define RF_TARGET 30.0f
+#define RF_SOURCE_X 1
+#define RF_TANK_X (RF_N - 2)
 
 typedef enum { RF_RAISE, RF_CARVE, RF_CLOUD, RF_EMBER, RF_BREAKER, RF_FROST, RF_KIND_COUNT } rf_kind;
 typedef enum { RF_READY, RF_PLAY, RF_OVER } rf_state;
@@ -68,6 +71,8 @@ typedef struct rf_game {
   int8_t h[RF_N][RF_N];
   uint8_t hole[RF_N][RF_N];
   float w[RF_N][RF_N];    /* liquid water depth */
+  int course, dealt, intake_z, tank_z;
+  float delivered, current[RF_N][RF_N][2], cascade[RF_N][RF_N][4];
   float ice[RF_N][RF_N];  /* frozen water: ground for the water over it, never flows, never leaks */
   int frost_t;            /* ticks the ice has left */
   float leak[RF_N][RF_N]; /* water lost from this cell this tick (edges and holes), for the view's streams */
@@ -108,6 +113,7 @@ typedef struct rf_game {
                            * (a spike the balance check must catch) */
 } rf_game;
 
+void rf_course(rf_game *g, int course);
 void rf_new(rf_game *g, uint32_t seed);
 void rf_tick(rf_game *g, const rf_input *in);
 /* the cells a kind's shape covers at a rotation, relative to the origin (returns the count) */

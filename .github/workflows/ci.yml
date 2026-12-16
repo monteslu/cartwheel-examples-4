@@ -86,6 +86,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: water
+            cmd: tests/water.sh
           # rainfield: the newcomer bot finishes level 1 on every seed, the start is forgiving, every tremor is
           # telegraphed, and levels 1 to 10 have no spike in the losses; the controls (a player who never moves a
           # piece, the old all-at-once tremor, a spiked level) must fail

@@ -25,7 +25,9 @@ P mount --then "power 3 66 130 1" --frames 1180
 P tide --then "power 4 66 130 1" --frames 520
 P hero --then "hero -1.5 1.5" --frames 80
 $B art-call --env GROUNDSWELL_NO_HUD=1 --pre 10 --cmd "seed 2" --cmd "rival 1" --cmd "warp 150" --cmd "warp 150" --cmd "warp 120" --cmd "goto 128 128" --cmd "power 5 128 128 0" --settle 3960 --frames 2 --every 2 >/dev/null
+$B art-valley --env GROUNDSWELL_NO_HUD=1 --pre 10 --cmd "world 3" --cmd "goto 88 145" --cmd "step 1" --settle 540 --frames 2 --every 2 >/dev/null
 pick() { ls out/burst/"$1"/*.png | tail -1; }
+convert "$(pick art-valley)" -quality 90 "$A/$SET-6.jpg"
 convert "$(pick art-town)" -quality 90 "$A/$SET-1.jpg"
 convert "$(pick art-close)" -quality 90 "$A/$SET-2.jpg"
 convert "$(pick art-wide)" -quality 90 "$A/$SET-3.jpg"
@@ -61,11 +63,11 @@ cat > "$A/art.json" <<JSON
     { "path": "$SET-4.jpg", "label": "The last battle: two peoples meet in ranks on a hill heaved up out of the sea" },
     { "path": "$SET-power-3.jpg", "label": "The Firemount: a mountain heaves up under a town and lava runs down it to the sea" },
     { "path": "$SET-power-4.jpg", "label": "The Great Tide: the sea over the low land" },
-    { "path": "$SET-power-1.jpg", "label": "The Landbreak: the ground torn open under a town" }
+    { "path": "$SET-6.jpg", "label": "Long Valley and its winding spring-fed river" }
   ]
 }
 JSON
-for old in $(grep -oE 'art/[a-z0-9]+-(power-)?[1-6]\.jpg' README.md | sort -u); do case "$old" in art/$SET-*) ;; *) rm -f "games/groundswell/$old" ;; esac; done
-sed -i -E "s#art/[a-z0-9]+-(power-)?([1-6])\.jpg#art/$SET-\1\2.jpg#g" README.md
+for old in $(grep -oE 'games/groundswell/art/[a-z0-9]+-(power-)?[1-6]\.jpg' README.md | cut -d/ -f3- | sort -u); do case "$old" in art/$SET-*) ;; *) rm -f "games/groundswell/$old" ;; esac; done
+sed -i -E "s#games/groundswell/art/[a-z0-9]+-(power-)?([1-6])\.jpg#games/groundswell/art/$SET-\1\2.jpg#g" README.md
 rm -rf out/burst/art-* out/art-*.gif "$T"
 echo "art written to $A"

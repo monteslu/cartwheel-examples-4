@@ -43,6 +43,10 @@
 
 typedef struct save_data { int64_t best; int32_t games; } save_data;
 
+static int next_course;
+static const char *const fields[] = { "Endless", "The Cut", "The Bend", "The Breach" };
+static const cw_shell_setting courses = { "Next field", "course", &next_course, fields, 4 };
+
 static struct {
   rf_game g;      /* the game in play */
   rf_game demo;   /* the game behind the title (the bot plays it) */
@@ -73,9 +77,13 @@ static save_data *save(void) { return (save_data *)cw_shell_game_save(); }
 
 /* ── the match ───────────────────────────────────────────────────────── */
 static void begin_game(uint32_t seed) {
+  if (!seed) seed = RAINFIELD_AUTOPILOT ? 1u : cw_host_seed();
   if (!seed) seed = 0x7a1f1e1du ^ (G.ticks * 2654435761u);
   G.g.best = save()->best;
-  rf_new(&G.g, seed);
+  const char *level = cw_test_env("RAINFIELD_COURSE");
+  int course = level ? atoi(level) : next_course;
+  if (course >= 1 && course <= 3) rf_course(&G.g, course);
+  else rf_new(&G.g, seed);
   G.in_match = true;
   G.over_t = 0, G.cam_quarter = 0;
   save()->games++;
@@ -293,7 +301,7 @@ static void fixed_update(void *u, double dt) {
   for (int i = 0; i < G.g.nev; i++)
     if (G.g.ev[i].kind == RF_EV_OVER) {
       G.d_overs++;
-      if (G.g.score > save()->best) save()->best = G.g.score;
+      if (!G.g.course && G.g.score > save()->best) save()->best = G.g.score;
 #if !RAINFIELD_AUTOPILOT
       cw_shell_save_commit();
 #endif
@@ -385,18 +393,25 @@ static void hud(const rf_game *g, float dt) {
   float t = (float)cw_time();
   /* top left: the score, the multiplier */
   panel(40, 36, 420, 320);
-  text(sans, "SCORE", 70, 56, 24, QUIET, CW_ALIGN_LEFT, 4);
-  fmt_num(g->score, b, sizeof b);
-  float pop = g->last_gain_t > 0 ? 1 + 0.08f * (float)g->last_gain_t / 90.0f : 1;
-  text(serif, b, 70, 84, 74 * pop, g->last_gain_t > 0 ? AMBER : INK, CW_ALIGN_LEFT, 0);
-  if (g->last_gain_t > 0) {
-    b[0] = '+';
-    fmt_num(g->last_gain, b + 1, sizeof b - 1);
-    text(sans, b, 430, 64, 30, rgba(AMBER.r, AMBER.g, AMBER.b, fminf(1, (float)g->last_gain_t / 30)), CW_ALIGN_RIGHT, 0);
+  if (g->course) {
+    text(sans, "CISTERN", 70, 56, 24, QUIET, CW_ALIGN_LEFT, 4);
+    snprintf(b, sizeof b, "%.1f / %.0f", fminf(g->delivered, RF_TARGET), RF_TARGET);
+    text(serif, b, 70, 84, 60, AMBER, CW_ALIGN_LEFT, 0);
+    meter(70, 150, 360, fields[g->course], g->delivered / RF_TARGET, AMBER, NULL, 0);
+  } else {
+    text(sans, "SCORE", 70, 56, 24, QUIET, CW_ALIGN_LEFT, 4);
+    fmt_num(g->score, b, sizeof b);
+    float pop = g->last_gain_t > 0 ? 1 + 0.08f * (float)g->last_gain_t / 90.0f : 1;
+    text(serif, b, 70, 84, 74 * pop, g->last_gain_t > 0 ? AMBER : INK, CW_ALIGN_LEFT, 0);
+    if (g->last_gain_t > 0) {
+      b[0] = '+';
+      fmt_num(g->last_gain, b + 1, sizeof b - 1);
+      text(sans, b, 430, 64, 30, rgba(AMBER.r, AMBER.g, AMBER.b, fminf(1, (float)g->last_gain_t / 30)), CW_ALIGN_RIGHT, 0);
+    }
+    fmt_num(save()->best > g->score ? save()->best : g->score, c2, sizeof c2);
+    snprintf(b, sizeof b, "BEST  %s", c2);
+    text(sans, b, 70, 168, 24, QUIET, CW_ALIGN_LEFT, 2);
   }
-  fmt_num(save()->best > g->score ? save()->best : g->score, c2, sizeof c2);
-  snprintf(b, sizeof b, "BEST  %s", c2);
-  text(sans, b, 70, 168, 24, QUIET, CW_ALIGN_LEFT, 2);
   /* the multiplier and what makes it */
   snprintf(b, sizeof b, "x%d", g->mult);
   text(serif, b, 70, 210, 64, SKY, CW_ALIGN_LEFT, 0);
@@ -404,7 +419,8 @@ static void hud(const rf_game *g, float dt) {
   snprintf(b, sizeof b, "%d lake%s", g->lakes, g->lakes == 1 ? "" : "s");
   G.lakes_flash = fmaxf(0, G.lakes_flash - dt * 0.8f);
   text(sans, b, 220, ly, 26, rgba(0.75f + 0.25f * G.lakes_flash, 0.9f, 1, 1), CW_ALIGN_LEFT, 0);
-  snprintf(b, sizeof b, "level %d", g->level);
+  if (g->course) { fmt_num(g->score, c2, sizeof c2); snprintf(b, sizeof b, "%s pts", c2); }
+  else snprintf(b, sizeof b, "level %d", g->level);
   text(sans, b, 220, ly + 34, 26, INK, CW_ALIGN_LEFT, 0);
   if (g->lilies) { snprintf(b, sizeof b, "x%d moonlil%s", rf_mult_lilies(g), g->lilies == 1 ? "y" : "ies"); text(sans, b, 220, ly + 68, 26, rgba(1, 0.75f, 0.88f, 1), CW_ALIGN_LEFT, 0); }
   if (g->aurora) text(sans, "x3 veil of light", 220, ly + (g->lilies ? 102 : 68), 26, rgba(0.6f, 1, 0.8f, 1), CW_ALIGN_LEFT, 0);
@@ -418,11 +434,11 @@ static void hud(const rf_game *g, float dt) {
   shape_tiles(g->next[2], g->next_shape[2], nx + 278, ny + 166, 24, 0.4f);
   /* top right: the level and its clock */
   panel(1530, 36, 350, 108);
-  snprintf(b, sizeof b, "LEVEL %d", g->level);
+  snprintf(b, sizeof b, g->course ? "RUN %d" : "LEVEL %d", g->course ? g->course : g->level);
   text(serif, b, 1556, 54, 40, INK, CW_ALIGN_LEFT, 2);
   int left = (RF_LEVEL_TICKS - g->level_t) / RF_TPS;
   if (g->level < RF_LEVEL_MAX) {
-    snprintf(b, sizeof b, "next in %d:%02d", left / 60, left % 60);
+    snprintf(b, sizeof b, g->course ? "%d:%02d left" : "next in %d:%02d", left / 60, left % 60);
     text(sans, b, 1854, 64, 22, QUIET, CW_ALIGN_RIGHT, 0);
   }
   cw_r2d_round_rect(cw_rect_make(1556, 112, 298, 8), 4, 0, rgba(0, 0, 0, 0.4f));
@@ -441,14 +457,21 @@ static void hud(const rf_game *g, float dt) {
   else snprintf(b, sizeof b, "%d%%", (int)lroundf(trem * 100));
   float tg = g->warn_t > 0 ? 0.45f + 0.35f * sinf(t * 2.4f) : 0;
   meter(1556, gy + 112, 298, g->warn_t > 0 ? "PEAKS" : "STONE WEIGHT", G.shown_tremor, g->warn_t > 0 ? rgba(1.0f, 0.42f, 0.18f, 0.95f) : rgba(0.95f, 0.70f, 0.35f, 0.9f), b, tg);
-  text(sans, "CALMS", 1556, gy + 206, 24, QUIET, CW_ALIGN_LEFT, 3);
-  for (int i = 0; i < RF_CALM_MAX && i < 9; i++) {
-    bool have = i < g->calms;
-    cw_r2d_circle(cw_v2(1567 + (float)i * 34, gy + 262), 11, 0, have ? rgba(0.75f, 0.9f, 1, 0.95f) : rgba(1, 1, 1, 0.1f));
+  if (g->course) {
+    text(sans, "Spring", 1556, gy + 204, 25, SKY, CW_ALIGN_LEFT, 1);
+    text(sans, "Cistern", 1556, gy + 246, 25, AMBER, CW_ALIGN_LEFT, 1);
+  } else {
+    text(sans, "CALMS", 1556, gy + 206, 24, QUIET, CW_ALIGN_LEFT, 3);
+    for (int i = 0; i < RF_CALM_MAX && i < 9; i++) {
+      bool have = i < g->calms;
+      cw_r2d_circle(cw_v2(1567 + (float)i * 34, gy + 262), 11, 0, have ? rgba(0.75f, 0.9f, 1, 0.95f) : rgba(1, 1, 1, 0.1f));
+    }
+    if (g->calms > 0) cw_prompt_text(sans, "{calm} calm", -1, cw_v2(1854, gy + 202), 26, INK, CW_ALIGN_RIGHT);
   }
-  if (g->calms > 0) cw_prompt_text(sans, "{calm} calm", -1, cw_v2(1854, gy + 202), 26, INK, CW_ALIGN_RIGHT);
   /* the hint, right of the next piece, under the island: a long one on two lines, so no line runs under the land */
-  const char *cue = cue_text(g->cue);
+  const char *cue = g->course ? (g->cur.kind == RF_CARVE ?
+      "Carve a path from the blue spring to the gold rings." :
+      "Seal gaps in the banks. Keep the channel open.") : cue_text(g->cue);
   if (cue) {
     char l1[96];
     const char *l2 = NULL;
@@ -494,11 +517,13 @@ static void hud(const rf_game *g, float dt) {
   if (g->state == RF_OVER) {
     float a = fminf(1, (float)G.over_t / 40.0f);
     cw_r2d_round_rect(cw_rect_make(560, 330, 800, 380), 28, 0, rgba(0.05f, 0.04f, 0.09f, 0.82f * a));
-    text(serif, "THE SPILL IS FULL", 960, 370, 60, rgba(1, 0.85f, 0.7f, a), CW_ALIGN_CENTER, 4);
+    text(serif, g->delivered >= RF_TARGET && g->spill < g->spill_max ? "CISTERN FULL" :
+         g->level_t >= RF_LEVEL_TICKS ? "TIME IS UP" : "THE SPILL IS FULL", 960, 370, 60, rgba(1, 0.85f, 0.7f, a), CW_ALIGN_CENTER, 4);
     fmt_num(g->score, c2, sizeof c2);
     snprintf(b, sizeof b, "score %s", c2);
     text(serif, b, 960, 470, 52, rgba(INK.r, INK.g, INK.b, a), CW_ALIGN_CENTER, 0);
-    snprintf(b, sizeof b, "reached level %d", g->level);
+    if (g->course) snprintf(b, sizeof b, "%s    %.1f / %.0f", fields[g->course], g->delivered, RF_TARGET);
+    else snprintf(b, sizeof b, "reached level %d", g->level);
     text(sans, b, 960, 545, 30, rgba(QUIET.r, QUIET.g, QUIET.b, a), CW_ALIGN_CENTER, 0);
     if (G.over_t > 60) {
       if (G.touch_ui) text(sans, "tap: a new field", 960, 600, 34, rgba(INK.r, INK.g, INK.b, a), CW_ALIGN_CENTER, 0);
@@ -650,6 +675,7 @@ static void init(void *u) {
   sans = cw_ui_font_sans();
   cw_prompt_set_font(sans);
   cw_shell_init(&(cw_shell_desc){ .title = "RAINFIELD", .subtitle = "keep the rain on the island", .max_players = 1, .prompts_setting = true, .game_save_size = sizeof(save_data),
+                                  .settings_items = &courses, .settings_item_count = 1,
                                   .game_save_version = 1, .start = start, .quit = shell_quit, .sound = shell_sound, .draw_background = draw_background,
                                   .pause_items = { PAUSE_ITEMS[0], PAUSE_ITEMS[1] }, .pause_item = pause_item, .menu_update = menu_update,
                                   .font = serif, .accent = (cw_color){ 1.0f, 0.74f, 0.42f, 1 } });
@@ -673,12 +699,15 @@ static void init(void *u) {
                       &G.d_rain, &G.d_streams, &G.d_overs, &G.d_moves, &G.d_turns, &G.d_drops, &G.d_cam, &G.d_rumbles,
                       &G.d_taps, &G.d_drags, &G.d_buttons, &G.d_touch_ui };
   for (int i = 0; i < (int)(sizeof names / sizeof names[0]); i++) cw_debug_i32(names[i], ptrs[i]);
+  cw_debug_i32("game.course", &G.g.course);
+  cw_debug_f32("game.delivered", &G.g.delivered);
   cw_debug_f32("game.spill", &G.d_spill);
   cw_debug_f32("game.tremor", &G.d_tremor);
   cw_debug_f32("game.volume", &G.d_volume);
   cw_debug_f32("game.boiled", &G.d_boiled);
   cw_debug_f32("game.leaked", &G.d_leaked);
   cw_debug_f32("game.level_left", &G.d_level_left);
+  cw_debug_u32("game.seed", &G.g.seed);
   cw_debug_u32("game.hash", &G.d_hash);
   cw_debug_field("game.heights", G.d_h, CW_DBG_I32, RF_N * RF_N);
   cw_debug_command("stage", "stage <lake|fill|leak|tremor>: a board set up for the look checks", cmd_stage);

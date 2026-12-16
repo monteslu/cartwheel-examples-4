@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.0
+
+**Rainfield** adds three timed cistern puzzles. Choose **Settings → Next field** and start a game.
+Open a channel in The Cut, turn it around a corner in The Bend, then repair a leaking bank in The Breach.
+Deliver 30 units in 90 seconds before 18 spill. Endless remains the default and keeps its own high score.
+
+- Watch currents carry foam over ledges and curl into drains. Ice follows the frozen part of the lake,
+  steam rises where water boils and wet ground dries after the water recedes.
+
+**Groundswell** adds flowing rivers to four of the twenty campaign worlds. Raise land across a stream
+to store water, cut through a bank to release it, or look for a shallow crossing.
+
+- Long Valley has a steady spring. Sallow Fen splits into branches. Lantern Lakes holds water in a basin.
+  The Old Country has a fast flood cycle and a rebalanced final rival.
+- Swimmers drift with the current. Fair and fierce rivals consider flood exposure when expanding and
+  look for shallower crossings. Wind shapes the waves and receding water leaves a muddy high-water mark.
+
+Both games use **cartwheel-engine v0.130.0** and ship as one dual GL and WebGPU cart each.
+The new exploration tests search for controller inputs, reduce them to short replays and compare
+native simulation with both romdev renderers. CI checks all three puzzle solutions and river flow
+before and after a dam breaks. The launcher galleries and README use fresh 1080p captures.
+The build checks that every embedded image matches the corresponding source file.
+
 ## 0.1.0
 
 The first release of cartwheel-examples-4: two games that each had a repository of their own, now side by side, with

@@ -173,6 +173,9 @@ typedef struct gs_world {
   uint16_t calm[GS_CHUNKS][GS_CHUNKS];
   int16_t occ[GS_W][GS_W];      /* settlement index + 1 standing on the tile */
   int16_t claim[GS_W][GS_W];    /* settlement index + 1 whose field the tile is */
+  /* Springs are in pairs, one on either bank of the world. */
+  int spring_x, spring_z, freshet;
+  float discharge;
   uint8_t wet_was[GS_W][GS_W];
   uint8_t wood[GS_W][GS_W];     /* level ground still wild (trees, scrub, stones): no field until a god shapes or clears it */
   /* the powers */

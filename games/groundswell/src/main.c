@@ -120,6 +120,7 @@ static void save(void) { gc_keep(), cw_shell_save_commit(); }
 /* ── the match ───────────────────────────────────────────────────────── */
 static void enter(void);
 static void begin(uint32_t seed) {
+  if (!seed) seed = cw_host_seed();
   if (!seed) seed = 0x51f1e1du ^ (G.ticks * 2654435761u);
   gc_none();
   gs_new(&G.g, seed);
@@ -1345,6 +1346,7 @@ static void init(void *u) {
   cw_debug_f32("ui.map_z", &G.map_z);
   cw_debug_f32("rival.x", &G.d_hand_x);
   cw_debug_f32("rival.z", &G.d_hand_z);
+  cw_debug_u32("game.seed", &G.g.seed);
   cw_debug_u32("game.hash", &G.d_hash);
   cw_debug_command("goto", "goto <x> <z>: the cursor and the view to a tile", cmd_goto);
   cw_debug_command("mana", "mana <n>: the player's mana", cmd_mana);

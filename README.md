@@ -10,6 +10,8 @@ Each ships as one [wasmcart](https://github.com/wasmcart/wasmcart) cart (`ground
 same file runs on WebGPU where a host has it and on GL where it does not. Both are played on a pad; rainfield also
 plays by touch and the mouse.
 
+[Download both carts from GitHub Releases](https://github.com/monteslu/cartwheel-examples-4/releases/latest)
+
 ## Groundswell
 
 A god game for one player, on [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). You never give
@@ -17,18 +19,18 @@ anyone an order. You raise and lower the land, and your people find the flat gro
 fields, and spread. Plant the rally flag and they come to it. Across the sea another god is doing the same for its own
 people, and the world is not big enough for both.
 
-![A town by the shore: castles, tiled houses and people at work in their fields](games/groundswell/art/south-1.jpg)
+![A town by the shore: castles, tiled houses and people at work in their fields](games/groundswell/art/delta-1.jpg)
 
 | | |
 |---|---|
-| ![Close: the people of a homestead dance on their green](games/groundswell/art/south-2.jpg) | ![Wide: the whole shore and its villages](games/groundswell/art/south-3.jpg) |
-| ![The last battle: two peoples meet in ranks on the hill in the middle of the world](games/groundswell/art/south-4.jpg) | ![The small map with the focus on it: its cursor and the frame the view will go to](games/groundswell/art/south-5.jpg) |
+| ![Close: the people of a homestead dance on their green](games/groundswell/art/delta-2.jpg) | ![Wide: the whole shore and its villages](games/groundswell/art/delta-3.jpg) |
+| ![The last battle: two peoples meet in ranks on the hill in the middle of the world](games/groundswell/art/delta-4.jpg) | ![The small map with the focus on it: its cursor and the frame the view will go to](games/groundswell/art/delta-5.jpg) |
 
 | | |
 |---|---|
-| ![The Firemount: lava runs down a new mountain to the sea, and the woods burn](games/groundswell/art/south-power-3.jpg) | ![The Great Tide: the sea comes in over the low land and its homes](games/groundswell/art/south-power-4.jpg) |
-| ![The Landbreak: the ground torn open under a town](games/groundswell/art/south-power-1.jpg) | ![The Mire: homes going under in a bog](games/groundswell/art/south-power-2.jpg) |
-| ![The Champion: one of the enemy made a hero, sword alight, at a castle gate](games/groundswell/art/south-power-5.jpg) | ![The Call: the hill at the heart of the sea heaves up early](games/groundswell/art/south-power-6.jpg) |
+| ![The Firemount: lava runs down a new mountain to the sea, and the woods burn](games/groundswell/art/delta-power-3.jpg) | ![The Great Tide: the sea comes in over the low land and its homes](games/groundswell/art/delta-power-4.jpg) |
+| ![The Landbreak: the ground torn open under a town](games/groundswell/art/delta-power-1.jpg) | ![The Mire: homes going under in a bog](games/groundswell/art/delta-power-2.jpg) |
+| ![The Champion: one of the enemy made a hero, sword alight, at a castle gate](games/groundswell/art/delta-power-5.jpg) | ![The Call: the hill at the heart of the sea heaves up early](games/groundswell/art/delta-power-6.jpg) |
 
 It ships as one cart, `groundswell.wasc`: the same file runs on WebGPU where a host has it and on GL where it does
 not. It is played on a pad (a touch host draws one on screen).
@@ -81,6 +83,18 @@ once, and costs nothing.
 
 They are played on cliffs, rings, fens, lakes and one long valley, by day, at dusk, by moonlight, in autumn and in snow.
 A single match against a rival of your choice is a press away from the map.
+
+#### River country
+
+![The river bends through Long Valley](games/groundswell/art/delta-6.jpg)
+
+In **Long Valley**, try raising a low ridge across the stream. Watch the water back up,
+then cut a gap and follow the surge. The brown marks on the banks show where the water stood.
+Keep homes above that line. A fast current can carry swimmers downstream.
+
+**Sallow Fen** has a branching channel that swells every 40 seconds. **Lantern Lakes** catches the
+water in a basin. In **The Old Country** the surge comes every 28 seconds. The fair and fierce
+rivals look for shallow crossings and weigh flood risk when picking new ground.
 
 #### The six powers
 
@@ -150,14 +164,27 @@ moonlilies that open on deep lakes, and the veil of light that hangs over the is
 Every piece shows exactly where it will land on the island, the next pieces are shown whole, leaks glow on the rim
 and pour over it, and a hint line says what to do next.
 
+### Cistern challenges
+
+![The Cut, carrying water from the blue spring to the gold cistern](games/rainfield/art/cistern.jpg)
+
+Choose **Settings → Next field**, then start a field. **Endless** keeps the usual game.
+In the three challenges you have 90 seconds to deliver 30 units of water before 18 spill.
+Follow the blue spring to the gold rings. Only the spring supplies water, and the same pieces
+come in the same order on every attempt.
+
+- **The Cut** teaches you to open a blocked channel.
+- **The Bend** takes a second cut around a corner. Turn the carving piece to spare the banks.
+- **The Breach** starts with a leak near the spring. Use stone to close it before too much escapes.
+
 ### Screenshots
 
 <p align="center"><img src="games/rainfield/art/cover.jpg" alt="rainfield: the island over the sea of cloud at dusk" width="300"></p>
 
 | | |
 |---|---|
-| ![A minute in: the rim walled with stone and the first lake held](games/rainfield/art/shot-1.jpg) | ![A walled lake with a moonlily on it and an ember falling](games/rainfield/art/shot-2.jpg) |
-| A minute in: the rim walled with stone and the first lake held | A walled lake with a moonlily, the veil of light behind the island, an ember falling |
+| ![The rim taking shape and a hole draining the island](games/rainfield/art/shot-1.jpg) | ![A walled lake with a moonlily on it and an ember falling](games/rainfield/art/shot-2.jpg) |
+| The rim taking shape and a hole draining the island | A walled lake with a moonlily, the veil of light behind the island, an ember falling |
 | ![The ember lands: the lake boils away in steam](games/rainfield/art/shot-3.jpg) | ![A rain cloud over its four landing cells](games/rainfield/art/shot-4.jpg) |
 | The ember lands: the lake boils away in steam | A rain cloud over its four landing cells, inside the walls |
 
@@ -187,10 +214,18 @@ For both games:
 
 | Command | Does |
 |---|---|
+| `tests/water.sh` | all three puzzle solutions and idle losses, river flow, a dam and a breach |
+| `node tests/explore.mjs` | search for pad inputs, reduce them and compare two native simulation traces |
+| `node tests/explore.mjs --romdev` | also replay the same inputs on the GL and WebGPU carts |
 | `node tests/cart-smoke.mjs [game ...]` | a short headless run of each cart |
-| `node tests/cart-art.mjs [game ...]` | the launcher art each cart carries |
+| `node tests/cart-art.mjs [--dir carts] [game ...]` | check every embedded launcher image and caption against the source |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version |
 | `node tests/check-no-keys.mjs` | the games bind and name no keys |
+
+Run the exploration checks after a native build. The plans in `tests/explore/` use engine
+v0.130.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
+Each run writes the reduced inputs, search report and per-frame traces under `out/gate/search-*/`.
+The romdev check also saves a screenshot from each renderer.
 
 Groundswell:
 
@@ -212,6 +247,8 @@ rainfield:
 | `node tests/rainfield-rules.mjs` | the rules with no GPU: a newcomer bot finishes level 1, the start is forgiving, every tremor is telegraphed, and the newcomer and a competent bot play levels 1 to 10 on 200 seeds each with no spike in the losses (the table goes to `out/balance.md`); each with a control that must fail |
 | `node tests/gate.mjs --gates-file rainfield-gates.json` | the self-playing cart, native and on romdev, GL and WebGPU |
 | `node tests/rainfield-newcomer.mjs` | the newcomer bot finishes level 1 through the pad, on romdev |
+| `node tests/rainfield-cistern.mjs` | select The Cut from Settings and fill the cistern with the pad on GL and WebGPU |
+| `node tests/rainfield-perf.mjs` | GPU frame times for the lake, fill and leak scenes on a romdev timing lane |
 | `node tests/rainfield-pad.mjs` | the cart on the pad alone, on romdev |
 | `node tests/rainfield-pointer.mjs` | a game played by pointer alone on romdev, GL and WebGPU: a tap, a drag and the three buttons, each through another pointer slot (the mouse and four fingers); the control (`RAINFIELD_TOUCH=off`) must fail every step |
 

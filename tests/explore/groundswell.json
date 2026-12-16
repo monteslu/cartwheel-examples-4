@@ -1,0 +1,12 @@
+{
+  "app": "groundswell", "exe": "build/native/games/groundswell/groundswell",
+  "env": {"GROUNDSWELL_STAGE":"none"}, "start": 30, "seed": 42,
+  "goal": {"field":"game.shaped_mine", "atLeast":40},
+  "rewards": {"game.playing":10},
+  "budget": 24, "depth": 4,
+  "actions": [
+    {"buttons":["south"], "frames":100, "hold":4},
+    {"buttons":["right"], "frames":48, "hold":40},
+    {"buttons":["south"], "frames":96, "hold":75}
+  ]
+}

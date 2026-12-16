@@ -125,6 +125,14 @@ static bool pick_room(gs_god *d, const gs_world *g) {
       for (int x = tx - 2; x <= tx + 3; x++) off += abs(g->h[z][x] - h) * (g->h[z][x] < 1 ? 3 : 1) + (g->wood[z][x] || g->rock[z][x] || g->mire[z][x]);
     if (!off) continue; /* level already: its people will find it */
     float far = fabsf((float)tx - d->x) + fabsf((float)tz - d->z), sc = (float)off + far * 0.4f;
+    /* In river country value sites above the floodplain. Count the
+     * water actually visible around a field, including a player's canal. */
+    if (g->spring_x && d->level != GS_NEWCOMER && d->level != GS_GENTLE) {
+      for (int z = tz-3; z <= tz+3; z++)
+        for (int x = tx-3; x <= tx+3; x++)
+          if (g->w[z][x] > GS_WET && g->gr[z][x] + g->w[z][x] > h - 0.8f)
+            sc += 2 + 12 * (fabsf(g->vx[z][x]) + fabsf(g->vz[z][x]));
+    }
     if (off < 46 && sc < bs) bs = sc, got = true, d->tx = tx, d->tz = tz, d->h = h;
   }
   if (got) d->proj = 2, d->r = 2;
@@ -151,7 +159,31 @@ static bool pick_bridge(gs_god *d, const gs_world *g) {
     if (gs_dry(g, x, z) && g->h[z][x] >= 1) continue;
     x = (int)(ax + dx / l * (t + 1)), z = (int)(az + dz / l * (t + 1));
     if (!gs_reach(g, d->f, x, z)) return false;
-    d->proj = 3, d->tx = x, d->tz = z, d->r = 1, d->h = 1;
+    int deck = 1;
+    if (g->spring_x && d->level != GS_NEWCOMER && d->level != GS_GENTLE) {
+      /* Prefer a shallow ford to filling the deepest part of the river.
+       * Sample along the bank, never beyond the god's own reach. */
+      float best = 1e6f;
+      int bx = x, bz = z;
+      for (int j = -3; j <= 3; j++) {
+        int u = x - (int)lroundf(j * dz / l), v = z + (int)lroundf(j * dx / l);
+        if (u < 3 || v < 3 || u > GS_W-4 || v > GS_W-4 || !gs_reach(g,d->f,u,v)) continue;
+        float cost = fabsf(j) * 0.42f;
+        int high = 1;
+        for (int k = -1; k <= 1; k++) {
+          int a1 = u + (int)lroundf(k * dx/l), b1 = v + (int)lroundf(k * dz/l);
+          float depth = g->w[b1][a1];
+          cost += depth + 2 * (fabsf(g->vx[b1][a1]) + fabsf(g->vz[b1][a1]));
+          if (depth > GS_WET) {
+            int bank = (int)ceilf(g->gr[b1][a1] + depth);
+            if (bank > high && bank <= 4) high = bank;
+          }
+        }
+        if (cost < best) best = cost, bx = u, bz = v, deck = high;
+      }
+      x = bx, z = bz;
+    }
+    d->proj = 3, d->tx = x, d->tz = z, d->r = 1, d->h = deck;
     return true;
   }
   return false;

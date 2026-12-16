@@ -24,6 +24,9 @@ export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
   const { attribute, smoothstep, mix, vec2, vec3, vec4, float, normalize, dot, max, pow, reflect, positionView, positionWorld,
     cameraWorldMatrix, cameraViewMatrix, texture, clamp } = TSL;
+  const motion = attribute('motion', 'vec4');
+  const frost = smoothstep(0.06, 0.8, motion.z);
+  const speed = clamp(TSL.length(motion.xy).mul(1.65).add(motion.w), 0, 1);
   const depth = attribute('depth', 'float');
   const shore = attribute('shore', 'float');
   const t = p.sun.w;
@@ -31,11 +34,20 @@ export function surface({ TSL, p, base, caster }) {
   const tint = mix(p.shallow.rgb, p.deep.rgb, k);
   // the ripples: two layers in world metres, the second turned about 37 degrees and drifting against the first
   const xz = positionWorld.xz;
+  // Crossfade two drifting samples so changing currents never stretch a ripple indefinitely.
+  const phase = TSL.fract(t.mul(0.72));
+  const slip = motion.xy.mul(0.45);
+  const a = xz.sub(slip.mul(phase));
+  const b = xz.sub(slip.mul(TSL.fract(phase.add(0.5))));
+  const blend = TSL.abs(phase.mul(2).sub(1));
+  const froth = mix(texture(p.noise,a.mul(1.6)).x,texture(p.noise,b.mul(1.6)).x,blend);
+  const veins = float(1).sub(smoothstep(0.004,0.038,TSL.abs(texture(p.noise,xz.mul(0.75)).x.sub(0.5))));
   const uv1 = xz.mul(0.16).add(vec2(t.mul(0.011), t.mul(0.006)));
   const uv2 = vec2(xz.x.mul(0.8).sub(xz.y.mul(0.6)), xz.x.mul(0.6).add(xz.y.mul(0.8))).mul(0.29).sub(vec2(t.mul(0.007), t.mul(0.012)));
   const r1 = texture(p.ripples, uv1).xy.mul(2).sub(1);
   const r2 = texture(p.ripples, uv2).xy.mul(2).sub(1);
-  const slope = r1.add(r2).mul(0.16);
+  const surge = mix(texture(p.ripples,a.mul(0.48)).xy,texture(p.ripples,b.mul(0.48)).xy,blend);
+  const slope = r1.add(r2).mul(0.16).add(surge.sub(0.5).mul(speed).mul(0.56)).mul(frost.oneMinus());
   const nW = normalize(vec3(slope.x, float(1), slope.y));
   const n = normalize(cameraViewMatrix.mul(vec4(nW, 0)).xyz).toVar();
   // the sky in the water, soft, by fresnel
@@ -51,12 +63,13 @@ export function surface({ TSL, p, base, caster }) {
   // foam: a line along the shore, broken and drifting
   const fn = texture(p.noise, xz.mul(1.3).add(vec2(t.mul(0.05), t.mul(0.03)))).x;
   const line = float(1).sub(smoothstep(p.foam.a.mul(0.25), p.foam.a, shore));
-  const foam = clamp(line.mul(fn.mul(0.5).add(0.55)), 0, 1).toVar();
+  const foam = clamp(line.mul(fn.mul(0.5).add(0.55)).add(speed.mul(smoothstep(0.48,0.84,froth)).mul(0.82)), 0, 1).toVar();
   const body = p.deep.rgb.mul(k.mul(0.22));
+  const ice = vec3(0.26,0.68,0.87).add(veins.mul(0.47));
   return {
-    color: vec4(mix(tint.mul(base.color.rgb), vec3(1, 1, 1), foam), 1),
+    color: vec4(mix(mix(tint.mul(base.color.rgb), vec3(1, 1, 1), foam),ice,frost), 1),
     normal: n,
-    emissive: base.emissive.add(sky.mul(fres).mul(float(1).sub(foam))).add(body).add(p.foam.rgb.mul(foam)),
-    roughness: mix(base.roughness, float(0.6), foam),
+    emissive: base.emissive.add(sky.mul(fres).mul(float(1).sub(foam))).add(body).add(p.foam.rgb.mul(foam)).add(ice.mul(frost).mul(0.52)),
+    roughness: mix(base.roughness, float(0.6), max(foam,frost)),
   };
 }

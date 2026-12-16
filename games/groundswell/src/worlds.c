@@ -21,7 +21,7 @@ const gw_world GW[GW_WORLDS] = {
     .shape = GW_ISLES, .look = GW_COAST, .level = GS_GENTLE, .manner = GW_SLEEPER, .seed = 11, .mana = 160, .wood = 1 },
   { .name = "The Skerries", .story = "Little islands, like crumbs on a cloth. Somebody has to join them up.", .brings = "Raise land out of the sea, and your people will cross it.", .foe = "Drowse, an old god, slow to wake",
     .shape = GW_STONES, .look = GW_DUSK, .level = GS_GENTLE, .manner = GW_SLEEPER, .seed = 5, .homes = { 1, 0 }, .mana = 220, .pace = 1.2f, .wood = 0.8f },
-  { .name = "Long Valley", .story = "The first place anyone has called ours out loud.", .brings = "The rally flag, and what your people should do: Settle, Gather, Fight.", .foe = "Orla, who tends her fields and waits",
+  { .name = "Long Valley", .story = "We raised the bank by the spring. For once our beds stayed dry.", .brings = "The rally flag, and what your people should do: Settle, Gather, Fight.", .foe = "Orla, who tends her fields and waits",
     .shape = GW_VALLEY, .look = GW_HIGHLAND, .level = GS_GENTLE, .manner = GW_SLEEPER, .seed = 3, .tools = ALL, .mana = 160, .wood = 0.8f },
   { .name = "The Ring", .story = "The children say it is a wedding ring the sea was given.", .brings = "Two ways round. Choose which one to watch.", .foe = "Orla, who tends her fields and waits",
     .shape = GW_RING, .look = GW_WOODLAND, .level = GS_GENTLE, .manner = GW_FARMER, .seed = 9, .tools = ALL, .mana = 140, .wood = 1 },
@@ -35,7 +35,7 @@ const gw_world GW[GW_WORLDS] = {
     .shape = GW_STONES, .look = GW_SNOW, .level = GS_FAIR, .manner = GW_RAIDER, .seed = 31, .tools = ALL, .homes = { 2, 1 }, .mana = 180, .wood = 0.9f },
   { .name = "Table Rock", .story = "They built their city up there so that nobody could touch it.", .brings = "The Landbreak: it tears the ground open.", .foe = "Orla, high on her rock",
     .shape = GW_TABLE, .look = GW_DRY, .level = GS_FAIR, .manner = GW_FARMER, .seed = 17, .tools = ALL, .powers = Q, .homes = { 2, 2 }, .mana = 160, .pace = 1.07f, .wood = 0.35f },
-  { .name = "Sallow Fen", .story = "Walk where the reeds are. Teach the little ones that first.", .brings = "The Mire: it swallows whoever walks in.", .foe = "Hask, a hungry god, who sends raiders",
+  { .name = "Sallow Fen", .story = "When the river swells, we take the little ones to the high bank.", .brings = "The Mire: it swallows whoever walks in.", .foe = "Hask, a hungry god, who sends raiders",
     .shape = GW_FEN, .look = GW_MARSH, .level = GS_FAIR, .manner = GW_RAIDER, .seed = 12, .tools = ALL, .powers = Q | MI, .theirs = Q, .homes = { 1, 4 }, .mana = 320, .pace = 0.85f, .wood = 1 },
   { .name = "Hearthmoor", .story = "One of us has asked to carry the sword. One of us always does.", .brings = "The Champion: your leader goes out alone to burn their homes.", .foe = "Orla, who tends her fields and waits",
     .shape = GW_MOOR, .look = GW_AUTUMN, .level = GS_FAIR, .manner = GW_FARMER, .seed = 23, .tools = ALL, .powers = Q | MI | CH, .theirs = Q | MI, .homes = { 2, 4 }, .mana = 480, .pace = 0.5f, .wood = 0.8f },
@@ -56,7 +56,7 @@ const gw_world GW[GW_WORLDS] = {
   { .name = "The Last Wood", .story = "From the top of the tallest tree you can see the old country.", .brings = NULL, .foe = "Vane, who forgets nothing",
     .shape = GW_WOODS, .look = GW_DUSK, .level = GS_FAIR, .manner = GW_PLAIN, .seed = 52, .tools = ALL, .powers = 0x3f, .theirs = Q | MI | CH | FM, .homes = { 5, 1 }, .mana = 220, .pace = 1.9f, .wood = 1.5f },
   { .name = "The Old Country", .story = "The sea gave it back. But there is smoke from our chimneys.", .brings = NULL, .foe = "A god with no name",
-    .shape = GW_OLD, .look = GW_COAST, .level = GS_FIERCE, .manner = GW_PLAIN, .seed = 77, .tools = ALL, .powers = 0x3f, .theirs = 0x3f, .homes = { 5, 2 }, .mana = 240, .pace = 2.1f, .wood = 1 },
+    .shape = GW_OLD, .look = GW_COAST, .level = GS_FIERCE, .manner = GW_PLAIN, .seed = 77, .tools = ALL, .powers = 0x3f, .theirs = 0x3f, .homes = { 5, 2 }, .mana = 240, .pace = 2.5f, .wood = 1 },
 };
 
 /* ── the land ────────────────────────────────────────────────────────── */
@@ -237,6 +237,39 @@ int gw_brings(int i) {
     if (now >> q & 1) return q;
   return -1;
 }
+/* Two opposed catchments cut into the existing relief. The source is
+ * inland, the last reach opens to the sea. The player can reshape every
+ * point, including the lip of the spring. No privileged river tiles. */
+static void catchment(gs_world *g, int shape) {
+  if (shape != GW_VALLEY && shape != GW_FEN && shape != GW_LAKES && shape != GW_OLD) return;
+  g->spring_x = shape == GW_VALLEY ? 84 : shape == GW_FEN ? 79 : shape == GW_LAKES ? 86 : 91;
+  g->spring_z = shape == GW_OLD ? 151 : 135;
+  g->discharge = shape == GW_VALLEY ? 0.17f : shape == GW_FEN ? 0.21f : 0.19f;
+  g->freshet = shape == GW_FEN ? 40 : shape == GW_OLD ? 28 : 0;
+  int width = shape == GW_FEN ? 3 : 2;
+  for (int j = -12; j <= 91; j++) {
+    int z = g->spring_z + j;
+    int x = g->spring_x + (int)lroundf(5 * sinf(j * 0.085f));
+    int bed = j < 18 ? 2 : j < 42 ? 1 : j < 73 ? 0 : -1;
+    for (int branch = 0; branch <= (shape == GW_FEN && j > 32); branch++) {
+      int offset = branch ? (j - 32) / 2 : 0;
+      for (int dx = -width - 11; dx <= width + 11; dx++) {
+        int px = x + dx + offset;
+        int bank = abs(dx) - width;
+        if (-j > bank) bank = -j;
+        int h = bed + (bank > 2 ? 2 : bank > 0 ? bank : 0);
+        if (bank > 2) {
+          if (bank > 5) h -= bank - 5;
+          if (g->h[z][px] >= h) continue;
+        }
+        if (shape == GW_LAKES && j >= 21 && j <= 33 && abs(dx) <= width) h--;
+        if (branch && g->h[z][px] < h) continue;
+        g->h[z][px] = g->h[GS_W-z][GS_W-px] = (int8_t)h;
+      }
+    }
+  }
+}
+
 void gw_make(gs_world *g, int i) {
   const gw_world *w = &GW[i];
   gs_new(g, w->seed);
@@ -245,6 +278,7 @@ void gw_make(gs_world *g, int i) {
     clear(g);
     for (int z = 0; z < GS_P; z++)
       for (int x = 0; x < GS_P; x++) set(g, x, z, height(w, (float)x - GS_MID, (float)z - GS_MID));
+    catchment(g, w->shape);
     float u, v;
     landing(w->shape, &u, &v);
     for (int f = 0; f < GS_FACTIONS; f++) {

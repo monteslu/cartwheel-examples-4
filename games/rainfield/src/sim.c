@@ -2,6 +2,7 @@
 #include "sim.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define N RF_N
@@ -81,6 +82,12 @@ static void pick_next(rf_game *g, rf_kind *k, int *s) {
     *k = INTRO[g->intro].k, *s = INTRO[g->intro].s;
     g->intro++;
     if (*k == RF_CLOUD) g->cloud_at = g->tick;
+    return;
+  }
+  if (g->course) {
+    int j = g->dealt++ % 6;
+    *k = j == 2 || j == 4 ? RF_RAISE : RF_CARVE;
+    *s = j == 4 ? 4 : j == 3 ? 1 : 0;
     return;
   }
   if (g->rebuild > 0) { /* after a calm: bars and hooks for the rim */
@@ -284,6 +291,8 @@ static void find_lakes(rf_game *g) {
 }
 
 static void flow(rf_game *g) {
+  memset(g->current, 0, sizeof g->current);
+  memset(g->cascade, 0, sizeof g->cascade);
   memset(g->leak, 0, sizeof g->leak);
   const float K = 0.21f, KE = 0.06f;
   float out[N][N][5];
@@ -321,7 +330,15 @@ static void flow(rf_game *g) {
           g->w[z][x] -= f;
           int nx = x + DX[d], nz = z + DZ[d];
           if (nx < 0 || nz < 0 || nx >= N || nz >= N) g->leak[z][x] += f;
-          else g->w[nz][nx] += f;
+          else {
+            float fall = rf_ground(g, x, z) - rf_surface(g, nx, nz);
+            if (fall > 0.1f) g->cascade[z][x][d] += f;
+            g->w[nz][nx] += f;
+            g->current[nz][nx][0] += f * DX[d];
+            g->current[nz][nx][1] += f * DZ[d];
+          }
+          g->current[z][x][0] += f * DX[d];
+          g->current[z][x][1] += f * DZ[d];
         }
         if (out[z][x][4] > 0) g->w[z][x] -= out[z][x][4], g->leak[z][x] += out[z][x][4];
       }
@@ -499,6 +516,39 @@ void rf_new(rf_game *g, uint32_t seed) {
   g->cue = cue(g);
 }
 
+/* Three fixed aqueduct puzzles. Cut the dams, close the breaks and
+ * leave the spring connected to the cistern. Only the spring adds water. */
+void rf_course(rf_game *g, int course) {
+  if (course < 1 || course > 3) return;
+  rf_new(g, 7300u + (uint32_t)course);
+  g->course = course;
+  g->intro = INTRO_N;
+  g->calms = 0;
+  g->spill_max = 18;
+  g->rain_on_at = RF_LEVEL_TICKS + 1;
+  g->intake_z = course == 1 ? 5 : 3;
+  g->tank_z = course == 1 ? 5 : 8;
+  for (int z = 0; z < N; z++)
+    for (int x = 0; x < N; x++) {
+      int dx = x - 6, dz = z - g->intake_z;
+      int end = g->tank_z - g->intake_z;
+      bool channel = (dx <= 0 && dz == 0) || (dx >= 0 && dz == end) || (dx == 0 && dz >= 0 && dz <= end);
+      bool bank = (dx <= 1 && abs(dz) <= 1) || (dx >= -1 && abs(dz-end) <= 1) ||
+                  (abs(dx) <= 1 && dz >= 0 && dz <= end);
+      g->h[z][x] = x == 0 || x == N-1 ? (bank ? 2 : 0) : channel ? 0 : bank ? 2 : 0;
+    }
+  g->h[g->intake_z][3] = 2;
+  if (course > 1) g->h[6][6] = 2;
+  if (course == 3) {
+    g->h[3][8] = 0;
+    g->h[2][2] = 0; /* the breached north bank */
+    g->h[8][9] = 1;
+  }
+  for (int i = 0; i < RF_QUEUE; i++) pick_next(g, &g->next[i], &g->next_shape[i]);
+  spawn(g);
+  g->land_version++;
+}
+
 static void move_piece(rf_game *g, const rf_input *in) {
   rf_piece *p = &g->cur;
   if (in->to && (in->tx != p->x || in->tz != p->z)) {
@@ -575,7 +625,17 @@ void rf_tick(rf_game *g, const rf_input *in) {
     ev(g, RF_EV_MELT, 0, 0, 0, 0);
   }
 
+  if (g->course) {
+    g->w[g->intake_z][RF_SOURCE_X] += 0.035f;
+    g->poured_total += 0.035f;
+  }
   flow(g);
+  if (g->course) {
+    float *tank = &g->w[g->tank_z][RF_TANK_X];
+    float draw = fminf(*tank, 0.08f);
+    *tank -= draw;
+    g->delivered += draw;
+  }
   find_lakes(g);
 
   /* the tremor: the land's weight against the cap, telegraphed, then the peaks settle */
@@ -603,7 +663,8 @@ void rf_tick(rf_game *g, const rf_input *in) {
   g->mult = mult(g);
 
   /* the level clock */
-  if (++g->level_t >= RF_LEVEL_TICKS) {
+  if (g->course) g->level_t++;
+  else if (++g->level_t >= RF_LEVEL_TICKS) {
     g->level_t = 0;
     if (g->max_lakes_level >= 5 && g->calms < RF_CALM_MAX) g->calms++, ev(g, RF_EV_CALM_EARNED, 0, 0, 0, 0);
     g->max_lakes_level = g->lakes;
@@ -612,8 +673,8 @@ void rf_tick(rf_game *g, const rf_input *in) {
     ev(g, RF_EV_LEVEL, 0, 0, (float)g->level, 0);
   }
 
-  if (g->spill >= g->spill_max) {
-    g->spill = g->spill_max;
+  if (g->spill >= g->spill_max || (g->course && (g->delivered >= RF_TARGET || g->level_t >= RF_LEVEL_TICKS))) {
+    g->spill = fminf(g->spill, g->spill_max);
     g->state = RF_OVER;
     ev(g, RF_EV_OVER, 0, 0, 0, 0);
   }
@@ -628,5 +689,6 @@ uint32_t rf_hash(const rf_game *g) {
     for (int x = 0; x < N; x++) h = (h ^ (uint32_t)lroundf(g->w[z][x] * 1000)) * 16777619u;
   h = (h ^ (uint32_t)g->score) * 16777619u;
   h = (h ^ (uint32_t)g->tick) * 16777619u;
+  if (g->course) h = (h ^ (uint32_t)lroundf(g->delivered * 1000) ^ (uint32_t)g->course) * 16777619u;
   return h;
 }

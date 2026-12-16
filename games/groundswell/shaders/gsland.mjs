@@ -132,6 +132,8 @@ export function surface({ TSL, p, base, caster }) {
   col = col.mul(mix(float(1), clamp(gs.y, 0.60, 1.18), smoothstep(0.30, 0.55, L)));
   // the reach
   const rt = texture(p.reach, P.xz.mul(0.00390625).add(0.5)).toVar();
+  const damp = smoothstep(0.04,0.8,rt.y).mul(normalWorld.y.max(0));
+  col = mix(col,soil.mul(vec3(0.62,0.48,0.38)),damp.mul(0.68));
   // scorched ground and cooled lava (rt.z); a bog (rt.w): black glass of water, mud heaved up round it, scum
   const ash = smoothstep(0.22, 0.60, rt.z.add(rag.mul(0.5).mul(rt.z.mul(6).min(1)))).toVar();
   const slag = smoothstep(0.75, 0.95, rt.z).toVar();
@@ -163,6 +165,6 @@ export function surface({ TSL, p, base, caster }) {
     color: vec4(col.mul(base.color.rgb), 1),
     normal: normalize(cameraViewMatrix.mul(vec4(nW, 0)).xyz),
     emissive: base.emissive.add(vec3(0.22, 0.62, 1.30).mul(line.mul(ashore))),
-    roughness: mix(base.roughness.mul(1.01), mix(smoothstep(0.45, 0.80, low).mul(-0.28).add(0.50), float(0.05), pool), bog),
+    roughness: mix(base.roughness.mul(damp.mul(-0.49).add(1.01)), mix(smoothstep(0.45, 0.80, low).mul(-0.28).add(0.50), float(0.05), pool), bog),
   };
 }

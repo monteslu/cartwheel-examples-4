@@ -34,7 +34,7 @@
 #define MAX_RAIN 260
 #define MAX_RINGS 64
 #define MAX_SPARK 160
-#define MAX_STREAM 48
+#define MAX_STREAM 128
 #define MAX_LILY 6
 #define PI 3.14159265f
 
@@ -56,6 +56,7 @@ static struct {
   t3_material *land_mat, *water_mat, *foot_mat, *rock_mat;
   int land_version;
   float wd[N][N];     /* the water depth shown (eases toward the rules' water: a boiled lake goes down in steam) */
+  float damp[N][N], drift[N][N][2], falls[N][N][4];
   float glow[N][N];   /* how much each cell glows as a coming tremor's */
   /* the piece */
   t3_object *piece;
@@ -80,7 +81,6 @@ static struct {
   float eye[3], at[3];
   float time;
   uint32_t rng;
-  bool water_tuned;
 } V;
 
 static float frand(void) {
@@ -193,7 +193,7 @@ static void colour_land(const rf_game *g) {
       int nc = vertex_cells(i, j, cx, cz);
       float wet = 0, glow = 0;
       for (int a = 0; a < nc; a++) {
-        wet = fmaxf(wet, fminf(1, V.wd[cz[a]][cx[a]] * 4));
+        wet = fmaxf(wet, V.damp[cz[a]][cx[a]]);
         glow = fmaxf(glow, V.glow[cz[a]][cx[a]]);
       }
       /* crevices: a vertex lower than the ground round it (the foot of a wall) is shaded, so terraces read crisp */
@@ -398,6 +398,9 @@ static void build_water(const rf_game *g) {
   float *pos = t3_attribute_f32(V.water_geo->attributes[T3_ATTR_POSITION]);
   float *uv = t3_attribute_f32(V.water_geo->attributes[T3_ATTR_UV]);
   t3_attribute *da = t3_geometry_get_named_attribute(V.water_geo, "depth");
+  t3_attribute *ma = t3_geometry_get_named_attribute(V.water_geo, "motion");
+  float *motion = t3_attribute_f32(ma);
+  ma->version++;
   float *dep = t3_attribute_f32(da);
   da->version++;
   for (int j = 0; j < G; j++)
@@ -417,6 +420,20 @@ static void build_water(const rf_game *g) {
       float *p = pos + (j * G + i) * 3;
       float wx = (float)i / S - HALF, wz = (float)j / S - HALF;
       p[0] = wx, p[1] = y, p[2] = wz;
+      /* Interpolate cell-centred flux. An eddy turns towards each drain. */
+      float *m = motion + (j * G + i) * 4;
+      memset(m, 0, 4 * sizeof(float));
+      int u = (int)floorf(wx + HALF - 0.5f), v = (int)floorf(wz + HALF - 0.5f);
+      for (int z = v; z <= v + 1; z++) for (int x = u; x <= u + 1; x++) {
+        if (z < 0 || x < 0 || z >= N || x >= N) continue;
+        float dx = wx - cell_x(x), dz = wz - cell_x(z);
+        float blend = (1 - fabsf(dx)) * (1 - fabsf(dz));
+        float drain = g->hole[z][x] ? fminf(1, g->leak_glow[z][x] * 85) : 0;
+        m[0] += blend * (V.drift[z][x][0] - drain * (dx + 2 * dz));
+        m[1] += blend * (V.drift[z][x][1] + drain * (2 * dx - dz));
+        m[2] += blend * fminf(1, g->ice[z][x] * 8) * fminf(1, g->frost_t / 120.0f);
+        m[3] += blend * (drain + fmaxf(0, V.steam_t[z][x]) * 0.65f);
+      }
       uv[(j * G + i) * 2] = wx * 0.22f + V.time * 0.015f, uv[(j * G + i) * 2 + 1] = wz * 0.22f + V.time * 0.01f;
     }
   /* the depth the tint reads, smoothed across the cells (two passes of a box blur half a cell wide each way), so a lake
@@ -929,6 +946,7 @@ void rf_view_events(const rf_game *g) {
       for (int q = 0; q < 6; q++) add_ring(x + (frand() - 0.5f) * 1.5f, y + 0.02f, z + (frand() - 0.5f) * 1.5f, 0.6f + frand() * 0.6f);
       break;
     case RF_EV_RAISE: case RF_EV_CARVE: case RF_EV_REPAIR:
+      if (V.wd[e->z][e->x] > 0.02f) add_ring(x, y + 0.03f, z, 1.2f);
       for (int q = 0; q < 16; q++) spark(x, y, z, 0.7f, 0.65f, 0.55f, 1.6f);
       break;
     case RF_EV_CALM:
@@ -1068,6 +1086,32 @@ static void step_effects(const rf_game *g, float dt, bool playing) {
         set_inst(V.leakring_im, kr++, cx, top + 0.04f, cz, 0.42f, 1, 0.42f, 0, rgb(0.25f * f, 0.75f * f, 1.0f * f));
       }
     }
+  /* A curtain forms only along an edge that actually carries water. */
+  for (int z = 0; z < N && k < MAX_STREAM; z++)
+    for (int x = 0; x < N && k < MAX_STREAM; x++)
+      for (int d = 0; d < 4 && k < MAX_STREAM; d++) {
+        float strength = V.falls[z][x][d];
+        if (strength < 0.025f) continue;
+        int dx = (d == 0) - (d == 1), dz = (d == 2) - (d == 3);
+        float top = rf_surface(g, x, z) * RF_UNIT, base = rf_surface(g, x+dx, z+dz) * RF_UNIT;
+        if (top <= base + 0.04f) continue;
+        float ax = cell_x(x) + dx * 0.53f, az = cell_x(z) + dz * 0.53f;
+        float width = strength * (0.69f + 0.07f * sinf(V.time * 6 + x + z));
+        set_inst(V.stream_im, k++, ax, (top + base) * 0.5f, az, dx ? 0.06f : width,
+                 top - base, dz ? 0.06f : width, 0, rgb(0.23f,0.65f,0.9f));
+        if (frand() < dt * 8 * strength) add_ring(ax + dx * 0.21f, base + 0.03f, az + dz * 0.21f, 0.35f);
+      }
+  if (g->course) {
+    for (int t = 0; t < 2; t++) {
+      int x = t ? RF_TANK_X : RF_SOURCE_X, z = t ? g->tank_z : g->intake_z;
+      float y = rf_surface(g, x, z) * RF_UNIT + 0.12f;
+      for (int r = 0; r < 3 && kr < MAX_STREAM; r++) {
+        float size = 0.22f + 0.1f * r;
+        set_inst(V.leakring_im, kr++, cell_x(x), y + 0.08f * r, cell_x(z), size, 1, size, 0,
+                 t ? rgb(1.0f, 0.48f, 0.05f) : rgb(0.05f, 0.68f, 1.0f));
+      }
+    }
+  }
   V.nstream = k;
   V.stream_im->count = k;
   V.stream_im->instance_matrix->version++;
@@ -1280,6 +1324,9 @@ static void build_dome(void) {
 
 /* ── the frame ───────────────────────────────────────────────────────── */
 void rf_view_reset(void) {
+  memset(V.damp, 0, sizeof V.damp);
+  memset(V.drift, 0, sizeof V.drift);
+  memset(V.falls, 0, sizeof V.falls);
   memset(V.wd, 0, sizeof V.wd), memset(V.glow, 0, sizeof V.glow), memset(V.steam_t, 0, sizeof V.steam_t);
   V.nsteam = V.nrain = V.nring = V.nspark = 0;
   V.land_version = -1;
@@ -1302,6 +1349,13 @@ void rf_view_frame(const rf_game *g, float alpha, float dt, int cam_quarter, boo
     for (int x = 0; x < N; x++) {
       float w = g->w[z][x] + g->ice[z][x], d = w - V.wd[z][x];
       V.wd[z][x] += d * fminf(1, dt * (d > 0 ? 10.0f : 2.2f));
+      V.damp[z][x] = fmaxf(fminf(1, V.wd[z][x] * 4), V.damp[z][x] - dt * 0.12f);
+      for (int d = 0; d < 2; d++) {
+        float velocity = g->current[z][x][d] * 12;
+        V.drift[z][x][d] += (velocity / (1 + fabsf(velocity)) - V.drift[z][x][d]) * fminf(1, dt * 9);
+      }
+      for (int d = 0; d < 4; d++)
+        V.falls[z][x][d] = fmaxf(fminf(1, g->cascade[z][x][d] * 35), V.falls[z][x][d] - dt * 1.7f);
       float goal = g->warn_cells[z][x] ? 1.0f : 0;
       V.glow[z][x] += (goal - V.glow[z][x]) * fminf(1, dt * 2.5f);
     }
@@ -1311,19 +1365,7 @@ void rf_view_frame(const rf_game *g, float alpha, float dt, int cam_quarter, boo
   }
   colour_land(g);
   build_water(g);
-  /* ice: the water turns pale and rough while it is frozen */
-  bool frozen = g->frost_t > 0;
-  if (!V.water_tuned) {
-  V.water_mat->roughness = frozen ? 0.35f : 0.03f;
-  V.water_mat->transmission = frozen ? 0.55f : 1.0f;
-  static int was_frozen = -1;
-  if (was_frozen != (int)frozen) {
-    was_frozen = frozen;
-    const float sh[4] = { 0.60f, 0.90f, 0.84f, 1 }, dp[4] = { 0.035f, 0.19f, 0.26f, 1 }, ish[4] = { 0.85f, 0.93f, 1.0f, 1 }, idp[4] = { 0.55f, 0.72f, 0.85f, 1 };
-    cw_surface_set(V.water_mat, "rfwater", "shallow", frozen ? ish : sh, 4);
-    cw_surface_set(V.water_mat, "rfwater", "deep", frozen ? idp : dp, 4);
-  }
-  }
+  /* Individual frozen cells shade through the motion attribute. */
   build_foot(g, playing && g->state == RF_PLAY);
   frame_piece(g, alpha, playing);
   step_effects(g, dt, playing);
@@ -1336,7 +1378,6 @@ void rf_view_water(float transmission, float rough, float att_dist, float thick,
   V.water_mat->transmission = transmission, V.water_mat->roughness = rough, V.water_mat->attenuation_distance = att_dist;
   V.water_mat->thickness = thick, V.water_mat->normal_scale = (t3_vec2){ nscale, nscale };
   V.water_mat->attenuation_color = rgb(r, g, b);
-  V.water_tuned = true;
 }
 void rf_view_counts(int *steam, int *rain, int *streams) { *steam = V.nsteam, *rain = V.nrain, *streams = V.nstream; }
 
@@ -1396,7 +1437,8 @@ void rf_view_init(cw_node root) {
   /* the water */
   V.water_geo = grid_geometry(false, true);
   {
-    float *zero = calloc((size_t)G * G, sizeof(float));
+    float *zero = calloc((size_t)G * G * 4, sizeof(float));
+    t3_geometry_set_named_attribute(V.water_geo, "motion", t3_attribute_new(T3_FLOAT32, zero, G * G, 4));
     t3_geometry_set_named_attribute(V.water_geo, "depth", t3_attribute_new(T3_FLOAT32, zero, G * G, 1));
     t3_geometry_set_named_attribute(V.water_geo, "shore", t3_attribute_new(T3_FLOAT32, zero, G * G, 1));
     free(zero);

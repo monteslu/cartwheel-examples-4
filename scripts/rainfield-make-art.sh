@@ -13,6 +13,8 @@ node scripts/look.mjs "$AUTO" "$T/play" 3000 >/dev/null
 node scripts/look.mjs "$CART" "$T/lake" 300,475 --wait 240 --cmd "stage lake" >/dev/null
 node scripts/look.mjs "$CART" "$T/fill" 300 --wait 240 --cmd "stage fill" >/dev/null
 node scripts/look.mjs "$CART" "$T/clean" 300 --wait 240 --cmd "env RAINFIELD_NO_HUD=1" --cmd "stage lake" >/dev/null
+node tests/rainfield-cistern.mjs
+convert out/gate/cistern/cut-webgpu.png -quality 90 "$A/cistern.jpg"
 convert "$T/play-03000.png" -quality 90 "$A/shot-1.jpg"
 convert "$T/lake-00300.png" -quality 90 "$A/shot-2.jpg"
 convert "$T/lake-00475.png" -quality 90 "$A/shot-3.jpg"
@@ -33,7 +35,8 @@ cat > "$A/art.json" <<'JSON'
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "A minute in: the rim walled with stone and the first lake held, the next stone shown whole in the corner" },
+    { "path": "cistern.jpg", "label": "The Cut, with water flowing from the spring to the gold cistern" },
+    { "path": "shot-1.jpg", "label": "The rim taking shape and a hole draining the island, the next stone shown whole in the corner" },
     { "path": "shot-2.jpg", "label": "A walled lake with a moonlily on it and an ember falling, its landing cell lit on the water" },
     { "path": "shot-3.jpg", "label": "The ember lands: the whole lake boils away in steam and the score jumps" },
     { "path": "shot-4.jpg", "label": "A rain cloud over its four landing cells, inside the walls" }
