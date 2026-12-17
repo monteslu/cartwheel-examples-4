@@ -9,6 +9,7 @@
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
 #include "powers.h"
+#include "worlds.h"
 
 static cw_color rgba(float r, float g, float b, float a) { return (cw_color){ r, g, b, a }; }
 static const cw_color INK = { 0.97f, 0.95f, 0.90f, 1 }, QUIET = { 0.72f, 0.74f, 0.78f, 1 }, GOLD = { 1.0f, 0.80f, 0.35f, 1 };
@@ -172,21 +173,36 @@ static void bar(const hud_state *h) {
     float mx = x + w * GS_POWER_PRICE[i] / GS_MANA_MAX;
     cw_r2d_rect(cw_rect_make(mx - 1.5f, by - 5, 3, bh + 10), rgba(1, 1, 1, g->mana[0] >= GS_POWER_PRICE[i] ? 0.8f : 0.3f));
   }
-  text(h->sans, "your people's faith fills it", x, by + 34, 18, QUIET, CW_ALIGN_LEFT);
+  int wait = g->tick < GS_CALL_WAIT ? (int)((GS_CALL_WAIT - g->tick + GS_TPS - 1) / GS_TPS) : 0;
+  int call = gs_power_test(g, 0, GS_P_CALL, GS_MID, GS_MID);
+  bool pending = call > 0 || call == GS_NO_MANA || (wait && hud_has(g, HUD_POWER0 + GS_P_CALL));
+  if (pending && wait) snprintf(b, sizeof b, "The Call in %d:%02d   /   800 mana", wait / 60, wait % 60);
+  else if (pending && g->mana[0] < GS_POWER_PRICE[GS_P_CALL]) snprintf(b, sizeof b, "The Call needs %d more mana", 800 - (int)g->mana[0]);
+  else snprintf(b, sizeof b, "%s", pending ? "The Call is ready" : "Your people's faith fills it");
+  text(h->sans, b, x, by + 34, 19, pending && !wait ? GOLD : QUIET, CW_ALIGN_LEFT);
   /* the powers, in order of price: each fills as the mana comes up to it, and lights */
   for (int i = HUD_POWER0; i <= HUD_POWER5; i++) {
-    if (!hud_has(g, i)) continue;
+    bool unlocked = hud_has(g, i);
     cw_rect r = item_rect(i);
     cw_vec2 c = { r.x + r.w * 0.5f, r.y + r.h * 0.5f };
     bool sel = h->bar_focus && h->item == i;
     int pw = i - HUD_POWER0;
     float have = fminf(1, g->mana[0] / GS_POWER_PRICE[pw]);
-    bool can = have >= 1, on = h->power == pw;
+    if (!unlocked) {
+      pic_power(pw, c, 39, rgba(.55f, .57f, .63f, .56f));
+      int at = 0;
+      while (at < GW_WORLDS && !(GW[at].powers >> pw & 1)) at++;
+      snprintf(b, sizeof b, "Map %d", at + 1);
+      text(h->sans, b, c.x, r.y + r.h + 6, 17, QUIET, CW_ALIGN_CENTER);
+      continue;
+    }
+    bool can = have >= 1 && (pw != GS_P_CALL || (pending && !wait)), on = h->power == pw;
     cw_r2d_circle(c, 34, 0, on ? rgba(1.0f, 0.76f, 0.28f, 0.30f) : can ? rgba(0.26f, 0.19f, 0.08f, 0.95f) : rgba(0.10f, 0.11f, 0.15f, 0.9f));
     cw_r2d_circle_lines(c, 34, sel ? 4 : 2, 0, sel ? GOLD : rgba(1, 1, 1, 0.18f));
-    if (!can) cw_r2d_arc(c, 31, 34, -1.5708f, -1.5708f + 6.2831853f * have, 40, rgba(1.0f, 0.76f, 0.28f, 0.75f));
+    if (have < 1) cw_r2d_arc(c, 31, 34, -1.5708f, -1.5708f + 6.2831853f * have, 40, rgba(1.0f, 0.76f, 0.28f, 0.75f));
     pic_power(pw, c, 44, can ? GOLD : rgba(0.55f, 0.57f, 0.63f, 0.75f));
-    snprintf(b, sizeof b, "%d", (int)GS_POWER_PRICE[pw]);
+    if (pw == GS_P_CALL) snprintf(b, sizeof b, "The Call");
+    else snprintf(b, sizeof b, "%d", (int)GS_POWER_PRICE[pw]);
     text(h->sans, b, c.x, r.y + r.h + 6, 18, can ? GOLD : QUIET, CW_ALIGN_CENTER);
   }
   /* the modes */

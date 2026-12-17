@@ -28,6 +28,7 @@ extern const float GS_POWER_R[GS_POWERS];      /* how far round its place it rea
 extern const int32_t GS_POWER_OMEN[GS_POWERS]; /* ticks of warning */
 #define GS_MERCY 3                             /* homes: a people with no more is not struck (and a champion goes home) */
 /* the parts of each, in ticks after the omen */
+#define GS_CALL_WAIT (240 * GS_TPS)
 #define GS_QUAKE_T (3 * GS_TPS + 30)
 #define GS_MIRE_T (80 * GS_TPS)
 #define GS_MOUNT_T (7 * GS_TPS)                /* the mountain rises so long */

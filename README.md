@@ -13,7 +13,9 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Crownfall
 
-![The first serve on Crownfall’s 3D court](games/crownfall/art/opening.jpg)
+<img src="games/crownfall/art/cover.jpg" width="26%" alt="Crownfall cover with all four champions"> <img src="games/crownfall/art/title.jpg" width="70%" alt="The four knights on the title screen">
+
+![Seven pickups on the court before the first serve](games/crownfall/art/ready.jpg)
 
 The camera rises above four castles before the first serve. Each castle has 42 breakable stones. Ride your shield around the corner to protect your ruler,
 then catch the star and aim for a weak spot in a rival's wall. The last ruler standing earns a crown.
@@ -24,13 +26,14 @@ Win three crowns to take the match.
 | ![Ember lines up the dotted shot](games/crownfall/art/aim.jpg) | ![Stones fly as the star hits](games/crownfall/art/impact.jpg) |
 | ![Four local players join the match](games/crownfall/art/four.jpg) | ![Amber returns the star after Ember falls](games/crownfall/art/late.jpg) |
 
-| Chasing runes | Blocking a bolt |
+| Ten seconds of multiball | Blocking a rocket |
 |---|---|
-| ![Two marked landing spots on Ember’s rail](games/crownfall/art/runes.jpg) | ![Azure moves to block Ember’s shot](games/crownfall/art/bolt.jpg) |
+| ![Two balls in play after a rainbow pickup](games/crownfall/art/rainbow.jpg) | ![Ember fires a rocket at Azure](games/crownfall/art/bolt.jpg) |
+| ![A Molotov arcs toward Amber](games/crownfall/art/siege.jpg) | ![A bottle and a green plus fly to separate targets](games/crownfall/art/runes.jpg) |
 
-Each castle holds twelve runes. Slide into a landing ring to collect a reward or leave it
-open to dodge a curse. Move around the corner to aim a bolt. Tap Catch just before a rival’s
-bolt hits your shield to steal it. Walls and shields no longer crumble on a timer.
+Each castle holds 13 marked stones. Catch a bottle to throw a Molotov back at its source.
+Pick up the rainbow sphere to fire a second ball from your shield. Steer around the corner
+to aim a rocket. Tap Catch just before an enemy rocket hits your shield to steal it.
 
 Start solo in the top left or join from another pad during play. CPUs cover the other corners.
 They start easy and get quicker and more accurate each round. The first solo serve goes straight to
@@ -117,7 +120,7 @@ once, and costs nothing.
 | Landfall, The Skerries | land, homes and mana, and a god who is slow to wake |
 | Long Valley, The Ring | the rally flag, and the four things your people can be told to do |
 | Narrow Neck, Broken Cliffs, Deepwood, White Shore | raiders, and land that helps or hinders them |
-| Table Rock, Sallow Fen, Hearthmoor, The Kettle, Low Country, Far Lights | the six powers, one at a time, each on land that is hard to win without it |
+| Table Rock, Sallow Fen, Hearthmoor, The Kettle, Low Country, Far Lights | five new powers, then a chance to use The Call across a wide sea |
 | Lantern Lakes, Winter Wall, The Dry Steps, Two Roads, The Last Wood, The Old Country | everything there is |
 
 They are played on cliffs, rings, fens, lakes and one long valley, by day, at dusk, by moonlight, in autumn and in snow.
@@ -167,9 +170,14 @@ how clever the hand is, never in what it is given.
 Raise a bridge of land to reach it, or wait for its own. Set your people to Fight and they storm its homes; every band at
 a home's walls counts, so strike together. A home taken is yours, and some of its people with it. Leave the rival no people and you have won; lose all of yours and it has.
 
-There is no clock. The other way to end it is The Call: when your people are the stronger, cast it, and a minute later
-the Groundswell comes. The rival casts it too, when it thinks it would win, and when a match has gone on long with
-neither people able to finish the other; a gentle rival waits long, a fierce one calls as soon as it is ahead. A hill
+**The Call is available to both sides on every map.** On Landfall, open the bottom bar,
+move left once from Level and choose The Call. Confirm on the land to spend 800 mana.
+You can cast after four minutes. The other five icons show the map where each unlocks.
+
+![The Call selected on Landfall with the countdown under the mana bar](games/groundswell/art/landfall-call.jpg)
+
+The rival may call even when outnumbered if a match goes on long enough.
+One minute after either side casts, the Groundswell comes. A hill
 heaves up out of the sea in the middle of the world, every home empties, and both peoples march to one last battle. They draw up in ranks on either side of the hill, and meet. You
 can still shape the land under them: whoever stands higher strikes harder, whoever stands in water hardly strikes at
 all, and where dry ground is narrow the bigger host cannot bring all its people to bear. Plant the flag and your people
@@ -304,7 +312,7 @@ A release tag publishes all three files to GitHub Releases.
 
 The game code uses the [MIT licence](LICENSE).
 
-- See [Crownfall credits](games/crownfall/README.md#credits) for the illustrations, music and game reference.
+- See [Crownfall credits](games/crownfall/README.md#credits) for the 3D models, music and game reference.
 - **Groundswell**: the
   stone, tile, timber, ground and leaf photographs are CC0, from [Poly Haven](https://polyhaven.com);
   [games/groundswell/assets-src/CREDITS.md](games/groundswell/assets-src/CREDITS.md) lists each. The buildings,

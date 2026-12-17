@@ -62,11 +62,12 @@ static void endurance(void) {
   assert(g.alive == 4 && g.broken == 0 && g.returns == 0 && g.v.y == 0);
   for (int i = 0; i < 4; i++) {
     assert(g.l[i].shield.length == 138);
-    int runes[SMITE + 1] = {0};
+    int runes[RAINBOW + 1] = {0};
     for (int j = 0; j < WALL; j++) {
       assert(g.l[i].wall[j].hp);
       runes[g.l[i].wall[j].rune]++;
     }
+    assert(runes[RAINBOW] == 1);
     for (int n = WIDE; n <= SMITE; n++)
       assert(runes[n] == 2);
   }
@@ -89,7 +90,7 @@ static void drops(void) {
       assert(!g.items[0].kind && g.claims == 1 - dodge && g.missed == dodge);
       assert((l->size_ticks > 0) == (!dodge && kind == WIDE));
       assert((l->size_ticks < 0) == (!dodge && kind == SMALL));
-      assert((l->fire > 0) == (!dodge && kind == FIRE));
+      assert(!l->fire);
       assert((l->ammo == 2) == (!dodge && kind == BOLT));
       assert((l->smite == 2) == (!dodge && kind == SMITE));
       assert(l->wall[3].hp == (!dodge && kind == MEND) && !l->wall[4].hp);
@@ -125,7 +126,69 @@ static void shots(void) {
     assert(target_for(&g, 0) == 1);
   }
 }
+
+static void bottles(void) {
+  for (int mode = 0; mode < 3; mode++) {
+    Match g;
+    new_match(&g, 93, 15);
+    g.state = LIVE;
+    Pad pads[4] = {0};
+    g.items[0] = (Orb){.kind = FIRE, .to = 0, .from = 3, .p = g.l[0].shield.p, .v = {0, -1}, .distance = 240};
+    tick(&g, pads);
+    Orb *counter = &g.items[1];
+    assert(counter->kind == MOLOTOV && counter->from == 0 && counter->to == 3);
+    g.l[3].s = mode == 0 ? counter->lane : 660;
+    for (int j = 0; j < WALL; j++) {
+      g.l[3].wall[j].rune = 0;
+      if (mode == 2)
+        g.l[3].wall[j].hp = 0;
+    }
+    for (int t = 0; t < 92; t++)
+      tick(&g, pads);
+    assert(!counter->kind && !g.l[0].fire);
+    assert((g.l[3].fire > 0) == (mode == 0));
+    assert(g.broken == (mode == 1));
+    assert(g.l[3].alive == (mode != 2));
+  }
+}
+static void rainbow(void) {
+  Match g;
+  Pad pads[4] = {0};
+  new_match(&g, 55, 15);
+  g.state = LIVE;
+  g.l[3].alive = false;
+  g.alive--;
+  g.items[0] = (Orb){.kind = RAINBOW, .to = 0, .from = 3, .p = g.l[0].shield.p, .v = {0, -1}, .distance = 240};
+  tick(&g, pads);
+  assert(g.rainbow_ticks == 600 && g.rainbow.owner == 0 && g.rainbow.ball.x == g.l[0].shield.p.x);
+  Pt dest = corner(target_for(&g, 0), KX, KY), v = g.rainbow.v, p = g.rainbow.ball;
+  assert(v.x > 0 && fabsf((dest.x - p.x) * v.y - (dest.y - p.y) * v.x) < .1f);
+  Match hit = g;
+  hit.rainbow.ball = (Pt){420, 345};
+  hit.rainbow.v = (Pt){0, -720};
+  hit.rainbow.immune = 0;
+  pads[0].grab = true;
+  tick(&hit, pads);
+  assert(hit.rainbow.v.y > 0 && hit.caught == -1);
+  pads[0].grab = false;
+  hit.rainbow.ball = (Pt){200, 240};
+  hit.rainbow.v = (Pt){0, -720};
+  tick(&hit, pads);
+  assert(hit.broken == 1);
+  hit.rainbow.ball = corner(1, KX, KY);
+  tick(&hit, pads);
+  assert(!hit.l[1].alive);
+  g.rainbow.ball = (Pt){910, 440};
+  g.rainbow.v = (Pt){0, 720};
+  for (int t = 0; t < 599; t++)
+    tick(&g, pads);
+  assert(g.rainbow_ticks == 1 && g.ball.x == 910 && g.ball.y == 440);
+  tick(&g, pads);
+  assert(!g.rainbow_ticks);
+}
 int main(void) {
+  rainbow();
+  bottles();
   endurance();
   drops();
   shots();

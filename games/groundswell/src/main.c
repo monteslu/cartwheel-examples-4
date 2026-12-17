@@ -431,7 +431,8 @@ static void power_refused(int why, int p) {
   else if (why == GS_NO_MERCY) snprintf(s, sizeof s, "They have hardly a home left: finish it with your people.");
   else if (why == GS_NO_WAY) snprintf(s, sizeof s, "A champion needs a way on dry land to the rival.");
   else if (why == GS_NO_PLACE) snprintf(s, sizeof s, "Too near the edge of the world.");
-  else if (p == GS_P_CALL) snprintf(s, sizeof s, "It is too soon, or too late, to call the Groundswell.");
+  else if (p == GS_P_CALL && G.g.tick < GS_CALL_WAIT) snprintf(s, sizeof s, "The Call costs 800 mana and opens in %d seconds.", (int)((GS_CALL_WAIT - G.g.tick + GS_TPS - 1) / GS_TPS));
+  else if (p == GS_P_CALL) snprintf(s, sizeof s, "The last battle has already been called.");
   else snprintf(s, sizeof s, "One is already at work in the world.");
   warn(s);
 }

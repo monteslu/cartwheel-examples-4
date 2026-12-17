@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0
+
+**Crownfall** adds ten seconds of multiball. Pick up the rainbow sphere and a second ball
+launches from your shield toward a living rival. Both balls can break walls and knock out rulers.
+A brass bumper in each fallen corner cuts off long rallies between empty keeps.
+
+Catch a bottle to lob a Molotov back at its source. The defender can sacrifice a stone or
+block the bottle and play with a burning shield. Rockets ride on your shield until fired,
+then leave a trail of sparks and smoke. Listen for the launch, impact and breaking glass.
+
+Four animated knights now guard the keeps. Cartwheel renders their armor, the seven pickups,
+the court and the launcher artwork. The cover, title, icon and screenshots are new.
+
+**Groundswell** lets either side cast The Call on every campaign map. The bar shows the
+four-minute countdown, the 800 mana requirement and where the other five powers unlock.
+
+Rainfield carries the new release version with no gameplay changes.
+
 ## 0.4.0
 
 **Crownfall** removes the overtime rules that broke walls, wore out shields and redirected

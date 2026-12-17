@@ -23,11 +23,13 @@ static const unsigned team[] = {0xff5653ff, 0x52bdffff, 0x43efa4ff, 0xffbf3fff};
 static const char *names[] = {"Ember", "Azure", "Jade", "Amber"};
 static Match g;
 static cw_font serif, sans;
-static cw_texture court, glow, rulers, logo;
+static cw_texture glow;
+static int art, match_seed;
 static cw_action left, right, up, down, grab, cast;
-static cw_sound cue[7];
+static cw_sound cue[10];
 static int clock_t, title, playing, mask, joiners, charges, saved_wins, positions[4], human[4];
-static Pt trail[20];
+static Pt trail[20], second[20];
+static const unsigned prism[] = {0xff5062ff, 0xff992eff, 0xffdf31ff, 0x64ff79ff, 0x46dcffff, 0x7384ffff, 0xd05bffff};
 typedef struct {
   float x, y, vx, vy, life, max;
   cw_color c;
@@ -92,16 +94,16 @@ static void particles(void) {
   }
   for (int i = 0; i < g.count; i++) {
     Event e = g.events[i];
-    int n = e.kind == FALL ? 92 : e.kind == HIT ? 18 : 28;
-    if (e.kind == BONUS && (e.effect == FIRE || e.effect == SMALL))
+    int n = e.kind >= BLAST ? 67 : e.kind == FALL ? 92 : e.kind == HIT ? 18 : 28;
+    if (e.kind == BONUS && (e.effect == MOLOTOV || e.effect == SMALL))
       cw_audio_play(cue[BONUS], &(cw_play_desc){.pitch = .51f, .volume = .36f, .bus = cw_shell_sfx_bus()});
-    else if (i < 2)
+    else if (i < 2 || e.kind >= LAUNCH)
       sound(e.kind);
     if ((e.kind == PARRY || e.kind == GRAB) && g.l[e.who].hits % 3 == 0) {
       notice[e.who] = 68;
       effect[e.who] = READY;
     }
-    if (e.kind == THROW && e.who >= 0 && (effect[e.who] == READY || effect[e.who] == BOLT || effect[e.who] == STEAL))
+    if (e.kind == LAUNCH && e.who >= 0 && (effect[e.who] == READY || effect[e.who] == BOLT || effect[e.who] == STEAL))
       notice[e.who] = 0;
     if (e.kind == BONUS) {
       notice[e.who] = 75;
@@ -117,7 +119,9 @@ static void particles(void) {
                                    sinf(a) * sp - 1,
                                    life,
                                    life,
-                                   j % 4 && e.who >= 0 ? C(team[e.who]) : GOLD};
+                                   e.kind >= BLAST       ? (j % 3 ? C(0xff621cff) : GOLD)
+                                   : j % 4 && e.who >= 0 ? C(team[e.who])
+                                                         : GOLD};
     }
   }
 }
@@ -125,7 +129,8 @@ static void fresh(void) {
   skip = 0;
   for (int j = 0; j < 4; j++)
     notice[j] = 0;
-  new_match(&g, 1547 + clock_t, mask);
+  match_seed = 1547 + clock_t;
+  new_match(&g, match_seed, mask);
   for (int j = 0; j < 20; j++)
     trail[j] = g.ball;
   for (int j = 0; j < 360; j++)
@@ -174,6 +179,7 @@ static void fixed(void *u, double dt) {
       title = 0;
       sound(THROW);
     } else if (title) {
+      arena_frame(&g, clock_t, true, art);
       playing = 0;
       return;
     }
@@ -201,6 +207,12 @@ static void fixed(void *u, double dt) {
   for (int j = 19; j > 0; j--)
     trail[j] = trail[j - 1];
   trail[0] = g.ball;
+  if (g.rainbow_ticks) {
+    for (int j = 19; j > 0; j--)
+      second[j] = second[j - 1];
+    second[0] = g.rainbow.ball;
+  }
+  arena_frame(&g, clock_t, false, 0);
   particles();
   joiners = charges = 0;
   for (int i = 0; i < 4; i++) {
@@ -210,15 +222,20 @@ static void fixed(void *u, double dt) {
     charges += g.l[i].ammo;
   }
 }
-static const unsigned rune_color[] = {0,          0x83ffbaff, 0xff669dff, 0xffeb83ff,
-                                      0xff673dff, 0x64dcffff, 0xd5acffff, 0xff9550ff};
-static const char *const rune_name[] = {"",           "WIDER", "SHRUNK",  "TWO BOLTS",  "NO CATCH", "REPAIRED",
-                                        "POWER HITS", "BOLT",  "BLOCKED", "BOLT READY", "STOLEN"};
+static const unsigned rune_color[] = {0,          0x83ffbaff, 0xff669dff, 0xffeb83ff, 0xff673dff, 0x64dcffff, 0xd5acffff,
+                                      0xff9550ff, 0,          0,          0,          0xff6a20ff, 0xc0ffffff};
+static const char *const rune_name[] = {"",       "WIDER",   "SHRUNK", "ROCKETS", "FIRE AWAY", "REPAIRED", "POWER HITS",
+                                        "ROCKET", "BLOCKED", "ARMED",  "STOLEN",  "BURNING",   "MULTIBALL"};
 static void jewel(float x, float y, int kind, float r) {
   cw_color c = C(rune_color[kind]);
   diamond(x, y, r * 1.44f, INK);
   diamond(x, y, r * 1.19f, c);
   diamond(x, y, r * .95f, INK);
+  if (kind == RAINBOW) {
+    for (int j = 0; j < 7; j++)
+      cw_r2d_arc(V(x, y), r * .19f, r * .72f, j * .898f, (j + 1) * .898f, 6, C(prism[j]));
+    return;
+  }
   if (kind <= 2) {
     rect(x, y, r, .19f * r, 1, c);
     if (kind == 1)
@@ -231,18 +248,15 @@ static void jewel(float x, float y, int kind, float r) {
     for (int j = -1; j <= 1; j += 2)
       sprite((cw_texture){0}, x + j * .21f * r, y, r * .21f, r * .88f, .5f, c);
   } else if (kind == FIRE) {
-    diamond(x, y, r * .57f, c);
-    disc(x, y + 2, r * .19f, GOLD);
+    rect(x, y + r * .15f, r * .48f, r * .68f, 2, C(0x43efa4ff));
+    rect(x, y - r * .32f, r * .2f, r * .45f, 1, GOLD);
+    rect(x, y + r * .18f, r * .48f, r * .19f, 0, c);
   } else {
-    sprite((cw_texture){0}, x, y, r * .32f, r, .55f, c);
+    rect(x, y, r * .37f, r * .79f, r * .15f, CW_WHITE);
+    diamond(x, y - r * .33f, r * .26f, C(0xff473aff));
+    for (int side = -1; side <= 1; side += 2)
+      sprite((cw_texture){0}, x + side * r * .24f, y + r * .26f, r * .15f, r * .46f, -side * .5f, c);
   }
-}
-static void portrait(int i, float x, float y, float size) {
-  cw_r2d_sprite(&(cw_sprite){.texture = rulers,
-                             .src = {(i == 1 || i == 2) ? 628 : 0, i >= 2 ? 628 : 0, 625, 625},
-                             .pos = {x, y},
-                             .pivot = {.5, .5},
-                             .size = {size, size}});
 }
 static void rail(int i) {
   Lord *l = &g.l[i];
@@ -262,9 +276,14 @@ static void rail(int i) {
     for (int j = -1; j <= 1; j += 2)
       disc(x + j * a * len * .48f, y + j * b * len * .48f, 5, CW_WHITE);
   }
-  if (l->fire > 0)
-    jewel(x, y, FIRE, 21);
-  else if (l->parry)
+  if (l->fire > 0) {
+    for (int j = 0; j < 17; j++) {
+      float t = fmodf(clock_t * .036f + j * .61803f, 1), d = len * .46f * sinf(j * 41.73f);
+      float u = x + a * d + 5 * sinf(9 * t + j), v = y + b * d - 39 * t;
+      halo(u, v, 55, alpha(C(0xff5a06ff), .42f * (1 - t)));
+      disc(u, v, 8 * (1 - t), alpha(t < .38f ? GOLD : C(0xff4914ff), 1 - t));
+    }
+  } else if (l->parry)
     cw_r2d_circle_lines(V(x, y), 20, 3, 24, GOLD);
 }
 static void fortress(int i) {
@@ -277,7 +296,7 @@ static void fortress(int i) {
     return;
   }
   for (int j = 0; j < WALL; j++)
-    if (l->wall[j].hp && l->wall[j].rune) {
+    if (l->wall[j].hp && l->wall[j].rune && l->wall[j].rune != BOLT && l->wall[j].rune != FIRE) {
       Pt r = screen_at(l->wall[j].p, wall_top(j) + 4);
       jewel(r.x, r.y, l->wall[j].rune, 12);
     }
@@ -322,7 +341,7 @@ static void hud(int i) {
       disc(x + sign * (501 + k * 18), y, 5, k < l->hits % 3 ? GOLD : alpha(c, .42f));
   float tx = x + sign * 673;
   if (notice[i]) {
-    label(sans, rune_name[effect[i]], tx, y, 21, 1, effect[i] == FIRE || effect[i] == SMALL ? C(0xff876aff) : GOLD);
+    label(sans, rune_name[effect[i]], tx, y, 21, 1, effect[i] == MOLOTOV || effect[i] == SMALL ? C(0xff876aff) : GOLD);
   } else {
     int power[] = {l->size_ticks > 0 ? WIDE : SMALL, FIRE, SMITE};
     int ticks[] = {l->size_ticks < 0 ? -l->size_ticks : l->size_ticks, l->fire, l->smite};
@@ -337,6 +356,16 @@ static void hud(int i) {
   }
 }
 static void star(void) {
+  if (g.rainbow_ticks) {
+    int n = RAINBOW_TICKS - g.rainbow_ticks;
+    for (int j = n < 19 ? n : 19; j > 1; j--) {
+      Pt t = screen_at(second[j], 24);
+      float z = 1 - j * .045f;
+      disc(t.x, t.y, 15 * z, alpha(C(prism[(j / 2 + clock_t / 4) % 7]), z * .94f));
+    }
+    Pt p = screen_at(g.rainbow.ball, 24);
+    cw_r2d_arc(V(p.x, p.y), 24, 27, -1.571f, -1.571f + 6.283f * g.rainbow_ticks / RAINBOW_TICKS, 50, CW_WHITE);
+  }
   cw_color c = g.owner < 0 ? GOLD : C(team[g.owner]);
   for (int j = 19; j >= 1; j--) {
     Pt p = screen_at(trail[j], 24);
@@ -367,13 +396,28 @@ static void card(float w, float h) {
     diamond(960 + i * w / 2, 540, 23, INK);
   }
 }
+
+static void gallery(int argc, const char **argv, cw_reply *r) {
+  art = argc > 1 ? argv[1][0] - '0' : 0;
+  if (art < 0 || art > 4)
+    art = 0;
+  cw_reply_printf(r, "{\"art\":%d}", art);
+}
+static void wordmark(float y, float scale) {
+  float h = 116 * scale;
+  for (int i = 6; i >= 0; i -= 2)
+    label(serif, "CROWNFALL", 960, y + i * scale, h, 3 * scale, i == 0 ? C(0xffedbaff) : i == 2 ? GOLD : C(0x713213ff));
+  for (int s = -1; s <= 1; s += 2) {
+    rect(960 + s * 218 * scale, y + 101 * scale, 361 * scale, 2 * scale, 0, GOLD);
+    diamond(960 + s * 404 * scale, y + 101 * scale, 6 * scale, GOLD);
+  }
+  diamond(960, y + 101 * scale, 16 * scale, GOLD);
+  diamond(960, y + 101 * scale, 10 * scale, C(0xab301bff));
+}
 static void draw(void *u, double alpha_time) {
   (void)u;
   (void)alpha_time;
-  arena_frame(&g, clock_t, title);
   cw_r2d_begin(NULL);
-  if (title)
-    sprite(court, 960, 540, 1920, 1080, 0, CW_WHITE);
   for (int k = 0; k < 46; k++) {
     float u = fmodf(k * 759.27f + 6 * sinf(clock_t * .018f + k * 4.f), 1920),
           v = 980 - fmodf(k * 491.7f + clock_t *(.34f + .015f * k), 875);
@@ -397,17 +441,19 @@ static void draw(void *u, double alpha_time) {
     snprintf(text, sizeof(text), "ROUND  %02d", g.round);
     label(serif, text, 960, 45, 36, 4, GOLD);
   }
-  bool incoming = false, drops = false;
+  bool incoming = false, burning = false, drops = false;
   for (int k = 0; k < ITEMS; k++) {
     Orb *a = &g.items[k];
     if (!a->kind)
       continue;
-    bool shot = a->kind == SHOT, bad = a->kind == SMALL || a->kind == FIRE;
-    Pt item = screen_at(a->p, 38), gate = screen_at(a->gate, 24);
+    bool shot = a->kind == SHOT || a->kind == MOLOTOV, bad = a->kind == SMALL;
+    Pt item = prop_point(a), gate = screen_at(a->gate, 24);
     cw_color c = C(rune_color[a->kind]);
     float dx = a->gate.x - a->p.x, dy = a->gate.y - a->p.y;
     if (g.l[a->to].human && dx * a->v.x + dy * a->v.y > 0) {
-      if (shot)
+      if (a->kind == MOLOTOV)
+        burning = true;
+      else if (shot)
         incoming = true;
       else
         drops = true;
@@ -415,22 +461,37 @@ static void draw(void *u, double alpha_time) {
       cw_r2d_circle_lines(V(gate.x, gate.y), r + 2, 5, 32, INK);
       cw_r2d_circle_lines(V(gate.x, gate.y), r, 3, 32, c);
       if (shot || bad) {
-        const char *word = shot ? "BLOCK" : "DODGE";
+        const char *word = a->kind == MOLOTOV ? "FIRE" : shot ? "BLOCK" : "DODGE";
         float yy = gate.y + (gate.y < 540 ? 42 : -42);
         rect(gate.x, yy, 80, 25, 7, INK);
         label(sans, word, gate.x, yy, 17, 1, c);
       } else
         jewel(gate.x, gate.y, a->kind, 13);
     }
-    halo(item.x, item.y, shot ? 132 : 86, alpha(c, .62f));
     if (shot) {
-      for (int j = 1; j <= 9; j++) {
-        Pt t = screen_at((Pt){a->p.x - a->v.x * j * 8, a->p.y - a->v.y * j * 8}, 38);
-        disc(t.x, t.y, 11 - j, alpha(C(team[a->from]), 1 - j * .093f));
+      // A tapered plume follows the actual path, including the bottle arc.
+      for (int j = 28; j > 0; j--) {
+        float age = j * .42f;
+        if (age > a->age)
+          continue;
+        Orb prev = *a;
+        float delta = a->kind == MOLOTOV ? 27 + a->distance * age / 85.f : 35 + age * 12;
+        prev.age -= age;
+        prev.p.x -= a->v.x * delta;
+        prev.p.y -= a->v.y * delta;
+        Pt t = prop_point(&prev);
+        float u = j / 28.f, w = 1 - u, r = 3 + 8 * w;
+        float phase = clock_t * .24f + j * 2.4f + k;
+        t.x += u * 14 * sinf(phase);
+        t.y += u * 10 * cosf(phase) - u * u * 20;
+        if (j > 12)
+          disc(t.x, t.y, 7 + 6 * u, alpha(C(0xb4b3b7ff), w * .36f));
+        halo(t.x, t.y, 48 + 24 * w, alpha(C(0xff550cff), .17f * w));
+        disc(t.x, t.y, r * .74f, alpha(j < 7 ? C(0xffec82ff) : C(0xff5716ff), w * w));
+        if (j % 3 == 0)
+          disc(t.x + 18 * cosf(phase), t.y + 15 * sinf(phase), 2, alpha(GOLD, w));
       }
-      disc(item.x, item.y, 7, CW_WHITE);
-    } else
-      jewel(item.x, item.y, a->kind, 21);
+    }
   }
   for (int j = 0; j < 360; j++) {
     Spark *p = sparks + j;
@@ -440,26 +501,30 @@ static void draw(void *u, double alpha_time) {
     sprite((cw_texture){0}, p->x, p->y, 4 + 8 * z, 2 + 6 * z, p->life * .18f, alpha(p->c, z));
   }
   if (title) {
-    for (int i = 0; i < 4; i++) {
-      float x = i == 0 || i == 3 ? 272 : 1648, y = (i < 2 ? 282 : 793) + 4 * sinf(clock_t * .029f + i * 2);
-      halo(x, y, 678, alpha(C(team[i]), .74f));
-      disc(x, y, 194, C(0x080e1ad7));
-      cw_r2d_circle_lines(V(x, y), 193, 5, 96, GOLD);
-      portrait(i, x, y, 419);
-    }
-    sprite(logo, 960, 316, 930, 310, 0, CW_WHITE);
-    rect(960, 618, 726, 229, 18, C(0x060c16df));
-    cw_r2d_round_rect_lines(cw_rect_make(597, 503, 726, 229), 18, 8, 2, C(0xb99058ff));
-    label(serif, "First to three crowns", 960, 555, 37, 1, GOLD);
-    prompt("{slide_left} {slide_right}  Ride the wall     {catch}  Hold to catch", 960, 596, 29);
-    label(sans, "Release to smash through the enemy walls", 960, 681, 28, 0, CW_WHITE);
-    rect(960, 827, 410, 88, 38, GOLD);
-    rect(960, 827, 404, 82, 38, C(0x163d50ff));
-    prompt("{catch}  Start match", 960, 801, 38);
-    label(sans, "1 to 4 players    /    Join on any pad", 960, 942, 27, 1, GOLD);
-    if (saved_wins) {
-      snprintf(text, sizeof(text), "Matches won    %d", saved_wins);
-      label(sans, text, 960, 990, 24, 1, CW_WHITE);
+
+    if (art == 4) {
+      rect(960, 540, 1920, 1080, 0, C(0x000000ff));
+      wordmark(480, 2);
+    } else if (art == 1) {
+      wordmark(98, .76f);
+      label(serif, "Four houses", 960, 848, 34, 3, GOLD);
+      label(serif, "One crown", 960, 916, 44, 3, CW_WHITE);
+    } else if (!art) {
+      label(serif, "Four houses    /    One crown", 960, 184, 30, 5, GOLD);
+      wordmark(305, 1);
+      rect(960, 618, 726, 229, 18, C(0x060c16df));
+      cw_r2d_round_rect_lines(cw_rect_make(597, 503, 726, 229), 18, 8, 2, C(0xb99058ff));
+      label(serif, "First to three crowns", 960, 555, 37, 1, GOLD);
+      prompt("{slide_left} {slide_right}  Ride the wall     {catch}  Hold to catch", 960, 596, 29);
+      label(sans, "Release to smash through the enemy walls", 960, 681, 28, 0, CW_WHITE);
+      rect(960, 827, 410, 88, 38, GOLD);
+      rect(960, 827, 404, 82, 38, C(0x163d50ff));
+      prompt("{catch}  Start match", 960, 801, 38);
+      label(sans, "1 to 4 players    /    Join on any pad", 960, 942, 27, 1, GOLD);
+      if (saved_wins) {
+        snprintf(text, sizeof(text), "Matches won    %d", saved_wins);
+        label(sans, text, 960, 990, 24, 1, CW_WHITE);
+      }
     }
   } else {
     if (g.state == LIVE || g.state == SERVE)
@@ -471,12 +536,8 @@ static void draw(void *u, double alpha_time) {
       rect(960, 657, 498, 58, 14, C(0x050d1dde));
       label(sans, text, 960, 652, 27, 1, CW_WHITE);
       if (g.round == 1) {
-        rect(960, 751, 612, 80, 14, C(0x060e19e8));
-        int order[] = {WIDE, MEND, BOLT, SMITE, SMALL, FIRE};
-        for (int j = 0; j < 6; j++)
-          jewel(715 + 71 * j + (j >= 4 ? 130 : 0), 744, order[j], 19);
-        label(sans, "Collect", 820, 772, 18, 1, C(0xb2ffdfff));
-        label(sans, "Dodge", 1165, 772, 18, 1, C(0xffb19fff));
+        label(sans, "Collect", 864, 797, 24, 1, C(0xb2ffdfff));
+        label(sans, "Dodge", 1238, 797, 24, 1, C(0xffb19fff));
       }
     }
     for (int i = 0; i < 4; i++)
@@ -502,10 +563,12 @@ static void draw(void *u, double alpha_time) {
         prompt(skip ? "Fast forward" : "{catch}  Fast forward", 960, 1009, 27);
       else if (g.caught >= 0 && g.l[g.caught].human)
         prompt("{tilt_up} {tilt_down}  Aim     Release {catch} to strike", 960, 1009, 27);
+      else if (burning)
+        label(sans, "Molotov   /   Block to save your wall", 960, 1031, 24, 0, GOLD);
       else if (incoming)
         prompt("Block   /   Tap {catch} to steal", 960, 1009, 24);
       else if (drops)
-        label(sans, "Collect runes   /   Dodge curses", 960, 1031, 24, 0, GOLD);
+        label(sans, "Collect power-ups   /   Dodge the minus", 960, 1031, 24, 0, GOLD);
       else if (g.alive == 2 && g.state == LIVE)
         prompt("Every third return hits hard    {cast} Fire", 960, 1009, 22);
       else if (g.age < 450 && g.round == 1)
@@ -541,17 +604,18 @@ static void init(void *u) {
                                  .font = serif,
                                  .accent = GOLD});
   saved_wins = *(int *)cw_shell_game_save();
-  court = cw_texture_load("court.png", NULL);
   glow = cw_texture_load("glow.png", NULL);
-  rulers = cw_texture_load("rulers.png", NULL);
-  logo = cw_texture_load("crownfall.png", NULL);
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < 10; i++) {
     char path[32];
     snprintf(path, 32, "cue%d.ogg", i);
     cue[i] = cw_sound_load(path, &(cw_sound_desc){.mode = CW_SOUND_SAMPLE, .max_voices = 3});
   }
   cw_sound music = cw_sound_load("court.ogg", &(cw_sound_desc){.mode = CW_SOUND_SAMPLE, .loop = true});
   cw_audio_play(music, &(cw_play_desc){.volume = .33f, .loop = true, .bus = cw_shell_music_bus(), .priority = 10});
+  cw_debug_command("gallery", "gallery 0..4 for launcher captures", gallery);
+  cw_debug_i32("game.seed", &match_seed);
+  cw_debug_i32("game.rainbow", &g.rainbow_ticks);
+  cw_debug_i32("game.p4_fire", &g.l[3].fire);
   cw_debug_i32("game.playing", &playing);
   cw_debug_i32("game.skip", &skip);
   cw_debug_i32("game.p1_ammo", &g.l[0].ammo);

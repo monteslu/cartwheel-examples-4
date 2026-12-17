@@ -107,8 +107,9 @@ Rules for changes:
 
 Keep the fixed-step simulation in `games/crownfall/src/match.c` independent of the engine.
 Run `tests/crownfall-rules.sh` to check matches and CPU progression. Input, sound, save data and
-overlays live in `main.c`. The perspective camera and 3D meshes live in `arena.c`. Run `node tests/crownfall-pad.mjs` through the remote GPU pool for
-GL and WebGPU. Use `scripts/crownfall-make-art.sh` after that run to refresh launcher captures,
+overlays live in `main.c`. The court and camera live in `arena.c`. The champions and pickups share
+a lit mesh in `champions.c`. Run `node tests/crownfall-art.mjs`, `node tests/crownfall-rainbow.mjs`
+and `node tests/crownfall-pad.mjs` through the remote GPU pool. Use `scripts/crownfall-make-art.sh` after that run to refresh launcher captures,
 then rebuild and verify the packed images.
 
 ## rainfield

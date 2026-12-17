@@ -79,7 +79,7 @@ static bool at_work(const gs_world *g, int power, int f) {
 int gs_power_test(const gs_world *g, int f, int power, float x, float z) {
   if (power < 0 || power >= GS_POWERS || !(g->allow[f] >> power & 1)) return GS_NO_POWER;
   if (power < 0 || power >= GS_POWERS || g->phase >= GS_OVER || (g->phase == GS_CLASH && power >= GS_P_TIDE)) return GS_NO_TIME;
-  if (power == GS_P_CALL && (g->phase != GS_PLAYING || g->rise_s || g->tick < 240 * GS_TPS)) return GS_NO_TIME;
+  if (power == GS_P_CALL && (g->phase != GS_PLAYING || g->rise_s || g->tick < GS_CALL_WAIT)) return GS_NO_TIME;
   if (at_work(g, power, power == GS_P_HERO ? f : -1)) return GS_NO_TIME;
   if (power == GS_P_HERO) {
     for (int i = 0; i < g->nwk; i++)

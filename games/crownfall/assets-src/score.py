@@ -40,3 +40,11 @@ for i,(f,s,k) in enumerate([(109,.32,16),(410,.28,15),(320,.4,9),(205,.36,12),(5
             lag=int(S*s*.14*(j+1))
             y[lag:]+=.65*voice(f*r,s,k)[:-lag]
     write('cue'+str(i),y,.72)
+# Exhaust, impact and breaking glass.
+t=np.arange(int(S*.83))/S
+noise=np.random.default_rng(308).normal(size=len(t))
+roar=np.convolve(noise,np.ones(16)/4,mode='same')
+write('cue7',(roar+.3*np.sin(2*np.pi*(395*t-205*t*t)))*np.minimum(1,t*50)*np.exp(-4*t),.9)
+write('cue8',(roar+1.15*np.sin(2*np.pi*(44*t+5*(1-np.exp(-32*t)))))*np.exp(-6*t),.94)
+glass=sum(np.sin(t*2*np.pi*f)*np.exp(-t*(12+j*3)) for j,f in enumerate([1323,1724,2850,2180,3710]))
+write('cue9',.31*glass+noise*np.exp(-27*t)+roar*np.exp(-5*t),.81)

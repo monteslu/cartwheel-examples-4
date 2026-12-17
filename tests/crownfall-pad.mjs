@@ -10,6 +10,8 @@ for (const gpu of ['webgpu', 'gl']) {
   const h = await openCart('crownfall', { gpu, seed: 42, tag: 'crownfall' });
   const shot = async name => {
     const s = await h.state();
+    assert.equal(s["arena.champion_overflow"], 0);
+    assert.ok(s["arena.champion_vertices"] > 0);
     if (name !== "title") {
       assert.equal(s["arena.overflow"], 0);
       assert.ok(s["arena.triangles"] > 0);
@@ -45,7 +47,14 @@ for (const gpu of ['webgpu', 'gl']) {
     await shot('impact');
     await h.step(50);
     await shot('runes');
-    await h.step(350);
+    await pad([{ left: true }]);
+    await h.step(7);
+    await pad([{}]);
+    await h.step(60);
+    await shot("counter");
+    await h.step(35);
+    await shot("molotov");
+    await h.step(12);
     const siege = await shot('siege');
     assert.ok(siege['game.broken'] > 0 && siege['game.returns'] > 0);
     await pad([{ right: true }, { left: true }, { right: true }, { left: true }]);
@@ -53,10 +62,11 @@ for (const gpu of ['webgpu', 'gl']) {
     await pad([{}, {}, {}, {}]);
     const four = await shot('four');
     assert.equal(four['game.humans'], 4);
+    assert.ok(four["game.p4_fire"] > 0);
     assert.ok(four['rail.1'] > 600);
     for (let i = 1; i <= 4; i++) assert.equal(four['human.' + i], 1);
     assert.ok(four['game.p1_size'] > 0 && four['game.p1_fire'] === 0);
-    assert.ok(four['game.missed'] > 0 && four['game.claims'] > 0);
+    assert.ok(four["game.missed"] === 0 && four["game.claims"] >= 2);
     assert.ok(four['game.p1_ammo'] > 0);
     await pad([{ west: true }, {}, {}, {}]);
     await h.step(1);

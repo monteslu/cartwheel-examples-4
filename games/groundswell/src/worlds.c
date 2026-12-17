@@ -320,7 +320,7 @@ void gw_make(gs_world *g, int i) {
       for (int k = 0; k < 4; k++) gs_spawn_walker(g, f, (float)sx[f] - 0.5f + (float)(k % 2) * 2.0f, (float)sz[f] - 0.5f + (float)(k / 2) * 2.0f, 1);
     }
   g->nev = 0;
-  g->tools = w->tools, g->allow[0] = w->powers, g->allow[1] = w->theirs | 1 << GS_P_CALL; /* (every rival can call the last battle: it comes no other way) */
+  g->tools = w->tools, g->allow[0] = w->powers | CL, g->allow[1] = w->theirs | CL;
   g->brings = (uint8_t)(gw_brings(i) + 1);
   g->mana[0] = (float)w->mana;
   gsi_begin(g);

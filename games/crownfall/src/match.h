@@ -8,6 +8,7 @@
 #define PATH 711
 #define R 17
 #define WALL 42
+#define BUMPER 145
 #define ITEMS 32
 #define SCORE 3
 typedef struct {
@@ -26,7 +27,7 @@ typedef struct {
   Pt p, n;
   float length;
 } Shield;
-enum { WIDE = 1, SMALL, BOLT, FIRE, MEND, SMITE, SHOT, BLOCK, READY, STEAL };
+enum { WIDE = 1, SMALL, BOLT, FIRE, MEND, SMITE, SHOT, BLOCK, READY, STEAL, MOLOTOV, RAINBOW };
 typedef struct {
   Pt p, v, gate;
   int kind, to, age, from;
@@ -40,14 +41,22 @@ typedef struct {
   Stone wall[WALL];
 } Lord;
 enum { SERVE, LIVE, RESULT, WON };
-enum { HIT, PARRY, GRAB, THROW, BONUS, FALL, VICTORY };
+enum { HIT, PARRY, GRAB, THROW, BONUS, FALL, VICTORY, LAUNCH, BLAST, SHATTER };
 typedef struct {
   Pt p;
   int kind, who, effect;
 } Event;
+enum { RAINBOW_TICKS = 600 };
+typedef struct {
+  Pt ball, v;
+  bool charged;
+  int owner, last, immune;
+} Star;
 typedef struct {
   Lord l[4];
   Orb items[ITEMS];
+  Star rainbow;
+  int rainbow_ticks;
   Pt ball, v;
   bool charged;
   int state, time, age, round, owner, caught, held, last, immune, winner, alive, broken, skill, returns, claims, blocked,

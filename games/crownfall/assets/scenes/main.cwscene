@@ -6,3 +6,14 @@ position = vec3(910, 4659, 3130)
 fov = 12
 near = 200
 far = 9000
+
+[node name="Gallery" parent="." type="WorldEnvironment"]
+ambient_energy = 0.3
+sky_color = color(0.9,0.94,1,1)
+ground_color = color(0.46,0.36,0.52,1)
+hemi_energy = 1.45
+
+[node name="Key" parent="." type="DirectionalLight3D"]
+color = color(1,0.92,0.79,1)
+energy = 3.1
+shadow = false

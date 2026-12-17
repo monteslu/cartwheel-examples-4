@@ -1,8 +1,8 @@
 // Coordinates are shared with match.c. The playing plane is XZ and Y is height.
-// Four indexed batches keep draw count independent of the number of surviving stones.
+// Shared geometry batches keep draw count independent of the number of surviving stones.
 #include "arena.h"
 #include "cartwheel/render3d.h"
-#include "cartwheel/resource.h"
+#include "champions.h"
 #include "cartwheel/pipeline.h"
 #include "cartwheel/scene_file.h"
 #include "cartwheel/debug.h"
@@ -24,7 +24,7 @@ static void place_camera(float intro) {
 }
 typedef t3_vec3 P;
 #define V(x, y, z) ((P){x, y, z})
-static const P brass = {.88, .43, .09}, light = {1, .83, .42}, dark = {.028, .023, .037};
+static const P brass = {.88, .43, .09}, light = {1, .83, .42}, dark = {.002, .004, .008};
 static const P tint[] = {{.86, .012, .018}, {.016, .17, .93}, {.009, .48, .179}, {1, .39, .011}};
 static P mul(P c, float f) { return V(c.x * f, c.y * f, c.z * f); }
 static P plus(P a, P b) { return V(a.x + b.x, a.y + b.y, a.z + b.z); }
@@ -35,23 +35,15 @@ Pt screen_at(Pt p, float h) {
 }
 enum { NX = 220, NZ = 160, STEP = 10, MAXQ = 16000 };
 static t3_geometry *court, *solid;
-typedef struct {
-  t3_geometry *geo;
-  float *xyz, *rgb, *uv;
-  int count;
-} Finish;
-static Finish stonework, enamel;
 static float *pos, *col, *floor_color;
 static int count, triangles, overflow;
 static const Match *game;
 static int time_now;
-static t3_geometry *batch(cw_node root, const char *name, int nv, int nq, bool floor, const char *map) {
+static t3_geometry *batch(cw_node root, const char *name, int nv, int nq, bool floor) {
   t3_geometry *geo = t3_geometry_new();
   float *zero = calloc(nv * 3, sizeof(float));
   t3_geometry_set_attribute(geo, T3_ATTR_POSITION, t3_attribute_new(T3_FLOAT32, zero, nv, 3));
   t3_geometry_set_attribute(geo, T3_ATTR_COLOR, t3_attribute_new(T3_FLOAT32, zero, nv, 3));
-  if (map)
-    t3_geometry_set_attribute(geo, T3_ATTR_UV, t3_attribute_new(T3_FLOAT32, zero, nv, 2));
   free(zero);
   uint16_t *idx = malloc(nq * 6 * sizeof *idx);
   for (int k = 0; k < nq; k++) {
@@ -64,10 +56,6 @@ static t3_geometry *batch(cw_node root, const char *name, int nv, int nq, bool f
   t3_material *m = t3_mesh_basic_material_new(0xffffff);
   m->vertex_colors = true;
   m->side = T3_DOUBLE_SIDE;
-  if (map) {
-    cw_res_texture_set_srgb(map, true);
-    t3_material_set_map(m, cw_res_texture(cw_res_load(map, CW_RES_TEXTURE)));
-  }
   t3_mesh *mesh = t3_mesh_new(geo, m);
   mesh->base.frustum_culled = false;
   cw_node n = cw_node_new("Node3D", name);
@@ -78,37 +66,19 @@ static t3_geometry *batch(cw_node root, const char *name, int nv, int nq, bool f
   t3_release(geo);
   return geo;
 }
-// A separate indexed top face lets each bevel keep its specular colour.
-static Finish finish(cw_node root, const char *name, const char *file) {
-  t3_geometry *g = batch(root, name, 4 * WALL * 4, 4 * WALL, false, file);
-  return (Finish){g, t3_attribute_f32(g->attributes[T3_ATTR_POSITION]), t3_attribute_f32(g->attributes[T3_ATTR_COLOR]),
-                  t3_attribute_f32(g->attributes[T3_ATTR_UV]), 0};
+
+static float slate[(NX + 1) * (NZ + 1) * 3];
+static float hash(int x, int y) {
+  unsigned n = (unsigned)x * 2166136261u + (unsigned)y * 659471u;
+  n = (n ^ (n >> 13)) * 2246822519u;
+  return ((n ^ (n >> 16)) & 65535) / 65535.f;
 }
-static void surface(Finish *f, P p, float w, float d, float a, float u, float v, float du, float dv, P c) {
-  if (f->count >= 4 * WALL) {
-    overflow++;
-    return;
-  }
-  int n = f->count++ * 4;
-  for (int j = 0; j < 4; j++) {
-    int k = n + j;
-    float x = j == 1 || j == 2, z = j >= 2;
-    float ca = cosf(a), sa = sinf(a), dx = w * (x - .5f), dz = d * (z - .5f);
-    f->xyz[k * 3] = p.x + dx * ca - dz * sa;
-    f->xyz[k * 3 + 1] = p.y + .15f;
-    f->xyz[k * 3 + 2] = p.z + dx * sa + dz * ca;
-    f->uv[k * 2] = u + x * du;
-    f->uv[k * 2 + 1] = v + z * dv;
-    f->rgb[k * 3] = c.x;
-    f->rgb[k * 3 + 1] = c.y;
-    f->rgb[k * 3 + 2] = c.z;
-  }
-}
-static void submit(Finish *f) {
-  f->geo->draw_count = f->count * 6;
-  f->geo->attributes[T3_ATTR_POSITION]->version++;
-  f->geo->attributes[T3_ATTR_COLOR]->version++;
-  f->geo->attributes[T3_ATTR_UV]->version++;
+static float cloud(float x, float y) {
+  int i = floorf(x), j = floorf(y);
+  float a = x - i, b = y - j;
+  a *= a * (3 - 2 * a);
+  b *= b * (3 - 2 * b);
+  return (1 - b) * ((1 - a) * hash(i, j) + a * hash(i + 1, j)) + b * ((1 - a) * hash(i, j + 1) + a * hash(i + 1, j + 1));
 }
 bool arena_init(void *user) {
   (void)user;
@@ -117,20 +87,25 @@ bool arena_init(void *user) {
   cw_node root = cw_tree_root(cw_scene_app_tree());
   camera = cw_node_get(root, "Court/Camera");
   place_camera(0);
-  court = batch(root, "Obsidian", (NX + 1) * (NZ + 1), NX * NZ, true, "court.png");
-  float *p = t3_attribute_f32(court->attributes[T3_ATTR_POSITION]), *uv = t3_attribute_f32(court->attributes[T3_ATTR_UV]);
+  court = batch(root, "Obsidian", (NX + 1) * (NZ + 1), NX * NZ, true);
+  float *p = t3_attribute_f32(court->attributes[T3_ATTR_POSITION]);
   floor_color = t3_attribute_f32(court->attributes[T3_ATTR_COLOR]);
   for (int j = 0; j <= NZ; j++)
     for (int i = 0; i <= NX; i++) {
       *p++ = i * STEP - 190;
       *p++ = 0;
       *p++ = j * STEP - 360;
-      *uv++ = (float)i / NX;
-      *uv++ = fminf(.999f, fmaxf(.001f, (j - 24.f) / 112.f));
+
+      float a = (i - 110) / 103.f, b = (j - 80) / 69.f;
+      float v = cloud(i * .032f, j * .041f), m = cloud(i * .089f + v * 3, j * .10f - v * 2);
+      float l = (.23f + .77f * fmaxf(0, 1 - a * a - b * b)) * (.45f + .48f * v + .29f * m + .11f * hash(i, j));
+      float *q = slate + 3 * (i + j * (NX + 1));
+      q[0] = .002f + .012f * l;
+      q[1] = .004f + .047f * l;
+      q[2] = .013f + .073f * l;
     }
-  solid = batch(root, "Strongholds", MAXQ * 4, MAXQ, false, NULL);
-  stonework = finish(root, "StoneFaces", "blocks.png");
-  enamel = finish(root, "ShieldFaces", "shields.png");
+  solid = batch(root, "Strongholds", MAXQ * 4, MAXQ, false);
+  champions_init(root);
   cw_post_settings *ps = cw_pipeline_settings(cw_pipeline_of(cw_scene_app_tree()));
   ps->tonemap = CW_TONEMAP_NEUTRAL;
   ps->vignette = true;
@@ -233,28 +208,23 @@ static void keep(int i) {
   block(V(x, 20, z), 132, 29, 55, 0, mul(c, .84f), 4);
   for (int s = -1; s <= 1; s += 2)
     tower(x + 65 * s, z, 20 + i, 34 + 6 * i, i);
-  tower(x, z - 7, 33, 65, i);
+  drum(V(x, 36, z), 44, 40, 6, 12, 0, brass);
   block(V(x, 20, z + 32), 32, 25, 8, 0, brass, 2);
   block(V(x, 20, z + 36), 21, 20, 6, 0, dark, 1);
   for (int j = -1; j < 2; j++)
     block(V(x + 6 * j, 20, z + 40), 2, 17, 1, 0, brass, 0);
-  // A gold pennant flutters above each keep.
-  float h = 131, dx = i == 0 || i == 3 ? 1 : -1;
-  block(V(x, h - 5, z - 7), 2, 26, 2, 0, brass, 0);
-  for (int k = 0; k < 6; k++) {
-    float v = sinf(time_now * .095f + k * .68f + i) * 4;
-    float w = sinf(time_now * .095f + (k + 1) * .68f + i) * 4;
-    quad(V(x + dx * 7 * k, h + 22, z - 7 + v), V(x + dx * 7 * (k + 1), h + 22, z - 7 + w),
-         V(x + dx * 7 * (k + 1), h + 5 + 2 * (k + 1), z - 7 + w), V(x + dx * 7 * k, h + 5 + 2 * k, z - 7 + v),
-         k == 0 || k == 5 ? light : c);
-  }
 }
 float wall_top(int j) { return 25 + ((j * 37 + j / 7 * 13) % 9) + (j / 14 == 0 ? 5 : 0); }
 static void fort(int i) {
   const Lord *l = &game->l[i];
   P c = tint[i];
-  if (!l->alive)
+  if (!l->alive) {
+    Pt q = corner(i, BUMPER * .5f - 5, BUMPER * .5f - 5);
+    float a = i % 2 ? .785398f : -.785398f;
+    block(V(q.x, 1, q.y), BUMPER * 1.41f, 24, 15, a, brass, 3);
+    block(V(q.x, 25, q.y), BUMPER * 1.31f, 4, 8, a, light, 1);
     return;
+  }
   keep(i);
   for (int j = 0; j < WALL; j++) {
     const Stone *b = &l->wall[j];
@@ -281,15 +251,16 @@ static void fort(int i) {
     key ^= key >> 15;
     key *= 2246822519u;
     key ^= key >> 13;
-    float u = 50 + 482 * (key % 3) + (key >> 7) % 100, v = 63 + 266 * i + (key >> 14) % 40;
-    float width = 290 + (key >> 18) % 45;
-    if (key & 16) {
-      u += width;
-      width = -width;
-    }
-    float gain = 1.2f + .72f * (key & 15) / 15.f;
-    P reflected = plus(V(gain, gain, gain), mul(light, glow * 4));
-    surface(&stonework, V(x, y, z), w - 4, d - 4, 0, u / 1448, v / 1086, width / 1448, 120.f / 1086, reflected);
+
+    float a = w * .5f - 2, depth = d * .5f - 2;
+    P nw = V(x - a, y + .1f, z - depth), ne = V(x + a, y + .1f, z - depth), sw = V(x - a, y + .1f, z + depth),
+      se = V(x + a, y + .1f, z + depth);
+    P peak = V(x + a * ((int)(key % 17) - 8) * .08f, y + 1.6f, z + depth * ((int)(key % 9) - 4) * .11f);
+    P face = mul(stone, .68f + .025f * (key % 21));
+    quad(nw, ne, peak, peak, lerp(face, light, .095f));
+    quad(ne, se, peak, peak, mul(face, .68f));
+    quad(se, sw, peak, peak, mul(face, .84f));
+    quad(sw, nw, peak, peak, lerp(face, light, .04f));
     if (j / 14 == 2 || j % 14 == 0) {
       block(V(x, y, z), w - 6, 3, 4, 0, brass, 1);
       for (int s = -1; s <= 1; s += 2)
@@ -305,20 +276,30 @@ static void fort(int i) {
   for (int k = -3; k <= 3; k++) {
     P v = offset(p, k * len / 7, 0, 0, ca, sa);
     stamp(v.x + 7, v.z + 11, 36, 32, dark, .9f);
-    stamp(v.x, v.z, 67, 67, mul(c, 4), .37f);
+    stamp(v.x, v.z, 67, 67, mul(c, .24f), .37f);
   }
   block(p, len + 14, 19, 33, a, dark, 5);
   block(plus(p, V(0, 19, 0)), len + 12, 6, 32, a, brass, 2);
   block(plus(p, V(0, 25, 0)), len, 8, 26, a, l->fire ? V(1, .11, .01) : c, 2);
-  surface(&enamel, plus(p, V(0, 33, 0)), len - 4, 22, a, .1f, (152 + 278 * i) / 1254.f, .8f, .094f, V(1.4, 1.4, 1.4));
+
+  for (int s = -1; s <= 1; s += 2) {
+    P tip = offset(p, s * (len * .5f - 9), 34, 0, ca, sa);
+    for (int k = -1; k <= 1; k += 2) {
+      P v = offset(p, 12 * s, 34, k * 9, ca, sa), u = offset(p, (19 + 3 * i) * s, 37, 0, ca, sa);
+      quad(v, u, tip, tip, k < 0 ? light : brass);
+    }
+  }
+  block(offset(p, 0, 33, 0, ca, sa), 22, 4, 22, a + .7854f, light, 1);
+  drum(offset(p, 0, 37, 0, ca, sa), 12, 5, 7, 4 + i, a, lerp(c, light, .19f));
   for (int side = -1; side <= 1; side += 2) {
     P cap = offset(p, side * (len * .5f - 5), 25, 0, ca, sa);
     block(cap, 12, 7, 30, a, light, 2);
   }
-  drum(plus(p, V(0, 32, 0)), 16, 11, 5, 8, a, brass);
-  drum(plus(p, V(0, 37, 0)), 11, 4, 7, 8, a, lerp(c, light, .36f));
 }
-static void sphere(P p, float r, P color) {
+static P spectrum(float t) {
+  return V(.52f + .5f * cosf(t), .52f + .5f * cosf(t - TAU / 3), .52f + .5f * cosf(t + TAU / 3));
+}
+static void sphere(P p, float r, P color, bool rainbow) {
   for (int k = 0; k < 10; k++) {
     float lo = (k - 5) * TAU / 20, hi = lo + TAU / 20;
     for (int j = 0; j < 16; j++) {
@@ -329,25 +310,52 @@ static void sphere(P p, float r, P color) {
       }
       P n = mul(plus(q[0], mul(p, -1)), 1 / r);
       float f = fmaxf(0, .85f * n.y - .5f * n.x + .16f * n.z);
+      if (rainbow)
+        color = spectrum(TAU * j / 16 + .7f * k - time_now * .09f);
       quad(q[0], q[1], q[2], q[3], lerp(mul(color, .45f + f), V(1, 1, .91f), f * f));
     }
   }
 }
-void arena_frame(const Match *g, int time, bool title) {
+Pt prop_point(const Orb *a) {
+  Pt p = screen_at(a->p, 38);
+  if (a->kind == MOLOTOV)
+    p.y -= 94 * sinf(TAU * .5f * a->age / 85.f);
+  return p;
+}
+static P polar(float r, float a) { return V(W * .5f + r * cosf(a), r > 230 ? 3 : 1, H * .5f + r * sinf(a)); }
+void arena_frame(const Match *g, int time, bool title, int art) {
   if (!court)
     return;
-  stonework.count = enamel.count = count = overflow = 0;
+  count = overflow = 0;
   time_now = time;
   game = g;
   // Settle into a fixed angle before the first ball launches.
   float intro = !title && g->round == 1 && g->state == SERVE ? fmaxf(0, 1 - g->time / 85.f) : 0;
   place_camera(intro * intro * (3 - 2 * intro));
-  for (int j = 0; j <= NZ; j++)
-    for (int i = 0; i <= NX; i++) {
-      float edge = fminf(1, fminf((110 - fabsf(i - 110.f)) / 17, (56 - fabsf(j - 80.f)) / 11));
-      float *rgb = floor_color + 3 * (j * (NX + 1) + i);
-      rgb[0] = rgb[1] = rgb[2] = 1.15f * fmaxf(0, edge);
+
+  champions_frame(g, time, title, art, asinf(pitch_sin));
+  memcpy(floor_color, slate, sizeof slate);
+  if (title) {
+    for (int i = 0; i < 4; i++) {
+      Pt p = corner(i, 230, 140);
+      stamp(p.x, p.y, 600, 480, mul(tint[i], .33f), .68f);
     }
+  } else {
+    P gold = V(.128, .092, .048), ink = V(.008, .016, .029);
+    for (int j = 0; j < 128; j++) {
+      float a = TAU * j / 128, b = TAU * (j + 1) / 128;
+      for (int k = 0; k < 3; k++) {
+        float r = k == 0 ? 192 : k == 1 ? 198 : 223, t = r + (k == 1 ? 12 : 2);
+        quad(polar(r, a), polar(r, b), polar(t, b), polar(t, a), k == 1 ? ink : gold);
+      }
+    }
+    for (int j = 0; j < 8; j++) {
+      float a = TAU * j / 8;
+      P c = polar(0, a), tip = polar(j % 2 ? 121 : 239, a);
+      quad(c, polar(53, a - .39f), tip, tip, gold);
+      quad(c, tip, polar(53, a + .39f), c, ink);
+    }
+  }
   if (!title) {
     for (int k = 0; k < 2; k++) {
       float x = k ? W + 9 : -9, z = k ? H + 9 : -9;
@@ -364,26 +372,23 @@ void arena_frame(const Match *g, int time, bool title) {
         continue;
       P p = V(a->p.x, 38, a->p.y);
       stamp(p.x + 4, p.z + 11, 27, 21, dark, .84f);
-      if (a->kind == SHOT) {
-        float angle = atan2f(a->v.y, a->v.x);
-        block(plus(p, V(0, -7, 0)), 42, 14, 17, angle, tint[a->from], 3);
-        block(plus(p, V(0, -9, 0)), 17, 18, 20, angle, light, 3);
-      } else {
-        drum(plus(p, V(0, -15, 0)), 10, 22, 14, 6, time * .07f, brass);
-        drum(plus(p, V(0, -1, 0)), 22, 12, 10, 6, time * .07f, tint[a->to]);
-      }
+      if (a->kind == SHOT || a->kind == MOLOTOV)
+        stamp(p.x, p.z, 125, 105, V(.42, .065, .003), .69f);
     }
     if (g->state < RESULT) {
       float x = g->ball.x, z = g->ball.y;
       P c = g->owner < 0 ? brass : tint[g->owner];
-      stamp(x, z, 160, 160, mul(c, 12), .8f);
+      stamp(x, z, 160, 160, mul(c, .38f), .8f);
       stamp(x + 8, z + 16, 32, 25, dark, .97f);
-      sphere(V(x, 24, z), R + 2, lerp(c, light, .23f));
+      sphere(V(x, 24, z), R + 2, lerp(c, light, .23f), false);
+      if (g->rainbow_ticks) {
+        Pt p = g->rainbow.ball;
+        stamp(p.x, p.y, 123, 123, mul(spectrum(time * .12f), .21f), .78f);
+        sphere(V(p.x, 24, p.y), R + 2, light, true);
+      }
     }
   }
-  submit(&stonework);
-  submit(&enamel);
-  triangles = 2 * (count + stonework.count + enamel.count);
+  triangles = count * 2;
   solid->draw_count = count * 6;
   solid->attributes[T3_ATTR_POSITION]->version++;
   solid->attributes[T3_ATTR_COLOR]->version++;

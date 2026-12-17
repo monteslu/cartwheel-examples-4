@@ -1,7 +1,6 @@
 project.cwproj
 scenes/main.cwscene
 fonts/Cinzel.ttf
-blocks.png
 court.ogg
 cue0.ogg
 cue1.ogg
@@ -11,7 +10,6 @@ cue4.ogg
 cue5.ogg
 cue6.ogg
 glow.png
-court.png
-shields.png
-rulers.png
-crownfall.png
+cue7.ogg
+cue8.ogg
+cue9.ogg

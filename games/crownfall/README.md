@@ -1,6 +1,6 @@
 # Crownfall
 
-![A charged strike opens a breach](art/impact.jpg)
+![The four champions](art/title.jpg)
 
 The opening view rises over the four towers and settles before play starts.
 Take the red shield in the upper left for your first solo game. The opening serve comes to you.
@@ -12,36 +12,45 @@ A strike through a breach can knock out a ruler while most of their castle is st
 | Left or right on the stick or d-pad | Ride the shield rail around the corner |
 | Bottom face button | Start, hold to catch, release to strike |
 | Up or down while holding | Aim the charged shot |
-| Left face button | Fire a bolt at the keep marked in your color |
+| Left face button | Fire a rocket at the keep marked in your color |
 | Start | Pause |
 
 A catch lasts up to three seconds and needs seven seconds to recharge. Strike with the end
-of the shield to change the angle of a normal return. Every third return earns a bolt.
+of the shield to change the angle of a normal return. Every third return earns a rocket.
 You can bank two. When only two rulers remain, every third return also punches through stone.
 
 ### Chase the reward or stay on defense?
 
-![A curse and a wide shield head toward different points on Ember’s rail](art/runes.jpg)
+![A Molotov flies toward Amber](art/siege.jpg)
 
-Each keep has 12 marked stones. Break one and its rune flies toward a fixed point on your
-rail. Slide into its ring to collect it. Leave the ring empty to let a curse pass. A rune
-can slip by while you are busy defending your ruler.
+Each keep has 13 marked stones. Break one and its pickup flies to a ring on your rail.
+Slide into the ring for a reward. Leave it empty for the pink minus.
 
-| Rune | Effect |
+| Pickup | Effect |
 |---|---|
 | Green plus | Widen your shield for 12 seconds |
-| Blue bricks | Restore up to four missing stones. A full wall grants a wider shield instead |
-| Yellow bolt | Refill both bolt slots |
-| Purple double slash | Recharge Catch and power up the next two ordinary returns |
+| Blue tower | Restore up to four missing stones. A full wall grants a wider shield instead |
+| Rocket | Refill both rocket slots |
+| Purple swords | Recharge Catch and power up the next two ordinary returns |
 | Pink minus | Shrink your shield for eight seconds |
-| Orange flame | Disable Catch and bolt theft for 4.5 seconds. You can still deflect the star and block bolts |
+| Burning bottle | Throw a Molotov back at the source keep. If it has fallen, aim at a living rival |
+| Rainbow sphere | Fire a second ball from your shield for ten seconds |
+
+Block a Molotov to save the wall. Your shield burns for 4.5 seconds, disabling Catch and
+rocket theft. Let it pass and it can break one stone or knock out an exposed ruler.
+
+![A rainbow ball rebounds from Amber’s wall](art/rainbow.jpg)
+
+The second ball bounces off shields, breaks stones and can win the round. Its white ring
+shows how long it has left. Catch still controls the original ball. Another rainbow pickup
+launches a fresh ten-second ball. A brass bumper takes the place of each fallen keep.
 
 ### Block or steal
 
 ![Ember fires across the court toward Azure’s shield](art/bolt.jpg)
 
 Move around the bend to change the target. Fire when the defender leaves a gap.
-Bolts travel in a straight line. Cover the **BLOCK** ring to stop a bolt. Tap Catch
+Rockets travel in a straight line. Cover the **BLOCK** ring to stop a rocket. Tap Catch
 in the last fifth of a second before contact to bank it if you have room.
 
 Move or use an action on another pad to join. Empty seats belong to CPUs. They react faster,
@@ -62,16 +71,18 @@ node tests/cart-art.mjs crownfall
 
 The cart is `build/cart-wgpu/carts/crownfall.wasc`. On a GPU test host with romdev on port 7331,
 run `node tests/crownfall-pad.mjs` to start solo, catch, aim, break the wall and bring in
-three more pads on both renderers. Run `scripts/crownfall-make-art.sh` with ImageMagick
-to refresh the launcher screenshots from that run. Rebuild to embed them.
+three more pads on both renderers. Run `node tests/crownfall-rainbow.mjs` to replay the
+second ball pickup and `node tests/crownfall-art.mjs` to capture the launcher poses.
+Run `scripts/crownfall-make-art.sh` with ImageMagick to format those captures, then rebuild to embed them.
 
 ## Rendering
 
 [arena.c](src/arena.c) builds the 3D court, towers, walls, shields, ball and flying rubble
 as indexed meshes. A perspective camera projects the 2D match coordinates onto the court.
-The title portraits, prompts, aiming guide, rune symbols, sparks and score remain 2D.
-The court texture covers the floor once. Contact shadows and the glow of the moving ball
-are calculated on the floor mesh. Every stone has its own crop of the masonry texture.
+[champions.c](src/champions.c) builds the armor, horns, wings, antlers, sun crest and
+pickups in one lit mesh. The camera frames the same models for the title and cover.
+Vertex colors trace the stone floor, contact shadows and colored light under moving objects.
+The prompts, aiming guide, sparks and score use Cartwheel’s 2D renderer.
 
 The romdev check also verifies that the 3D scene pass runs on both backends, the mesh
 buffers stay within capacity and no draw is skipped for a missing program.
@@ -81,7 +92,7 @@ The shader tables in `programs/` come from the engine SDK's `tools/programs.mjs`
 
 The [Godot example](https://github.com/wasmcart/wasmcart-godot-examples) inspired the four-corner
 gameplay. Crownfall uses a new C simulation and a 3D arena at 1920 × 1080.
-The court, rulers, blocks, shields and wordmark were generated for this game with OpenAI ImageGen.
+The launcher artwork comes from romdev captures of the game. The wordmark uses Cinzel.
 The original score and sound effects come from [score.py](assets-src/score.py) and the particle
 light from [forge.py](assets-src/forge.py). The scripts use NumPy, FFmpeg and Pillow.
 Cinzel is bundled under the [SIL Open Font License](assets/fonts/Cinzel-OFL.txt).

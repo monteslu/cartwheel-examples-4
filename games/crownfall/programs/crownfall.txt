@@ -1,2 +1,3 @@
 basic+vcol+ds
-basic+map+vcol+rep+ds
+standard+vcol+ds+l1001
+standard+vcol+ds+l1001+xplain

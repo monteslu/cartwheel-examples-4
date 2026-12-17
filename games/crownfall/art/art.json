@@ -5,11 +5,11 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "opening.jpg", "label": "The camera rises over the four keeps before the opening serve" },
-    { "path": "aim.jpg", "label": "Ember lines up a strike on Amber's wall" },
+    { "path": "ready.jpg", "label": "Seven pickups on the court before the first serve" },
+    { "path": "rainbow.jpg", "label": "The rainbow ball rebounds as the main ball returns to Ember" },
     { "path": "impact.jpg", "label": "A charged shot breaks the first stones and reveals a rune" },
     { "path": "four.jpg", "label": "Four players take the shields in a running match" },
-    { "path": "bolt.jpg", "label": "Ember fires a bolt across the court as Azure moves to block" },
-    { "path": "runes.jpg", "label": "The wide shield and a curse head for separate rail markers" }
+    { "path": "bolt.jpg", "label": "Ember fires a rocket across the court as Azure moves to block" },
+    { "path": "siege.jpg", "label": "Ember sends a burning bottle back toward Amber" }
   ]
 }
