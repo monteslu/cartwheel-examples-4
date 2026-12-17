@@ -11,9 +11,42 @@ far = 9000
 ambient_energy = 0.3
 sky_color = color(0.9,0.94,1,1)
 ground_color = color(0.46,0.36,0.52,1)
-hemi_energy = 1.45
+hemi_energy = 1.42
 
 [node name="Key" parent="." type="DirectionalLight3D"]
 color = color(1,0.92,0.79,1)
-energy = 3.1
-shadow = false
+energy = 3.8
+shadow = true
+shadow_size = 2048
+shadow_extent = 1240
+shadow_far = 6500
+
+[node name="Sky" parent="." type="ProceduralSky"]
+time_of_day = 16
+latitude = 30
+declination = 8
+north = 141
+sun_energy = 0.72
+sky_energy = 0.41
+ground_color = color(0.14,0.075,0.12,1)
+
+[node name="Flare" parent="." type="OmniLight3D"]
+position = vec3(900,100,400)
+color = color(1,0.63,0.23,1)
+energy = 52000
+range = 360
+decay = 2
+
+[node name="Rim" parent="." type="OmniLight3D"]
+position = vec3(700,500,100)
+color = color(0.25,0.63,1,1)
+energy = 270000
+range = 1300
+decay = 2
+
+[node name="Embers" parent="." type="OmniLight3D"]
+position = vec3(900,110,400)
+color = color(1,0.37,0.08,1)
+energy = 1
+range = 335
+decay = 2

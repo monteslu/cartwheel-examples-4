@@ -13,7 +13,7 @@
 #define TAU 6.283185307f
 #define DIST 5380.f
 #define FOCAL 5137.76f
-static cw_node camera;
+static cw_node camera, key, flare, rim, embers;
 static float pitch_cos = .8660254f, pitch_sin = .5f;
 static void place_camera(float intro) {
   float tilt = TAU / 12 + intro * .32f;
@@ -35,7 +35,7 @@ Pt screen_at(Pt p, float h) {
 }
 enum { NX = 220, NZ = 160, STEP = 10, MAXQ = 16000 };
 static t3_geometry *court, *solid;
-static float *pos, *col, *floor_color;
+static float *norm, *pos, *col, *floor_color;
 static int count, triangles, overflow;
 static const Match *game;
 static int time_now;
@@ -44,6 +44,7 @@ static t3_geometry *batch(cw_node root, const char *name, int nv, int nq, bool f
   float *zero = calloc(nv * 3, sizeof(float));
   t3_geometry_set_attribute(geo, T3_ATTR_POSITION, t3_attribute_new(T3_FLOAT32, zero, nv, 3));
   t3_geometry_set_attribute(geo, T3_ATTR_COLOR, t3_attribute_new(T3_FLOAT32, zero, nv, 3));
+  t3_geometry_set_attribute(geo, T3_ATTR_NORMAL, t3_attribute_new(T3_FLOAT32, zero, nv, 3));
   free(zero);
   uint16_t *idx = malloc(nq * 6 * sizeof *idx);
   for (int k = 0; k < nq; k++) {
@@ -53,11 +54,17 @@ static t3_geometry *batch(cw_node root, const char *name, int nv, int nq, bool f
   }
   t3_geometry_set_index(geo, t3_attribute_new(T3_UINT16, idx, nq * 6, 1));
   free(idx);
-  t3_material *m = t3_mesh_basic_material_new(0xffffff);
+  t3_material *m = t3_mesh_physical_material_new(0xffffff);
+  m->metalness = floor ? .22f : .32f;
+  m->roughness = floor ? .45f : .26f;
+  m->clearcoat = floor ? .075f : .74f;
+  m->clearcoat_roughness = floor ? .52f : .175f;
   m->vertex_colors = true;
   m->side = T3_DOUBLE_SIDE;
   t3_mesh *mesh = t3_mesh_new(geo, m);
   mesh->base.frustum_culled = false;
+  mesh->base.cast_shadow = !floor;
+  mesh->base.receive_shadow = true;
   cw_node n = cw_node_new("Node3D", name);
   cw_node_add_child(root, n);
   t3_object_add(cw_node3d_object(n), mesh);
@@ -86,9 +93,14 @@ bool arena_init(void *user) {
     return true;
   cw_node root = cw_tree_root(cw_scene_app_tree());
   camera = cw_node_get(root, "Court/Camera");
+  key = cw_node_get(root, "Court/Key");
+  flare = cw_node_get(root, "Court/Flare");
+  rim = cw_node_get(root, "Court/Rim");
+  embers = cw_node_get(root, "Court/Embers");
   place_camera(0);
   court = batch(root, "Obsidian", (NX + 1) * (NZ + 1), NX * NZ, true);
   float *p = t3_attribute_f32(court->attributes[T3_ATTR_POSITION]);
+  float *fn = t3_attribute_f32(court->attributes[T3_ATTR_NORMAL]);
   floor_color = t3_attribute_f32(court->attributes[T3_ATTR_COLOR]);
   for (int j = 0; j <= NZ; j++)
     for (int i = 0; i <= NX; i++) {
@@ -99,9 +111,16 @@ bool arena_init(void *user) {
       float a = (i - 110) / 103.f, b = (j - 80) / 69.f;
       float v = cloud(i * .032f, j * .041f), m = cloud(i * .089f + v * 3, j * .10f - v * 2);
       float l = (.23f + .77f * fmaxf(0, 1 - a * a - b * b)) * (.45f + .48f * v + .29f * m + .11f * hash(i, j));
+      float warp = cloud(i * .053f + j * .037f, j * .014f + v * 1.38f);
+      float mineral = cloud(i * .012f + j * .041f + warp * .69f, j * .009f + m * .085f);
+      float vein = expf(-46 * fabsf(mineral - .54f));
+      l *= .52f + .63f * mineral + .4f * vein;
+      *fn++ = (.5f - m) * .058f + vein * .021f;
+      *fn++ = -1;
+      *fn++ = (v - .5f) * .058f;
       float *q = slate + 3 * (i + j * (NX + 1));
       q[0] = .002f + .012f * l;
-      q[1] = .004f + .047f * l;
+      q[1] = .004f + .055f * l;
       q[2] = .013f + .073f * l;
     }
   solid = batch(root, "Strongholds", MAXQ * 4, MAXQ, false);
@@ -110,6 +129,21 @@ bool arena_init(void *user) {
   ps->tonemap = CW_TONEMAP_NEUTRAL;
   ps->vignette = true;
   ps->vignette_intensity = .24f;
+  ps->hdr = true;
+  ps->msaa = 4;
+  ps->bloom = true;
+  ps->bloom_threshold = .82f;
+  ps->bloom_intensity = .17f;
+  ps->bloom_radius = 1.25f;
+  ps->glints = true;
+  ps->glint_points = 4;
+  ps->glint_length = .044f;
+  ps->glint_threshold = 2.05f;
+  ps->glint_intensity = .062f;
+  ps->ssao = true;
+  ps->ssao_radius = 29;
+  ps->ssao_intensity = 1.18f;
+  norm = t3_attribute_f32(solid->attributes[T3_ATTR_NORMAL]);
   pos = t3_attribute_f32(solid->attributes[T3_ATTR_POSITION]);
   col = t3_attribute_f32(solid->attributes[T3_ATTR_COLOR]);
   cw_debug_i32("arena.triangles", &triangles);
@@ -141,8 +175,14 @@ static void quad(P a, P b, P c, P d, P color) {
   }
   int n = 12 * count++;
   P corners[] = {a, b, c, d};
+  P u = plus(b, mul(a, -1)), v = plus(c, mul(a, -1));
+  P nn = V(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x);
+  nn = mul(nn, 1 / sqrtf(fmaxf(.00000001f, nn.x * nn.x + nn.y * nn.y + nn.z * nn.z)));
   for (int i = 0; i < 4; i++, n += 3) {
     P p = corners[i];
+    norm[n] = nn.x;
+    norm[n + 1] = nn.y;
+    norm[n + 2] = nn.z;
     pos[n] = p.x;
     pos[n + 1] = p.y;
     pos[n + 2] = p.z;
@@ -292,6 +332,10 @@ static void fort(int i) {
   block(offset(p, 0, 33, 0, ca, sa), 22, 4, 22, a + .7854f, light, 1);
   drum(offset(p, 0, 37, 0, ca, sa), 12, 5, 7, 4 + i, a, lerp(c, light, .19f));
   for (int side = -1; side <= 1; side += 2) {
+    for (int j = -1; j <= 1; j += 2) {
+      P stud = offset(p, side * (len * .5f - 5), 32, 8 * j, ca, sa);
+      drum(stud, 3, 2, 2, 10, a, light);
+    }
     P cap = offset(p, side * (len * .5f - 5), 25, 0, ca, sa);
     block(cap, 12, 7, 30, a, light, 2);
   }
@@ -308,11 +352,22 @@ static void sphere(P p, float r, P color, bool rainbow) {
         float a = (j + (m == 1 || m == 2)) * TAU / 16 + time_now * .07f, b = m < 2 ? lo : hi;
         q[m] = plus(p, mul(V(cosf(a) * cosf(b), sinf(b), sinf(a) * cosf(b)), r));
       }
-      P n = mul(plus(q[0], mul(p, -1)), 1 / r);
-      float f = fmaxf(0, .85f * n.y - .5f * n.x + .16f * n.z);
+      // Outward winding matches the smooth normals on the clear coat.
+      P tmp = q[1];
+      q[1] = q[3];
+      q[3] = tmp;
       if (rainbow)
         color = spectrum(TAU * j / 16 + .7f * k - time_now * .09f);
-      quad(q[0], q[1], q[2], q[3], lerp(mul(color, .45f + f), V(1, 1, .91f), f * f));
+      int start = count;
+      quad(q[0], q[1], q[2], q[3], mul(color, rainbow ? 1.42f : 1.22f));
+      if (start < count)
+        for (int l = 0; l < 4; l++) {
+          P nn = mul(plus(q[l], mul(p, -1)), 1 / r);
+          int ix = 12 * start + 3 * l;
+          norm[ix] = nn.x;
+          norm[ix + 1] = nn.y;
+          norm[ix + 2] = nn.z;
+        }
     }
   }
 }
@@ -321,6 +376,41 @@ Pt prop_point(const Orb *a) {
   if (a->kind == MOLOTOV)
     p.y -= 94 * sinf(TAU * .5f * a->age / 85.f);
   return p;
+}
+// Keep a persistent light for the last impact and fade its energy between
+// projectiles. Its world position makes the nearby wall and shield catch firelight.
+static void firelight(const Match *g, bool title) {
+  static Pt at;
+  static float energy;
+  static int life;
+  static float peak;
+  if (title || g->state == SERVE)
+    life = 0, energy = 0;
+  for (int j = 0; !title && j < g->count; j++) {
+    Event e = g->events[j];
+    if (e.kind == BLAST || e.kind == SHATTER || e.kind == FALL || (!life && e.kind == HIT)) {
+      at = e.p;
+      life = 24;
+      peak = e.kind == HIT ? 63000 : 177000;
+    }
+  }
+  float target = 0;
+  if (life) {
+    target = peak * sinf(life * TAU / 48);
+    life--;
+  } else if (!title) {
+    for (int j = 0; j < ITEMS; j++) {
+      const Orb *o = &g->items[j];
+      if (o->kind == SHOT || o->kind == MOLOTOV) {
+        at = o->p;
+        target = 78000;
+        break;
+      }
+    }
+  }
+  energy += .29f * (target - energy);
+  cw_node3d_set_position(embers, V(at.x, 117, at.y));
+  cw_node_set(embers, "energy", cw_val_float(1 + energy));
 }
 static P polar(float r, float a) { return V(W * .5f + r * cosf(a), r > 230 ? 3 : 1, H * .5f + r * sinf(a)); }
 void arena_frame(const Match *g, int time, bool title, int art) {
@@ -333,6 +423,19 @@ void arena_frame(const Match *g, int time, bool title, int art) {
   float intro = !title && g->round == 1 && g->state == SERVE ? fmaxf(0, 1 - g->time / 85.f) : 0;
   place_camera(intro * intro * (3 - 2 * intro));
 
+  firelight(g, title);
+  float t = time * .018f;
+  cw_node3d_set_position(key, V(-130, 1600, 260));
+  cw_node3d_look_at(key, V(910, 0, 440), V(0, 1, 0));
+  cw_node3d_set_position(flare, title ? V(750 + 600 * sinf(t * .6f), 1420, 1290) : V(g->ball.x, 105, g->ball.y));
+  cw_node_set(flare, "energy", cw_val_float(title ? 540000 : g->charged ? 115000 : 65000));
+  cw_node_set(flare, "range", cw_val_float(title ? 1800 : 390));
+  cw_node3d_set_position(rim, title ? V(1400 + 500 * cosf(t * .76f), 1480, 530)
+                                    : V(g->rainbow_ticks ? g->rainbow.ball.x : 900 + 540 * cosf(t * .41f),
+                                        g->rainbow_ticks ? 95 : 360, g->rainbow_ticks ? g->rainbow.ball.y : 40));
+  cw_node_set(rim, "energy", cw_val_float(title ? 810000 : g->rainbow_ticks ? 81000 : 165000));
+  P hue = !title && g->rainbow_ticks ? spectrum(time * .097f) : V(.25f, .63f, 1);
+  cw_node_set(rim, "color", cw_val_color(hue.x, hue.y, hue.z, 1));
   champions_frame(g, time, title, art, asinf(pitch_sin));
   memcpy(floor_color, slate, sizeof slate);
   if (title) {
@@ -341,7 +444,7 @@ void arena_frame(const Match *g, int time, bool title, int art) {
       stamp(p.x, p.y, 600, 480, mul(tint[i], .33f), .68f);
     }
   } else {
-    P gold = V(.128, .092, .048), ink = V(.008, .016, .029);
+    P gold = V(.255, .163, .047), ink = V(.018, .032, .055);
     for (int j = 0; j < 128; j++) {
       float a = TAU * j / 128, b = TAU * (j + 1) / 128;
       for (int k = 0; k < 3; k++) {
@@ -349,9 +452,16 @@ void arena_frame(const Match *g, int time, bool title, int art) {
         quad(polar(r, a), polar(r, b), polar(t, b), polar(t, a), k == 1 ? ink : gold);
       }
     }
+    for (int j = 0; j < 4; j++) {
+      Pt q = corner(j, 1, 1);
+      float a = atan2f(q.y - H * .5f, q.x - W * .5f);
+      P center = polar(204, a);
+      block(center, 16, 3, 16, a + TAU / 8, gold, 2);
+      block(plus(center, V(0, 3, 0)), 11, 3, 11, a + TAU / 8, g->l[j].alive ? tint[j] : ink, 2);
+    }
     for (int j = 0; j < 8; j++) {
       float a = TAU * j / 8;
-      P c = polar(0, a), tip = polar(j % 2 ? 121 : 239, a);
+      P c = V(W * .5f, 6, H * .5f), tip = polar(j % 2 ? 121 : 239, a);
       quad(c, polar(53, a - .39f), tip, tip, gold);
       quad(c, tip, polar(53, a + .39f), c, ink);
     }
@@ -390,6 +500,7 @@ void arena_frame(const Match *g, int time, bool title, int art) {
   }
   triangles = count * 2;
   solid->draw_count = count * 6;
+  solid->attributes[T3_ATTR_NORMAL]->version++;
   solid->attributes[T3_ATTR_POSITION]->version++;
   solid->attributes[T3_ATTR_COLOR]->version++;
   court->attributes[T3_ATTR_COLOR]->version++;

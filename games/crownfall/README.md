@@ -81,11 +81,16 @@ Run `scripts/crownfall-make-art.sh` with ImageMagick to format those captures, t
 as indexed meshes. A perspective camera projects the 2D match coordinates onto the court.
 [champions.c](src/champions.c) builds the armor, horns, wings, antlers, sun crest and
 pickups in one lit mesh. The camera frames the same models for the title and cover.
-Vertex colors trace the stone floor, contact shadows and colored light under moving objects.
+Cartwheel’s physical materials give the curved helmets and shoulder plates a clear coat.
+[The enamel shader](shaders/enamel.mjs) adds reflections that move as the knights turn.
+A directional light casts shadows across the court. Three smaller lights follow the ball,
+the rainbow ball and impacts. The sky supplies the reflections on the polished floor.
+The renderer adds ambient occlusion, bloom and short glints on the brightest highlights.
 The prompts, aiming guide, sparks and score use Cartwheel’s 2D renderer.
 
 The romdev check also verifies that the 3D scene pass runs on both backends, the mesh
 buffers stay within capacity and no draw is skipped for a missing program.
+Run `node tests/crownfall-perf.mjs` to time the title and first rally.
 The shader tables in `programs/` come from the engine SDK's `tools/programs.mjs`.
 
 ## Credits

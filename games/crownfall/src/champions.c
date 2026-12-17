@@ -3,13 +3,14 @@
 #include "champions.h"
 #include "arena.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/surface.h"
 #include "three.h"
 #include <math.h>
 #include <stdlib.h>
 #define TAU 6.283185307f
 #define V(x, y, z) ((P){x, y, z})
 typedef t3_vec3 P;
-enum { CAP = 64000 };
+enum { CAP = 98000 };
 static t3_geometry *geo;
 static float *xyz, *rgb, *normal;
 static int used, overflow;
@@ -53,14 +54,63 @@ static void face(P a, P b, P c, P d, P color) {
   tri(a, c, d, color);
 }
 static P rim(P p, float r, float depth, float angle) { return add(p, V(r * sinf(angle), 0, r * depth * cosf(angle))); }
+static void curved_normal(int start, P a, P b) {
+  if (start + 6 > CAP)
+    return;
+  a = unit(add(world(a), scale(origin, -1)));
+  b = unit(add(world(b), scale(origin, -1)));
+  for (int i = 0; i < 6; i++) {
+    P d = i == 0 || i == 3 || i == 5 ? a : b;
+    int m = 3 * (start + i);
+    normal[m] = d.x;
+    normal[m + 1] = d.y;
+    normal[m + 2] = d.z;
+  }
+}
 static void course(P p, float r, float r2, float h, float depth, int sides, P color) {
+  if (size > 1.1f)
+    sides *= 4;
   P top = add(p, V(0, h, 0));
   for (int k = 0; k < sides; k++) {
     float a = TAU * k / sides, b = TAU * (k + 1) / sides;
     P u = rim(top, r2, depth, a), v = rim(top, r2, depth, b);
+    int start = used;
     face(rim(p, r, depth, a), rim(p, r, depth, b), v, u, color);
+    float slope = (r - r2) / h;
+    curved_normal(start, V(sinf(a), slope, cosf(a) / depth), V(sinf(b), slope, cosf(b) / depth));
     if (r2 > 0)
       tri(u, v, top, color);
+  }
+}
+// Elliptical shell with continuous normals across the rings of latitude.
+static void dome(P p, float r, float h, float depth, P color) {
+  int slices = size > 1 ? 44 : 12, rows = size > 1 ? 10 : 4;
+  for (int k = 0; k < slices; k++) {
+    float a = TAU * k / slices, b = TAU * (k + 1) / slices;
+    P u = V(sinf(a), 0, cosf(a)), v = V(sinf(b), 0, cosf(b));
+    P lo[2] = {rim(p, r, depth, a), rim(p, r, depth, b)};
+    P n[2] = {V(u.x, 0, u.z / depth), V(v.x, 0, v.z / depth)};
+    for (int j = 1; j <= rows; j++) {
+      float angle = TAU * j / (4 * rows), c = cosf(angle), y = sinf(angle);
+      P q = add(p, V(0, h * y, 0)), hi[] = {rim(q, r * c, depth, a), rim(q, r * c, depth, b)};
+      P m[] = {V(c * u.x, r * y / h, c * u.z / depth), V(c * v.x, r * y / h, c * v.z / depth)};
+      int start = used;
+      face(lo[0], lo[1], hi[1], hi[0], color);
+      if (start + 6 > CAP)
+        return;
+      P normals[] = {n[0], n[1], m[1], n[0], m[1], m[0]};
+      for (int l = 0; l < 6; l++) {
+        P d = unit(add(world(normals[l]), scale(origin, -1)));
+        int ix = 3 * (start + l);
+        normal[ix] = d.x;
+        normal[ix + 1] = d.y;
+        normal[ix + 2] = d.z;
+      }
+      for (int l = 0; l < 2; l++) {
+        lo[l] = hi[l];
+        n[l] = m[l];
+      }
+    }
   }
 }
 // A raised ridge between two tips, for feathers, horns, visor slits and jewels.
@@ -79,17 +129,29 @@ static void jewel(float x, float y, float z, float w, P color) {
 static void crest(int i, int side, P trim) {
   float s = side;
   if (i == 0) {
-    // Sweeping ram horns, lacquered at the root.
-    P p = V(s * 42, 19, 0);
-    for (int j = 0; j < 7; j++) {
-      float a = (j + 1) * .215f;
-      P q = V(s * (42 + 44 * sinf(a)), 19 + 61 * (1 - cosf(a)), 9 * sinf(a));
-      float w = 16 - 2.25f * j, v = w - 2.25f;
-      P u = add(p, V(0, w, 0)), b = add(q, V(0, v, 0)), m = add(p, V(0, 0, w)), n = add(q, V(0, 0, v));
-      face(m, n, b, u, j < 2 ? gold : cream);
-      face(add(p, V(0, -w, 0)), add(q, V(0, -v, 0)), n, m, j < 2 ? iron : gold);
-      face(u, b, add(q, V(0, 0, -v)), add(p, V(0, 0, -w)), gold);
-      p = q;
+    // Curved horn, tapered along its entire length with a brass socket.
+    int segments = size > 1 ? 23 : 8, around = size > 1 ? 14 : 7;
+    P ring[24];
+    for (int j = 0; j <= segments; j++) {
+      float t = (float)j / segments, a = t * 1.48f, w = 16 * powf(1 - t, .84f);
+      P center = V(s * (43 + 42 * sinf(a)), 18 + 66 * (1 - cosf(a)), 9 * sinf(a));
+      P crossAxis = unit(V(-s * 66 * sinf(a), 42 * cosf(a), 0));
+      P prev = {0}, old = {0};
+      for (int k = 0; k <= around; k++) {
+        float b = TAU * k / around;
+        P dir = add(scale(crossAxis, cosf(b)), V(0, 0, sinf(b)));
+        P pt = add(center, scale(dir, w));
+        if (k && j) {
+          int first = used;
+          face(old, ring[k], pt, prev, j * 4 < segments ? gold : cream);
+          float c = b - TAU / around;
+          P last = add(scale(crossAxis, cosf(c)), V(0, 0, sinf(c)));
+          curved_normal(first, scale(last, s), scale(dir, s));
+        }
+        if (j)
+          old = ring[k];
+        ring[k] = prev = pt;
+      }
     }
   } else if (i == 1) {
     for (int k = 0; k < 4; k++) {
@@ -120,21 +182,27 @@ static void champion(int i, float yaw, float nod) {
     P p = V(61 * j, -78, 0);
     course(p, 30, 37, 14, 1, 10, iron);
     course(add(p, V(0, 14, 0)), 38, 38, 5, 1, 10, gold);
-    course(add(p, V(0, 19, 0)), 38, 26, 17, 1, 10, c);
-    course(add(p, V(0, 36, 0)), 26, 6, 8, 1, 10, scale(c, 1.4f));
-    blade(V(0, -84, 40), V(j * 52, -51, 28), 6, 6, gold);
+    dome(add(p, V(0, 19, 0)), 38, 29, 1, c);
+    // Raised rim follows the shoulder, with a stone set in the clasp.
+    for (int k = 0; k < 12; k++) {
+      float a = k * .13f, b = a + .13f;
+      P q = V(j * 61, -59 + 29 * sinf(a), 39 * cosf(a));
+      P t = V(j * 61, -59 + 29 * sinf(b), 39 * cosf(b));
+      face(add(q, V(-2, 0, 0)), add(q, V(2, 0, 0)), add(t, V(2, 0, 0)), add(t, V(-2, 0, 0)), gold);
+    }
+    jewel(61 * j, -60, 40, 7, scale(trim, 2.4f));
+    blade(V(0, -84, 44), V(j * 52, -51, 42), 6, 6, gold);
+    blade(V(0, -93, 39), V(j * 39, -70, 40), 3, 4, trim);
   }
-  jewel(0, -76, 43, 13, trim);
+  jewel(0, -76, 49, 13, scale(trim, 2.1f));
   origin = add(origin, scale(V(0, up * nod, -front * nod), size));
   cs = cosf(yaw);
   sn = sinf(yaw);
   course(V(0, -56, 0), 35, 53, 22, .91f, 16, iron);
   course(V(0, -34, 0), 53, 55, 8, .91f, 16, gold);
   course(V(0, -26, 0), 55, 56, 39, .91f, 16, voids);
-  course(V(0, 12, 0), 60, 57, 14, .91f, 16, c);
-  course(V(0, 26, 0), 57, 45, 20, .91f, 16, c);
-  course(V(0, 46, 0), 45, 22, 11, .91f, 16, scale(c, 1.27f));
-  course(V(0, 57, 0), 22, 0, 3, .91f, 16, gold);
+  dome(V(0, 12, 0), 60, 48, .91f, c);
+  course(V(0, 11, 0), 60, 60, 2, .91f, 16, gold);
   for (int s = -1; s <= 1; s += 2) {
     crest(i, s, trim);
     blade(V(s * 47, -15, 28), V(s * 65, 17, 21), 14, 11, gold);
@@ -152,13 +220,21 @@ static void champion(int i, float yaw, float nod) {
       blade(V(0, chin + 3, 60), V(s * 45, -20, 44), 4, 3, i == 1 ? cream : trim);
       blade(V(0, chin + 14, 61), V(s * 45, -14, 43), 3, 3, iron);
     }
-    face(V(0, 1, 62), V(s * 59, 15, 30), V(s * 56, 25, 30), V(0, 15, 62), gold);
-    blade(V(s * 2, 12, 64), V(s * 54, 25, 33), 3, 3, cream);
-    blade(V(0, 13, 63), V(s * 30, 52, 34), 5, 6, trim);
+    // Three bands wrap from the nose bridge to the hinge of the visor.
+    for (int k = 0; k < 16; k++) {
+      float a = .08f * k, b = .08f * (k + 1);
+      P q = V(s * 63 * sinf(a), 1 + 12 * sinf(a), 63 * cosf(a));
+      P t = V(s * 63 * sinf(b), 1 + 12 * sinf(b), 63 * cosf(b));
+      P lift = V(0, 10, 0), r = V(s * 3 * sinf(a), 2, 3 * cosf(a)), v = V(s * 3 * sinf(b), 2, 3 * cosf(b));
+      face(q, t, add(t, v), add(q, r), scale(gold, .53f));
+      face(add(q, r), add(t, v), add(t, lift), add(q, lift), gold);
+      face(add(q, lift), add(t, lift), add(t, V(0, 13, 0)), add(q, V(0, 13, 0)), cream);
+    }
+    blade(V(0, 13, 66), V(s * 30, 52, 38), 5, 6, trim);
   }
   blade(V(0, i == 1 ? -62 : -52, 59), V(0, 14, 64), i == 1 ? 14 : 7, i == 1 ? 24 : 10, gold);
-  blade(V(0, 0, 65), V(0, 67, 29), 12, 15, gold);
-  jewel(0, 19, 72, 10, scale(trim, 1.7f));
+  blade(V(0, 0, 68), V(0, 67, 32), 12, 15, gold);
+  jewel(0, 19, 76, 10, scale(trim, 2.35f));
 }
 void champions_init(cw_node root) {
   geo = t3_geometry_new();
@@ -170,22 +246,25 @@ void champions_init(cw_node root) {
   xyz = t3_attribute_f32(geo->attributes[T3_ATTR_POSITION]);
   normal = t3_attribute_f32(geo->attributes[T3_ATTR_NORMAL]);
   rgb = t3_attribute_f32(geo->attributes[T3_ATTR_COLOR]);
-  t3_material *mat = t3_mesh_standard_material_new(0xffffff);
+  t3_material *mat = t3_mesh_physical_material_new(0xffffff);
   mat->side = T3_DOUBLE_SIDE;
   mat->vertex_colors = true;
-  mat->roughness = .37f;
-  mat->metalness = .29f;
+  mat->roughness = .235f;
+  mat->clearcoat = 1;
+  mat->clearcoat_roughness = .135f;
+  mat->metalness = .58f;
+  static const cw_surface_param studio[] = {{"studio", CW_SURFACE_VEC4, .value = {-.44f, .8f, .3f, 1}}};
+  cw_surface_register(&(cw_surface_desc){.name = "enamel", .params = studio, .param_count = 1});
+  cw_surface_apply(mat, "enamel");
   t3_mesh *mesh = t3_mesh_new(geo, mat);
   mesh->base.frustum_culled = false;
+  mesh->base.receive_shadow = true;
   cw_node n = cw_node_new("Node3D", "Champions");
   cw_node_add_child(root, n);
   t3_object_add(cw_node3d_object(n), mesh);
   t3_release(mesh);
   t3_release(mat);
   t3_release(geo);
-  cw_node key = cw_node_get(root, "Court/Key");
-  cw_node3d_set_position(key, V(-600, 1100, 140));
-  cw_node3d_look_at(key, V(0, 0, 0), V(0, 1, 0));
   cw_debug_i32("arena.champion_vertices", &used);
   cw_debug_i32("arena.champion_overflow", &overflow);
 }
@@ -342,6 +421,8 @@ void champions_frame(const Match *g, int tick, bool title, int art, float tilt) 
   sr = 0;
   used = overflow = 0;
   phase = tick * .023f;
+  float reflection[] = {-.4f + .44f * sinf(phase * .78f), .81f, .46f + .18f * cosf(phase * .71f), 1};
+  cw_surface_set_global("enamel", "studio", reflection, 4);
   up = sinf(tilt + .13f);
   front = cosf(tilt + .13f);
   for (int i = 0; i < 4; i++) {

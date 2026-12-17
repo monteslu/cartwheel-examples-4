@@ -11,7 +11,9 @@ block the bottle and play with a burning shield. Rockets ride on your shield unt
 then leave a trail of sparks and smoke. Listen for the launch, impact and breaking glass.
 
 Four animated knights now guard the keeps. Cartwheel renders their armor, the seven pickups,
-the court and the launcher artwork. The cover, title, icon and screenshots are new.
+the court and the launcher artwork. Light sweeps across curved armor as the knights turn.
+The ball lights up nearby walls, and impacts cast a fading glow over the stone.
+The cover, title, icon and screenshots are new.
 
 **Groundswell** lets either side cast The Call on every campaign map. The bar shows the
 four-minute countdown, the 800 mana requirement and where the other five powers unlock.

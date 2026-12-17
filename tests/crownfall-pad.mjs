@@ -77,7 +77,9 @@ for (const gpu of ['webgpu', 'gl']) {
     await h.step(469);
     assert.ok((await shot('late'))['game.blocked'] > 0);
     const pipeline = await h.command("pipeline");
-    assert.ok(pipeline.passes.some(p => p.name === "scene" && p.ran));
+    console.log(gpu,"lighting",pipeline.passes.filter(p => p.ran).map(p => p.name).join(","));
+    for (const pass of ["scene", "sky_env", "ssao", "bloom", "glints"])
+      assert.ok(pipeline.passes.some(p => p.name === pass && p.ran), pass);
     assert.equal(pipeline.missing_states, "");
   } finally { await h.close(); }
 }

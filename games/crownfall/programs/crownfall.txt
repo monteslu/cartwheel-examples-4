@@ -1,3 +1,8 @@
-basic+vcol+ds
-standard+vcol+ds+l1001
-standard+vcol+ds+l1001+xplain
+# extend: ../shaders/enamel.mjs
+depth
+depth+xplain
+physical+vcol+shadow+senv+ds+cc+l1301+s100
+physical+vcol+shadow+senv+ds+cc+l1301+s100+xplain
+physical+vcol+shadow+senv+ds+cc+l1301+s100+xenamel
+# closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
+physical+vcol+shadow+senv+ds+cc+l1301+s100+xenamel_plain
