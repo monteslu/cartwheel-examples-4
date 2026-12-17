@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+**Crownfall** tells hosts it takes up to four pads at once (`players = 4`), so play.wasmcart.org offers it to
+several players.
+
 ## 0.3.1
 
 **Crownfall** now uses a 3D arena. The camera rises over four keeps and stops before

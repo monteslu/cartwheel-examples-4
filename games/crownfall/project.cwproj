@@ -11,3 +11,4 @@ export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
 description = "Four strongholds in a 3D arena, one burning star. Ride the walls, catch and aim, and break the other crowns. Play solo against progressively tougher rivals or share the arena with up to three friends. First to three crowns wins."
 art = art
+players = 4
