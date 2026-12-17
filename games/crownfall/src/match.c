@@ -18,7 +18,7 @@ static float rnd(Match *g) {
 Pt corner(int i, float x, float y) { return (Pt){sx[i] > 0 ? x : W - x, sy[i] > 0 ? y : H - y}; }
 static void event(Match *g, Pt p, int k, int i) {
   if (g->count < 24)
-    g->events[g->count++] = (Event){p, k, i};
+    g->events[g->count++] = (Event){p, k, i, 0};
 }
 static Shield along(int i, float s, float len) {
   // A straight run, a quarter circle, then the short side of the keep.
@@ -35,7 +35,7 @@ static void prepare(Match *g) {
   g->skill = g->round > 7 ? 6 : g->round - 1;
   g->alive = 4;
   g->owner = g->caught = g->last = g->winner = -1;
-  g->held = g->immune = g->time = g->age = g->broken = g->returns = g->claims = 0;
+  g->held = g->immune = g->time = g->age = g->broken = g->returns = g->claims = g->blocked = g->missed = 0;
   g->charged = false;
   g->state = SERVE;
   g->ball = (Pt){W / 2, H / 2};
@@ -52,12 +52,15 @@ static void prepare(Match *g) {
       for (int y = 0; y < 6; y++)
         l->wall[k++] = (Stone){corner(i, 347 + 66 * j, 10.5f + 21 * y), 66, 21, 1, 0, 0};
     }
-    for (int j = 0; j < 4; j++) {
-      int n;
+    // Four marks per layer. Each castle has the same deck, independently shuffled.
+    int deck[] = {WIDE, SMALL, BOLT, FIRE, MEND, SMITE, WIDE, SMALL, BOLT, FIRE, MEND, SMITE};
+    for (int j = 0; j < 12; j++) {
+      int pick = j + (int)(rnd(g) * (12 - j)), n;
       do
-        n = (int)(rnd(g) * WALL);
+        n = 14 * (j / 4) + (int)(rnd(g) * 14);
       while (l->wall[n].rune);
-      l->wall[n].rune = j + 1;
+      l->wall[n].rune = deck[pick];
+      deck[pick] = deck[j];
     }
   }
 }
@@ -119,27 +122,136 @@ static void remove_lord(Match *g, int i) {
       }
   }
 }
-static void orb(Match *g, Pt p, int kind, int to) {
-  if (to < 0)
-    return;
+// Aiming the shield along a different side selects a different opponent.
+int target_for(const Match *g, int from) {
+  Shield h = g->l[from].shield;
+  int who = -1;
+  float best = -2;
+  for (int i = 0; i < 4; i++)
+    if (i != from && g->l[i].alive) {
+      float score = dot(h.n, unit(add(corner(i, KX, KY), h.p, -1)));
+      if (score > best) {
+        who = i;
+        best = score;
+      }
+    }
+  return who;
+}
+static bool harmful(int kind) { return kind == SMALL || kind == FIRE; }
+static bool orb(Match *g, Pt p, int kind, int to, int from) {
+  if (to < 0 || !g->l[to].alive)
+    return false;
   for (int k = 0; k < ITEMS; k++)
     if (!g->items[k].kind) {
-      g->items[k] = (Orb){.p = p, .kind = kind, .to = to};
-      return;
+      Orb *o = &g->items[k];
+      *o = (Orb){.p = p, .kind = kind, .to = to, .from = from};
+      Pt goal = corner(to, KX, KY);
+      // A shot follows the line to the keep. A rune flies to a fixed, marked
+      // place on the rail, never tracking a player's subsequent movement.
+      Pt dir = unit(add(goal, p, -1));
+      float best = 1e10f;
+      for (int j = 0; j <= 64; j++) {
+        float s = PATH * j / 64.f;
+        Pt delta = add(along(to, s, 0).p, p, -1);
+        float err = fabsf(delta.x * dir.y - delta.y * dir.x);
+        if (dot(delta, dir) < 0)
+          err += 10000;
+        if (err < best) {
+          best = err;
+          o->lane = s;
+        }
+      }
+      if (kind != SHOT) {
+        float center = from == to ? g->l[to].s : o->lane;
+        o->lane = limit(center + (rnd(g) - .5f) * 244, 40, PATH - 40);
+      }
+      // Split a burst across the rail so a curse can be dodged without
+      // sacrificing a reward. Search outward from the natural landing.
+      if (kind != SHOT) {
+        float pick = o->lane, bestCost = 1e9f;
+        for (int n = 0; n < 33; n++) {
+          float lane = 45 + n * (PATH - 90) / 32.f, cost = fabsf(lane - o->lane);
+          for (int j = 0; j < ITEMS; j++) {
+            const Orb *other = g->items + j;
+            if (other == o || !other->kind || other->to != to)
+              continue;
+            float gap = harmful(other->kind) == harmful(kind) ? 94 : 193;
+            cost += 8 * fmaxf(0, gap - fabsf(other->lane - lane));
+          }
+          if (cost < bestCost) {
+            pick = lane;
+            bestCost = cost;
+          }
+        }
+        o->lane = pick;
+      }
+      o->gate = along(to, o->lane, 0).p;
+      Pt d = add(kind == SHOT ? goal : o->gate, p, -1);
+      o->distance = sqrtf(dot(d, d));
+      o->v = unit(d);
+      return true;
     }
+  return false;
 }
-static void smash(Match *g, int i, Stone *b) {
+static void smash(Match *g, int i, Stone *b, int owner) {
   b->hp = 0;
   b->hit = 22;
   g->broken++;
   event(g, b->p, HIT, i);
-  if (b->rune && g->owner >= 0 && g->l[g->owner].alive) {
-    int target = b->rune == SMALL || b->rune == FIRE ? i : g->owner;
-    orb(g, b->p, b->rune, target);
+  if (b->rune)
+    orb(g, b->p, b->rune, owner, i);
+  b->rune = 0;
+}
+static void bonus(Match *g, int i, int kind, Pt p) {
+  if (g->count < 24)
+    g->events[g->count++] = (Event){p, BONUS, i, kind};
+}
+static void collect(Match *g, Orb *a) {
+  Lord *l = &g->l[a->to];
+  g->claims++;
+  switch (a->kind) {
+  case WIDE:
+    l->size_ticks = 720;
+    break;
+  case SMALL:
+    l->size_ticks = -480;
+    break;
+  case BOLT:
+    l->ammo = 2;
+    break;
+  case FIRE:
+    l->fire = 270;
+    break;
+  case SMITE:
+    l->smite = 2;
+    l->cool = 0;
+    break;
+  case MEND: {
+    int fixed = 0;
+    for (int j = 0; j < WALL && fixed < 4; j++) {
+      Stone *b = l->wall + j;
+      Pt d = add(b->p, g->ball, -1);
+      if (!b->hp && (fabsf(d.x) > b->w / 2 + R || fabsf(d.y) > b->h / 2 + R)) {
+        b->hp = 1;
+        b->hit = 0;
+        fixed++;
+      }
+    }
+    if (!fixed) {
+      l->size_ticks = 720;
+      a->kind = WIDE;
+    }
+    break;
   }
+  }
+  bonus(g, a->to, a->kind, a->p);
+}
+static bool intercept(Shield h, Pt p) {
+  Pt d = add(p, h.p, -1), axis = {h.n.y, -h.n.x};
+  return fabsf(dot(d, h.n)) <= 27 && fabsf(dot(d, axis)) <= h.length * .5f + 12;
 }
 static void magic(Match *g) {
-  for (int k = 0; k < ITEMS; k++) {
+  for (int k = 0; k < ITEMS && g->state == LIVE; k++) {
     Orb *a = &g->items[k];
     if (!a->kind)
       continue;
@@ -148,59 +260,56 @@ static void magic(Match *g) {
       a->kind = 0;
       continue;
     }
-    Pt dest = l->shield.p;
-    Stone *best = 0;
-    if (a->kind == 5) {
-      float min = 1e9;
-      for (int j = 0; j < WALL; j++)
-        if (l->wall[j].hp) {
-          Pt d = add(l->wall[j].p, a->p, -1);
-          float ds = dot(d, d);
-          if (ds < min) {
-            min = ds;
-            best = &l->wall[j];
-          }
-        }
-      dest = best ? best->p : corner(a->to, KX, KY);
-    }
-    Pt d = add(dest, a->p, -1);
     a->age++;
-    a->v = unit(d);
-    a->p = add(a->p, a->v, a->kind == 5 ? 24 : 11);
-    if (dot(d, d) > 28 * 28 && a->age < 210)
-      continue;
-    event(g, dest, BONUS, a->to);
-    g->claims++;
-    switch (a->kind) {
-    case WIDE:
-      l->size_ticks = 720;
-      break;
-    case SMALL:
-      l->size_ticks = -600;
-      break;
-    case BOLT:
-      l->ammo = 2;
-      break;
-    case FIRE:
-      l->fire = 300;
-      break;
-    case 5:
-      if (best) {
-        for (int j = 0; j < WALL; j++) {
-          Stone *b = &l->wall[j];
-          Pt delta = add(b->p, dest, -1);
-          if (b->hp && dot(delta, delta) < 80 * 80) {
-            b->rune = 0;
-            smash(g, a->to, b);
-          }
-        }
+    bool shot = a->kind == SHOT;
+    // Give even a neighbouring defender time to cover the marked crossing.
+    Pt path = add(a->gate, a->p, -1);
+    float distance = dot(path, a->v);
+    float speed = shot ? (distance > 0 && a->age < 42 ? fminf(17, distance / (42 - a->age)) : 17)
+                       : limit(a->distance / 125.f, 3.2f, 9);
+    a->p = add(a->p, a->v, speed);
+    if (intercept(l->shield, a->p)) {
+      if (shot) {
+        g->blocked++;
+        if (l->parry && !l->fire && l->ammo < 2) {
+          l->ammo++;
+          l->parry = 0;
+          bonus(g, a->to, STEAL, a->p);
+        } else
+          bonus(g, a->to, BLOCK, a->p);
       } else
-        remove_lord(g, a->to);
+        collect(g, a);
+      a->kind = 0;
+      continue;
+    }
+    if (!shot) {
+      if (a->age * speed > a->distance + 32) {
+        g->missed++;
+        a->kind = 0;
+      }
+      continue;
+    }
+    // A fired bolt can only breach stones it actually reaches. It cannot
+    // curve around the defender or jump a gap to a new target.
+    for (int j = 0; j < WALL; j++) {
+      Stone *b = &l->wall[j];
+      Pt d = add(a->p, b->p, -1);
+      if (!b->hp || fabsf(d.x) > b->w / 2 + 7 || fabsf(d.y) > b->h / 2 + 7)
+        continue;
+      for (int n = 0; n < WALL; n++) {
+        Stone *other = l->wall + n;
+        Pt delta = add(other->p, b->p, -1);
+        if (other->hp && dot(delta, delta) < 72 * 72)
+          smash(g, a->to, other, a->from);
+      }
+      a->kind = 0;
       break;
     }
-    a->kind = 0;
-    if (g->state != LIVE)
-      return;
+    Pt remaining = add(corner(a->to, KX, KY), a->p, -1);
+    if (a->kind && dot(remaining, remaining) < 46 * 46) {
+      a->kind = 0;
+      remove_lord(g, a->to);
+    }
   }
 }
 static Pad bot(Match *g, int i) {
@@ -230,8 +339,23 @@ static Pad bot(Match *g, int i) {
       if (local.y < R || local.y > H - R)
         v.y = -v.y;
     }
-    if (best > 320 * 320)
+    if (best > 245 * 245) {
       l->target = 390 + l->error;
+      float nearest = 1e9f;
+      for (int k = 0; k < ITEMS; k++) {
+        Orb *a = &g->items[k];
+        if (!a->kind || a->to != i)
+          continue;
+        Pt delta = add(a->gate, a->p, -1);
+        float cost = dot(delta, delta) * (a->kind == SHOT ? .1f : 1);
+        if (cost >= nearest)
+          continue;
+        nearest = cost;
+        l->target = a->lane + l->error * .65f;
+        if (harmful(a->kind))
+          l->target = limit(a->lane + (a->lane > 355 ? -175 : 175), 0, PATH);
+      }
+    }
   }
   if (g->caught == i) {
     int j = enemy(g, i);
@@ -239,9 +363,9 @@ static Pad bot(Match *g, int i) {
     l->tilt = limit(atan2f(n.x * dir.y - n.y * dir.x, dot(n, dir)) + l->error * .006f, -1.16f, 1.16f);
     return (Pad){.grab = g->held < 57 - g->skill * 4};
   }
-  return (Pad){.slide = limit((l->target - l->s) / 32, -1, 1) * (.245f + skill * 1.18f) * sx[i],
+  return (Pad){.slide = limit((l->target - l->s) / 32, -1, 1) * (.205f + skill * 1.21f) * sx[i],
                .grab = l->wants,
-               .cast = l->ammo && rnd(g) < .005f + skill * .017f};
+               .cast = l->ammo && rnd(g) < .0025f + skill * .018f};
 }
 static void shields(Match *g, Pad pads[4]) {
   for (int i = 0; i < 4; i++) {
@@ -264,17 +388,21 @@ static void shields(Match *g, Pad pads[4]) {
       ds = -c.tilt * sy[i];
     float margin = l->size_ticks > 0 ? 42 : 8;
     l->s = limit(l->s + ds * 19, margin, PATH - margin);
-    float shrink = limit(1 - (g->age - 2100) / 1600.f, 0.52f, 1);
-    l->shield = along(i, l->s, shrink * (l->size_ticks > 0 ? 204 : l->size_ticks < 0 ? 96 : 138));
+
+    l->shield = along(i, l->s, l->size_ticks > 0 ? 218 : l->size_ticks < 0 ? 76 : 138);
     if (g->caught == i) {
       g->ball = add(l->shield.p, l->shield.n, R + 16);
       if (!c.grab || ++g->held >= 180)
         release(g);
     }
-    if (g->state == LIVE && c.cast && l->ammo) {
+    if (g->state == LIVE && c.cast && l->ammo && orb(g, l->shield.p, SHOT, target_for(g, i), i)) {
       l->ammo--;
-      orb(g, l->shield.p, 5, enemy(g, i));
+      event(g, l->shield.p, THROW, i);
     }
+    if (l->parry)
+      l->parry--;
+    if (c.grab && !l->hold)
+      l->parry = 12;
     l->hold = c.grab;
   }
 }
@@ -299,7 +427,7 @@ static void move(Match *g) {
       Pt n = h.n, t = {n.y, -n.x}, d = add(p, h.p, -1);
       float u = limit(dot(d, t), -h.length * .5f, h.length * .5f);
       Pt off = add(d, t, -u);
-      if (l->wear < 2 && !(g->immune && i == g->last) && dot(off, off) < (R + 13) * (R + 13) && dot(off, g->v) < 0) {
+      if (!(g->immune && i == g->last) && dot(off, off) < (R + 13) * (R + 13) && dot(off, g->v) < 0) {
         g->charged = false;
         g->owner = g->last = i;
         g->immune = 7;
@@ -307,15 +435,19 @@ static void move(Match *g) {
         l->hits++;
         if (l->hits % 3 == 0 && l->ammo < 2)
           l->ammo++;
-        if (g->age >= 60 * 50)
-          l->wear++;
-        if (l->wear < 2 && l->hold && !l->cool && !l->fire && dot(n, d) > 0) {
+
+        if (l->hold && !l->cool && !l->fire && dot(n, d) > 0) {
           g->caught = i;
           g->held = 0;
           l->tilt = 0;
           g->ball = add(h.p, n, R + 16);
           event(g, p, GRAB, i);
           return;
+        }
+        if (l->smite || (g->alive == 2 && l->hits % 3 == 0)) {
+          g->charged = true;
+          if (l->smite)
+            l->smite--;
         }
         Pt normal = unit(off);
         Pt out = add(g->v, normal, -2 * dot(g->v, normal));
@@ -340,14 +472,14 @@ static void move(Match *g) {
         Pt normal = unit(q);
         if (!g->charged)
           launch(g, add(g->v, normal, -2 * dot(g->v, normal)));
-        smash(g, i, b);
+        smash(g, i, b, g->owner);
         if (g->charged) {
           g->charged = false;
           for (int k = 0; k < WALL; k++) {
             Stone *other = &l->wall[k];
             Pt delta = add(other->p, b->p, -1);
             if (other->hp && dot(delta, delta) < 86 * 86)
-              smash(g, i, other);
+              smash(g, i, other, g->owner);
           }
         }
         break;
@@ -395,24 +527,4 @@ void tick(Match *g, Pad pads[4]) {
   if (g->state != LIVE)
     return;
   magic(g);
-  // Overtime strips the walls. Every subsequent serve homes in on a remaining crown.
-  if (g->state != LIVE)
-    return;
-  if (g->age >= 60 * 35 && g->age % 20 == 0) {
-    for (int i = 0; i < 4; i++)
-      if (g->l[i].alive)
-        for (int j = WALL - 1; j >= 0; j--) {
-          Stone *b = &g->l[i].wall[j];
-          if (b->hp) {
-            b->rune = 0;
-            smash(g, i, b);
-            break;
-          }
-        }
-  }
-  if (g->age >= 60 * 50 && g->age % 126 == 0 && g->caught < 0 && g->state == LIVE) {
-    int i = enemy(g, g->owner >= 0 ? g->owner : (int)(rnd(g) * 4));
-    Pt heading = unit(add(corner(i, KX, KY), g->ball, -1));
-    g->v = add((Pt){0}, heading, speed(g));
-  }
 }

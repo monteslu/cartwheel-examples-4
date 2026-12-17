@@ -93,20 +93,19 @@ static void particles(void) {
   for (int i = 0; i < g.count; i++) {
     Event e = g.events[i];
     int n = e.kind == FALL ? 92 : e.kind == HIT ? 18 : 28;
-    if (i < 2)
+    if (e.kind == BONUS && (e.effect == FIRE || e.effect == SMALL))
+      cw_audio_play(cue[BONUS], &(cw_play_desc){.pitch = .51f, .volume = .36f, .bus = cw_shell_sfx_bus()});
+    else if (i < 2)
       sound(e.kind);
     if ((e.kind == PARRY || e.kind == GRAB) && g.l[e.who].hits % 3 == 0) {
       notice[e.who] = 68;
-      effect[e.who] = 6;
+      effect[e.who] = READY;
     }
+    if (e.kind == THROW && e.who >= 0 && (effect[e.who] == READY || effect[e.who] == BOLT || effect[e.who] == STEAL))
+      notice[e.who] = 0;
     if (e.kind == BONUS) {
-      Lord *l = &g.l[e.who];
       notice[e.who] = 75;
-      effect[e.who] = l->size_ticks == 720    ? WIDE
-                      : l->size_ticks == -600 ? SMALL
-                      : l->fire == 300        ? FIRE
-                      : l->ammo == 2          ? BOLT
-                                              : 5;
+      effect[e.who] = e.effect;
     }
     if (e.who >= 0 && g.l[e.who].human && (e.kind == GRAB || e.kind == PARRY || e.kind == FALL))
       cw_input_rumble(e.who, .25f, .19f, 65);
@@ -211,9 +210,12 @@ static void fixed(void *u, double dt) {
     charges += g.l[i].ammo;
   }
 }
+static const unsigned rune_color[] = {0,          0x83ffbaff, 0xff669dff, 0xffeb83ff,
+                                      0xff673dff, 0x64dcffff, 0xd5acffff, 0xff9550ff};
+static const char *const rune_name[] = {"",           "WIDER", "SHRUNK",  "TWO BOLTS",  "NO CATCH", "REPAIRED",
+                                        "POWER HITS", "BOLT",  "BLOCKED", "BOLT READY", "STOLEN"};
 static void jewel(float x, float y, int kind, float r) {
-  static const unsigned color[] = {0, 0x9effecff, 0xd796ffff, 0xffeb83ff, 0xff8048ff, 0xffeb83ff};
-  cw_color c = C(color[kind]);
+  cw_color c = C(rune_color[kind]);
   diamond(x, y, r * 1.44f, INK);
   diamond(x, y, r * 1.19f, c);
   diamond(x, y, r * .95f, INK);
@@ -221,7 +223,14 @@ static void jewel(float x, float y, int kind, float r) {
     rect(x, y, r, .19f * r, 1, c);
     if (kind == 1)
       rect(x, y, .19f * r, r, 1, c);
-  } else if (kind == 4) {
+  } else if (kind == MEND) {
+    for (int j = -1; j <= 1; j += 2)
+      rect(x + j * r * .23f, y - r * .18f, r * .37f, r * .28f, 0, c);
+    rect(x, y + r * .17f, r * .65f, r * .27f, 0, c);
+  } else if (kind == SMITE) {
+    for (int j = -1; j <= 1; j += 2)
+      sprite((cw_texture){0}, x + j * .21f * r, y, r * .21f, r * .88f, .5f, c);
+  } else if (kind == FIRE) {
     diamond(x, y, r * .57f, c);
     disc(x, y + 2, r * .19f, GOLD);
   } else {
@@ -254,7 +263,9 @@ static void rail(int i) {
       disc(x + j * a * len * .48f, y + j * b * len * .48f, 5, CW_WHITE);
   }
   if (l->fire > 0)
-    jewel(x, y, 4, 21);
+    jewel(x, y, FIRE, 21);
+  else if (l->parry)
+    cw_r2d_circle_lines(V(x, y), 20, 3, 24, GOLD);
 }
 static void fortress(int i) {
   Lord *l = &g.l[i];
@@ -270,16 +281,14 @@ static void fortress(int i) {
       Pt r = screen_at(l->wall[j].p, wall_top(j) + 4);
       jewel(r.x, r.y, l->wall[j].rune, 12);
     }
-  if (l->wear < 2)
-    rail(i);
-  if (g.age >= 3000 && l->wear < 2) {
-    for (int k = 0; k < 2 - l->wear; k++)
-      diamond(x - 10 + k * 20, y + 41, 12, GOLD);
-  }
-  if (notice[i]) {
-    static const char *names[] = {"", "WIDER", "SHRUNK", "TWO CASTS", "BURNING", "BREACH", "CAST READY"};
-    rect(x, y + 34, 166, 37, 10, INK);
-    label(sans, names[effect[i]], x, y + 31, 22, 1, GOLD);
+  rail(i);
+  if (l->ammo && l->human && g.state == LIVE) {
+    int to = target_for(&g, i);
+    if (to >= 0) {
+      Pt mark = screen_at(corner(to, KX, KY), 58);
+      for (int j = 0; j < 4; j++)
+        cw_r2d_arc(V(mark.x, mark.y), 43 + i * 6, 48 + i * 6, j * 1.571f - .21f, j * 1.571f + .21f, 9, c);
+    }
   }
 }
 static void hud(int i) {
@@ -302,13 +311,30 @@ static void hud(int i) {
     if (k < l->wins)
       diamond(xx, y, 9, CW_WHITE);
   }
+  if (!l->alive)
+    return;
   if (l->ammo) {
     jewel(x + sign * 509, y, 3, 23);
     if (l->ammo > 1)
       jewel(x + sign * 554, y, 3, 23);
-  } else if (l->alive)
+  } else
     for (int k = 0; k < 3; k++)
       disc(x + sign * (501 + k * 18), y, 5, k < l->hits % 3 ? GOLD : alpha(c, .42f));
+  float tx = x + sign * 673;
+  if (notice[i]) {
+    label(sans, rune_name[effect[i]], tx, y, 21, 1, effect[i] == FIRE || effect[i] == SMALL ? C(0xff876aff) : GOLD);
+  } else {
+    int power[] = {l->size_ticks > 0 ? WIDE : SMALL, FIRE, SMITE};
+    int ticks[] = {l->size_ticks < 0 ? -l->size_ticks : l->size_ticks, l->fire, l->smite};
+    float dx = -48;
+    for (int j = 0; j < 3; j++)
+      if (ticks[j]) {
+        jewel(tx + dx, y - 6, power[j], 16);
+        float ratio = (float)ticks[j] / (j == 0 ? (l->size_ticks > 0 ? 720 : 480) : j == 1 ? 270 : 2);
+        rect(tx + dx, y + 17, 38 * ratio, 5, 1, C(rune_color[power[j]]));
+        dx += 48;
+      }
+  }
 }
 static void star(void) {
   cw_color c = g.owner < 0 ? GOLD : C(team[g.owner]);
@@ -371,14 +397,40 @@ static void draw(void *u, double alpha_time) {
     snprintf(text, sizeof(text), "ROUND  %02d", g.round);
     label(serif, text, 960, 45, 36, 4, GOLD);
   }
+  bool incoming = false, drops = false;
   for (int k = 0; k < ITEMS; k++) {
     Orb *a = &g.items[k];
     if (!a->kind)
       continue;
-    Pt item = screen_at(a->p, 32);
-    float x = item.x, y = item.y;
-    halo(x, y, 107, GOLD);
-    jewel(x, y, a->kind, 24);
+    bool shot = a->kind == SHOT, bad = a->kind == SMALL || a->kind == FIRE;
+    Pt item = screen_at(a->p, 38), gate = screen_at(a->gate, 24);
+    cw_color c = C(rune_color[a->kind]);
+    float dx = a->gate.x - a->p.x, dy = a->gate.y - a->p.y;
+    if (g.l[a->to].human && dx * a->v.x + dy * a->v.y > 0) {
+      if (shot)
+        incoming = true;
+      else
+        drops = true;
+      float r = 20 + 2 * sinf(clock_t * .17f);
+      cw_r2d_circle_lines(V(gate.x, gate.y), r + 2, 5, 32, INK);
+      cw_r2d_circle_lines(V(gate.x, gate.y), r, 3, 32, c);
+      if (shot || bad) {
+        const char *word = shot ? "BLOCK" : "DODGE";
+        float yy = gate.y + (gate.y < 540 ? 42 : -42);
+        rect(gate.x, yy, 80, 25, 7, INK);
+        label(sans, word, gate.x, yy, 17, 1, c);
+      } else
+        jewel(gate.x, gate.y, a->kind, 13);
+    }
+    halo(item.x, item.y, shot ? 132 : 86, alpha(c, .62f));
+    if (shot) {
+      for (int j = 1; j <= 9; j++) {
+        Pt t = screen_at((Pt){a->p.x - a->v.x * j * 8, a->p.y - a->v.y * j * 8}, 38);
+        disc(t.x, t.y, 11 - j, alpha(C(team[a->from]), 1 - j * .093f));
+      }
+      disc(item.x, item.y, 7, CW_WHITE);
+    } else
+      jewel(item.x, item.y, a->kind, 21);
   }
   for (int j = 0; j < 360; j++) {
     Spark *p = sparks + j;
@@ -418,6 +470,14 @@ static void draw(void *u, double alpha_time) {
       snprintf(text, sizeof(text), "CPU level %d    /    First to three", g.skill + 1);
       rect(960, 657, 498, 58, 14, C(0x050d1dde));
       label(sans, text, 960, 652, 27, 1, CW_WHITE);
+      if (g.round == 1) {
+        rect(960, 751, 612, 80, 14, C(0x060e19e8));
+        int order[] = {WIDE, MEND, BOLT, SMITE, SMALL, FIRE};
+        for (int j = 0; j < 6; j++)
+          jewel(715 + 71 * j + (j >= 4 ? 130 : 0), 744, order[j], 19);
+        label(sans, "Collect", 820, 772, 18, 1, C(0xb2ffdfff));
+        label(sans, "Dodge", 1165, 772, 18, 1, C(0xffb19fff));
+      }
     }
     for (int i = 0; i < 4; i++)
       for (int j = 0; j < WALL; j++) {
@@ -437,20 +497,21 @@ static void draw(void *u, double alpha_time) {
       else
         label(sans, "The walls rise again", 960, 616, 28, 0, CW_WHITE);
     }
-    if (g.age >= 2100 && g.state == LIVE) {
-      rect(960, 137, 482, 48, 15, C(0x050a19e0));
-      label(sans, g.age >= 3000 ? "Last stand   /   Two blocks each" : "Overtime   /   Walls crumbling", 960, 134, 25, 1,
-            GOLD);
-    }
     if (cw_shell_prompts_shown()) {
       if (watching())
         prompt(skip ? "Fast forward" : "{catch}  Fast forward", 960, 1009, 27);
       else if (g.caught >= 0 && g.l[g.caught].human)
         prompt("{tilt_up} {tilt_down}  Aim     Release {catch} to strike", 960, 1009, 27);
+      else if (incoming)
+        prompt("Block   /   Tap {catch} to steal", 960, 1009, 24);
+      else if (drops)
+        label(sans, "Collect runes   /   Dodge curses", 960, 1031, 24, 0, GOLD);
+      else if (g.alive == 2 && g.state == LIVE)
+        prompt("Every third return hits hard    {cast} Fire", 960, 1009, 22);
       else if (g.age < 450 && g.round == 1)
-        prompt("{catch}  Hold to catch     {cast}  Cast after 3 returns", 960, 1009, 25);
+        prompt("{catch}  Hold to catch     {cast}  Fire after 3 returns", 960, 1009, 25);
       else
-        prompt("{catch}  Catch     {cast}  Cast     {pause}  Pause", 960, 1009, 26);
+        prompt("{catch}  Catch     {cast}  Fire     {pause}  Pause", 960, 1009, 26);
     }
   }
   cw_r2d_end();
@@ -493,6 +554,11 @@ static void init(void *u) {
   cw_audio_play(music, &(cw_play_desc){.volume = .33f, .loop = true, .bus = cw_shell_music_bus(), .priority = 10});
   cw_debug_i32("game.playing", &playing);
   cw_debug_i32("game.skip", &skip);
+  cw_debug_i32("game.p1_ammo", &g.l[0].ammo);
+  cw_debug_i32("game.p1_size", &g.l[0].size_ticks);
+  cw_debug_i32("game.p1_fire", &g.l[0].fire);
+  cw_debug_i32("game.blocked", &g.blocked);
+  cw_debug_i32("game.missed", &g.missed);
   cw_debug_i32("game.age", &g.age);
   cw_debug_i32("game.round", &g.round);
   cw_debug_i32("game.phase", &g.state);

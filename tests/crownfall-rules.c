@@ -49,7 +49,86 @@ static void seats(void) {
     tick(&g, p);
   assert(g.broken > 1 && !g.charged);
 }
+// Keep all four humans idle, with the ball between them. No clock transition
+// may remove a stone, shrink a shield or change the ball's heading.
+static void endurance(void) {
+  Match g;
+  new_match(&g, 123, 15);
+  g.state = LIVE;
+  g.v = (Pt){720, 0};
+  Pad p[4] = {0};
+  for (int i = 0; i < 60 * 120; i++)
+    tick(&g, p);
+  assert(g.alive == 4 && g.broken == 0 && g.returns == 0 && g.v.y == 0);
+  for (int i = 0; i < 4; i++) {
+    assert(g.l[i].shield.length == 138);
+    int runes[SMITE + 1] = {0};
+    for (int j = 0; j < WALL; j++) {
+      assert(g.l[i].wall[j].hp);
+      runes[g.l[i].wall[j].rune]++;
+    }
+    for (int n = WIDE; n <= SMITE; n++)
+      assert(runes[n] == 2);
+  }
+}
+static void drops(void) {
+  Pad p[4] = {0};
+  for (int kind = WIDE; kind <= SMITE; kind++)
+    for (int dodge = 0; dodge <= 1; dodge++) {
+      Match g;
+      new_match(&g, 92, 15);
+      g.state = LIVE;
+      Lord *l = &g.l[0];
+      for (int i = 0; i < 6; i++)
+        l->wall[i].hp = 0;
+      g.items[0] =
+          (Orb){.kind = kind, .to = 0, .from = 3, .p = {420, 550}, .gate = {420, 310}, .v = {0, -1}, .distance = 240};
+      p[0].slide = dodge;
+      for (int t = 0; t < 100; t++)
+        tick(&g, p);
+      assert(!g.items[0].kind && g.claims == 1 - dodge && g.missed == dodge);
+      assert((l->size_ticks > 0) == (!dodge && kind == WIDE));
+      assert((l->size_ticks < 0) == (!dodge && kind == SMALL));
+      assert((l->fire > 0) == (!dodge && kind == FIRE));
+      assert((l->ammo == 2) == (!dodge && kind == BOLT));
+      assert((l->smite == 2) == (!dodge && kind == SMITE));
+      assert(l->wall[3].hp == (!dodge && kind == MEND) && !l->wall[4].hp);
+      for (int t = 0; t < 720; t++)
+        tick(&g, p);
+      assert(!l->fire && !l->size_ticks);
+    }
+}
+static void shots(void) {
+  for (int block = 0; block <= 2; block++) {
+    Match g;
+    new_match(&g, 93, 15);
+    g.state = LIVE;
+    g.l[0].ammo = 1;
+    Pad p[4] = {0};
+    assert(target_for(&g, 0) == 3);
+    p[0].cast = true;
+    tick(&g, p);
+    assert(g.items[0].kind == SHOT && !g.l[0].ammo);
+    if (block)
+      g.l[3].s = g.items[0].lane;
+    else
+      g.l[3].s = 660;
+    p[0].cast = false;
+    for (int t = 0; t < 80; t++) {
+      p[3].grab = block == 2 && t == 32;
+      tick(&g, p);
+    }
+    assert(g.blocked == !!block && (g.broken > 0) == !block);
+    assert(g.l[3].ammo == (block == 2));
+    g.l[0].s = 640;
+    tick(&g, p);
+    assert(target_for(&g, 0) == 1);
+  }
+}
 int main(void) {
+  endurance();
+  drops();
+  shots();
   matches();
   seats();
   int last_win = 101, last_defense = -1;
@@ -73,7 +152,7 @@ int main(void) {
         if (g.caught == 0)
           cs++;
       }
-      assert(g.state == RESULT && g.age < 70 * 60);
+      assert(g.state == RESULT && g.age < 150 * 60);
       if (g.winner == 0)
         win++;
       defenses += g.l[0].hits;

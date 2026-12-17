@@ -12,17 +12,41 @@ A strike through a breach can knock out a ruler while most of their castle is st
 | Left or right on the stick or d-pad | Ride the shield rail around the corner |
 | Bottom face button | Start, hold to catch, release to strike |
 | Up or down while holding | Aim the charged shot |
-| Left face button | Spend a cast to attack a rival |
+| Left face button | Fire a bolt at the keep marked in your color |
 | Start | Pause |
 
 A catch lasts up to three seconds and needs seven seconds to recharge. Strike with the end
-of the shield to change the angle of a normal return. Every third return earns a cast.
-You can bank two. Watch for runes from broken stones. They can widen or shrink a shield,
-refill both casts or temporarily prevent catches.
+of the shield to change the angle of a normal return. Every third return earns a bolt.
+You can bank two. When only two rulers remain, every third return also punches through stone.
+
+### Chase the reward or stay on defense?
+
+![A curse and a wide shield head toward different points on Ember’s rail](art/runes.jpg)
+
+Each keep has 12 marked stones. Break one and its rune flies toward a fixed point on your
+rail. Slide into its ring to collect it. Leave the ring empty to let a curse pass. A rune
+can slip by while you are busy defending your ruler.
+
+| Rune | Effect |
+|---|---|
+| Green plus | Widen your shield for 12 seconds |
+| Blue bricks | Restore up to four missing stones. A full wall grants a wider shield instead |
+| Yellow bolt | Refill both bolt slots |
+| Purple double slash | Recharge Catch and power up the next two ordinary returns |
+| Pink minus | Shrink your shield for eight seconds |
+| Orange flame | Disable Catch and bolt theft for 4.5 seconds. You can still deflect the star and block bolts |
+
+### Block or steal
+
+![Ember fires across the court toward Azure’s shield](art/bolt.jpg)
+
+Move around the bend to change the target. Fire when the defender leaves a gap.
+Bolts travel in a straight line. Cover the **BLOCK** ring to stop a bolt. Tap Catch
+in the last fifth of a second before contact to bank it if you have room.
 
 Move or use an action on another pad to join. Empty seats belong to CPUs. They react faster,
-look further ahead and aim better each round. After 35 seconds the walls start crumbling.
-After 50 seconds each shield has two blocks left. Once all human rulers fall, press Catch
+look further ahead and aim better each round. Walls only break on impact. Your shield lasts
+as long as your ruler does. Once all human rulers fall, press Catch
 to fast-forward. The last survivor earns a crown. First to three wins. A rematch resets CPU difficulty.
 
 ## Build and test

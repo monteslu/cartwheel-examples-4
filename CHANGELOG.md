@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+**Crownfall** removes the overtime rules that broke walls, wore out shields and redirected
+the star. A hit has to land to break a stone. In a duel, every third return hits hard.
+
+Each castle now has 12 marked stones. Catch a wider shield, repairs, bolts or two powered
+returns. Dodge shrinking and burning curses. Rings show where to move. Aim bolts by
+riding the corner, block incoming shots or tap Catch on impact to steal one.
+
+Tests cover two minutes without wall contact, catching and avoiding every rune,
+blocking and stealing bolts, 300 balance rounds and a four-pad replay on GL and WebGPU.
+Groundswell and Rainfield carry the release version with no gameplay changes.
+
 ## 0.3.2
 
 **Crownfall** tells hosts it takes up to four pads at once (`players = 4`), so play.wasmcart.org offers it to

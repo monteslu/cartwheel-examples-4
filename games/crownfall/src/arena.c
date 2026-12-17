@@ -297,8 +297,7 @@ static void fort(int i) {
     } else if (!b->rune && (j + i) % 5 == 2)
       block(V(x, y, z), 10, 3, 10, .785f, brass, 1);
   }
-  if (l->wear >= 2)
-    return;
+
   Shield q = l->shield;
   float a = atan2f(-q.n.x, q.n.y), len = q.length;
   P p = V(q.p.x, 6, q.p.y);
@@ -359,6 +358,21 @@ void arena_frame(const Match *g, int time, bool title) {
     }
     for (int i = 0; i < 4; i++)
       fort(i);
+    for (int k = 0; k < ITEMS; k++) {
+      const Orb *a = g->items + k;
+      if (!a->kind)
+        continue;
+      P p = V(a->p.x, 38, a->p.y);
+      stamp(p.x + 4, p.z + 11, 27, 21, dark, .84f);
+      if (a->kind == SHOT) {
+        float angle = atan2f(a->v.y, a->v.x);
+        block(plus(p, V(0, -7, 0)), 42, 14, 17, angle, tint[a->from], 3);
+        block(plus(p, V(0, -9, 0)), 17, 18, 20, angle, light, 3);
+      } else {
+        drum(plus(p, V(0, -15, 0)), 10, 22, 14, 6, time * .07f, brass);
+        drum(plus(p, V(0, -1, 0)), 22, 12, 10, 6, time * .07f, tint[a->to]);
+      }
+    }
     if (g->state < RESULT) {
       float x = g->ball.x, z = g->ball.y;
       P c = g->owner < 0 ? brass : tint[g->owner];

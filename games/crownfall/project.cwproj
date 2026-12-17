@@ -9,6 +9,6 @@ export.windows-x64.platform = "windows-x64"
 export.macos-arm64.platform = "macos"
 export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
-description = "Four strongholds in a 3D arena, one burning star. Ride the walls, catch and aim, and break the other crowns. Play solo against progressively tougher rivals or share the arena with up to three friends. First to three crowns wins."
+description = "Four strongholds in a 3D arena, one burning star. Catch the star, chase runes, dodge curses and steal bolts from your rivals. Play solo against progressively tougher rivals or share the arena with up to three friends. First to three crowns wins."
 art = art
 players = 4

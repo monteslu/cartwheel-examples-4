@@ -22,7 +22,15 @@ Win three crowns to take the match.
 | Aiming a charged return | Breaking Amber's wall |
 |---|---|
 | ![Ember lines up the dotted shot](games/crownfall/art/aim.jpg) | ![Stones fly as the star hits](games/crownfall/art/impact.jpg) |
-| ![Four local players join the match](games/crownfall/art/four.jpg) | ![Jade sends the star back](games/crownfall/art/late.jpg) |
+| ![Four local players join the match](games/crownfall/art/four.jpg) | ![Amber returns the star after Ember falls](games/crownfall/art/late.jpg) |
+
+| Chasing runes | Blocking a bolt |
+|---|---|
+| ![Two marked landing spots on Ember’s rail](games/crownfall/art/runes.jpg) | ![Azure moves to block Ember’s shot](games/crownfall/art/bolt.jpg) |
+
+Each castle holds twelve runes. Slide into a landing ring to collect a reward or leave it
+open to dodge a curse. Move around the corner to aim a bolt. Tap Catch just before a rival’s
+bolt hits your shield to steal it. Walls and shields no longer crumble on a timer.
 
 Start solo in the top left or join from another pad during play. CPUs cover the other corners.
 They start easy and get quicker and more accurate each round. The first solo serve goes straight to
