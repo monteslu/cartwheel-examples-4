@@ -1,0 +1,10 @@
+{
+  "app":"crownfall", "exe":"build/cue/project/crownfall",
+  "start":40, "seed":42, "depth":3, "budget":8,
+  "goal":{"sequence":[
+    {"all":[{"field":"game.held","equals":120},{"field":"cw.rumble[4]","equals":55}]},
+    {"all":[{"field":"game.held","equals":150},{"field":"cw.rumble[4]","equals":80}]},
+    {"all":[{"field":"game.held","equals":180},{"field":"game.caught","equals":-1}]}
+  ]},
+  "actions":[{"buttons":["south"],"frames":262},{"buttons":["south"],"frames":30},{"buttons":[],"frames":30}]
+}

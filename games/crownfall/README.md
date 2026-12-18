@@ -15,7 +15,11 @@ A strike through a breach can knock out a ruler while most of their castle is st
 | Left face button | Fire a rocket at the keep marked in your color |
 | Start | Pause |
 
-A catch lasts up to three seconds and needs seven seconds to recharge. Strike with the end
+A catch lasts up to three seconds and needs seven seconds to recharge.
+Your pad gives a short pulse with one second left and a stronger one with half a second left.
+Release before the aiming ring runs out to choose the instant of your strike.
+
+Strike with the end
 of the shield to change the angle of a normal return. Every third return earns a rocket.
 You can bank two. When only two rulers remain, every third return also punches through stone.
 
@@ -66,6 +70,7 @@ From the repository root, run the following commands.
 scripts/fetch-deps.sh
 scripts/build.sh crownfall
 tests/crownfall-rules.sh
+node tests/crownfall-hold.mjs
 node tests/cart-art.mjs crownfall
 ```
 
@@ -92,6 +97,28 @@ The romdev check also verifies that the 3D scene pass runs on both backends, the
 buffers stay within capacity and no draw is skipped for a missing program.
 Run `node tests/crownfall-perf.mjs` to time the title and first rally.
 The shader tables in `programs/` come from the engine SDK's `tools/programs.mjs`.
+
+### Check the release warnings
+
+The native hold test follows the first catch in all four corners. It also releases on
+each warning tick to check that a player who already fired gets no pulse. Run
+`node tests/crownfall-hold.mjs --romdev` on a GPU test host for GL and WebGPU.
+
+For an independent search, use a sibling Cartwheel Engine v0.227.0 source checkout
+with its dependencies installed. This separate CPU target uses the game sources
+and assets without the renderer's custom shader tables. The cart still uses the pinned SDK.
+Run from the repository root with a fresh output directory.
+
+```sh
+cmake -S ../cartwheel-engine -B build/cue -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCW_ENGINE_ONLY=ON -DCW_PROJECT_DIR="$PWD/tests/explore"
+cmake --build build/cue --target crownfall -j4
+node ../cartwheel-engine/tools/explore.mjs tests/explore/crownfall.json out/gate/cue-search
+```
+
+The plan reads the motor duration through `cw.rumble[4]`. With the first press at
+frame 40, look for a 55 ms pulse at frame 301, an 80 ms pulse at 331 and
+automatic release at 361.
 
 ## Credits
 

@@ -11,6 +11,7 @@
 #define BUMPER 145
 #define ITEMS 32
 #define SCORE 3
+#define HOLD_TICKS 180
 typedef struct {
   float x, y;
 } Pt;

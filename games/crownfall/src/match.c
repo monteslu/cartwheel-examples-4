@@ -429,7 +429,7 @@ static void shields(Match *g, Pad pads[4]) {
     l->shield = along(i, l->s, l->size_ticks > 0 ? 218 : l->size_ticks < 0 ? 76 : 138);
     if (g->caught == i) {
       g->ball = add(l->shield.p, l->shield.n, R + 16);
-      if (!c.grab || ++g->held >= 180)
+      if (!c.grab || ++g->held >= HOLD_TICKS)
         release(g);
     }
     if (g->state == LIVE && c.cast && l->ammo && orb(g, l->shield.p, SHOT, target_for(g, i), i)) {

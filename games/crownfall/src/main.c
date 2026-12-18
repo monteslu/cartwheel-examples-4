@@ -214,6 +214,14 @@ static void fixed(void *u, double dt) {
   }
   arena_frame(&g, clock_t, false, 0);
   particles();
+  // Warn only the holder as the aiming arc runs out.
+  if (g.state == LIVE && g.caught >= 0 && g.l[g.caught].human) {
+    int left_ticks = HOLD_TICKS - g.held;
+    if (left_ticks == 60)
+      cw_input_rumble(g.caught, .08f, .24f, 55);
+    else if (left_ticks == 30)
+      cw_input_rumble(g.caught, .16f, .42f, 80);
+  }
   joiners = charges = 0;
   for (int i = 0; i < 4; i++) {
     positions[i] = g.l[i].s;
@@ -630,6 +638,7 @@ static void init(void *u) {
   cw_debug_i32("game.level", &g.skill);
   cw_debug_i32("game.broken", &g.broken);
   cw_debug_i32("game.caught", &g.caught);
+  cw_debug_i32("game.held", &g.held);
   cw_debug_i32("game.alive", &g.alive);
   cw_debug_i32("game.returns", &g.returns);
   cw_debug_i32("game.claims", &g.claims);

@@ -270,7 +270,7 @@ All three carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_a
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version |
 | `node tests/check-no-keys.mjs` | the games bind and name no keys |
 
-Run the exploration checks after a native build. The plans in `tests/explore/` use engine
+Run the exploration checks after a native build. The Rainfield and Groundswell plans in `tests/explore/` use engine
 v0.132.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
 Each run writes the reduced inputs, search report and per-frame traces under `out/gate/search-*/`.
 The romdev check also saves a screenshot from each renderer.
@@ -303,6 +303,7 @@ rainfield:
 ### Crownfall
 
 Run `tests/crownfall-rules.sh` for match, shot and difficulty checks.
+Run `node tests/crownfall-hold.mjs` to check both [release warnings](games/crownfall/README.md#check-the-release-warnings) on every pad.
 Run `node tests/crownfall-pad.mjs` against romdev to compare four-player input on GL and WebGPU.
 
 CI builds all three carts and checks prompts, input bindings, artwork, versions and game rules.
