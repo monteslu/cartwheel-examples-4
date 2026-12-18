@@ -1456,8 +1456,8 @@ void rf_view_init(cw_node root) {
     t3_geometry_set_named_attribute(V.water_geo, "shore", t3_attribute_new(T3_FLOAT32, zero, G * G, 1));
     free(zero);
     static const cw_surface_param wp[] = {
-      { "shallow", CW_SURFACE_COLOR, .value = { 0.60f, 0.90f, 0.84f, 1 } },
-      { "deep", CW_SURFACE_COLOR, .value = { 0.035f, 0.19f, 0.26f, 1 } },
+      { "shallow", CW_SURFACE_COLOR, .value = { 0.28f, 0.95f, 0.79f, 1 } },
+      { "deep", CW_SURFACE_COLOR, .value = { 0.008f, 0.27f, 0.40f, 1 } },
       { "foam", CW_SURFACE_COLOR, .value = { 0.95f, 0.97f, 1.0f, 0.28f } },
       { "sun", CW_SURFACE_VEC4, .value = { 0.88f, 0.26f, -0.39f, 0 } },
       { "noise", CW_SURFACE_TEXTURE },

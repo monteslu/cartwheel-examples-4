@@ -10,9 +10,9 @@ mkdir -p "$T" "$A"
 CART=build/cart-wgpu/carts/rainfield.wasc
 AUTO=build/cart-wgpu/carts/rainfield_auto.wasc
 node scripts/look.mjs "$AUTO" "$T/play" 3000 >/dev/null
-node scripts/look.mjs "$CART" "$T/lake" 300,475 --wait 240 --cmd "stage lake" >/dev/null
-node scripts/look.mjs "$CART" "$T/fill" 300 --wait 240 --cmd "stage fill" >/dev/null
-node scripts/look.mjs "$CART" "$T/clean" 300 --wait 240 --cmd "env RAINFIELD_NO_HUD=1" --cmd "stage lake" >/dev/null
+node scripts/look.mjs "$CART" "$T/lake" 300,475 --wait 240 --cmd "env RAINFIELD_COURSE=0" --cmd "stage lake" >/dev/null
+node scripts/look.mjs "$CART" "$T/fill" 300 --wait 240 --cmd "env RAINFIELD_COURSE=0" --cmd "stage fill" >/dev/null
+node scripts/look.mjs "$CART" "$T/clean" 300 --wait 240 --cmd "env RAINFIELD_NO_HUD=1" --cmd "env RAINFIELD_COURSE=0" --cmd "stage lake" >/dev/null
 node tests/rainfield-cistern.mjs
 convert out/gate/cistern/cut-webgpu.png -quality 90 "$A/cistern.jpg"
 convert "$T/play-03000.png" -quality 90 "$A/shot-1.jpg"

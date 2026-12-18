@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2
+
+**Rainfield** has brighter moss, broken seams of slate and sandstone, and drifting
+clouds over the dusk sky. Ripples break the sunset reflections across each lake.
+The shoreline foam thins and thickens as it moves. The new launcher pictures
+show the same stages on the updated GL and WebGPU cart.
+
 ## 0.5.1
 
 **Crownfall** gives the player holding a shot a short controller pulse one second before automatic release and a stronger pulse with half a second left. Fire early to skip the remaining warnings. Each player gets the warning on their own pad.

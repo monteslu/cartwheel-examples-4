@@ -27,22 +27,25 @@ export function surface({ TSL, p, base, caster }) {
   const down = max(up.negate(), 0.02);
   const t = min(cameraPosition.y.add(70).div(down), 4000).toVar();
   const q = cameraPosition.xz.add(d.xz.mul(t)).add(vec2(p.sun.w.mul(0.9), p.sun.w.mul(0.35)));
-  const uv = q.mul(0.0024);
+  // Wind bends large banks. A faster, finer layer breaks their sunlit rim.
+  const curl = texture(p.noise, q.mul(0.0016)).yz.sub(0.5);
+  const uv = q.mul(0.0032).add(curl.mul(0.032));
   const n1 = texture(p.noise, uv).x;
   const n2 = texture(p.noise, uv.mul(2.6).add(vec2(0.37, 0.61))).x;
-  const dens = n1.mul(0.68).add(n2.mul(0.32)).toVar();
+  const wisps = texture(p.noise, uv.mul(5.93).add(curl).sub(p.sun.w.mul(0.003))).x;
+  const dens = n1.mul(0.61).add(n2.mul(0.29)).add(wisps.mul(0.10)).toVar();
   // the light on the tops: the cloud thins toward the sun on the lit side
   const lit = texture(p.noise, uv.add(hsun.mul(0.018))).x.mul(0.68).add(texture(p.noise, uv.mul(2.6).add(vec2(0.37, 0.61)).add(hsun.mul(0.05))).x.mul(0.32));
   const light = clamp(dens.sub(lit).mul(7).add(0.45), 0, 1);
-  const cover = smoothstep(0.44, 0.64, dens);
-  const shade = vec3(0.20, 0.14, 0.32), tops = vec3(0.95, 0.55, 0.40);
+  const cover = smoothstep(0.375, 0.61, dens);
+  const shade = vec3(0.104, 0.068, 0.32), tops = vec3(1.25, 0.55, 0.34);
   const cloud = mix(shade, tops, light).mul(float(0.75).add(side.mul(0.5)));
-  const gap = vec3(0.045, 0.04, 0.11);
+  const gap = vec3(0.013, 0.022, 0.106);
   // the low sun's light scattered in the haze over the cloud on its side
-  const warm = vec3(0.55, 0.24, 0.08).mul(pow(side, 1.8)).mul(smoothstep(0.85, 0.15, down));
+  const warm = vec3(0.44, 0.155, 0.045).mul(pow(side, 1.8)).mul(smoothstep(0.15, 0.85, down).oneMinus());
   let sea = mix(gap, cloud, cover).add(glow.mul(0.6)).add(warm);
   // haze with distance: the far clouds melt into the horizon
-  const haze = float(1).sub(exp(t.mul(-0.0011)));
+  const haze = float(1).sub(exp(t.mul(-0.00065)));
   sea = mix(sea, horizon.add(glow.mul(0.5)), clamp(haze, 0, 1));
   const c = select(up.greaterThan(0), sky, sea);
   // (the material is white and dark: its colour and glow keep their places in the program)

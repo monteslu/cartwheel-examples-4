@@ -190,6 +190,11 @@ A puzzle game on [cartwheel-engine](https://github.com/monteslu/cartwheel-engine
 dusk sky, and the rain is coming. Shape the land with falling pieces so the rain pools into lakes instead of spilling
 off the edge into the clouds.
 
+Look for the warm cloud reflections on the ripples. Pale broken foam traces
+the shore. Teal water deepens toward the center, with the submerged terraces
+still visible in the shallows. Patches of moss and young grass spread over
+the sandstone and slate.
+
 - **Stone** lifts every cell it lands on by one. Wall the rim and the rain stays.
 - **Carve** lowers every cell it lands on by one.
 - **Rain clouds** pour where you drop them; the rain itself falls anywhere.

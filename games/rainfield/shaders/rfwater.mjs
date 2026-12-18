@@ -53,10 +53,10 @@ export function surface({ TSL, p, base, caster }) {
     .add(texture(p.noise,xz.mul(1 / 16).add(0.5)).yz)).x.sub(0.5))));
   const uv1 = xz.mul(0.16).add(vec2(t.mul(0.011), t.mul(0.006)));
   const uv2 = vec2(xz.x.mul(0.8).sub(xz.y.mul(0.6)), xz.x.mul(0.6).add(xz.y.mul(0.8))).mul(0.29).sub(vec2(t.mul(0.007), t.mul(0.012)));
-  const r1 = texture(p.ripples, uv1).xy.mul(2).sub(1);
-  const r2 = texture(p.ripples, uv2).xy.mul(2).sub(1);
+  const r1 = texture(p.ripples, uv1.add(warp.mul(0.16))).xy.mul(2).sub(1);
+  const r2 = texture(p.ripples, uv2.sub(warp.mul(0.13))).xy.mul(2).sub(1);
   const surge = mix(texture(p.ripples,a.mul(0.48).add(warp.mul(0.24))).xy,texture(p.ripples,b.mul(0.48).add(warp.mul(0.24))).xy,blend);
-  const slope = r1.add(r2).mul(0.16).add(surge.sub(0.5).mul(speed).mul(0.56)).mul(frost.oneMinus());
+  const slope = r1.add(r2).mul(0.235).add(surge.sub(0.5).mul(speed).mul(0.56)).mul(frost.oneMinus());
   const nW = normalize(vec3(slope.x, float(1), slope.y));
   const n = normalize(cameraViewMatrix.mul(vec4(nW, 0)).xyz).toVar();
   // the sky in the water, soft, by fresnel
@@ -71,14 +71,19 @@ export function surface({ TSL, p, base, caster }) {
     .add(vec3(1.0, 0.50, 0.22).mul(pow(g, 5))).add(vec3(2.2, 1.3, 0.6).mul(pow(g, 60)));
   // foam: a line along the shore, broken and drifting
   const fn = texture(p.noise, xz.mul(1.3).add(warp).add(vec2(t.mul(0.05), t.mul(0.03)))).x;
-  const line = float(1).sub(smoothstep(p.foam.a.mul(0.25), p.foam.a, shore));
-  const foam = clamp(line.mul(fn.mul(0.5).add(0.55)).add(speed.mul(froth).mul(0.54)), 0, 1).toVar();
-  const body = p.deep.rgb.mul(k.mul(0.22));
+  const line = float(1).sub(smoothstep(p.foam.a.mul(0.06), p.foam.a.mul(fn.mul(1.25).add(0.45)), shore));
+  const foam = clamp(line.mul(fn.mul(0.94).add(0.22)).add(speed.mul(froth).mul(0.54)), 0, 1).toVar();
+  // Sample banks of sunset cloud along the reflected ray. Break the highlights
+  // with the surface slope, then fade them near the lip and under ice.
+  const mirror = R.xz.div(max(R.y, 0.24)).mul(0.37).add(vec2(t.mul(0.002),0));
+  const bank = smoothstep(0.49, 0.71, texture(p.noise, mirror).x);
+  const glint = vec3(0.91, 0.56, 0.32).mul(bank).mul(smoothstep(0.12, 0.65, shore));
+  const body = p.deep.rgb.mul(k.mul(0.42));
   const ice = vec3(0.26,0.68,0.87).add(veins.mul(0.47));
   return {
     color: vec4(mix(mix(tint.mul(base.color.rgb), vec3(1, 1, 1), foam),ice,frost), 1),
     normal: n,
-    emissive: base.emissive.add(sky.mul(fres).mul(float(1).sub(foam))).add(body).add(p.foam.rgb.mul(foam)).add(ice.mul(frost).mul(0.52)),
+    emissive: base.emissive.add(sky.add(glint.mul(frost.oneMinus())).mul(fres).mul(float(1).sub(foam))).add(body).add(p.foam.rgb.mul(foam)).add(ice.mul(frost).mul(0.52)),
     roughness: mix(base.roughness, float(0.6), max(foam,frost)),
   };
 }
