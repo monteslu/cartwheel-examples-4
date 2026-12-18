@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+**Crownfall** gives the player holding a shot a short controller pulse one second before automatic release and a stronger pulse with half a second left. Fire early to skip the remaining warnings. Each player gets the warning on their own pad.
+
 ## 0.5.0
 
 **Crownfall** adds ten seconds of multiball. Pick up the rainbow sphere and a second ball
