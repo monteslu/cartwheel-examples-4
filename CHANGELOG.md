@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3
+
+**Groundswell** varies the spacing, height and colour of the vegetable rows.
+Poppies, violets, daisies and buttercups grow in distinct patches around the
+village green. The bench beside the washing line has a split oak seat, a back
+and iron pegs. The launcher and campaign gallery show the updated cart.
+
 ## 0.5.2
 
 **Rainfield** has brighter moss, broken seams of slate and sandstone, and drifting

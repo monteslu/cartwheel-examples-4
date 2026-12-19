@@ -100,7 +100,7 @@ static struct {
   float reach_show;
   bool first;
   /* instanced things */
-  t3_instanced_mesh *body, *smock, *sash, *head, *armour, *cape, *blade, *arms, *sleeve, *legs, *shins, *gown, *hair[5], *spear, *hoe, *sheaf, *pack, *bucket, *blob, *fork, *dog, *tail, *washing, *wash, *ladder, *planks, *patch, *bell, *bellpost, *doorway, *sheep, *hen, *stick, *grave, *flowers, *gull, *wing, *boat;
+  t3_instanced_mesh *body, *smock, *sash, *head, *armour, *cape, *blade, *arms, *sleeve, *legs, *shins, *gown, *hair[5], *spear, *hoe, *sheaf, *pack, *bucket, *blob, *fork, *dog, *tail, *washing, *wash, *ladder, *planks, *patch, *bell, *bellpost, *doorway, *sheep, *hen, *stick, *grave, *flowers[4], *gull, *wing, *boat;
   t3_instanced_mesh *pole, *cloth;
   t3_instanced_mesh *rock;
   t3_instanced_mesh *dots, *rings_im, *puff_add, *puff_dust;
@@ -2470,6 +2470,16 @@ static int seasoned(int k, float a, float b, float c, t3_color *t) {
   return k;
 }
 
+/* Choose a local palette, then vary individual drifts independently of the simulation. */
+static void bloom(int x, int z, float px, float pz, float scale) {
+  if (SEASON == GW_SNOW || Z >= 1.3f) return;
+  float a = hash2(x * 23, z * 19), b = hash2(z * 31, x * 17);
+  int k = (int)(3.99f * hash2(x / 3 + (a > 0.8f), z / 3));
+  t3_instanced_mesh *bed = V.flowers[k];
+  if (bed->count < 600)
+    put(bed, bed->count++, px, gv_ground(px, pz), pz, scale * (0.7f + 0.55f * a), scale, scale * (0.65f + 0.6f * b), hash2(x, z) * 6.28f, rgb(1, 1, 1));
+}
+
 static void frame_trees(const gs_world *g) {
   static int rest;
   if (V.heaving && !V.first && ++rest % 5) return; /* (while the ground heaves, a few times a second will do) */
@@ -2487,7 +2497,7 @@ static void frame_trees(const gs_world *g) {
   if (moved || V.first) V.tree_cx = cx, V.tree_cz = cz;
   V.tree_key = key;
   int n[GROWN] = { 0 }, total = 0, rocks = 0;
-  V.flowers->count = 0;
+  for (int i = 0; i < 4; i++) V.flowers[i]->count = 0;
   float R = VIEW_R + 2;
   memset(GREEN, 0, sizeof GREEN);
   int nw = 0;
@@ -2567,7 +2577,7 @@ static void frame_trees(const gs_world *g) {
         bool beside = false;
         for (int q = -1; q <= 1; q++)
           for (int e = -1; e <= 1; e++) beside = beside || g->occ[z + q][x + e];
-        if (beside && !g->occ[z][x] && s->tier >= 2 && hsh < 0.55f && V.flowers->count < 600 && Z < 1.3f) put(V.flowers, V.flowers->count++, px, gv_ground(px, pz), pz, 0.62f, 0.62f, 0.62f, hsh * 60, rgb(1, 1, 1)); /* a garden's */
+        if (beside && !g->occ[z][x] && s->tier >= 2 && hsh < 0.55f) bloom(x, z, px, pz, 0.86f);
         if (s->tier >= 3 && dx == -2 && dz == -2 && hash2(s->tx * 3, s->tz * 11) < 0.7f && !screens_home(g, x, z)) GROWN_AT((int)(hash2(s->tz, s->tx) * 2.99f), (float)x + 0.2f, (float)z + 0.2f, 0.92f, bush); /* the home's own oak, at its back */
         if (!beside || s->tier >= 2) {
           int crop = crop_of(g, x, z);
@@ -2579,7 +2589,13 @@ static void frame_trees(const gs_world *g) {
             for (int q = 0; q < per * per; q++) GROWN_AT(19, (float)x + ((float)(q % per) + 0.3f + 0.4f * hash2(x * 9 + q, z)) / (float)per, (float)z + ((float)(q / per) + 0.46f + 0.08f * hash2(x, z * 9 + q)) / (float)per, (Z < 1.25f ? 0.56f : 1.5f) * (0.45f + 0.55f * how) * (0.85f + 0.3f * hash2(x * 5 + q, z * 3)), wt);
           }
           if (crop == 2 && Z < 1.25f)
-            for (int q = 0; q < 6; q++) put_row(GROW[20], &n[20], (float)x + 0.25f + 0.5f * (float)(q & 1), (float)z + 0.17f + 0.33f * (float)(q >> 1), 0.6f + 0.4f * how, 0, t);
+            for (int q = 0; q < 6; q++) {
+              float u = hash2(x * 7 + q, z * 11), v = hash2(z * 17 + q, x * 13);
+              float rx = (float)x + 0.25f + 0.5f * (float)(q & 1) + 0.05f * (u - 0.5f);
+              float rz = (float)z + 0.17f + 0.33f * (float)(q >> 1) + 0.09f * (v - 0.5f);
+              t3_color leaf = rgb(t.r * (0.72f + 0.65f * v), t.g * (0.72f + 0.38f * u), t.b * (1.3f - 0.55f * v));
+              put_row(GROW[20], &n[20], rx, rz, (0.6f + 0.4f * how) * (0.72f + 0.55f * u), (v > 0.5f ? PI : 0) + 0.4f * (u - 0.5f), leaf);
+            }
           /* its bounds: a hedge, or rails, with a gap left for the lane */
           float style = crop < 0 ? 0.6f : hash2(s->tx, s->tz * 3); /* (rails about a lawn) */
           for (int side = 0; side < 4 && style < 0.85f && s->tier >= 2 && !beside; side++) {
@@ -2594,7 +2610,7 @@ static void frame_trees(const gs_world *g) {
       }
       if (claimed) continue;
       if (!wild) {
-        if (flat && hsh > 0.84f && gr < 5.6f && V.flowers->count < 600 && Z < 1.3f) put(V.flowers, V.flowers->count++, px, gv_ground(px, pz), pz, 0.7f, 0.6f, 0.7f, hsh * 60, rgb(1, 1, 1));
+        if (flat && hsh > 0.84f && gr < 5.6f) bloom(x, z, px, pz, 0.95f);
         continue;
       }
       if (!flat && hsh > 0.16f) { /* a bank: a fern or a bush in places, so the step still shows */
@@ -2626,7 +2642,7 @@ static void frame_trees(const gs_world *g) {
   for (int k = 0; k < GROWN; k++) GROW[k]->count = n[k], GROW[k]->mesh.geometry = GROW_GEO[k][Z > (k < FIRST_LOW ? 1.3f : 0.75f)], upload(GROW[k]);
   V.washing->count = V.wash->count = nw, upload(V.washing), upload(V.wash);
   V.rock->count = rocks, upload(V.rock);
-  upload(V.flowers);
+  for (int i = 0; i < 4; i++) upload(V.flowers[i]);
   V.ntrees = V.c_trees = total;
 }
 
@@ -3495,7 +3511,8 @@ void gv_init(cw_node root) {
     gm_far = false;
     gm_coarse = false;
   }
-  V.flowers = inst_lit("Flowers", gm_flowers(), 0.9f, 600, false, true, NULL);
+  static const char *const beds[] = { "Daisies", "Poppies", "Violets", "Buttercups" };
+  for (int i = 0; i < 4; i++) V.flowers[i] = inst_lit(beds[i], gm_flowers(i), 0.9f, 600, false, true, NULL);
   V.gull = inst_lit("Gulls", gm_gull(), 0.8f, 8, true, true, NULL), V.wing = inst_lit("Wings", gm_wing(), 0.8f, 16, true, true, NULL);
   V.boat = inst_lit("Boats", gm_boat(), 0.8f, 6, true, true, NULL);
   V.tail = inst_lit("Tails", gm_tail(), 0.98f, DOGS, false, true, NULL);

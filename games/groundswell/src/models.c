@@ -652,14 +652,18 @@ t3_geometry *gm_rock(void) {
   }
   return done();
 }
-t3_geometry *gm_flowers(void) { /* a drift of wild flowers: daisies and buttercups, a poppy or two, in their own leaves */
+t3_geometry *gm_flowers(int variety) { /* a drift of wild flowers: daisies and buttercups, a poppy or two, in their own leaves */
   static const col C[4] = { { 0.92f, 0.90f, 0.84f }, { 0.95f, 0.70f, 0.06f }, { 0.80f, 0.10f, 0.06f }, { 0.50f, 0.34f, 0.80f } };
-  TR = 4711;
+  TR = 4711 + 997 * variety;
   tr(0, 1);
   for (int i = 0; i < 26; i++) {
     float a = tr(0, 2 * PI), r = sqrtf(tr(0, 1)) * 0.46f * tr(0.5f, 1), x = cosf(a) * r, z = sinf(a) * r, h = tr(0.07f, 0.16f);
     int k = i % 13 == 5 ? 2 : i % 9 == 4 ? 3 : i % 3 == 0 ? 1 : 0;
-    float s = k == 2 ? 0.040f : k == 1 ? 0.023f : 0.031f;
+    if (variety == 1 && i % 3) k = 2; /* scarlet poppies */
+    if (variety == 2 && i % 4) k = 3; /* taller violet spikes */
+    if (variety == 3 && i % 3) k = 1;
+    h *= k == 3 ? 1.65f : k == 2 ? 1.35f : 1.0f;
+    float s = tr(0.85f, 1.25f) * (k == 2 ? 0.049f : k == 1 ? 0.029f : 0.035f);
     for (int q = 0; q < 3; q++) blade(x, z, h * tr(0.5f, 0.9f), 0.012f, tr(0, 6.28f), tr(0.2f, 0.7f), rgb(0.05f, 0.14f, 0.02f), rgb(0.16f, 0.34f, 0.06f));
     blade(x, z, h, 0.007f, a, 0.02f, rgb(0.06f, 0.16f, 0.03f), rgb(0.12f, 0.26f, 0.05f));
     float tx = tr(-0.35f, 0.35f), tz = tr(-0.35f, 0.35f), t0 = tr(0, 6.28f);
@@ -814,7 +818,16 @@ t3_geometry *gm_washing(void) { /* along x: two posts and a line; a bench at one
   }
   round_(-0.45f, 0, 0.42f, 0.10f, 0.14f, 0.13f, 10, 0, rgb(0.28f, 0.17f, 0.07f), rgb(0.50f, 0.34f, 0.15f)); /* the basket, what is left in it */
   ball(-0.45f, 0.13f, 0.42f, 0.12f, 0.05f, 0.12f, 9, 0.35f, 5, 0.3f, rgb(0.55f, 0.53f, 0.48f), rgb(0.78f, 0.76f, 0.70f));
-  box(1.45f, 0.17f, 0, 0.62f, 0.035f, 0.20f, 0.2f, dim(wood, 1.5f));
+  /* Split oak seat, rails and iron pegs. All share the legs' turn. */
+  for (int i = -1; i <= 1; i += 2) {
+    float x = 1.45f + 0.216f * (float)i, z = -0.044f * (float)i;
+    box(1.45f + 0.011f * (float)i, 0.17f, 0.054f * (float)i, 0.62f, 0.035f, 0.098f, 0.2f, dim(wood, 1.25f + 0.18f * (float)i));
+    box(x - 0.022f, 0.10f, z - 0.108f, 0.040f, 0.32f, 0.040f, 0.2f, dim(wood, 0.72f));
+    for (int j = 0; j < 2; j++)
+      round_(x - 0.011f + 0.022f * (float)j, 0.204f, z - 0.054f + 0.108f * (float)j, 0.012f, 0.011f, 0.005f, 6, 0, dim(wood, 0.3f), dim(wood, 0.45f));
+  }
+  box(1.433f, 0.316f, -0.083f, 0.62f, 0.090f, 0.026f, 0.2f, dim(wood, 1.4f));
+  box(1.45f, 0.08f, 0, 0.46f, 0.035f, 0.045f, 0.2f, dim(wood, 0.68f));
   for (int i = -1; i <= 1; i += 2) box(1.45f + 0.22f * (float)i, -0.2f, -0.04f * (float)i, 0.05f, 0.38f, 0.16f, 0.2f, wood);
   ball(1.15f, 0.06f, 0.5f, 0.06f, 0.06f, 0.06f, 8, 0, 0, 0, rgb(0.45f, 0.10f, 0.08f), rgb(0.60f, 0.16f, 0.12f));
   return done();

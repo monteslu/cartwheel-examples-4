@@ -48,18 +48,21 @@ anyone an order. You raise and lower the land, and your people find the flat gro
 fields, and spread. Plant the rally flag and they come to it. Across the sea another god is doing the same for its own
 people, and the world is not big enough for both.
 
-![A town by the shore: castles, tiled houses and people at work in their fields](games/groundswell/art/delta-1.jpg)
+Zoom in on a village green to see the dancers and the oak bench by the washing line. Poppies, violets,
+buttercups and daisies grow in drifts between the houses. The vegetable beds follow the slope of the land.
+
+![A town by the shore: castles, tiled houses and people at work in their fields](games/groundswell/art/garden-1.jpg)
 
 | | |
 |---|---|
-| ![Close: the people of a homestead dance on their green](games/groundswell/art/delta-2.jpg) | ![Wide: the whole shore and its villages](games/groundswell/art/delta-3.jpg) |
-| ![The last battle: two peoples meet in ranks on the hill in the middle of the world](games/groundswell/art/delta-4.jpg) | ![The small map with the focus on it: its cursor and the frame the view will go to](games/groundswell/art/delta-5.jpg) |
+| ![Close: the people of a homestead dance on their green](games/groundswell/art/garden-2.jpg) | ![Wide: the whole shore and its villages](games/groundswell/art/garden-3.jpg) |
+| ![The last battle: two peoples meet in ranks on the hill in the middle of the world](games/groundswell/art/garden-4.jpg) | ![The small map with the focus on it: its cursor and the frame the view will go to](games/groundswell/art/garden-5.jpg) |
 
 | | |
 |---|---|
-| ![The Firemount: lava runs down a new mountain to the sea, and the woods burn](games/groundswell/art/delta-power-3.jpg) | ![The Great Tide: the sea comes in over the low land and its homes](games/groundswell/art/delta-power-4.jpg) |
-| ![The Landbreak: the ground torn open under a town](games/groundswell/art/delta-power-1.jpg) | ![The Mire: homes going under in a bog](games/groundswell/art/delta-power-2.jpg) |
-| ![The Champion: one of the enemy made a hero, sword alight, at a castle gate](games/groundswell/art/delta-power-5.jpg) | ![The Call: the hill at the heart of the sea heaves up early](games/groundswell/art/delta-power-6.jpg) |
+| ![The Firemount: lava runs down a new mountain to the sea, and the woods burn](games/groundswell/art/garden-power-3.jpg) | ![The Great Tide: the sea comes in over the low land and its homes](games/groundswell/art/garden-power-4.jpg) |
+| ![The Landbreak: the ground torn open under a town](games/groundswell/art/garden-power-1.jpg) | ![The Mire: homes going under in a bog](games/groundswell/art/garden-power-2.jpg) |
+| ![The Champion: one of the enemy made a hero, sword alight, at a castle gate](games/groundswell/art/garden-power-5.jpg) | ![The Call: the hill at the heart of the sea heaves up early](games/groundswell/art/garden-power-6.jpg) |
 
 It ships as one cart, `groundswell.wasc`: the same file runs on WebGPU where a host has it and on GL where it does
 not. It is played on a pad (a touch host draws one on screen).
@@ -109,11 +112,11 @@ known by name; when a home of theirs is stormed, or burned, or swallowed, somebo
 stone for them goes wherever the others do. They remember who it was, and where. A world lost can be tried again at
 once, and costs nothing.
 
-![The voyage: the map of the sea, its islands and the six families](games/groundswell/art/voyage-map.jpg)
+![The voyage: the map of the sea, its islands and the six families](games/groundswell/art/garden-chart.jpg)
 
 | | |
 |---|---|
-| ![Sallow Fen: peat water and reeds, and a bog opening under the rival's homes](games/groundswell/art/voyage-fen-2.jpg) | ![White Shore: snow on the roofs and the pines, by a cold sea](games/groundswell/art/voyage-snow.jpg) |
+| ![Sallow Fen: peat water and reeds, and a bog opening under the rival's homes](games/groundswell/art/garden-fen.jpg) | ![White Shore: snow on the castle roofs and fields](games/groundswell/art/garden-snow.jpg) |
 
 | Worlds | |
 |---|---|
@@ -128,7 +131,7 @@ A single match against a rival of your choice is a press away from the map.
 
 #### River country
 
-![The river bends through Long Valley](games/groundswell/art/delta-6.jpg)
+![The river bends through Long Valley](games/groundswell/art/garden-6.jpg)
 
 In **Long Valley**, try raising a low ridge across the stream. Watch the water back up,
 then cut a gap and follow the surge. The brown marks on the banks show where the water stood.
@@ -174,7 +177,7 @@ a home's walls counts, so strike together. A home taken is yours, and some of it
 move left once from Level and choose The Call. Confirm on the land to spend 800 mana.
 You can cast after four minutes. The other five icons show the map where each unlocks.
 
-![The Call selected on Landfall with the countdown under the mana bar](games/groundswell/art/landfall-call.jpg)
+![The Call selected on Landfall with its mana cost and effect shown above the bar](games/groundswell/art/garden-landfall.jpg)
 
 The rival may call even when outnumbered if a match goes on long enough.
 One minute after either side casts, the Groundswell comes. A hill
@@ -292,6 +295,15 @@ Groundswell:
 | `node tests/groundswell-twins.mjs` | GL and WebGPU draw the same picture |
 | `node tests/groundswell-grounding.mjs` | nothing floats |
 | `node tests/groundswell-sea.mjs`, `groundswell-opening.mjs`, `groundswell-save.mjs`, `groundswell-flash.mjs`, `groundswell-perf.mjs` | the sea has no grid, the opening in a home shows the ground, the save through a power off, no power strobes, the frame cost |
+
+When the GPU host lacks ImageMagick, use `node tests/groundswell-twins.mjs --capture out/twins`
+on that host, copy the six PNGs back, then run `node tests/groundswell-twins.mjs --compare out/twins`
+locally. Only the comparison checks whether the renderers agree.
+
+To refresh the gallery, choose a new lowercase set name and run
+`scripts/groundswell-make-art.sh <set> --capture` on the GPU host. Copy
+`out/gate/groundswell-<set>` back and review the frames before running
+`scripts/groundswell-make-art.sh <set> --compose`. Rebuild the cart to embed the new artwork.
 
 rainfield:
 

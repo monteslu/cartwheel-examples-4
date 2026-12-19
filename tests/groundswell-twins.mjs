@@ -3,15 +3,21 @@
 // cart (GROUNDSWELL_CART_DIR), whose people lost half their bodies on GL from the normal view on, must fail; and, every
 // time, one picture set against the next one must.
 //   node tests/groundswell-twins.mjs [--keep <dir>]
+//   node tests/groundswell-twins.mjs --capture <dir>   save PNGs on a GPU host without ImageMagick
+//   node tests/groundswell-twins.mjs --compare <dir>   compare a remote run's six PNGs offline
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCart, ROOT } from './lib/romdev.mjs';
 const opt = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
-const keep = opt('--keep', ''), dir = keep || join(ROOT, 'out/twins');
-mkdirSync(dir, { recursive: true });
+const modes = ['--compare', '--capture', '--keep'].filter((key) => process.argv.includes(key));
+if (modes.length > 1) throw new Error('Choose one of --capture, --compare or --keep');
+const [mode] = modes, compare = mode === '--compare';
+const dir = mode ? opt(mode, '') : join(ROOT, 'out/twins');
+if (!dir || dir.startsWith('--')) throw new Error(`${mode} requires a capture directory`);
+if (!compare) mkdirSync(dir, { recursive: true });
 const LOOKS = [['close', 0, 0.5], ['normal', 1, 0.2], ['woods', 2, 1]];
-for (const gpu of ['gl', 'webgpu']) {
+if (!compare) for (const gpu of ['gl', 'webgpu']) {
   const h = await openCart('groundswell', { gpu, seed: 1, tag: 'gs-twins' });
   try {
     await h.step(200);
@@ -25,7 +31,17 @@ for (const gpu of ['gl', 'webgpu']) {
     }
   } finally { await h.close(); }
 }
-const px = (f) => spawnSync('convert', [f, '-resize', '1920x1080!', '-crop', '1500x680+210+190', '+repage', '-blur', '0x1.5', '-depth', '8', 'rgb:-'], { maxBuffer: 1 << 24 }).stdout;
+if (mode === '--capture') {
+  console.log(`Captured six frames. Run node tests/groundswell-twins.mjs --compare ${dir} with ImageMagick to check them.`);
+  process.exit(0);
+}
+const px = (f) => {
+  const result = spawnSync('convert', [f, '-resize', '1920x1080!', '-crop', '1500x680+210+190', '+repage', '-blur', '0x1.5', '-depth', '8', 'rgb:-'], { maxBuffer: 1 << 24 });
+  if (result.error) throw result.error;
+  if (result.status || result.stdout.length !== 1500 * 680 * 3)
+    throw new Error(`Could not read ${f} with ImageMagick: ${result.stderr}`);
+  return result.stdout;
+};
 const apart = (a, b) => { const p = px(join(dir, a)), q = px(join(dir, b)); let n = 0; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 90) n++; return 300 * n / p.length; };
 let failed = 0;
 for (const [name] of LOOKS) {
@@ -36,5 +52,5 @@ for (const [name] of LOOKS) {
 const c = apart('close-gl.png', 'normal-webgpu.png');
 console.log(`${c > 3 ? 'ok  ' : 'FAIL'} control: two different pictures differ in ${c.toFixed(2)}%`);
 if (c <= 3) failed++;
-if (!keep) rmSync(dir, { recursive: true, force: true });
+if (!mode) rmSync(dir, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);

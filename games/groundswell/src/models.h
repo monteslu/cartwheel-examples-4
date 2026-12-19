@@ -44,7 +44,7 @@ int gm_home_feet(int tier, float out[][2], int cap);
 enum { GM_OAK, GM_BIRCH, GM_APPLE, GM_SPRUCE, GM_PINE, GM_WILLOW, GM_BUSH, GM_TUFT, GM_LONG, GM_FERN, GM_STUMP, GM_WHEAT, GM_VEG, GM_FENCE, GM_HEDGE, GM_KINDS };
 t3_geometry *gm_tree(int kind, int seed);
 t3_geometry *gm_rock(void);
-t3_geometry *gm_flowers(void);
+t3_geometry *gm_flowers(int variety);
 t3_geometry *gm_wing(void); /* a gull's, out along x */
 t3_geometry *gm_gull(void);
 t3_geometry *gm_boat(void); /* its water line at y 0, its bow along +z */

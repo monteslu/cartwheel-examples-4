@@ -4,13 +4,21 @@
 # and wide; the last battle of a match; the small map with the focus on it. ROMDEV_URL picks the server.
 #   scripts/groundswell-make-art.sh <set>     the README shots are named for the set (art/<set>-1.jpg ...): a new one each time, as
 #                                 browsers keep the old pictures; the last set goes, and the README names the new one
+# For GPU pool hosts without ImageMagick, run with --capture on the host and fetch
+# out/gate/groundswell-<set>. Run with --compose locally to use those exact PNGs.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 SET=${1:?the name of the new set of README shots}
+[[ $SET =~ ^[a-z0-9]+$ ]] || { echo 'Use lowercase letters and numbers for the set' >&2; exit 1; }
+MODE=${2:---all}
+case $MODE in --capture|--compose|--all) ;; *) echo "unknown mode $MODE" >&2; exit 1;; esac
+SHOTS=out/gate/groundswell-$SET
 A=games/groundswell/art
 T=out/groundswell-art
 mkdir -p "$T" "$A"
+if [[ $MODE != --compose ]]; then
+mkdir -p "$SHOTS"
 B="node scripts/groundswell-burst.mjs"
 $B art-town --pre 10 --cmd showcase --settle 760 --frames 2 --every 2 >/dev/null
 $B art-clean --env GROUNDSWELL_NO_HUD=1 --pre 10 --cmd showcase --settle 760 --frames 2 --every 2 >/dev/null
@@ -26,29 +34,42 @@ P tide --then "power 4 66 130 1" --frames 520
 P hero --then "hero -1.5 1.5" --frames 80
 $B art-call --env GROUNDSWELL_NO_HUD=1 --pre 10 --cmd "seed 2" --cmd "rival 1" --cmd "warp 150" --cmd "warp 150" --cmd "warp 120" --cmd "goto 128 128" --cmd "power 5 128 128 0" --settle 3960 --frames 2 --every 2 >/dev/null
 $B art-valley --env GROUNDSWELL_NO_HUD=1 --pre 10 --cmd "world 3" --cmd "goto 88 145" --cmd "step 1" --settle 540 --frames 2 --every 2 >/dev/null
-pick() { ls out/burst/"$1"/*.png | tail -1; }
-convert "$(pick art-valley)" -quality 90 "$A/$SET-6.jpg"
-convert "$(pick art-town)" -quality 90 "$A/$SET-1.jpg"
-convert "$(pick art-close)" -quality 90 "$A/$SET-2.jpg"
-convert "$(pick art-wide)" -quality 90 "$A/$SET-3.jpg"
-convert "$(pick art-battle)" -quality 90 "$A/$SET-4.jpg"
-convert "$(pick art-map)" -quality 90 "$A/$SET-5.jpg"
-convert "$(pick art-quake)" -quality 90 "$A/$SET-power-1.jpg"
-convert "$(pick art-mire)" -quality 90 "$A/$SET-power-2.jpg"
-convert "$(pick art-mount)" -quality 90 "$A/$SET-power-3.jpg"
-convert "$(pick art-tide)" -quality 90 "$A/$SET-power-4.jpg"
-convert "$(pick art-hero)" -quality 90 "$A/$SET-power-5.jpg"
-convert "$(pick art-call)" -quality 90 "$A/$SET-power-6.jpg"
+$B art-chart --pre 10 --cmd "chart 10" --settle 120 --frames 2 --every 2 >/dev/null
+$B art-snow --pre 10 --cmd "world 8" --cmd "warp 150" --cmd "warp 150" --cmd "step 1" --settle 120 --frames 2 --every 2 >/dev/null
+$B art-fen --pre 10 --cmd "world 10" --cmd "warp 150" --cmd "goto 191 127" --cmd "power 1 191 127 0" --settle 350 --frames 2 --every 2 >/dev/null
+$B art-landfall --pre 10 --cmd "world 1" --cmd "aim 5" --settle 120 --frames 2 --every 2 >/dev/null
+for scene in town clean close wide battle map quake mire mount tide hero call valley chart snow fen landfall; do
+  cp "$(ls out/burst/art-"$scene"/*.png | tail -1)" "$SHOTS/art-$scene.png"
+  rm -rf "out/burst/art-$scene" "out/art-$scene.gif"
+done
+fi
+if [[ $MODE == --capture ]]; then exit 0; fi
+pick() { echo "$SHOTS/$1.png"; }
+for scene in chart snow fen landfall; do
+  convert "$(pick art-$scene)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-$scene.jpg"
+done
+convert "$(pick art-valley)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-6.jpg"
+convert "$(pick art-town)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-1.jpg"
+convert "$(pick art-close)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-2.jpg"
+convert "$(pick art-wide)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-3.jpg"
+convert "$(pick art-battle)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-4.jpg"
+convert "$(pick art-map)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-5.jpg"
+convert "$(pick art-quake)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-power-1.jpg"
+convert "$(pick art-mire)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-power-2.jpg"
+convert "$(pick art-mount)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-power-3.jpg"
+convert "$(pick art-tide)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-power-4.jpg"
+convert "$(pick art-hero)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-power-5.jpg"
+convert "$(pick art-call)" -sampling-factor 4:4:4 -quality 93 "$A/$SET-power-6.jpg"
 C="$(pick art-clean)"
-convert "$C" -quality 90 "$A/background.jpg"
+convert "$C" -sampling-factor 4:4:4 -quality 93 "$A/background.jpg"
 FONT=games/groundswell/assets/fonts/Cinzel.ttf
 convert -size 1800x420 xc:none -font "$FONT" -pointsize 220 -gravity center -fill '#2b2417' -stroke '#2b2417' -strokewidth 10 -annotate 0 'Groundswell' -fill '#ffe2a6' -stroke '#ffe2a6' -strokewidth 2 -annotate 0 'Groundswell' -trim +repage -bordercolor none -border 40 -resize 1600x "$A/logo.png"
 shade() { convert -size "$1" gradient:'rgba(8,16,28,0.62)'-'rgba(8,16,28,0)' "$T/shade.png"; }
 shade 1920x420
-convert "$C" "$T/shade.png" -gravity north -composite \( "$A/logo.png" -resize 1100x \) -gravity north -geometry +0+60 -composite -quality 90 "$A/title.jpg"
+convert "$C" "$T/shade.png" -gravity north -composite \( "$A/logo.png" -resize 1100x \) -gravity north -geometry +0+60 -composite -sampling-factor 4:4:4 -quality 93 "$A/title.jpg"
 # the cover: the whole height of the picture, cut to its shape
 shade 1200x620
-convert "$C" -gravity center -crop 720x1080+60+0 +repage -resize 1200x1800 "$T/shade.png" -gravity north -composite \( "$A/logo.png" -resize 1060x \) -gravity north -geometry +0+150 -composite -quality 90 "$A/cover.jpg"
+convert "$C" -gravity center -crop 720x1080+60+0 +repage -resize 1200x1800 "$T/shade.png" -gravity north -composite \( "$A/logo.png" -resize 1060x \) -gravity north -geometry +0+150 -composite -sampling-factor 4:4:4 -quality 93 "$A/cover.jpg"
 convert "$C" -gravity center -crop 560x560-20-30 +repage -resize 512x512 "$A/icon.png"
 cat > "$A/art.json" <<JSON
 {
@@ -67,7 +88,7 @@ cat > "$A/art.json" <<JSON
   ]
 }
 JSON
-for old in $(grep -oE 'games/groundswell/art/[a-z0-9]+-(power-)?[1-6]\.jpg' README.md | cut -d/ -f3- | sort -u); do case "$old" in art/$SET-*) ;; *) rm -f "games/groundswell/$old" ;; esac; done
-sed -i -E "s#games/groundswell/art/[a-z0-9]+-(power-)?([1-6])\.jpg#games/groundswell/art/$SET-\1\2.jpg#g" README.md
-rm -rf out/burst/art-* out/art-*.gif "$T"
+for old in $(grep -oE 'games/groundswell/art/[a-z0-9]+-((power-)?[1-6]|chart|snow|fen|landfall)\.jpg' README.md | cut -d/ -f3- | sort -u); do case "$old" in art/$SET-*) ;; *) rm -f "games/groundswell/$old" ;; esac; done
+sed -i -E "s#games/groundswell/art/[a-z0-9]+-((power-)?[1-6]|chart|snow|fen|landfall)\.jpg#games/groundswell/art/$SET-\1.jpg#g" README.md
+rm -rf "$T"
 echo "art written to $A"
