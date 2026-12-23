@@ -1,0 +1,15 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "map.jpg", "label": "Pick a route through the kingdom" },
+    { "path": "crew.jpg", "label": "Choose who takes the first hit" },
+    { "path": "guard.jpg", "label": "Watch the guard cue at Burger Keep" },
+    { "path": "garden.jpg", "label": "Mabel joins the defense of Ivy Court" },
+    { "path": "loot.jpg", "label": "Recruit Mabel or take a crew upgrade" },
+    { "path": "boss.jpg", "label": "Face the Collector at the furnace" }
+  ]
+}

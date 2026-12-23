@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+**Trash Kingdoms** joins the collection. Lead a squad of three dumpster knights
+through 16 routes to a showdown with a garbage truck. Rotate the front line,
+chain timed counters and spend a full meter on Royal Rush. Recruit six different
+fighters across the starting crew and prize cards. Each win unlocks the next night.
+
+The cart includes a cover, icon, logo, background, title and six gameplay captures.
+The rules suite covers all routes, nine nights, a loss and a retry. The romdev
+test plays a complete campaign and starts the next night on WebGPU and GL.
+Both playthroughs finished with 32 counters. Cart artwork, version, prompt,
+input and opening battle GPU checks passed.
+
 ## 0.5.3
 
 **Groundswell** varies the spacing, height and colour of the vegetable rows.

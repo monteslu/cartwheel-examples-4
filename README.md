@@ -1,15 +1,29 @@
 # cartwheel-examples-4
 
-Three games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.132.0.
+Four games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.132.0.
 Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU and GL.
 
 | Game | Players | Download |
 |---|---|---|
+| [Trash Kingdoms](#trash-kingdoms) | 1 | [trashkingdoms.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/trashkingdoms.wasc) |
 | [Crownfall](#crownfall) | 1–4 local | [crownfall.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/crownfall.wasc) |
 | [Groundswell](#groundswell) | 1 | [groundswell.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/groundswell.wasc) |
 | [Rainfield](#rainfield-working-name) | 1 | [rainfield.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/rainfield.wasc) |
 
 [All releases and changelogs](https://github.com/monteslu/cartwheel-examples-4/releases)
+
+## Trash Kingdoms
+
+![Ruffles and the dumpster knights](games/trashkingdoms/art/title.jpg)
+
+Garbage day is coming. Lead three dumpster knights through five real-time battles
+and stop the Collector before it empties the kingdom. Pick a district, set your
+formation and time your guard to throw attacks back at the other crew.
+Recruit a possum medic or take the espresso and hope you can finish the fight first.
+
+![The Collector at the scrapyard furnace](games/trashkingdoms/art/boss.jpg)
+
+[How to play, the six fighters and the 16 routes](games/trashkingdoms/README.md)
 
 ## Crownfall
 
@@ -259,7 +273,7 @@ scripts/build.sh                    # build/native (this machine) and build/cart
 scripts/build.sh rainfield          # only some apps
 ```
 
-All three carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_auto.wasc` and
+All four carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_auto.wasc` and
 `rainfield_auto.wasc` play themselves.
 
 ## Tests
@@ -317,25 +331,31 @@ rainfield:
 | `node tests/rainfield-pad.mjs` | the cart on the pad alone, on romdev |
 | `node tests/rainfield-pointer.mjs` | a game played by pointer alone on romdev, GL and WebGPU: a tap, a drag and the three buttons, each through another pointer slot (the mouse and four fingers); the control (`RAINFIELD_TOUCH=off`) must fail every step |
 
+### Trash Kingdoms
+
+Run `tests/trashkingdoms-rules.sh` for routes, counters, upgrades, losses and retries.
+Run `node tests/trashkingdoms-play.mjs` with romdev for a full campaign on WebGPU and GL.
+
 ### Crownfall
 
 Run `tests/crownfall-rules.sh` for match, shot and difficulty checks.
 Run `node tests/crownfall-hold.mjs` to check both [release warnings](games/crownfall/README.md#check-the-release-warnings) on every pad.
 Run `node tests/crownfall-pad.mjs` against romdev to compare four-player input on GL and WebGPU.
 
-CI builds all three carts and checks prompts, input bindings, artwork, versions and game rules.
-A release tag publishes all three files to GitHub Releases.
+CI builds all four carts and checks prompts, input bindings, artwork, versions and game rules.
+A release tag publishes all four files to GitHub Releases.
 
 ## Credits and licences
 
 The game code uses the [MIT licence](LICENSE).
 
+- See [Trash Kingdoms credits](games/trashkingdoms/README.md#credits) for the illustrations, music and type.
 - See [Crownfall credits](games/crownfall/README.md#credits) for the 3D models, music and game reference.
 - **Groundswell**: the
   stone, tile, timber, ground and leaf photographs are CC0, from [Poly Haven](https://polyhaven.com);
   [games/groundswell/assets-src/CREDITS.md](games/groundswell/assets-src/CREDITS.md) lists each. The buildings,
   people and trees are the game's own.
 - **rainfield**: sound and music are synthesised by the game at load.
-- All three games use the font Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
+- All four games use the font Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
 
 Groundswell and Rainfield changes before their move here are in `games/<game>/CHANGELOG.md`.
