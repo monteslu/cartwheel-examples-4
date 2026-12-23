@@ -7,6 +7,44 @@ him a bill for six years of unpaid crown tax. The kingdom has decided to appeal.
 
 [Download the single-player cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/trashkingdoms.wasc)
 
+## The crown tax case
+
+Each night is one chapter. Read the briefing, then press the bottom face button
+to take command. You still need to defend your keep in every district.
+
+### 1. The Crown Tax
+
+![Ruffles receives the bill](art/chapter.jpg)
+
+Hold any three outposts for 15 seconds. Send a squad to the Foundry and
+ask Baron von Bin to produce the original receipt.
+
+### 2. The Spin Cycle
+
+![Moonlight over the municipal laundry](art/wash.jpg)
+
+The receipt went through the wash. Capture the Sock Shop in the northwest
+and Lost & Found in the southeast. Each sock stays collected even if the post
+falls. Once you have the pair, send any squad to the Spin Cycle on the east bank.
+
+![Brutus guards the washer](art/wash-boss.jpg)
+
+### 3. Trial by Pie
+
+![Sir Honks prepares to argue the case](art/court-story.jpg)
+
+Capture the Post Office and the Stand. The baker and Sir Squeaks travel with
+the squads that pick them up. Look for the pie and rubber chicken badges.
+One squad can carry both. March the escorts to High Court on the east bank.
+If an escort falls, pick up its witness again at the original post. Once both
+witnesses arrive, the Baron gets his day in court.
+
+![Taking the baker to High Court](art/court-escort.jpg)
+
+The verdict ends the case. Continue for another three nights at higher
+difficulty. Existing saves keep their unlocked night numbers. Choose an
+earlier night on the title screen to start the case from the beginning.
+
 ## Meet the knights
 
 Press the left face button on the title screen to open the illustrated roster.
@@ -83,7 +121,7 @@ Try sending the Crown Guard north to Burger Keep, the Ironbacks south to the
 Glasshouse and the Swiftwings across the north bridge to the Big Wheel.
 The yellow diamond follows your selection. Mint marks your side, red marks raiders.
 
-## Open the Foundry
+## Outpost bonuses
 
 Stay at a post for two uncontested seconds to capture it. Each produces one supply
 every eight seconds, up to a shared stock of twelve. A post grants its bonus while
@@ -96,7 +134,7 @@ you hold it. Your keep and friendly posts heal stationary and passing squads.
 | Big Wheel | Faster attacks |
 | Tire Gardens | Four attack |
 
-Hold any three posts continuously for 15 seconds and send a squad to the Foundry
+In the first chapter, hold any three posts continuously for 15 seconds and send a squad to the Foundry
 on the east bank to face Baron von Bin. The garrison tries to retake your eastern
 posts. If you drop below three, the siege timer resets. If raiders occupy your
 keep for six seconds, or all three squads fall, the night is lost.
@@ -172,7 +210,7 @@ to replay unlocked nights. Your best unlock stays saved.
 From the repository root, run `scripts/fetch-deps.sh` and `scripts/build.sh trashkingdoms`.
 The dual WebGPU and GL cart is `build/cart-wgpu/carts/trashkingdoms.wasc`.
 Run `tests/trashkingdoms-rules.sh` for simulation checks. The romdev playthrough
-`node tests/trashkingdoms-play.mjs` drives the cart from the title to the next night on both backends.
+`node tests/trashkingdoms-play.mjs` drives the cart through all three chapters and into night four on both backends.
 Use `scripts/trashkingdoms-make-art.sh` to refresh launcher art from the WebGPU run.
 Run `node tests/trashkingdoms-play.mjs --video` to record the march and zoom clip with game audio. Use `--tactics-video` to record the first bridge fight and check recruitment.
 

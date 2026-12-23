@@ -22,7 +22,8 @@
 #define DIM C(0xbebaddff)
 static Run g;
 static cw_font serif, sans;
-static cw_texture crew, foes, city, street, forge, garden, items, glow, fieldTex, relics, contraband, barons;
+static cw_texture crew, foes, city, street, forge, garden, items, glow, maps[CHAPTERS], relics, contraband,
+    barons;
 static bool mirrored;
 static cw_action buttons[ACTIONS];
 static int art, record, played;
@@ -30,7 +31,7 @@ static const char *names[] = {"Ruffles",  "Fizz", "Pip",     "Mabel",  "Sir Honk
                               "Whiskers", "Fuse", "Clawdia", "Brutus", "Grub",      "Baron von Bin"};
 static const char *places[] = {"North Bridge",  "Bottle Bridge", "Glasshouse Road",
                                "Tire Gardens",  "Neon Pier",     "Foundry Guard",
-                               "The Big Wheel", "Canal Road",    "The High Court"};
+                               "The Big Wheel", "Canal Road",    "The Foundry"};
 static const char *power[] = {"Fork of Fury", "Tin Plate",  "Pizza Crust",
                               "Espresso",     "Barbed Lid", "Soda Pop"};
 static const char *effect[] = {"+4 attack",      "+3 armor",          "+25 health",
@@ -144,6 +145,7 @@ static void titlemark(float x, float y, float scale) {
   }
 }
 #include "knights.inc"
+#include "story.inc"
 static void home(void) {
   if (book && !art) {
     court();
@@ -183,7 +185,8 @@ static void home(void) {
   panel(960, 978, 1040, 141, GOLD);
   if (record) {
     char night[96];
-    snprintf(night, sizeof night, "{left}    Night %d    {right}", g.night + 1);
+    snprintf(night, sizeof night, "{left}    Night %d    /    %s    {right}", g.night + 1,
+             chapterName[g.chapter]);
     prompt(night, 960, 921, 32);
   } else
     txt("The Baron wants your crown. Defend the block.", 960, 950, 30, CREAM);
@@ -223,7 +226,7 @@ static void cards(void) {
   int speaker = g.crew[g.attacker][pick % 2];
   actor(speaker, 307, 931, 152, 0, CW_WHITE, false);
   char quip[160];
-  snprintf(quip, sizeof quip, "%s    \"%s\"", names[speaker], banter[g.attacker][pick]);
+  snprintf(quip, sizeof quip, "%s    \"%s\"", names[speaker], pitch(pick));
   txt(quip, 1024, 888, 33, CREAM);
   if (g.recruit >= 0) {
     snprintf(quip, sizeof quip,
@@ -238,7 +241,7 @@ static void fighter(int i) {
   Unit u = g.u[i];
   if (!u.hp && !u.wound)
     return;
-  bool boss = u.kind == BOAR;
+  bool boss = i == 3 && g.stage == 4;
   float w = sizeOf(i);
   float x = fx(i), y = fy(i);
   float lunge = sinf(3.14159f * u.lunge / 27), side = i < 3 ? 1 : -1;
@@ -339,7 +342,11 @@ static void battle(void) {
     cw_color ink = alpha(rulingSlot == 3 ? MINT : ROSE, opacity);
     rect(sx, sy, 242, 77, 9, ink);
     rect(sx, sy, 230, 65, 6, alpha(INK, opacity));
-    label(serif, rulingSlot == 3 ? "DENIED" : "FINED", sx, sy - 2, 42, 2, ink);
+    label(serif,
+          g.chapter == COURT ? (rulingSlot == 3 ? "OVERRULED" : "GUILTY")
+          : rulingSlot == 3  ? "DENIED"
+                             : "FINED",
+          sx, sy - 2, g.chapter == COURT ? 29 : 42, 2, ink);
   }
   if (g.burst) {
     float t = 1 - g.burst / 44.f;
@@ -351,7 +358,10 @@ static void battle(void) {
   }
   panel(960, 83, 955, 129, C(0xbb934dff));
   if (g.enemy < 0)
-    heading(places[district()], 960, 61, 50);
+    heading(g.chapter == CANAL ? places[district()]
+            : g.stage == 4     ? postName[g.chapter][MILL]
+                               : chapterName[g.chapter],
+            960, 61, 50);
   char s[96];
   snprintf(s, sizeof s, "%s     /     %s     /     %d counters", callsign[g.attacker],
            g.support >= 0 ? "Reinforced" : "Solo", g.parries);
@@ -392,7 +402,10 @@ static void battle(void) {
     bool now = threat(&g);
     cw_color tint = now ? MINT : GOLD;
     snprintf(s, sizeof s, "%s    /    %s",
-             k == BOAR && g.u[3].hp * 2 < g.u[3].max ? "Late fees" : callout[k - RAT],
+             k == BOAR && g.chapter == COURT           ? "Objection!"
+             : k == DOG && g.chapter == LAUNDRY        ? "Tumble dry"
+             : k == BOAR && g.u[3].hp * 2 < g.u[3].max ? "Late fees"
+                                                       : callout[k - RAT],
              names[g.u[g.target].kind]);
     txt(s, 960, 54, 33, CREAM);
     txt(g.guard      ? "BLOCKING"
@@ -423,18 +436,19 @@ static void battle(void) {
       1260, 1011, 27, g.rotate ? GOLD : DIM);
 }
 static void result(void) {
-  bool win = g.mode == WON;
+  if (g.mode == WON) {
+    sceneCard(true);
+    return;
+  }
   panel(960, 535, 1190, 870, GOLD);
-  heading(win ? "Long live the trash!" : "Curbside defeat", 960, 200, 74);
-  actor(win ? KING : BOAR, 960, 492, 413, -.04f, CW_WHITE, false);
+  heading("Curbside defeat", 960, 200, 74);
+  actor(opponent(8, 0, g.night), 960, 492, 413, -.04f, CW_WHITE, false);
   char s[140];
   snprintf(s, sizeof s, "Night %d     /     %d battles won     /     %d counters", g.night + 1, g.clashes,
            g.parries);
   txt(s, 960, 751, 32, MINT);
-  txt(win ? "The city is yours. Tomorrow they bring reinforcements."
-          : "Guard your keep and keep squads close for reinforcements.",
-      960, 819, 32, CREAM);
-  prompt(win ? "{order}   Take on the next night" : "{order}   Try this night again", 960, 886, 36);
+  txt("Guard your keep and keep squads close for reinforcements.", 960, 819, 32, CREAM);
+  prompt("{order}   Try this night again", 960, 886, 36);
 }
 static void draw(void *u, double interp) {
   (void)u;
@@ -442,12 +456,18 @@ static void draw(void *u, double interp) {
   cw_r2d_begin(NULL);
   if (g.mode == TITLE || art)
     home();
+  else if (g.mode == STORY)
+    sceneCard(false);
   else if (g.mode == MAP || g.mode == CONTACT)
     battlefield();
   else if (g.mode == FIGHT)
     battle();
   else {
-    sprite(g.stage == 4 ? forge : g.stage % 2 ? garden : street, 960, 540, 1920, 1080, 0, CW_WHITE);
+    sprite(g.chapter != CANAL ? maps[g.chapter]
+           : g.stage == 4     ? forge
+           : g.stage % 2      ? garden
+                              : street,
+           960, 540, 1920, 1080, 0, CW_WHITE);
     rect(960, 540, 1920, 1080, 0, C(0x10092090));
     sparks(39, 931);
     if (g.mode == LOOT)
@@ -546,7 +566,12 @@ static void init(void *u) {
   glow = cw_texture_load("glow.png", NULL);
   crew = cw_texture_load("crew.png", NULL);
   foes = cw_texture_load("foes.png", NULL);
-  fieldTex = cw_texture_load("field.png", NULL);
+  maps[CANAL] = cw_texture_load("field.png", NULL);
+  maps[LAUNDRY] = cw_texture_load("wash.png", NULL);
+  maps[COURT] = cw_texture_load("court.png", NULL);
+  cw_debug_i32("game.chapter", &g.chapter);
+  cw_debug_i32("game.evidence", &g.evidence);
+  cw_debug_i32("game.news", &g.news);
   city = cw_texture_load("city.png", NULL);
   street = cw_texture_load("street.png", NULL);
   forge = cw_texture_load("forge.png", NULL);

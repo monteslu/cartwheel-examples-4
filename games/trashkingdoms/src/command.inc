@@ -11,7 +11,7 @@ static Point feet(int i) {
   float f = u.walk / 12.f;
   return (Point){b.x + (a.x - b.x) * f, b.y + (a.y - b.y) * f + 69 - 15 * sinf(f * 3.14159f)};
 }
-static float sizeOf(int i) { return (g.u[i].kind == BOAR ? 71 : 54) * z; }
+static float sizeOf(int i) { return (i == 3 && g.stage == 4 ? 71 : 54) * z; }
 static float fx(int i) { return feet(i).x; }
 static float fy(int i) { return feet(i).y - sizeOf(i) * .42f; }
 static const char *land[] = {"Open ground", "Deep water", "High ground   +8 damage   +1 range",

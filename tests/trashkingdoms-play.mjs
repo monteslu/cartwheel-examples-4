@@ -5,7 +5,11 @@ const dir = ROOT + '/out/gate/trashkingdoms';
 mkdirSync(dir, { recursive: true });
 const tacticalVideo = process.argv.includes('--tactics-video');
 const video = process.argv.includes('--video');
-for (const gpu of video || tacticalVideo ? ['webgpu'] : process.argv.length > 2 ? process.argv.slice(2) : ['webgpu', 'gl']) {
+for (const gpu of video || tacticalVideo
+  ? ['webgpu']
+  : process.argv.length > 2
+    ? process.argv.slice(2)
+    : ['webgpu', 'gl']) {
   const h = await openCart('trashkingdoms', { gpu, seed: 42, tag: 'trashkingdoms' });
   const shot = async (name, phase) => {
     const s = await h.state();
@@ -62,6 +66,8 @@ for (const gpu of video || tacticalVideo ? ['webgpu'] : process.argv.length > 2 
       await call('input', { op: 'set', ports: [{}] }, h.session);
       await h.step(3);
     };
+    await press('south');
+    await shot('chapter', 7);
     await press('south');
     await shot('map', 1);
     await press('north');
@@ -149,7 +155,11 @@ for (const gpu of video || tacticalVideo ? ['webgpu'] : process.argv.length > 2 
       tap('south', 7);
       tap('west', 152);
       const frames = steps.reduce((a, s) => a + s.frames, 0);
-      await call('frame', { op: 'video', frames, steps, path: dir + '/trashkingdoms-tactics.mp4' }, h.session);
+      await call(
+        'frame',
+        { op: 'video', frames, steps, path: dir + '/trashkingdoms-tactics.mp4' },
+        h.session,
+      );
       const end = await shot('recruit', 4);
       assert.equal(end['game.recruit'], 6);
       await press('west');
@@ -245,7 +255,86 @@ for (const gpu of video || tacticalVideo ? ['webgpu'] : process.argv.length > 2 
     );
     assert.equal((await shot('victory', 6))['game.parries'], 29);
     await press('south');
-    assert.equal((await h.state())['game.night'], 1);
+    // Each row gives map contact time, combat duration and dated guards or rushes.
+    const chapters = [
+      [
+        [472, 412, 58, 110, 161, 213, 251, 303, -313, 355],
+        [795, 373, 60, 124, 188, -198, 252, 316],
+        [1257, 310, 60, 107, 165, -175, 212, 259],
+        [1275, 353, 54, 115, 161, 198, 259, -269],
+        [1671, 677, 60, 115, 170, -180, 225, 280, 335, -366, 390, 445, 500, 555, -564, 610],
+      ],
+      [
+        [468, 380, 58, 125, 181, -191, 257, 324],
+        [788, 407, 45, 109, 158, -168, 222, 286, 350],
+        [1253, 443, 54, 115, 161, -171, 222, 283, 344],
+        [1257, 261, 45, 103, 146, -156, 204],
+        [
+          1732, 950, 71, 126, -136, 170, 236, 291, 335, -336, 401, 456, 500, -510, 566, 621, 666, -711, 745,
+          790, 847, 892, -902,
+        ],
+      ],
+    ];
+    for (const [idx, rows] of chapters.entries()) {
+      const title = idx ? 'court' : 'wash';
+      assert.equal((await shot(title + '-story', 7))['game.night'], idx + 1);
+      await press('south');
+      await press('north');
+      await hold('up', 46);
+      await press('south');
+      await press('east');
+      await hold('up', 19);
+      await hold('right', 159);
+      await press('south');
+      await press('east');
+      await hold('down', 21);
+      await hold('right', 159);
+      await press('south');
+      await press('east', 25);
+      await shot(title, 1);
+      await press('north');
+      await toClock(435);
+      await shot(title + '-first', 1);
+      await press('north');
+      await hold('right', 196);
+      await hold('down', 46);
+      await press('south');
+      await press('north');
+      for (const [j, [clock, duration, ...offsets]] of rows.entries()) {
+        const last = j === 4;
+        if (last) {
+          await toClock(1450);
+          await shot(title + '-escort', 1);
+          await press('north');
+          await press('east');
+          await press('east');
+          await hold('right', 23);
+          await hold('up', 45);
+          await press('south');
+          await press('north');
+        }
+        await toClock(clock);
+        if (last) {
+          await h.step(70);
+          assert.equal((await shot(title + '-gate', 2))['game.evidence'], 3);
+        }
+        await h.step(last ? 50 : 120);
+        if (last || j === 0) await shot(title + (last ? '-boss' : '-bridge'), 3);
+        const f = h.frame;
+        await h.timeline(
+          offsets.map((t) => ({
+            frame: f + Math.abs(t),
+            until: f + Math.abs(t) + 2,
+            buttons: [t > 0 ? 'south' : 'west'],
+          })),
+          f + duration + 10,
+        );
+        if (last) await shot(title + '-win', 6);
+        else assert.equal((await h.state())['game.phase'], 4);
+        await press('south');
+      }
+    }
+    assert.equal((await h.state())['game.night'], 3);
   } finally {
     await h.close();
   }

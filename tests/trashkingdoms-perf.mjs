@@ -50,6 +50,7 @@ for (const gpu of ['webgpu', 'gl']) {
     await h.timeline(
       [
         { frame: f, buttons: ['south'], until: f + 3 },
+        { frame: f + 5, buttons: ['south'], until: f + 7 },
         { frame: f + 8, buttons: ['right'], until: f + 180 },
         { frame: f + 185, buttons: ['south'], until: f + 189 },
       ],

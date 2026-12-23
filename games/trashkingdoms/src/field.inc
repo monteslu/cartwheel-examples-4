@@ -128,6 +128,52 @@ static void engage(Run *r, int team, int other) {
   r->delay = 28;
   r->voice = 6;
 }
+// Each clue belongs to exactly one carrier or to the court once filed.
+// A fallen escort releases its witness back to the original post.
+int clue(const Run *r, int site) {
+  if (r->chapter == CANAL)
+    return 0;
+  int bit = site == 0 ? 1 : site == 3 ? 2 : 0;
+  for (int i = 0; i < TEAMS; i++)
+    if (r->cargo[i] & bit)
+      return 0;
+  return bit & ~r->evidence;
+}
+static void announce(Run *r, int news) {
+  r->news = news;
+  r->newsTime = 240;
+  r->voice = 8;
+}
+static void mission(Run *r) {
+  if (r->chapter == CANAL) {
+    if (!r->news && r->held)
+      announce(r, 1);
+    if (r->siege == 899 && r->held >= 3)
+      announce(r, 2);
+    r->siege = r->held >= 3 ? min(900, r->siege + 1) : 0;
+    return;
+  }
+  for (int i = 0; i < TEAMS; i++)
+    if (r->army[i].active) {
+      int p = nearby(r->army[i].pos), bit = clue(r, p);
+      if (bit && r->owner[p] == 1) {
+        if (r->chapter == LAUNDRY) {
+          r->evidence |= bit;
+          announce(r, r->evidence == 3 ? 4 : 3);
+        } else {
+          r->cargo[i] |= bit;
+          announce(r, bit == 1 ? 5 : 6);
+        }
+      }
+      if (p == MILL && r->cargo[i]) {
+        r->evidence |= r->cargo[i];
+        r->cargo[i] = 0;
+        announce(r, r->evidence == 3 ? 8 : 7);
+      }
+    }
+  if (r->evidence == 3)
+    r->siege = 900;
+}
 static void field(Run *r, int keys) {
   if (r->editing) {
     if (keys & ((1 << BACK) | (1 << PLAN) | (1 << SPECIAL))) {
@@ -201,6 +247,8 @@ static void field(Run *r, int keys) {
     return;
   if (r->routed)
     r->routed--;
+  if (r->newsTime)
+    r->newsTime--;
   r->clock++;
   if (!(r->clock % 480))
     r->stock = min(12, r->stock + r->held);
@@ -280,7 +328,7 @@ static void field(Run *r, int keys) {
     r->voice = 10;
     return;
   }
-  r->siege = r->held >= 3 ? min(900, r->siege + 1) : 0;
+  mission(r);
   if (r->siege >= 900)
     for (int i = 0; i < TEAMS; i++)
       if (r->army[i].active && distance(r->army[i].pos, sites[MILL]) < 75) {

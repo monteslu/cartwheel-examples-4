@@ -16,6 +16,10 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Three squads receive orders on the canal battlefield](games/trashkingdoms/art/orders.jpg)
 
+Ruffles wore a tin can for one day. Baron von Bin charged him six years of crown tax.
+In this three-chapter campaign Sir Honks leads the appeal with a plunger, two wet
+socks and a rubber chicken under oath.
+
 Dispatch the Crown Guard, Swiftwings and Ironbacks across a canal city in real time.
 Pause to set independent destinations, zoom in to follow a march and catch raiders
 on the bridges. Protect your cardboard keep while holding three outposts long enough
@@ -29,7 +33,9 @@ recruit a defeated raider and rearrange the crew.
 
 [Watch the bridge fight](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.10.0/trashkingdoms-tactics.mp4) · [Watch the 10-second march and zoom clip](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.9.1/trashkingdoms-march.mp4)
 
-[Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
+![The moonlit laundry district](games/trashkingdoms/art/wash.jpg)
+
+[Campaign guide](games/trashkingdoms/README.md#the-crown-tax-case) · [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
 
 ## Crownfall
 

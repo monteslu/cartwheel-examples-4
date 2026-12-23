@@ -15,6 +15,7 @@ static int next(Run *r) {
 void reset(Run *r, int night) {
   memset(r, 0, sizeof *r);
   r->night = night;
+  r->chapter = night % CHAPTERS;
   r->seed = night * 127 + 43;
   r->squad[0] = KING;
   r->squad[1] = SKUNK;
@@ -52,6 +53,13 @@ int opponent(int district, int slot, int night) {
   static const int squads[][3] = {{RAT, CAT, BIRD}, {BUG, RAT, BIRD}, {DOG, CAT, RAT},
                                   {CAT, BUG, BIRD}, {BUG, DOG, CAT},  {DOG, BIRD, RAT},
                                   {CAT, BIRD, DOG}, {DOG, BUG, CAT},  {BOAR, BIRD, RAT}};
+  if (night % CHAPTERS == LAUNDRY) {
+    // Brutus stays at the washer until both socks are accounted for.
+    if (district == 8)
+      return (int[]){DOG, BUG, BIRD}[slot];
+    static const int laundry[] = {CAT, RAT, BUG, BIRD};
+    return laundry[(district + slot + night / CHAPTERS) % 4];
+  }
   int foe = squads[district][slot];
   return foe == BOAR ? BOAR : RAT + (foe - RAT + night) % 5;
 }
@@ -62,6 +70,11 @@ static void encounter(Run *r) {
     unit(r, i, r->squad[i]);
     int foe = opponent(k, i, r->night);
     unit(r, i + 3, foe);
+    if (k == 8 && r->chapter == LAUNDRY && i == 0) {
+      // Brutus guards the washer with a reinforced basket of wet socks.
+      r->u[3].max *= 3;
+      r->u[3].hp = r->u[3].max;
+    }
   }
   r->focus = min(100, 20 + 25 * r->perks[CHARGE]);
   r->enemy = -1;
@@ -340,6 +353,7 @@ static void fight(Run *r, int keys) {
   if (!count(r, 0)) {
     if (!--r->delay) {
       r->army[r->attacker].active = 0;
+      r->cargo[r->attacker] = 0;
       r->notice = r->attacker + 1;
       r->mode = LOST;
       for (int i = 0; i < TEAMS; i++)
@@ -376,6 +390,12 @@ void step(Run *r, int keys) {
   int yes = keys >> ORDER & 1, dir = !!(keys & (1 << RIGHT | 1 << DOWN)) - !!(keys & (1 << LEFT | 1 << UP));
   switch (r->mode) {
   case TITLE:
+    if (yes) {
+      r->mode = STORY;
+      r->voice = 1;
+    }
+    break;
+  case STORY:
     if (yes) {
       r->mode = MAP;
       r->voice = 1;
@@ -423,7 +443,7 @@ void step(Run *r, int keys) {
     if (yes) {
       int n = r->night + (r->mode == WON);
       reset(r, n);
-      r->mode = MAP;
+      r->mode = STORY;
     }
     break;
   }

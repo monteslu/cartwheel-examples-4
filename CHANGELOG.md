@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.0
+
+**Trash Kingdoms** turns the crown tax dispute into a three-night campaign.
+Take the Foundry in The Crown Tax, collect both halves of a soggy receipt in
+The Spin Cycle and escort two witnesses to High Court in Trial by Pie. Brutus
+guards the municipal washer. Sir Honks has agreed to act as counsel.
+
+Two new maps, illustrated briefings and endings, district-specific dialogue
+and objective badges follow the case through the verdict. Existing night
+unlocks carry over. The case repeats at higher difficulty after night three.
+
+Simulation checks cover nine nights, lost escorts and witness recovery.
+Controller replays cover all three chapters on WebGPU and GL.
+
 ## 0.10.0
 
 **Trash Kingdoms** keeps skirmishes on the canal map. Use Set tactics at

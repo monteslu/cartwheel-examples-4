@@ -7,6 +7,8 @@ static Run begin(int night) {
   Run r;
   reset(&r, night);
   tap(&r, ORDER);
+  assert(r.mode == STORY);
+  tap(&r, ORDER);
   assert(r.mode == MAP);
   return r;
 }
@@ -130,7 +132,51 @@ static void tactics(void) {
   puts("ok   focus, bridge choke, plunger pull, elevation, recruitment, swaps, relief, flank, ambush and "
        "interception");
 }
+static void missions(void) {
+  Run r = begin(LAUNDRY);
+  for (int i = TEAMS; i < ARMIES; i++)
+    r.army[i].active = 0;
+  r.army[0].pos = r.army[0].goal = sites[0];
+  r.army[1].pos = r.army[1].goal = sites[MILL];
+  for (int j = 0; j < 960; j++)
+    tick(&r);
+  assert(r.evidence == 1 && !r.siege && r.mode == MAP);
+  r.army[2].pos = r.army[2].goal = sites[3];
+  for (int j = 0; j < 120; j++)
+    tick(&r);
+  assert(r.evidence == 3 && r.mode == CONTACT && r.u[3].kind == DOG);
+  r = begin(COURT);
+  for (int i = TEAMS; i < ARMIES; i++)
+    r.army[i].active = 0;
+  r.army[0].pos = r.army[0].goal = sites[0];
+  r.army[1].pos = r.army[1].goal = sites[3];
+  for (int j = 0; j < 120; j++)
+    tick(&r);
+  assert(r.cargo[0] == 1 && r.cargo[1] == 2 && !r.evidence && !clue(&r, 0));
+  r.army[3].active = 1;
+  r.army[3].pos = sites[0];
+  tick(&r);
+  assert(r.mode == CONTACT);
+  tap(&r, ORDER);
+  for (int i = 0; i < 3; i++)
+    r.u[i].hp = 0;
+  r.delay = 1;
+  tick(&r);
+  assert(r.mode == MAP && !r.army[0].active && clue(&r, 0) == 1 && !r.cargo[0]);
+  r.army[3].active = 0;
+  r.army[1].pos = r.army[1].goal = sites[MILL];
+  tap(&r, PLAN);
+  assert(r.evidence == 2 && !r.siege);
+  r.army[2].pos = r.army[2].goal = sites[0];
+  tick(&r);
+  assert(r.cargo[2] == 1);
+  r.army[2].pos = r.army[2].goal = sites[MILL];
+  tick(&r);
+  assert(r.mode == CONTACT && r.evidence == 3 && r.u[3].kind == BOAR);
+  puts("ok   both socks, witness pickup, rescue after a lost escort and trial");
+}
 int main(void) {
+  missions();
   tactics();
   for (int i = 0; i < 3; i++) {
     Run r = begin(0);
@@ -178,29 +224,31 @@ int main(void) {
     tick(&r);
   assert(r.mode == LOST);
   tap(&r, ORDER);
+  assert(r.mode == STORY);
+  tap(&r, ORDER);
   assert(r.mode == MAP && r.breach == 0);
   for (int night = 0; night < 9; night++) {
     r = begin(night);
     tap(&r, PLAN);
     move(&r, 0, sites[0]);
     move(&r, 1, sites[2]);
-    move(&r, 2, sites[1]);
+    move(&r, 2, sites[r.chapter ? 3 : 1]);
     tap(&r, PLAN);
     int marched = 0, sent = 0;
     for (int t = 0; t < 12000 && r.mode != WON && r.mode != LOST; t++) {
-      if (r.mode == MAP && r.held >= 3 && !marched) {
+      if (r.mode == MAP && (r.chapter ? r.owner[0] == 1 : r.held >= 3) && !marched) {
         move(&r, 0, sites[MILL]);
         marched = 1;
       }
-      if (r.mode == MAP && r.held >= 3 && r.clock > 1510 && !sent) {
-        move(&r, 1, sites[MILL]);
+      if (r.mode == MAP && !sent && (r.chapter ? r.owner[3] == 1 : r.held >= 3 && r.clock > 1510)) {
+        move(&r, r.chapter ? 2 : 1, sites[MILL]);
         sent = 1;
       }
       tick(&r);
     }
-    assert(r.mode == WON && r.held >= 3 && r.parries > 0 && r.clashes >= 2);
+    assert(r.mode == WON && (r.chapter ? r.evidence == 3 : r.held >= 3) && r.parries > 0 && r.clashes >= 2);
     tap(&r, ORDER);
-    assert(r.mode == MAP && r.night == night + 1 && r.held == 0);
+    assert(r.mode == STORY && r.night == night + 1 && r.held == 0);
   }
   puts("ok   all bridges, redirects, pause, zoom, rally, support, rotation, defeat, retry and nine sieges");
 }

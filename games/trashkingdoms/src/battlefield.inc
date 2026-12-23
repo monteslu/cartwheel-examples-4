@@ -1,7 +1,5 @@
 static float distance(Point a, Point b) { return hypotf(a.x - b.x, a.y - b.y); }
 static const char *callsign[] = {"Crown Guard", "Swiftwings", "Ironbacks"};
-static const char *post[] = {"Burger Keep",  "Glasshouse", "Big Wheel",
-                             "Tire Gardens", "Your keep",  "The Foundry"};
 static float camX, camY, z;
 static Point view(Point p) { return (Point){p.x * z + camX, p.y * z + camY}; }
 // Stage the last face-off on the path in front of the gate during the zoom.
@@ -61,6 +59,27 @@ static void trail(Point from, Point to, cw_color c) {
   diamond(a.x, a.y, 29, INK);
   diamond(a.x, a.y, 21, c);
 }
+static void exhibit(int bit, float x, float y) {
+  disc(x, y, 36, GOLD);
+  disc(x, y, 32, INK);
+  if (g.chapter == LAUNDRY) {
+    float flip = bit == 1 ? 1 : -1;
+    rect(x + 4 * flip, y - 3, 19, 37, 6, CREAM);
+    rect(x - 3 * flip, y + 12, 33, 16, 8, CREAM);
+    rect(x + 4 * flip, y - 17, 24, 8, 3, ROSE);
+    rect(x + 4 * flip, y - 5, 19, 6, 2, ROSE);
+    disc(x - 13 * flip, y + 12, 8, ROSE);
+  } else if (bit == 2)
+    relic(DOG, x, y, 58, .14f * sinf(clock_s() * 4));
+  else {
+    rect(x, y + 6, 44, 23, 10, C(0xb65428ff));
+    rect(x, y, 50, 16, 8, GOLD);
+    for (int j = -1; j <= 1; j++)
+      line(x + j * 11 - 2, y - 4, x + j * 11 + 2, y + 3, 4, C(0xb65428ff));
+    for (int j = 0; j < 2; j++)
+      disc(x + 6 - j * 13, y - 14 - 4 * pulse(j), 3, CREAM);
+  }
+}
 static void marker(int i) {
   Point p = view(sites[i]);
   float x = p.x, y = p.y;
@@ -79,8 +98,13 @@ static void marker(int i) {
   disc(x, y, 14, INK);
   diamond(x, y, 13, c);
   x = labelX;
+  if (clue(&g, i)) {
+    halo(x, h, 260, alpha(GOLD, .36f + .24f * pulse(i)));
+    c = GOLD;
+    exhibit(clue(&g, i), x + (i < 2 ? 139 : -139), h - 5 * pulse(i));
+  }
   panel(x, h, 193, 47, c);
-  txt(post[i], x, h, 26, c);
+  txt(postName[g.chapter][i], x, h, 26, c);
   if (i < POSTS && g.capture[i]) {
     rect(x, h + 33, 158, 12, 6, INK);
     float w = 1.25f * fabsf((float)g.capture[i]);
@@ -141,6 +165,13 @@ static void march(int i) {
   float width = 88 + scale * 23;
   rect(x, y + 17, width + 6, 14, 7, INK);
   rect(x + width * (a.strength * .005f - .5f), y + 17, width * a.strength * .01f, 8, 4, c);
+  if (ally && g.cargo[i]) {
+    float cx = x + 54 * scale, cy = y - 76 * scale;
+    if (g.cargo[i] & 1)
+      exhibit(1, cx, cy);
+    if (g.cargo[i] & 2)
+      exhibit(2, cx + (g.cargo[i] == 3 ? 73 : 0), cy);
+  }
   if (picked) {
     float py = y - 94 * scale;
     diamond(x, py, 24, INK);
@@ -171,13 +202,27 @@ static void radar(void) {
 }
 static void battlefield(void) {
   Point m = view((Point){960, 540});
-  sprite(fieldTex, m.x, m.y, 1920 * z, 1080 * z, 0, CW_WHITE);
+  sprite(maps[g.chapter], m.x, m.y, 1920 * z, 1080 * z, 0, CW_WHITE);
   for (int i = 0; i < 47; i++) {
     float phase = i * 2.39f + .023f * g.clock;
     Point p = view((Point){944 + 40 * sinf(i * 4.7f), fmodf(167.f * i + .33f * g.clock, 1080)});
     if (fabsf(p.y - (camY + 176 * z)) > 40 * z && fabsf(p.y - (camY + 515 * z)) > 40 * z &&
         fabsf(p.y - (camY + 824 * z)) > 40 * z)
       diamond(p.x, p.y, z * (2 + 1.5f * cosf(phase)), alpha(CREAM, .55f + .4f * sinf(phase)));
+  }
+  if (g.chapter == LAUNDRY) {
+    // Small soap bubbles rise from the stream, then drift sideways and pop.
+    for (int j = 0; j < 24; j++) {
+      float age = fmodf(j * .61803f + g.clock * (.003f + .0012f * sinf(j * 7.1f)), 1);
+      Point p =
+          view((Point){944 + 52 * sinf(j * 11.8f + age * 3), 55 + 977 * fmodf(j * .413f, 1) - age * 50});
+      float rad = z * (3 + 6 * pulse(j)) * sinf(age * 3.14159f);
+      if (rad < 1)
+        continue;
+      disc(p.x, p.y, rad, alpha(MINT, .44f));
+      disc(p.x + rad * .1f, p.y + rad * .1f, rad * .8f, alpha(C(0x275488ff), .34f));
+      disc(p.x - rad * .35f, p.y - rad * .27f, rad * .25f, CREAM);
+    }
   }
   if (g.mode == FIGHT) {
     rect(960, 540, 1920, 1080, 0, alpha(INK, g.tactics ? .37f : .19f));
@@ -192,11 +237,12 @@ static void battlefield(void) {
     trail(a.pos, target, CREAM);
   for (int i = 0; i < 6; i++)
     marker(i);
-  // The Baron personally guards the Foundry, even before its gates open.
+  // The chapter boss guards the gate before it opens.
   Point gate = view(approach((Point){sites[MILL].x + 107, sites[MILL].y + 38}, 1550, 573));
   float bossSize = 120 * powf(z, .88f);
   sprite(glow, gate.x, gate.y, bossSize * 1.5f, bossSize * .55f, 0, C(0x140a26ee));
-  actor(BOAR, gate.x, gate.y - bossSize * .43f, bossSize, .02f * sinf(g.clock * .048f), CW_WHITE, false);
+  actor(opponent(8, 0, g.night), gate.x, gate.y - bossSize * .43f, bossSize, .02f * sinf(g.clock * .048f),
+        CW_WHITE, false);
   for (int i = ARMIES - 1; i >= 0; i--)
     if (g.army[i].active && i != g.selected)
       march(i);
@@ -233,7 +279,7 @@ static void battlefield(void) {
   if (g.mode == CONTACT) {
     panel(960, 100, 960, 130, ROSE);
     snprintf(s, sizeof s, "%s    /    %s", callsign[g.attacker],
-             g.defender == ARMIES ? "Baron von Bin" : "Raiders spotted");
+             g.defender == ARMIES ? names[opponent(8, 0, g.night)] : "Raiders spotted");
     heading(s, 960, 78, 39);
     txt(g.support >= 0 ? "Allied reinforcements in range" : "Fighting without support", 960, 133, 28, MINT);
     // Keep the threat short enough to read during the two-second contact window.
@@ -245,7 +291,20 @@ static void battlefield(void) {
                                      {"Your castle owes me back taxes.", "Permit to honk, please."}};
     int foe = g.u[3].kind;
     snprintf(s, sizeof s, "%s    \"%s\"", names[foe], taunt[foe - RAT][(g.night + g.clashes) % 2]);
-    panel(960, 822, 945, 70, ROSE);
+    if (g.chapter != CANAL) {
+      static const char *warnings[2][5] = {
+          {"That sock was like a brother to me.", "Air dry? Finally, a job for me.",
+           "I folded those. With my claws.", "No fetch before the rinse.", "Cold wash. I bleed green."},
+          {"I plead the cheese.", "I saw it all from the gutter.", "I demand a trial by nine lives.",
+           "My chicken has a lawyer.", "Do I look like a stool pigeon?"}};
+      if (foe != BOAR)
+        snprintf(s, sizeof s, "%s    \"%s\"", names[foe], warnings[g.chapter - 1][foe - RAT]);
+    }
+    if (g.defender == ARMIES && g.chapter != CANAL)
+      snprintf(s, sizeof s, "%s",
+               g.chapter == LAUNDRY ? "Brutus    \"Nobody touches my delicates.\""
+                                    : "Baron von Bin    \"I object to the chicken.\"");
+    panel(960, 822, 1090, 70, ROSE);
     txt(s, 960, 822, 32, CREAM);
     panel(960, 961, 1430, 150, GOLD);
     bool pincer = g.support >= 0 && g.stock >= 2 && g.defender != ARMIES;
@@ -262,7 +321,20 @@ static void battlefield(void) {
   panel(960, 55, 810, 83, g.plan ? GOLD : MINT);
   if (g.breach)
     snprintf(s, sizeof s, "Save your keep!    %d seconds", (419 - g.breach) / 60);
-  else if (g.held >= 3 && g.siege < 900)
+  else if (g.chapter == LAUNDRY)
+    snprintf(s, sizeof s, "%s",
+             g.evidence == 3   ? "Take both socks to the Spin Cycle"
+             : g.evidence == 1 ? "Find the other sock at Lost & Found"
+             : g.evidence == 2 ? "Find the other sock at the Sock Shop"
+                               : "Collect socks at Sock Shop and Lost & Found");
+  else if (g.chapter == COURT) {
+    int carried = g.cargo[0] | g.cargo[1] | g.cargo[2];
+    snprintf(s, sizeof s, "%s",
+             carried           ? "Escort marked squads to High Court"
+             : g.evidence == 1 ? "Fetch Sir Squeaks at the Stand"
+             : g.evidence == 2 ? "Fetch the baker at the Post Office"
+                               : "Capture Post Office and Stand for witnesses");
+  } else if (g.held >= 3 && g.siege < 900)
     snprintf(s, sizeof s, "Hold three to open the Foundry     /     %d seconds", (959 - g.siege) / 60);
   else if (g.held >= 3)
     snprintf(s, sizeof s, "Send a squad to the Foundry");
@@ -281,12 +353,16 @@ static void battlefield(void) {
     panel(960, 908, 690, 68, ROSE);
     snprintf(s, sizeof s, "%s fell. Regroup and resume.", callsign[g.notice - 1]);
     txt(s, 960, 908, 31, CREAM);
+  } else if (g.newsTime && !g.plan && g.follow) {
+    panel(960, 908, 1230, 72, GOLD);
+    txt(bulletin[g.news], 960, 908, 31, CREAM);
   } else if (!g.follow || g.plan || z > 1.45f) {
     int site = nearby(target);
-    const char *benefits[] = {"Extra health", "Extra armor",  "Faster attacks",
-                              "Extra damage", "Recover here", "Defeat Baron von Bin"};
+    const char *benefits[] = {
+        "Extra health", "Extra armor",  "Faster attacks",
+        "Extra damage", "Recover here", g.chapter == LAUNDRY ? "Challenge Brutus" : "Defeat Baron von Bin"};
     if (site >= 0)
-      snprintf(s, sizeof s, "%s    /    %s", post[site], benefits[site]);
+      snprintf(s, sizeof s, "%s    /    %s", postName[g.chapter][site], benefits[site]);
     else
       snprintf(s, sizeof s, "%s  +  %s     /     %s", names[g.crew[g.selected][0]],
                names[g.crew[g.selected][1]],

@@ -13,3 +13,5 @@ field.png
 relics.png
 contraband.png
 barons.png
+wash.png
+court.png
