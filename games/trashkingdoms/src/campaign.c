@@ -85,39 +85,79 @@ static void heal(Unit *u, int amount) {
   u->hp -= u->amount;
   u->wound = 25;
 }
+static float distance(Point a, Point b);
+static void advance(Army *a, float speed);
+#include "tactics.inc"
+#include "field.inc"
+
 static void strike(Run *r, int i) {
   Unit *u = r->u + i;
   int k = u->kind, t = lead(r, 3);
   if (t < 0)
     return;
+  if (u->cell != u->goal) {
+    u->cd = 3;
+    return;
+  }
   int dmg = u->attack + (i == 2 ? 4 : 0);
   u->cd = period[k] - min(30, r->perks[HASTE] * 9);
   u->lunge = 27;
-  r->focus = min(100, r->focus + 5);
-  if (k == SCOUT)
+
+  if (k == SCOUT || k == BIRD)
     t = weakest(r, 3);
   if (k == MEDIC) {
     int w = weakest(r, 0);
     if (r->u[w].hp < r->u[w].max) {
+      r->focus = min(100, r->focus + 5);
       heal(r->u + w, 2 * dmg);
       u->target = w;
       r->voice = 4;
       return;
     }
   }
-  if (k == SKUNK)
+  if (u->mark >= 0 && r->u[u->mark].hp)
+    t = u->mark;
+  else if (gap(u->cell, r->u[t].cell) > reach(r, i))
+    t = nearest(r, i);
+  if (gap(u->cell, r->u[t].cell) > reach(r, i)) {
+    u->cd = 6;
+    u->lunge = 0;
+    closeIn(r, i, t);
+    return;
+  }
+  if (k == RAT && !u->stolen && r->stock < 12) {
+    r->stock++;
+    u->stolen = 1;
+  }
+  if (k == CAT && gap(u->cell, r->u[t].cell) == 1)
+    u->cd /= 2;
+  if (k == DOG) {
+    Unit *foe = r->u + t;
+    int push = foe->cell + (foe->cell % 7 >= u->cell % 7 ? 1 : -1);
+    if (foe->kind != BOAR && push >= 0 && push < CELLS && push / 7 == foe->cell / 7 &&
+        terrain(r, push) != WATER && occupant(r, push) < 0) {
+      walk(r, t, push);
+      foe->goal = push;
+    } else
+      dmg += 12;
+  }
+  if (k == SKUNK || k == BUG)
     r->poison = 210;
   if (k == GOOSE && r->enemy == t && r->wind > 18)
     r->wind += 9;
   if (k == KING && r->u[t].hp * 3 <= r->u[t].max)
     dmg *= 2;
   u->target = t;
-  hit(r, t, dmg);
+  r->focus = min(100, r->focus + 5);
+  hit(r, t, positional(r, i, t, dmg));
 }
 static void order(Run *r, int keys) {
   if ((keys >> BACK & 1) && !r->rotate && count(r, 0) > 1) {
     // Rotate living units only. Keep health and attack timers with the fighter.
     int front = lead(r, 0), last = front;
+    int cells[3];
+    for (int j = 0; j < 3; j++)
+      cells[j] = r->u[j].cell;
     Unit first = r->u[front];
     for (int j = front + 1; j < 3; j++)
       if (r->u[j].hp) {
@@ -125,6 +165,14 @@ static void order(Run *r, int keys) {
         last = j;
       }
     r->u[last] = first;
+    for (int j = 0; j < 3; j++)
+      if (r->u[j].hp) {
+        Unit *u = r->u + j;
+        u->from = u->cell;
+        u->cell = u->goal = cells[j];
+        u->walk = 12;
+        u->hidden = terrain(r, u->cell) == COVER;
+      }
     for (int j = 0; j < 6; j++)
       r->u[j].lunge = 0;
     if (r->enemy >= 0)
@@ -165,14 +213,25 @@ static void enemyTurn(Run *r) {
       r->wind = r->turn % 2 ? 31 : 43;
     if (k == RAT && r->night > 0)
       r->wind = 26;
-    r->target = k == BIRD ? weakest(r, 0) : lead(r, 0);
+    r->target = k == BIRD ? weakest(r, 0) : nearest(r, r->enemy);
     r->voice = 6;
     return;
+  }
+  Unit *attacker = r->u + r->enemy;
+  if (gap(attacker->cell, r->u[r->target].cell) > reach(r, r->enemy)) {
+    closeIn(r, r->enemy, r->target);
+    if (!attacker->walk)
+      r->target = nearest(r, r->enemy);
   }
   if (--r->wind)
     return;
   Unit *u = r->u + r->enemy;
   int k = u->kind, t = r->target;
+  if (gap(u->cell, r->u[t].cell) > reach(r, r->enemy)) {
+    r->enemy = -1;
+    r->delay = 12;
+    return;
+  }
   u->lunge = 26;
   u->target = t;
   if (r->guard) {
@@ -183,6 +242,14 @@ static void enemyTurn(Run *r) {
     hit(r, r->enemy, 15 + min(20, r->combo * 4) + 9 * r->perks[SPIKES]);
     r->voice = 3;
   } else {
+    for (int j = 0; j < 3; j++)
+      if (r->u[j].hp && r->u[j].kind == TANK && j != t && gap(r->u[j].cell, r->u[t].cell) <= 1) {
+        t = j;
+        u->target = j;
+        r->bonus = BLOCK;
+        r->flash = 45;
+        break;
+      }
     int armor = 3 * r->perks[ARMOR] + (r->u[t].kind == TANK ? 9 : 0);
     r->combo = 0;
     hit(r, t, max(3, u->attack - armor));
@@ -195,7 +262,6 @@ static void enemyTurn(Run *r) {
   r->delay = max(8, 26 - 3 * r->stage);
   r->enemy = -1;
 }
-#include "field.inc"
 
 static void reward(Run *r) {
   r->clashes++;
@@ -214,6 +280,24 @@ static void reward(Run *r) {
     }
   }
   r->army[r->attacker].strength = max(20, 100 * left / total);
+  r->recruit = -1;
+  for (int i = 0; i < TEAMS; i++) {
+    int team = (i + r->attacker) % TEAMS;
+    if (r->army[team].active && r->crew[team][2] < 0) {
+      r->vacancy = team;
+      for (int k = 3; k < 5; k++) {
+        int taken = 0;
+        for (int a = 0; a < TEAMS; a++)
+          for (int b = 0; b < 3; b++)
+            taken |= r->crew[a][b] == r->u[k].kind;
+        if (!taken) {
+          r->recruit = r->u[k].kind;
+          break;
+        }
+      }
+      break;
+    }
+  }
   r->mode = LOOT;
   r->pick = 0;
   r->voice = 8;
@@ -225,6 +309,12 @@ static void reward(Run *r) {
   }
 }
 static void fight(Run *r, int keys) {
+  if (count(r, 0) && count(r, 3)) {
+    maneuver(r, keys);
+    if (r->tactics)
+      return;
+    motion(r);
+  }
   for (int i = 0; i < 6; i++) {
     Unit *u = r->u + i;
     if (u->wound)
@@ -302,7 +392,8 @@ void step(Run *r, int keys) {
       r->mode = MAP;
       r->voice = 8;
       r->routed = 100;
-    } else if (yes || !--r->countdown) {
+    } else if (yes || (keys >> PLAN & 1) || !--r->countdown) {
+      r->tactics = keys >> PLAN & 1;
       r->mode = FIGHT;
       r->voice = 1;
     }
@@ -311,6 +402,12 @@ void step(Run *r, int keys) {
     fight(r, keys);
     break;
   case LOOT:
+    if ((keys >> SPECIAL & 1) && r->recruit >= 0) {
+      r->crew[r->vacancy][2] = r->recruit;
+      r->mode = MAP;
+      r->voice = 4;
+      break;
+    }
     if (dir) {
       r->pick = (r->pick + dir + 3) % 3;
       r->voice = 1;

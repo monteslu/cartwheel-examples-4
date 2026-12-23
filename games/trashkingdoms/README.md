@@ -60,7 +60,22 @@ a slower pair that can take a beating. Each squad keeps moving when you switch a
 | Right face | Cycle to the next surviving squad and follow it. |
 | Right and left shoulders | Hold to zoom in or out between the full field and 3.65×. The inset tracks the other squads. |
 | Top face | Freeze the tactical clock to issue orders. Press again to resume. |
-| Left face | Spend two supplies to recover up to 35 strength and march faster for six seconds. |
+| Left face | Rally while live for two supplies (+35 strength and six seconds of speed). While paused, open Crew. |
+
+### Build your own squads
+
+Pause and open **Crew**. Pick one fighter with the bottom face button, then pick
+another to swap them. Each surviving squad needs its first two slots filled.
+An empty third slot can take a recruit. Swap leaders to change who comes to
+another squad's aid.
+
+![Swapping fighters between squads](art/crew.jpg)
+
+Win a skirmish and choose an army upgrade or use the left face button to
+recruit the offered raider. The winning squad gets first pick of open slots.
+Whiskers steals a supply, Fuse dives at the weakest foe, Clawdia attacks twice
+as fast up close, Brutus shoves foes or hits harder if blocked, and Grub poisons
+the enemy squad. The crew resets each night.
 
 ![Tracking Sir Honks and Pip](art/bridge.jpg)
 
@@ -90,8 +105,9 @@ keep for six seconds, or all three squads fall, the night is lost.
 
 ## When armies meet
 
-The camera closes in on contact. The tactical clock stops while the fight plays out.
-A nearby allied squad lends its leader as a third fighter. With that support and
+The camera closes in on the same map. Other armies wait during the skirmish
+unless you call one in. Use **Set tactics** at contact to plan before the first hit.
+A nearby allied squad lends its leader if your third slot is free. With that support and
 two supplies, use **Pincer attack** during the countdown to rout a raiding party
 on the field. Fighting it out instead earns a choice of army upgrades on victory.
 Baron von Bin always fights.
@@ -104,14 +120,35 @@ Baron von Bin always fights.
 | Fizz | Poisons the entire opposing crew |
 | Pip | Shoots the enemy with the lowest fraction of health |
 | Mabel | Heals the most wounded ally or attacks if everyone is healthy |
-| Sir Honks | Delays a winding attack when he catches the attacker early |
-| Buck | Soaks up nine extra points of direct damage |
+| Sir Honks | Focus on a raider to reel them one space closer. Early hits delay attacks |
+| Buck | Intercepts direct hits on adjacent allies and absorbs nine damage |
+
+## Give individual orders
+
+![Sir Honks marks Whiskers while Pip moves uphill](art/tactics.jpg)
+
+Press the top face button at any time during combat to freeze the action.
+Cycle fighters with the right face button. Aim with the directional pad and
+press the bottom face button on an empty space to move, a friend to select
+them, or a raider to focus attacks. The mint paths and red lines show your
+orders. The last order for each fighter wins. Press the top face button again
+to execute them together.
+
+* Use the single lane across the bridge to block raiders. Fighters walk around
+  occupied spaces on land. Water is impassable.
+* Take high ground for one extra space of range and eight extra damage.
+  Move into an ambush space for 24 bonus damage on the first hit.
+* Pin a raider from opposite sides for 14 extra damage. One ally must be
+  within two spaces of the target. Check the target preview before resuming.
+* With a free slot and two supplies, use the left face button during planning
+  to call the closest available squad. It leaves its post and follows the bridge
+  route. Its leader joins once close enough, then the squad resumes its old orders.
 
 ## Fight
 
 ![The north bridge skirmish](art/fight.jpg)
 
-Your crew attacks on its own. Use the three orders shown along the bottom.
+Your crew attacks automatically between orders. You can also react in real time.
 
 * **Guard** when the marker enters the green strip. You have 18 ticks, about a third
   of a second. A counter protects the entire squad and hurts the attacker. Consecutive
@@ -122,7 +159,7 @@ Your crew attacks on its own. Use the three orders shown along the bottom.
 * **Royal Rush** spends a full meter to hit every enemy and heal every surviving ally.
   Attacks and counters fill the meter. Save a rush for the Baron's faster second phase.
 
-Squads carry their remaining strength back onto the map. A defeated pair is out for the night.
+Squads carry their remaining strength back onto the map. A defeated squad is out for the night.
 
 A loss lets you retry the same night. A win saves the next night and changes the enemy
 lineups. Their strength climbs through night nine. Move left or right on the title screen
@@ -137,7 +174,7 @@ The dual WebGPU and GL cart is `build/cart-wgpu/carts/trashkingdoms.wasc`.
 Run `tests/trashkingdoms-rules.sh` for simulation checks. The romdev playthrough
 `node tests/trashkingdoms-play.mjs` drives the cart from the title to the next night on both backends.
 Use `scripts/trashkingdoms-make-art.sh` to refresh launcher art from the WebGPU run.
-Run `node tests/trashkingdoms-play.mjs --video` to record the march and zoom clip with game audio.
+Run `node tests/trashkingdoms-play.mjs --video` to record the march and zoom clip with game audio. Use `--tactics-video` to record the first bridge fight and check recruitment.
 
 ## Credits
 

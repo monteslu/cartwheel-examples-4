@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { openCart, ROOT, call } from './lib/romdev.mjs';
 const dir = ROOT + '/out/gate/trashkingdoms';
 mkdirSync(dir, { recursive: true });
+const tacticalVideo = process.argv.includes('--tactics-video');
 const video = process.argv.includes('--video');
-for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.slice(2) : ['webgpu', 'gl']) {
+for (const gpu of video || tacticalVideo ? ['webgpu'] : process.argv.length > 2 ? process.argv.slice(2) : ['webgpu', 'gl']) {
   const h = await openCart('trashkingdoms', { gpu, seed: 42, tag: 'trashkingdoms' });
   const shot = async (name, phase) => {
     const s = await h.state();
@@ -64,6 +65,11 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
     await press('south');
     await shot('map', 1);
     await press('north');
+    if (!video) {
+      await press('west');
+      assert.equal((await shot('crew', 1))['game.editing'], 1);
+      await press('east');
+    }
     const start = await h.state();
     await hold('up', 46);
     await press('south');
@@ -122,12 +128,54 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
     await shot('contact', 2);
     await h.step(80);
     await shot('fight', 3);
+    if (tacticalVideo) {
+      const steps = [];
+      const tap = (button, delay) => {
+        steps.push({ frames: 3, input: { ports: [{ [button]: true }] } });
+        steps.push({ frames: delay, input: { ports: [{}] } });
+      };
+      tap('north', 36);
+      tap('right', 12);
+      tap('right', 25);
+      tap('south', 36);
+      tap('east', 20);
+      tap('left', 30);
+      tap('south', 36);
+      tap('west', 36);
+      tap('north', 65);
+      tap('south', 53);
+      tap('south', 39);
+      tap('south', 53);
+      tap('south', 7);
+      tap('west', 152);
+      const frames = steps.reduce((a, s) => a + s.frames, 0);
+      await call('frame', { op: 'video', frames, steps, path: dir + '/trashkingdoms-tactics.mp4' }, h.session);
+      const end = await shot('recruit', 4);
+      assert.equal(end['game.recruit'], 6);
+      await press('west');
+      await press('north');
+      await press('west');
+      assert.equal((await shot('muster', 1))['game.editing'], 1);
+      continue;
+    }
+    await press('north');
+    await press('right');
+    await press('right');
+    await press('south');
+    const plan = await shot('target', 3);
+    assert.equal(plan['game.tactics'], 1);
+    assert.equal(plan['game.orders'], 1);
+    await press('east');
+    await press('left');
+    await press('south');
+    assert.equal((await shot('tactics', 3))['game.orders'], 2);
+    await press('north');
     // Positive offsets guard, negative offsets spend the meter. Let the host run each battle in bulk.
     const duel = async (offsets, duration, boss = false) => {
       const f = h.frame;
-      if (duration === 318) {
+      if (duration === 281) {
         await h.step(45);
-        await shot('plunger', 3);
+        assert.ok((await shot('plunger', 3))['game.moves'] > 0);
         await h.step(9);
         await shot('suction', 3);
       }
@@ -146,7 +194,7 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
       }
       await h.timeline(timeline, f + duration + 12);
       if (!boss) {
-        if (duration === 318) await shot('banter', 4);
+        if (duration === 281) await shot('banter', 4);
         assert.equal((await h.state())['game.phase'], 4);
         await press('south');
       }
@@ -157,7 +205,7 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
       await h.step(remaining);
       assert.equal((await h.state())['map.clock'], tick);
     };
-    await duel([69, 125, 205, -215, 261], 318);
+    await duel([65, 121, 163, 219, -229], 281);
     await hold('l', 55);
     await toClock(960);
     assert.equal((await shot('siege', 1))['map.held'], 3);
@@ -195,7 +243,7 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
       1056,
       true,
     );
-    assert.equal((await shot('victory', 6))['game.parries'], 30);
+    assert.equal((await shot('victory', 6))['game.parries'], 29);
     await press('south');
     assert.equal((await h.state())['game.night'], 1);
   } finally {

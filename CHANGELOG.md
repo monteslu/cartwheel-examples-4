@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0
+
+**Trash Kingdoms** keeps skirmishes on the canal map. Use Set tactics at
+contact or pause mid-fight to give each fighter a route or a target. Block the
+bridge, attack from high ground, ambush a raider or set up a flank. Sir Honks
+can reel in a target with his plunger and Buck intercepts hits on nearby friends.
+
+Call reinforcements for two supplies. Choose a recruit instead of an upgrade
+after combat, then pause on the map and open Crew to swap fighters between
+squads. Each squad can now field three permanent members for the night.
+
+Rules checks cover positioning, recruitment, reinforcement travel and nine
+nights. Controller replays cover the bridge orders and victory on WebGPU and GL.
+
 ## 0.9.1
 
 **Trash Kingdoms** gives Brutus upright French bulldog ears, his familiar

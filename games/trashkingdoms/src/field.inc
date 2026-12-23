@@ -66,6 +66,11 @@ static void deploy(Run *r) {
       a->objective = (int[]){0, 1, KEEP, KEEP}[i - TEAMS];
     }
   }
+  for (int i = 0; i < TEAMS; i++) {
+    r->crew[i][0] = teams[i][0];
+    r->crew[i][1] = teams[i][1];
+    r->crew[i][2] = -1;
+  }
   r->owner[2] = r->owner[3] = -1;
   r->cursor = spawn[0];
   r->follow = 1;
@@ -97,8 +102,8 @@ static void engage(Run *r, int team, int other) {
   int id = other == ARMIES ? 8 : raider(other);
   r->stage = id / 2;
   r->route = id % 2;
-  r->squad[0] = teams[team][0];
-  r->squad[1] = teams[team][1];
+  r->squad[0] = r->crew[team][0];
+  r->squad[1] = r->crew[team][1];
   r->support = -1;
   float best = 245;
   for (int i = 0; i < TEAMS; i++)
@@ -109,20 +114,54 @@ static void engage(Run *r, int team, int other) {
         best = d;
       }
     }
-  r->squad[2] = r->support < 0 ? KING : teams[r->support][0];
+  r->squad[2] = r->crew[team][2] >= 0 ? r->crew[team][2] : r->support < 0 ? KING : r->crew[r->support][0];
   encounter(r);
-  if (r->support < 0)
+  if (r->support < 0 && r->crew[team][2] < 0)
     r->u[2] = (Unit){0};
   for (int j = 0; j < 2; j++)
     r->u[j].hp = max(1, r->u[j].max * r->army[team].strength / 100);
   if (id != 8)
     r->u[5] = (Unit){0};
+  formation(r);
   r->mode = CONTACT;
   r->countdown = 120;
   r->delay = 28;
   r->voice = 6;
 }
 static void field(Run *r, int keys) {
+  if (r->editing) {
+    if (keys & ((1 << BACK) | (1 << PLAN) | (1 << SPECIAL))) {
+      r->editing = 0;
+      return;
+    }
+    int x = r->slot % 3, y = r->slot / 3;
+    x = (x + 3 + (keys >> RIGHT & 1) - (keys >> LEFT & 1)) % 3;
+    y = (y + 3 + (keys >> DOWN & 1) - (keys >> UP & 1)) % 3;
+    r->slot = y * 3 + x;
+    if ((keys >> ORDER & 1) && r->army[y].active) {
+      int *a = &r->crew[y][x];
+      if (r->swap < 0) {
+        if (*a >= 0)
+          r->swap = r->slot;
+      } else {
+        int *b = &r->crew[r->swap / 3][r->swap % 3];
+        if (*a >= 0 || r->swap % 3 == 2) {
+          int temp = *a;
+          *a = *b;
+          *b = temp;
+          r->swap = -1;
+          r->voice = 4;
+        }
+      }
+    }
+    return;
+  }
+  if (r->plan && (keys >> SPECIAL & 1)) {
+    r->editing = 1;
+    r->slot = r->selected * 3;
+    r->swap = -1;
+    return;
+  }
   if (keys & (1 << PLAN)) {
     r->plan ^= 1;
     r->notice = 0;

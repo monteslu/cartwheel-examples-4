@@ -17,7 +17,7 @@ static Point approach(Point p, float x, float y) {
   return (Point){p.x + (x - p.x) * t, p.y + (y - p.y) * t};
 }
 static void camera(void) {
-  if (g.mode != MAP && g.mode != CONTACT)
+  if (g.mode != MAP && g.mode != CONTACT && g.mode != FIGHT)
     return;
   float zoom = g.zoom * .01f;
   Point center = g.cursor;
@@ -26,6 +26,14 @@ static void camera(void) {
     center = (Point){(a.x + b.x) * .5f, (a.y + b.y) * .5f};
     center = approach(center, 1470, 520);
     zoom = 3.25f;
+    float blend = fmaxf(0, 1 - g.countdown / 28.f);
+    center.x += (g.center.x - center.x) * blend;
+    center.y += (g.center.y - center.y) * blend;
+    zoom += .2f * blend;
+  }
+  if (g.mode == FIGHT) {
+    center = g.center;
+    zoom = 3.45f;
   }
   if (z == 0)
     z = zoom;
@@ -104,10 +112,19 @@ static void march(int i) {
     dir = a.goal.x > a.pos.x ? 1 : -1;
   if (picked)
     halo(x, y - 23 * scale, 218 * scale, alpha(GOLD, .48f));
-  for (int j = 1; j >= 0; j--) {
-    int k = ally ? teams[i][j] : opponent(raider(i), j, g.night);
+  for (int j = ally && g.crew[i][2] >= 0 ? 2 : 1; j >= 0; j--) {
+    int k = ally ? g.crew[i][j] : opponent(raider(i), j, g.night);
     float step = a.travel * .115f + 3 * j + i * 1.71f;
-    float w = (j ? 68 : 81) * scale, px = x + dir * (j ? -35 : 24) * scale, py = y - (j ? 13 : 0) * scale;
+    float w = (j ? 68 : 81) * scale,
+          px = x + dir *
+                       (j == 2 ? -7
+                        : j    ? -35
+                               : 24) *
+                       scale,
+          py = y - (j == 2 ? 51
+                    : j    ? 13
+                           : 0) *
+                       scale;
     float hop = (a.moving ? fabsf(sinf(step)) * 9 : 1.6f * pulse(i + j)) * scale;
     sprite(glow, px, py, w * 1.56f, w * .53f, 0, C(0x091125f9));
 
@@ -117,7 +134,7 @@ static void march(int i) {
         disc(px - dir * (21 + age * 43) * scale, py - age * age * 22 * scale, scale * (2 + age * 5),
              alpha(CREAM, .68f * (1 - age)));
       }
-    mirrored = (dir < 0) == ally;
+    mirrored = (dir < 0) == (k < RAT);
     actor(k, px, py - w * .425f - hop, w, a.moving ? .09f * sinf(step) : 0, CW_WHITE, false);
     mirrored = false;
   }
@@ -162,6 +179,10 @@ static void battlefield(void) {
         fabsf(p.y - (camY + 824 * z)) > 40 * z)
       diamond(p.x, p.y, z * (2 + 1.5f * cosf(phase)), alpha(CREAM, .55f + .4f * sinf(phase)));
   }
+  if (g.mode == FIGHT) {
+    rect(960, 540, 1920, 1080, 0, alpha(INK, g.tactics ? .37f : .19f));
+    return;
+  }
   Army a = g.army[g.selected];
   for (int i = 0; i < TEAMS; i++)
     if (g.mode == MAP && g.army[i].active && distance(g.army[i].pos, g.army[i].goal) > 5)
@@ -189,6 +210,26 @@ static void battlefield(void) {
     }
   }
   char s[160];
+  if (g.editing) {
+    panel(960, 540, 1440, 980, GOLD);
+    heading("Muster the crew", 960, 125, 54);
+    txt(g.swap < 0 ? "Choose a fighter to trade places" : "Choose a partner or return to the same slot", 960,
+        193, 32, MINT);
+    for (int j = 0; j < 9; j++) {
+      int i = j / 3, k = g.crew[i][j % 3];
+      float x = 740 + 342 * (j % 3), y = 350 + i * 216;
+      if (!(j % 3))
+        txt(g.army[i].active ? callsign[i] : "Fallen", 430, y, 31, g.army[i].active ? CREAM : ROSE);
+      panel(x, y, 320, 202, j == g.slot ? GOLD : j == g.swap ? MINT : C(0x56516aff));
+      if (j == g.slot)
+        halo(x, y, 268, alpha(GOLD, .4f));
+      if (k >= 0)
+        actor(k, x, y - 20, 144, 0, CW_WHITE, false);
+      txt(k >= 0 ? names[k] : "Recruit slot", x, y + 73, 27, j == g.swap ? MINT : j == g.slot ? GOLD : DIM);
+    }
+    prompt("{left} {up} {down} {right}   Choose        {order}   Swap        {back}   Return", 960, 927, 31);
+    return;
+  }
   if (g.mode == CONTACT) {
     panel(960, 100, 960, 130, ROSE);
     snprintf(s, sizeof s, "%s    /    %s", callsign[g.attacker],
@@ -206,10 +247,10 @@ static void battlefield(void) {
     snprintf(s, sizeof s, "%s    \"%s\"", names[foe], taunt[foe - RAT][(g.night + g.clashes) % 2]);
     panel(960, 822, 945, 70, ROSE);
     txt(s, 960, 822, 32, CREAM);
-    panel(960, 961, 1130, 150, GOLD);
+    panel(960, 961, 1430, 150, GOLD);
     bool pincer = g.support >= 0 && g.stock >= 2 && g.defender != ARMIES;
-    prompt(pincer ? "{order}  Fight for loot        {special}  Pincer attack (2 supplies)"
-                  : "{order}  Start battle",
+    prompt(pincer ? "{plan}  Tactics      {order}  Fight for loot      {special}  Pincer attack (2 supplies)"
+                  : "{plan}  Set tactics        {order}  Start battle",
            960, 924, 32);
     rect(960, 998, 906, 14, 7, INK);
     rect(510 + 3.75f * g.countdown, 998, 7.5f * g.countdown, 10, 4, GOLD);
@@ -247,8 +288,8 @@ static void battlefield(void) {
     if (site >= 0)
       snprintf(s, sizeof s, "%s    /    %s", post[site], benefits[site]);
     else
-      snprintf(s, sizeof s, "%s  +  %s     /     %s", names[teams[g.selected][0]],
-               names[teams[g.selected][1]],
+      snprintf(s, sizeof s, "%s  +  %s     /     %s", names[g.crew[g.selected][0]],
+               names[g.crew[g.selected][1]],
                !g.follow                     ? "Set destination"
                : a.moving                    ? "Marching"
                : distance(a.goal, a.pos) > 1 ? "Orders set"
@@ -258,7 +299,7 @@ static void battlefield(void) {
   }
   panel(960, 1014, 1810, 99, GOLD);
   prompt(g.plan ? "{left} {up} {down} {right}  Aim     {order}  Move     {back}  Next squad     {closer} "
-                  "{wider}  Zoom     {plan}  Resume     {special}  Rally (2)"
+                  "{wider}  Zoom     {plan}  Resume     {special}  Crew"
                 : "{left} {up} {down} {right}  Aim     {order}  Move     {back}  Next squad     {closer} "
                   "{wider}  Zoom     {plan}  Plan     {special}  Rally (2)",
          960, 994, 29);

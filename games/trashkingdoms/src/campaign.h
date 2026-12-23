@@ -13,10 +13,14 @@ typedef struct {
   float travel;
 } Army;
 typedef struct {
+  int cell, from, walk, goal, mark, hidden, stolen;
   int kind, hp, max, attack, cd, wound, lunge, amount, target;
 } Unit;
 typedef struct {
   int mode, night, stage, route, pick, tick, delay, parries;
+  int crew[TEAMS][3], editing, slot, swap, recruit, vacancy;
+  Point center;
+  int bridge, tactics, chosen, aim, relief, joining, bonus, flash, moves, orders;
   int squad[3], perks[6], offers[3];
   Unit u[6];
   int focus, guard, cooldown, enemy, wind, target, combo, poison, burst, perfect;
@@ -38,3 +42,12 @@ int path(Point start, Point end, Point out[3]);
 Point destination(Point p);
 int nearby(Point p);
 int raider(int i);
+
+enum { OPEN, WATER, RIDGE, COVER, DECK, CELLS = 21 };
+enum { FLANK = 1, AMBUSH = 2, HIGH = 4, PULL = 8, BLOCK = 16 };
+int terrain(const Run *r, int cell);
+int occupant(const Run *r, int cell);
+int reach(const Run *r, int i);
+int gap(int a, int b);
+int routeCell(const Run *r, int a, int b);
+int flanked(const Run *r, int i, int t);

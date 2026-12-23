@@ -21,9 +21,13 @@ Pause to set independent destinations, zoom in to follow a march and catch raide
 on the bridges. Protect your cardboard keep while holding three outposts long enough
 to open the Foundry.
 
-![Sir Honks and Pip approaching the north bridge](games/trashkingdoms/art/bridge.jpg)
+Freeze a skirmish right on the map. Order Sir Honks to drag a raider into
+range with his plunger while Pip takes high ground. Call in another squad or
+recruit a defeated raider and rearrange the crew.
 
-[Watch the 10-second march and zoom clip](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.9.1/trashkingdoms-march.mp4)
+![Two individual orders at the north bridge](games/trashkingdoms/art/tactics.jpg)
+
+[Watch the bridge fight](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.10.0/trashkingdoms-tactics.mp4) · [Watch the 10-second march and zoom clip](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.9.1/trashkingdoms-march.mp4)
 
 [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
 

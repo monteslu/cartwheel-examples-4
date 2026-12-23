@@ -220,48 +220,57 @@ static void cards(void) {
   }
   panel(960, 930, 1560, 192, GOLD);
   int pick = g.offers[g.pick];
-  int speaker = teams[g.attacker][pick % 2];
+  int speaker = g.crew[g.attacker][pick % 2];
   actor(speaker, 307, 931, 152, 0, CW_WHITE, false);
   char quip[160];
   snprintf(quip, sizeof quip, "%s    \"%s\"", names[speaker], banter[g.attacker][pick]);
   txt(quip, 1024, 888, 33, CREAM);
-  prompt("{left} {right}   Choose         {order}   Take prize", 960, 953, 31);
+  if (g.recruit >= 0) {
+    snprintf(quip, sizeof quip,
+             "{left} {right}  Choose     {order}  Take prize     {special}  Recruit %s to %s instead",
+             names[g.recruit], callsign[g.vacancy]);
+    prompt(quip, 985, 953, 29);
+  } else
+    prompt("{left} {right}   Choose         {order}   Take prize", 960, 953, 31);
 }
-static float fx(int i) { return (float[]){610, 363, 208, 1310, 1557, 1712}[i]; }
-static float fy(int i) { return (float[]){639, 450, 711}[i % 3]; }
+#include "command.inc"
 static void fighter(int i) {
   Unit u = g.u[i];
   if (!u.hp && !u.wound)
     return;
   bool boss = u.kind == BOAR;
-  float w = boss ? 461 : i % 3 == 0 ? 361 : 286;
+  float w = sizeOf(i);
   float x = fx(i), y = fy(i);
   float lunge = sinf(3.14159f * u.lunge / 27), side = i < 3 ? 1 : -1;
-  float hit = sinf(3.14159f * u.wound / 28), move = boss ? 55 : 130;
+  float hit = sinf(3.14159f * u.wound / 28), move = boss ? 19 : 31;
   if (u.amount < 0)
     hit = 0;
+  if (u.lunge && fx(u.target) != x)
+    side = fx(u.target) > x ? 1 : -1;
   x += side * (move * lunge - 32 * hit);
   float foot = y + w * (u.kind == BUG ? .36f : u.kind >= RAT && u.kind < DOG ? .41f : .45f);
   float rot = side * (lunge * .19f - hit * .15f + .023f * sinf(i + clock_s() * 4));
   float opacity = u.hp ? 1 : u.wound / 28.f;
-  y -= lunge * 53 + 5 * pulse(i);
+  y -= lunge * 24 + 5 * pulse(i);
   cw_color tint = u.hp ? CW_WHITE : alpha(CW_WHITE, opacity);
-  actor(u.kind, x, foot + w * .17f, w * .86f, -rot, alpha(C(0x99b9feff), opacity * .17f), true);
-  sprite(glow, x, foot, w * 1.52f, 122, 0, C(0x05011bef));
-  sprite(glow, x, foot, w * 1.35f, 68, 0, C(0x000000ee));
+  sprite(glow, x, foot, w * 1.5f, 62, 0, C(0x090625ee));
+  if (g.tactics && i == g.chosen)
+    halo(x, y, w * 1.6f, alpha(GOLD, .7f));
   if (g.enemy == i)
     halo(x, y, w * 1.63f, alpha(threat(&g) ? MINT : ROSE, .68f));
   if (g.guard && i < 3)
     halo(x, y, w * 1.65f, alpha(MINT, .55f));
+  mirrored = (side < 0) == (u.kind < RAT);
   actor(u.kind, x, y, w, rot, tint, false);
+  mirrored = false;
   if (!u.hp)
     return;
-  float a = fx(i), b = fy(i) - w * .5f - 19;
+  float a = fx(i), b = y - w * .48f - 14;
   cw_color col = i < 3 ? MINT : ROSE;
   rect(a, b, 193, 21, 10, INK);
   float hp = 181.f * u.hp / u.max;
   rect(a + (hp - 181) / 2, b, hp, 11, 4, col);
-  if (g.enemy >= 0 && g.target == i) {
+  if (!g.tactics && g.enemy >= 0 && g.target == i) {
     cw_color block = threat(&g) ? MINT : GOLD;
     diamond(a, b - 32, 26, INK);
     diamond(a, b - 32, 18, block);
@@ -271,10 +280,10 @@ static void strikeFx(int i) {
   Unit u = g.u[i];
   if (u.lunge && u.hp) {
     float t = 1 - u.lunge / 27.f, a = fx(i), b = fy(i), x = fx(u.target), y = fy(u.target);
-    if (i < 3)
+    if (u.kind < RAT)
       signature(u.kind, t, a, b, x, y);
     else
-      incoming(u.kind, t, a, b, x, y, g.perfect > 0);
+      incoming(u.kind, t, a, b, x, y, i >= 3 && g.perfect > 0);
   }
   if (!u.wound)
     return;
@@ -297,6 +306,8 @@ static void updateRuling(void) {
     rulingTicks = 0;
     return;
   }
+  if (g.tactics)
+    return;
   if (rulingTicks)
     rulingTicks--;
   if (g.u[3].kind == BOAR && g.u[3].lunge == 9) {
@@ -305,9 +316,21 @@ static void updateRuling(void) {
   }
 }
 static void battle(void) {
-  int order[] = {1, 4, 2, 5, 0, 3};
+  battlefield();
+  tiles();
+  int order[] = {0, 1, 2, 3, 4, 5};
+  for (int i = 1; i < 6; i++)
+    for (int j = i; j > 0 && feet(order[j]).y < feet(order[j - 1]).y; j--) {
+      int t = order[j];
+      order[j] = order[j - 1];
+      order[j - 1] = t;
+    }
   for (int j = 0; j < 6; j++)
     fighter(order[j]);
+  if (g.tactics) {
+    commands();
+    return;
+  }
   for (int j = 0; j < 6; j++)
     strikeFx(order[j]);
   if (rulingTicks) {
@@ -327,11 +350,13 @@ static void battle(void) {
     }
   }
   panel(960, 83, 955, 129, C(0xbb934dff));
-  heading(places[district()], 960, 61, 50);
+  if (g.enemy < 0)
+    heading(places[district()], 960, 61, 50);
   char s[96];
   snprintf(s, sizeof s, "%s     /     %s     /     %d counters", callsign[g.attacker],
            g.support >= 0 ? "Reinforced" : "Solo", g.parries);
-  txt(s, 960, 117, 27, CREAM);
+  if (g.enemy < 0)
+    txt(s, 960, 117, 27, CREAM);
   float px = 1848;
   for (int i = 0; i < 6; i++)
     if (g.perks[i]) {
@@ -344,7 +369,17 @@ static void battle(void) {
       }
       px -= 71;
     }
-  if (g.perfect || g.burst) {
+  if (g.flash || g.joining) {
+    panel(262, 97, 428, 91, MINT);
+    txt(g.joining          ? "Reinforcements en route"
+        : g.bonus & BLOCK  ? "Buck intercepts!"
+        : g.bonus & PULL   ? "Plunger pull!"
+        : g.bonus & AMBUSH ? "Ambush!"
+        : g.bonus & FLANK  ? "Flank!"
+                           : "High ground",
+        262, 97, 31, MINT);
+  }
+  if ((g.perfect || g.burst) && occupant(&g, 3) < 0) {
     if (g.burst)
       snprintf(s, sizeof s, "Royal rush");
     else
@@ -354,35 +389,38 @@ static void battle(void) {
   }
   if (g.enemy >= 0) {
     int k = g.u[g.enemy].kind;
-    float y = 364;
     bool now = threat(&g);
     cw_color tint = now ? MINT : GOLD;
-    panel(960, y, 291, 153, tint);
-    txt(k == BOAR && g.u[3].hp * 2 < g.u[3].max ? "Late fees" : callout[k - RAT], 960, y - 46, 28, CREAM);
+    snprintf(s, sizeof s, "%s    /    %s",
+             k == BOAR && g.u[3].hp * 2 < g.u[3].max ? "Late fees" : callout[k - RAT],
+             names[g.u[g.target].kind]);
+    txt(s, 960, 54, 33, CREAM);
     txt(g.guard      ? "BLOCKING"
         : g.cooldown ? "Recovering"
         : now        ? "GUARD NOW"
                      : "Get ready",
-        960, y + 1, 34, tint);
-    rect(960, y + 45, 247, 14, 6, C(0x54536aff));
-    rect(1041, y + 45, 83, 14, 6, MINT);
-    diamond(1080 - 240 * g.wind / 52.f, y + 45, 22, CREAM);
+        738, 108, 34, tint);
+    rect(1130, 108, 464, 18, 8, C(0x54536aff));
+    rect(1280, 108, 159, 18, 8, MINT);
+    diamond(1360 - 460 * fminf(1, g.wind / 52.f), 108, 27, CREAM);
   }
-  panel(960, 977, 1410, 141, C(0xbe945aff));
-  prompt("{order}   Guard on green", 535, 943, 31);
-  prompt(g.focus == 100 ? "{special}   Rush ready!" : "{special}   Royal rush", 960, 943, 31);
-  prompt("{back}   Rotate", 1400, 943, 31);
+  panel(960, 977, 1780, 141, C(0xbe945aff));
+  prompt("{order}   Guard on green", 307, 943, 31);
+  prompt(g.focus == 100 ? "{special}   Rush ready!" : "{special}   Royal rush", 777, 943, 31);
+  prompt("{plan}   Tactics", 1630, 943, 31);
+  txt("Move and target", 1630, 1011, 27, MINT);
+  prompt("{back}   Rotate", 1260, 943, 31);
   txt(g.guard      ? "Blocking"
       : g.cooldown ? "Recovering"
                    : "Counter ready",
-      535, 1011, 27, g.cooldown ? GOLD : MINT);
-  rect(960, 1010, 322, 26, 12, C(0x53536bff));
+      307, 1011, 27, g.cooldown ? GOLD : MINT);
+  rect(777, 1010, 322, 26, 12, C(0x53536bff));
   if (g.focus)
-    rect(804 + 1.56f * g.focus, 1010, 3.12f * g.focus, 17, 7, g.focus == 100 ? GOLD : MINT);
+    rect(621 + 1.56f * g.focus, 1010, 3.12f * g.focus, 17, 7, g.focus == 100 ? GOLD : MINT);
   txt(g.rotate           ? "Regrouping"
       : count(&g, 0) > 1 ? "Swap the lead"
                          : "Last stand",
-      1400, 1011, 27, g.rotate ? GOLD : DIM);
+      1260, 1011, 27, g.rotate ? GOLD : DIM);
 }
 static void result(void) {
   bool win = g.mode == WON;
@@ -406,14 +444,13 @@ static void draw(void *u, double interp) {
     home();
   else if (g.mode == MAP || g.mode == CONTACT)
     battlefield();
+  else if (g.mode == FIGHT)
+    battle();
   else {
     sprite(g.stage == 4 ? forge : g.stage % 2 ? garden : street, 960, 540, 1920, 1080, 0, CW_WHITE);
-    if (g.mode != FIGHT)
-      rect(960, 540, 1920, 1080, 0, C(0x10092090));
+    rect(960, 540, 1920, 1080, 0, C(0x10092090));
     sparks(39, 931);
-    if (g.mode == FIGHT)
-      battle();
-    else if (g.mode == LOOT)
+    if (g.mode == LOOT)
       cards();
     else
       result();
@@ -549,6 +586,12 @@ static void init(void *u) {
   cw_debug_i32("game.hero", &g.u[0].hp);
   cw_debug_i32("game.foe", &g.u[3].hp);
   cw_debug_i32("game.lead", &g.u[0].kind);
+  cw_debug_i32("game.tactics", &g.tactics);
+  cw_debug_i32("game.aim", &g.aim);
+  cw_debug_i32("game.orders", &g.orders);
+  cw_debug_i32("game.recruit", &g.recruit);
+  cw_debug_i32("game.moves", &g.moves);
+  cw_debug_i32("game.editing", &g.editing);
   cw_debug_i32("game.rotate", &g.rotate);
   cw_debug_i32("game.night", &g.night);
 }
