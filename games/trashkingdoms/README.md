@@ -21,6 +21,25 @@ swings the Gravy Train. Sir Honks insists his plunger is a lance.
 
 ![The plunger flies at the north bridge](art/plunger.jpg)
 
+## Meet the raiders
+
+Open **Meet the knights**, then press the top face button to switch sides in the
+guide. Browse the six raiders for a clue about which fighter each one targets.
+Press the same button again to return to your crew.
+
+![Brutus and his trusty rubber chicken](art/brutus.jpg)
+
+Whiskers baits the Cheddar Shredder. Fuse delivers explosive Airmail.
+Clawdia throws a fishbone comb. Brutus insists you throw Sir Squeaks back.
+Grub is still figuring out who the bug spray is for.
+
+Time a guard to return a raider's weapon. Against the Collector, watch who gets
+stamped. The red fine is for show. Your supplies are safe.
+
+![The Collector and the Final Notice](art/collector.jpg)
+
+![A counter stamps the Collector instead](art/denied.jpg)
+
 ## Command the canal
 
 ![Three simultaneous orders](art/orders.jpg)

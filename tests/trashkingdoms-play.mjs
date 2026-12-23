@@ -33,15 +33,26 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
     await h.step(80);
     await shot('title', 0);
     if (!video) {
-      await press('west');
+      const browse = (button) =>
+        h.timeline([{ frame: h.frame + 1, until: h.frame + 3, buttons: [button] }], h.frame + 5);
+      await browse('west');
       for (const [i, knight] of ['honks', 'mabel', 'ruffles', 'fizz', 'buck', 'pip'].entries()) {
         const page = await shot(knight, 0);
         assert.equal(page['game.book'], 1);
         assert.equal(page['game.page'], i);
-        await press('right');
+        await browse('right');
       }
       assert.equal((await h.state())['game.page'], 0);
-      await press('east');
+      await browse('north');
+      for (const [i, foe] of ['collector', 'whiskers', 'fuse', 'clawdia', 'brutus', 'grub'].entries()) {
+        const page = await shot(foe, 0);
+        assert.equal(page['game.raiders'], 1);
+        assert.equal(page['game.page'], i);
+        await browse('right');
+      }
+      await browse('north');
+      assert.equal((await h.state())['game.raiders'], 0);
+      await browse('east');
       assert.equal((await h.state())['game.book'], 0);
     }
     const hold = async (button, n) => {
@@ -125,6 +136,14 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
         until: f + Math.abs(t) + 2,
         buttons: [t > 0 ? 'south' : 'west'],
       }));
+      if (boss) {
+        await h.timeline(timeline.splice(0, 1), f + 101);
+        await shot('stamp', 3);
+        await h.step(9);
+        const denied = await shot('denied', 3);
+        assert.ok(denied['game.ruling'] > 0);
+        assert.equal(denied['game.stamp'], 3);
+      }
       await h.timeline(timeline, f + duration + 12);
       if (!boss) {
         if (duration === 318) await shot('banter', 4);

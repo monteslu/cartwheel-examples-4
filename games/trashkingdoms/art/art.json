@@ -10,6 +10,6 @@
     { "path": "bridge.jpg", "label": "Sir Honks and Pip intercept the northern raiders" },
     { "path": "siege.jpg", "label": "Hold three outposts to open the Foundry" },
     { "path": "plunger.jpg", "label": "Sir Honks launches the Royal Flush" },
-    { "path": "boss.jpg", "label": "Face the Collector at the furnace" }
+    { "path": "denied.jpg", "label": "Send the Final Notice back to the Collector" }
   ]
 }

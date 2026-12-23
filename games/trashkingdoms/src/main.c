@@ -22,7 +22,7 @@
 #define DIM C(0xbebaddff)
 static Run g;
 static cw_font serif, sans;
-static cw_texture crew, foes, city, street, forge, garden, items, glow, fieldTex, relics;
+static cw_texture crew, foes, city, street, forge, garden, items, glow, fieldTex, relics, contraband;
 static bool mirrored;
 static cw_action buttons[ACTIONS];
 static int art, record, played;
@@ -264,19 +264,10 @@ static void strikeFx(int i) {
   Unit u = g.u[i];
   if (u.lunge && u.hp) {
     float t = 1 - u.lunge / 27.f, a = fx(i), b = fy(i), x = fx(u.target), y = fy(u.target);
-    cw_color c = i < 3 ? C(colors[u.kind]) : ROSE;
     if (i < 3)
       signature(u.kind, t, a, b, x, y);
     else
-      for (int j = 0; j < 15; j++) {
-        float f = fminf(1, fmaxf(0, t * 1.85f - j * .028f));
-        float px = a + (x - a) * f, py = b + (y - b) * f - 405 * f * (1 - f);
-        float r = (16 - j) * sinf(3.14159f * t);
-        if (f > 0 && f < 1) {
-          halo(px, py, 6 * r, c);
-          disc(px, py, r, 11 > j ? CREAM : c);
-        }
-      }
+      incoming(u.kind, t, a, b, x, y, g.perfect > 0);
   }
   if (!u.wound)
     return;
@@ -292,12 +283,34 @@ static void strikeFx(int i) {
   snprintf(s, sizeof s, "%+d", -u.amount);
   label(sans, s, x, y - 54 - 114 * t, 60, 0, c);
 }
+// Leave the ruling readable after the stamp itself bounces away.
+static int rulingTicks, rulingSlot;
+static void updateRuling(void) {
+  if (g.mode != FIGHT) {
+    rulingTicks = 0;
+    return;
+  }
+  if (rulingTicks)
+    rulingTicks--;
+  if (g.u[3].kind == TRUCK && g.u[3].lunge == 9) {
+    rulingSlot = g.perfect ? 3 : g.u[3].target;
+    rulingTicks = 46;
+  }
+}
 static void battle(void) {
   int order[] = {1, 4, 2, 5, 0, 3};
   for (int j = 0; j < 6; j++)
     fighter(order[j]);
   for (int j = 0; j < 6; j++)
     strikeFx(order[j]);
+  if (rulingTicks) {
+    float sx = fx(rulingSlot), sy = fy(rulingSlot) + 112;
+    float opacity = fminf(1, rulingTicks / 12.f);
+    cw_color ink = alpha(rulingSlot == 3 ? MINT : ROSE, opacity);
+    rect(sx, sy, 242, 77, 9, ink);
+    rect(sx, sy, 230, 65, 6, alpha(INK, opacity));
+    label(serif, rulingSlot == 3 ? "DENIED" : "FINED", sx, sy - 2, 42, 2, ink);
+  }
   if (g.burst) {
     float t = 1 - g.burst / 44.f;
     for (int j = 0; j < 60; j++) {
@@ -410,7 +423,7 @@ static void gallery(int argc, const char **argv, cw_reply *r) {
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
-  book = page = 0;
+  book = page = villains = 0;
   reset(&g, record);
 }
 static void menu(cw_shell_screen s, void *u) {
@@ -432,9 +445,13 @@ static void fixed(void *u, double dt) {
       g.heldKeys |= 1 << i;
   }
   if (g.mode == TITLE && (book || (mask & (1 << SPECIAL)))) {
-    if (mask & (1 << SPECIAL | 1 << BACK))
+    if (mask & (1 << SPECIAL | 1 << BACK)) {
       book = !book;
-    else
+      page = villains = 0;
+    } else if (mask & (1 << PLAN)) {
+      villains ^= 1;
+      page = 0;
+    } else
       page = (page + 6 + !!(mask & (1 << RIGHT)) - !!(mask & (1 << LEFT))) % 6;
     if (mask)
       play(0, 10 + page, .3f, false);
@@ -448,6 +465,7 @@ static void fixed(void *u, double dt) {
   int old = g.mode;
   step(&g, mask);
   camera();
+  updateRuling();
   score();
   played = g.tick;
   if (g.voice == 3 || g.voice == 7)
@@ -490,8 +508,12 @@ static void init(void *u) {
   forge = cw_texture_load("forge.png", NULL);
   garden = cw_texture_load("garden.png", NULL);
   items = cw_texture_load("items.png", NULL);
+  contraband = cw_texture_load("contraband.png", NULL);
+  cw_debug_i32("game.raiders", &villains);
   relics = cw_texture_load("relics.png", NULL);
   instruments();
+  cw_debug_i32("game.ruling", &rulingTicks);
+  cw_debug_i32("game.stamp", &rulingSlot);
   cw_debug_i32("game.book", &book);
   cw_debug_i32("game.page", &page);
   cw_debug_i32("map.routed", &g.routed);

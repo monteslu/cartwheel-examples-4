@@ -2,7 +2,7 @@
 # Run tests/trashkingdoms-play.mjs on romdev first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for frame in title orders zoom bridge siege fight boss honks plunger; do
+for frame in title orders zoom bridge siege fight boss honks plunger brutus collector denied; do
   magick "out/gate/trashkingdoms/$frame-webgpu.png" -sampling-factor 4:4:4 -quality 94 "games/trashkingdoms/art/$frame.jpg"
 done
 src=out/gate/trashkingdoms

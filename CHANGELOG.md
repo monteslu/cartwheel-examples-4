@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+**Trash Kingdoms** gives all six raiders illustrated profiles, signature gear
+and a few words for your squad at the bridge. Open Meet the knights and use
+the top face button to see the other side. Guard to send their gear back.
+Listen for Brutus's squeaky chicken and watch the Collector stamp its own fine.
+
+The effects preserve combat timing, damage and supplies. The controller test
+visits all twelve profiles before playing the siege on WebGPU and GL.
+
 ## 0.8.0
 
 **Trash Kingdoms** adds an illustrated roster. Choose Meet the knights on the

@@ -177,6 +177,17 @@ static void battlefield(void) {
              g.defender == ARMIES ? "The Collector" : "Raiders spotted");
     heading(s, 960, 78, 39);
     txt(g.support >= 0 ? "Allied reinforcements in range" : "Fighting without support", 960, 133, 28, MINT);
+    // Keep the threat short enough to read during the two-second contact window.
+    static const char *taunt[][2] = {{"Nobody move the cheese.", "This bridge has a cover charge."},
+                                     {"Package for the weakest one!", "Special delivery. Duck."},
+                                     {"You have nine lives too, right?", "I already called dibs."},
+                                     {"Who threw that?", "Last chance to say good boy."},
+                                     {"Everybody breathe in.", "I brought the family size."},
+                                     {"Your castle goes in the blue bin.", "Permit to honk, please."}};
+    int foe = g.u[3].kind;
+    snprintf(s, sizeof s, "%s    \"%s\"", names[foe], taunt[foe - RAT][(g.night + g.clashes) % 2]);
+    panel(960, 822, 945, 70, ROSE);
+    txt(s, 960, 822, 32, CREAM);
     panel(960, 961, 1130, 150, GOLD);
     bool pincer = g.support >= 0 && g.stock >= 2 && g.defender != ARMIES;
     prompt(pincer ? "{order}  Fight for loot        {special}  Pincer attack (2 supplies)"

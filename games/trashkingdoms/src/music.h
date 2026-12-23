@@ -1,9 +1,9 @@
 // A tiny pizzicato band. One 16th note per eight ticks. All samples are mono.
-static cw_sound notes[7];
+static cw_sound notes[8];
 static void instruments(void) {
   static float pcm[19200];
   unsigned seed = 42;
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < 8; i++) {
     for (int j = 0; j < 19200; j++) {
       float t = j / 48000.f;
       float phase = 6.283185f * 220 * t;
@@ -25,6 +25,10 @@ static void instruments(void) {
         break;
       case 4:
         v = sinf(phase * (1.9f - t * 2)) + .43f * sinf(phase * 4.3f);
+        break;
+      case 7:
+        // Rubber chicken squeak.
+        v = tanhf(2.3f * sinf(6.283185f * (530 * t + 1120 * t * t) + 2.6f * sinf(83 * t)));
         break;
       case 6:
         // Rubber cup releasing with a fast upward pitch sweep.
@@ -72,6 +76,17 @@ static void score(void) {
     for (int i = 0; i < 3; i++)
       if (g.u[i].kind == GOOSE && g.u[i].lunge == 6 && g.u[i].hp)
         play(6, 1, .44f, false);
+  if (g.mode == FIGHT)
+    for (int i = 3; i < 6; i++) {
+      if (g.u[i].lunge != 13)
+        continue;
+      if (g.u[i].kind == DOG)
+        play(7, 2, .27f, false);
+      if (g.u[i].kind == TRUCK) {
+        play(2, -4, .52f, false);
+        play(3, -9, .37f, false);
+      }
+    }
   switch (g.voice) {
   case 1:
     play(0, 14, .45f, false);
