@@ -22,20 +22,20 @@
 #define DIM C(0xbebaddff)
 static Run g;
 static cw_font serif, sans;
-static cw_texture crew, foes, city, street, forge, garden, items, glow, fieldTex, relics, contraband;
+static cw_texture crew, foes, city, street, forge, garden, items, glow, fieldTex, relics, contraband, barons;
 static bool mirrored;
 static cw_action buttons[ACTIONS];
 static int art, record, played;
 static const char *names[] = {"Ruffles",  "Fizz", "Pip",     "Mabel",  "Sir Honks", "Buck",
-                              "Whiskers", "Fuse", "Clawdia", "Brutus", "Grub",      "The Collector"};
+                              "Whiskers", "Fuse", "Clawdia", "Brutus", "Grub",      "Baron von Bin"};
 static const char *places[] = {"North Bridge",  "Bottle Bridge", "Glasshouse Road",
                                "Tire Gardens",  "Neon Pier",     "Foundry Guard",
-                               "The Big Wheel", "Canal Road",    "The Last Pickup"};
+                               "The Big Wheel", "Canal Road",    "The High Court"};
 static const char *power[] = {"Fork of Fury", "Tin Plate",  "Pizza Crust",
                               "Espresso",     "Barbed Lid", "Soda Pop"};
 static const char *effect[] = {"+4 attack",      "+3 armor",          "+25 health",
                                "Faster attacks", "+9 counter damage", "+25 starting rally"};
-static const char *callout[] = {"Snatch", "Dive bomb", "Claw rush", "Body slam", "Acid spray", "Compactor"};
+static const char *callout[] = {"Snatch", "Dive bomb", "Claw rush", "Body slam", "Acid spray", "Bin tax"};
 static const unsigned colors[] = {0xff6650ff, 0xb7fc54ff, 0xffb534ff, 0xc49cffff, 0xffdc70ff, 0x44e6d0ff};
 static float clock_s(void) { return g.tick / 60.f; }
 static float pulse(float phase) { return .5f + .5f * sinf(clock_s() * 3 + phase); }
@@ -105,8 +105,15 @@ static void actor(int k, float x, float y, float w, float rot, cw_color color, b
     top += k >= 9 ? 19 : 40;
     h = 418;
   }
-  cw_r2d_sprite(&(cw_sprite){.texture = k < 6 ? crew : foes,
-                             .src = cw_rect_make(l + 1, top, r - l - 2, h),
+  cw_rect source = cw_rect_make(l + 1, top, r - l - 2, h);
+  cw_texture sheet = k < 6 ? crew : foes;
+  // Brutus and the Baron have their own higher resolution portrait sheet.
+  if (k == DOG || k == BOAR) {
+    sheet = barons;
+    source = k == DOG ? cw_rect_make(37, 108, 772, 772) : cw_rect_make(843, 0, 930, 886);
+  }
+  cw_r2d_sprite(&(cw_sprite){.texture = sheet,
+                             .src = source,
                              .pos = {x, y},
                              .size = {w, w},
                              .rotation = rot,
@@ -179,7 +186,7 @@ static void home(void) {
     snprintf(night, sizeof night, "{left}    Night %d    {right}", g.night + 1);
     prompt(night, 960, 921, 32);
   } else
-    txt("Garbage day is coming. Defend the block.", 960, 950, 30, CREAM);
+    txt("The Baron wants your crown. Defend the block.", 960, 950, 30, CREAM);
   prompt(record ? "{order}   Continue the reign       {special}   Meet the knights"
                 : "{order}   Rally the crew       {special}   Meet the knights",
          960, 987, 32);
@@ -226,7 +233,7 @@ static void fighter(int i) {
   Unit u = g.u[i];
   if (!u.hp && !u.wound)
     return;
-  bool boss = u.kind == TRUCK;
+  bool boss = u.kind == BOAR;
   float w = boss ? 461 : i % 3 == 0 ? 361 : 286;
   float x = fx(i), y = fy(i);
   float lunge = sinf(3.14159f * u.lunge / 27), side = i < 3 ? 1 : -1;
@@ -234,7 +241,7 @@ static void fighter(int i) {
   if (u.amount < 0)
     hit = 0;
   x += side * (move * lunge - 32 * hit);
-  float foot = y + w * (u.kind >= DOG ? .36f : u.kind >= RAT ? .41f : .45f);
+  float foot = y + w * (u.kind == BUG ? .36f : u.kind >= RAT && u.kind < DOG ? .41f : .45f);
   float rot = side * (lunge * .19f - hit * .15f + .023f * sinf(i + clock_s() * 4));
   float opacity = u.hp ? 1 : u.wound / 28.f;
   y -= lunge * 53 + 5 * pulse(i);
@@ -292,7 +299,7 @@ static void updateRuling(void) {
   }
   if (rulingTicks)
     rulingTicks--;
-  if (g.u[3].kind == TRUCK && g.u[3].lunge == 9) {
+  if (g.u[3].kind == BOAR && g.u[3].lunge == 9) {
     rulingSlot = g.perfect ? 3 : g.u[3].target;
     rulingTicks = 46;
   }
@@ -351,7 +358,7 @@ static void battle(void) {
     bool now = threat(&g);
     cw_color tint = now ? MINT : GOLD;
     panel(960, y, 291, 153, tint);
-    txt(k == TRUCK && g.u[3].hp * 2 < g.u[3].max ? "Overdrive" : callout[k - RAT], 960, y - 46, 28, CREAM);
+    txt(k == BOAR && g.u[3].hp * 2 < g.u[3].max ? "Late fees" : callout[k - RAT], 960, y - 46, 28, CREAM);
     txt(g.guard      ? "BLOCKING"
         : g.cooldown ? "Recovering"
         : now        ? "GUARD NOW"
@@ -381,7 +388,7 @@ static void result(void) {
   bool win = g.mode == WON;
   panel(960, 535, 1190, 870, GOLD);
   heading(win ? "Long live the trash!" : "Curbside defeat", 960, 200, 74);
-  actor(win ? KING : TRUCK, 960, 492, 413, -.04f, CW_WHITE, false);
+  actor(win ? KING : BOAR, 960, 492, 413, -.04f, CW_WHITE, false);
   char s[140];
   snprintf(s, sizeof s, "Night %d     /     %d battles won     /     %d counters", g.night + 1, g.clashes,
            g.parries);
@@ -508,6 +515,7 @@ static void init(void *u) {
   forge = cw_texture_load("forge.png", NULL);
   garden = cw_texture_load("garden.png", NULL);
   items = cw_texture_load("items.png", NULL);
+  barons = cw_texture_load("barons.png", NULL);
   contraband = cw_texture_load("contraband.png", NULL);
   cw_debug_i32("game.raiders", &villains);
   relics = cw_texture_load("relics.png", NULL);

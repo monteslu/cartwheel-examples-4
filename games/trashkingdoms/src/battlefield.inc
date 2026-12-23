@@ -4,6 +4,18 @@ static const char *post[] = {"Burger Keep",  "Glasshouse", "Big Wheel",
                              "Tire Gardens", "Your keep",  "The Foundry"};
 static float camX, camY, z;
 static Point view(Point p) { return (Point){p.x * z + camX, p.y * z + camY}; }
+// Stage the last face-off on the path in front of the gate during the zoom.
+// The actual siege and reinforcements still use the armies' world positions.
+static float audience(void) {
+  if (g.mode != CONTACT || g.defender != ARMIES)
+    return 0;
+  float t = fminf(1, (120 - g.countdown) / 32.f);
+  return t * t * (3 - 2 * t);
+}
+static Point approach(Point p, float x, float y) {
+  float t = audience();
+  return (Point){p.x + (x - p.x) * t, p.y + (y - p.y) * t};
+}
 static void camera(void) {
   if (g.mode != MAP && g.mode != CONTACT)
     return;
@@ -12,6 +24,7 @@ static void camera(void) {
   if (g.mode == CONTACT) {
     Point a = g.army[g.attacker].pos, b = g.defender == ARMIES ? sites[MILL] : g.army[g.defender].pos;
     center = (Point){(a.x + b.x) * .5f, (a.y + b.y) * .5f};
+    center = approach(center, 1470, 520);
     zoom = 3.25f;
   }
   if (z == 0)
@@ -69,7 +82,7 @@ static void marker(int i) {
 static void march(int i) {
   Army a = g.army[i];
   bool ally = i < TEAMS, picked = g.selected == i;
-  Point p = view(a.pos);
+  Point p = view(i == g.attacker ? approach(a.pos, 1380, 552) : a.pos);
   float x = p.x, y = p.y + 31, scale = powf(z, .87f);
   if (x < -400 || x > 2320 || y < -400 || y > 1480)
     return;
@@ -151,18 +164,23 @@ static void battlefield(void) {
   }
   Army a = g.army[g.selected];
   for (int i = 0; i < TEAMS; i++)
-    if (g.army[i].active && distance(g.army[i].pos, g.army[i].goal) > 5)
+    if (g.mode == MAP && g.army[i].active && distance(g.army[i].pos, g.army[i].goal) > 5)
       trail(g.army[i].pos, g.army[i].goal, i == g.selected ? GOLD : MINT);
   Point target = destination(g.cursor);
-  if (!g.follow)
+  if (g.mode == MAP && !g.follow)
     trail(a.pos, target, CREAM);
   for (int i = 0; i < 6; i++)
     marker(i);
+  // The Baron personally guards the Foundry, even before its gates open.
+  Point gate = view(approach((Point){sites[MILL].x + 107, sites[MILL].y + 38}, 1550, 573));
+  float bossSize = 120 * powf(z, .88f);
+  sprite(glow, gate.x, gate.y, bossSize * 1.5f, bossSize * .55f, 0, C(0x140a26ee));
+  actor(BOAR, gate.x, gate.y - bossSize * .43f, bossSize, .02f * sinf(g.clock * .048f), CW_WHITE, false);
   for (int i = ARMIES - 1; i >= 0; i--)
     if (g.army[i].active && i != g.selected)
       march(i);
   march(g.selected);
-  if (!g.follow) {
+  if (g.mode == MAP && !g.follow) {
     Point p = view(target);
     for (int i = 0; i < 4; i++) {
       float t = i * 1.5708f, x = p.x + cosf(t) * 33, y = p.y + sinf(t) * 33;
@@ -174,7 +192,7 @@ static void battlefield(void) {
   if (g.mode == CONTACT) {
     panel(960, 100, 960, 130, ROSE);
     snprintf(s, sizeof s, "%s    /    %s", callsign[g.attacker],
-             g.defender == ARMIES ? "The Collector" : "Raiders spotted");
+             g.defender == ARMIES ? "Baron von Bin" : "Raiders spotted");
     heading(s, 960, 78, 39);
     txt(g.support >= 0 ? "Allied reinforcements in range" : "Fighting without support", 960, 133, 28, MINT);
     // Keep the threat short enough to read during the two-second contact window.
@@ -183,7 +201,7 @@ static void battlefield(void) {
                                      {"You have nine lives too, right?", "I already called dibs."},
                                      {"Who threw that?", "Last chance to say good boy."},
                                      {"Everybody breathe in.", "I brought the family size."},
-                                     {"Your castle goes in the blue bin.", "Permit to honk, please."}};
+                                     {"Your castle owes me back taxes.", "Permit to honk, please."}};
     int foe = g.u[3].kind;
     snprintf(s, sizeof s, "%s    \"%s\"", names[foe], taunt[foe - RAT][(g.night + g.clashes) % 2]);
     panel(960, 822, 945, 70, ROSE);
@@ -225,7 +243,7 @@ static void battlefield(void) {
   } else if (!g.follow || g.plan || z > 1.45f) {
     int site = nearby(target);
     const char *benefits[] = {"Extra health", "Extra armor",  "Faster attacks",
-                              "Extra damage", "Recover here", "Defeat the Collector"};
+                              "Extra damage", "Recover here", "Defeat Baron von Bin"};
     if (site >= 0)
       snprintf(s, sizeof s, "%s    /    %s", post[site], benefits[site]);
     else

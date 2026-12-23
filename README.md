@@ -23,7 +23,7 @@ to open the Foundry.
 
 ![Sir Honks and Pip approaching the north bridge](games/trashkingdoms/art/bridge.jpg)
 
-[Watch the 10-second march and zoom clip](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.7.0/trashkingdoms-march.mp4)
+[Watch the 10-second march and zoom clip](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.9.1/trashkingdoms-march.mp4)
 
 [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
 

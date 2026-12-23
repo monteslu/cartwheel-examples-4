@@ -23,10 +23,10 @@ static const Knight knights[] = {
      "Claw rush gives little time to guard."},
     {"Chief of Fetch", "Sir Squeaks", "Throw him again. I dare you.", "Slams the front of your formation."},
     {"Pest Control Trainee", "Bug Off", "The instructions are very hurtful.", "Sprays the whole squad."},
-    {"Department of Last Resorts", "The Final Notice", "Your castle goes in the blue bin.",
+    {"Lord of the Landfill", "The Final Notice", "Your castle owes me back taxes.",
      "Hits everyone. Speeds up below half health."}};
 static int book, page, villains;
-static const int roll[] = {GOOSE, MEDIC, KING, SKUNK, TANK, SCOUT, TRUCK, RAT, BIRD, CAT, DOG, BUG};
+static const int roll[] = {GOOSE, MEDIC, KING, SKUNK, TANK, SCOUT, BOAR, RAT, BIRD, CAT, DOG, BUG};
 static void relic(int k, float x, float y, float w, float angle) {
   cw_r2d_sprite(&(cw_sprite){.texture = k >= RAT ? contraband : relics,
                              .src = cw_rect_make(k % 3 * 512 + 2, k % 6 / 3 * 512 + 2, 508, 508),
@@ -144,7 +144,7 @@ static void incoming(int k, float t, float a, float b, float x, float y, bool co
            C(0xbcff38ff));
     }
     break;
-  case TRUCK:
+  case BOAR:
     py -= 130 * sinf(f * 3.14159f);
     size *= 1.28f;
     break;

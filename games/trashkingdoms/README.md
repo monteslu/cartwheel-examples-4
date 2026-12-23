@@ -2,8 +2,8 @@
 
 ![The dumpster knights](art/title.jpg)
 
-Ruffles found a crown in the recycling. Now he has until garbage day to turn a
-diner, an overgrown amusement park and a pile of wet cardboard into a kingdom.
+Ruffles found a crown in the recycling. By morning, Baron von Bin had sent
+him a bill for six years of unpaid crown tax. The kingdom has decided to appeal.
 
 [Download the single-player cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/trashkingdoms.wasc)
 
@@ -27,18 +27,23 @@ Open **Meet the knights**, then press the top face button to switch sides in the
 guide. Browse the six raiders for a clue about which fighter each one targets.
 Press the same button again to return to your crew.
 
-![Brutus and his trusty rubber chicken](art/brutus.jpg)
+![Brutus the French bulldog and his trusty rubber chicken](art/brutus.jpg)
 
 Whiskers baits the Cheddar Shredder. Fuse delivers explosive Airmail.
 Clawdia throws a fishbone comb. Brutus insists you throw Sir Squeaks back.
 Grub is still figuring out who the bug spray is for.
 
-Time a guard to return a raider's weapon. Against the Collector, watch who gets
+![Brutus leads the Foundry guard](art/bulldog.jpg)
+
+The wild boar guarding the Foundry is Baron von Bin, Lord of the Landfill.
+His crown is a gold trash can. His weapon is the Final Notice.
+
+Time a guard to return a raider's weapon. Against Baron von Bin, watch who gets
 stamped. The red fine is for show. Your supplies are safe.
 
-![The Collector and the Final Notice](art/collector.jpg)
+![Baron von Bin and the Final Notice](art/baron.jpg)
 
-![A counter stamps the Collector instead](art/denied.jpg)
+![A counter stamps Baron von Bin instead](art/denied.jpg)
 
 ## Command the canal
 
@@ -77,7 +82,7 @@ you hold it. Your keep and friendly posts heal stationary and passing squads.
 | Tire Gardens | Four attack |
 
 Hold any three posts continuously for 15 seconds and send a squad to the Foundry
-on the east bank to face the Collector. The garrison tries to retake your eastern
+on the east bank to face Baron von Bin. The garrison tries to retake your eastern
 posts. If you drop below three, the siege timer resets. If raiders occupy your
 keep for six seconds, or all three squads fall, the night is lost.
 
@@ -89,7 +94,9 @@ The camera closes in on contact. The tactical clock stops while the fight plays 
 A nearby allied squad lends its leader as a third fighter. With that support and
 two supplies, use **Pincer attack** during the countdown to rout a raiding party
 on the field. Fighting it out instead earns a choice of army upgrades on victory.
-The Collector always fights.
+Baron von Bin always fights.
+
+![The Baron steps out to defend the Foundry](art/gate.jpg)
 
 | Fighter | What they do |
 |---|---|
@@ -113,7 +120,7 @@ Your crew attacks on its own. Use the three orders shown along the bottom.
   This takes two seconds to recharge. Watch the diamond above the target. Fuse dives
   at the weakest ally even if you move them.
 * **Royal Rush** spends a full meter to hit every enemy and heal every surviving ally.
-  Attacks and counters fill the meter. Save a rush for the Collector's faster second phase.
+  Attacks and counters fill the meter. Save a rush for the Baron's faster second phase.
 
 Squads carry their remaining strength back onto the map. A defeated pair is out for the night.
 
@@ -121,7 +128,7 @@ A loss lets you retry the same night. A win saves the next night and changes the
 lineups. Their strength climbs through night nine. Move left or right on the title screen
 to replay unlocked nights. Your best unlock stays saved.
 
-![The Collector](art/boss.jpg)
+![Baron von Bin](art/boss.jpg)
 
 ## Build and check
 

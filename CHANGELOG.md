@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.1
+
+**Trash Kingdoms** gives Brutus upright French bulldog ears, his familiar
+fawn and white coat and scuffed red pads. Baron von Bin, a wild boar with
+a gilded bin crown, replaces the garbage truck. Look for him guarding the
+Foundry on the tactical map. His stamp, counter timing and damage stay the same.
+
+The rules check and controller replays cover both raiders, the Foundry approach
+and the final counter on WebGPU and GL.
+
 ## 0.9.0
 
 **Trash Kingdoms** gives all six raiders illustrated profiles, signature gear

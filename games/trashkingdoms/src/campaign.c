@@ -44,16 +44,16 @@ static int weakest(const Run *r, int side) {
 static void unit(Run *r, int i, int k) {
   int difficulty = r->stage * 13 + min(r->night, 8) * 10;
   int health =
-      i < 3 ? hp[k] + 25 * r->perks[FEAST] : hp[k] * ((k == TRUCK ? 118 : 155) + difficulty * 2) / 100;
+      i < 3 ? hp[k] + 25 * r->perks[FEAST] : hp[k] * ((k == BOAR ? 118 : 155) + difficulty * 2) / 100;
   int dmg = i < 3 ? power[k] + 4 * r->perks[POWER] : power[k] * (100 + difficulty) / 100;
   r->u[i] = (Unit){.kind = k, .hp = health, .max = health, .attack = dmg, .cd = 35 + i * 17};
 }
 int opponent(int district, int slot, int night) {
   static const int squads[][3] = {{RAT, CAT, BIRD}, {BUG, RAT, BIRD}, {DOG, CAT, RAT},
                                   {CAT, BUG, BIRD}, {BUG, DOG, CAT},  {DOG, BIRD, RAT},
-                                  {CAT, BIRD, DOG}, {DOG, BUG, CAT},  {TRUCK, BIRD, RAT}};
+                                  {CAT, BIRD, DOG}, {DOG, BUG, CAT},  {BOAR, BIRD, RAT}};
   int foe = squads[district][slot];
-  return foe == TRUCK ? TRUCK : RAT + (foe - RAT + night) % 5;
+  return foe == BOAR ? BOAR : RAT + (foe - RAT + night) % 5;
 }
 static void encounter(Run *r) {
   r->rotate = 0;
@@ -160,8 +160,8 @@ static void enemyTurn(Run *r) {
       r->enemy = 3 + (r->turn++ % 3);
     } while (!r->u[r->enemy].hp);
     int k = r->u[r->enemy].kind;
-    r->wind = k == TRUCK ? 52 : k == CAT ? 30 : 41;
-    if (k == TRUCK && r->u[3].hp * 2 < r->u[3].max)
+    r->wind = k == BOAR ? 52 : k == CAT ? 30 : 41;
+    if (k == BOAR && r->u[3].hp * 2 < r->u[3].max)
       r->wind = r->turn % 2 ? 31 : 43;
     if (k == RAT && r->night > 0)
       r->wind = 26;
@@ -186,7 +186,7 @@ static void enemyTurn(Run *r) {
     int armor = 3 * r->perks[ARMOR] + (r->u[t].kind == TANK ? 9 : 0);
     r->combo = 0;
     hit(r, t, max(3, u->attack - armor));
-    if (k == TRUCK || k == BUG)
+    if (k == BOAR || k == BUG)
       for (int i = 0; i < 3; i++)
         if (i != t)
           hit(r, i, max(3, u->attack / 2 - armor / 2));

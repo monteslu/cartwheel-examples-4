@@ -44,7 +44,7 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
       }
       assert.equal((await h.state())['game.page'], 0);
       await browse('north');
-      for (const [i, foe] of ['collector', 'whiskers', 'fuse', 'clawdia', 'brutus', 'grub'].entries()) {
+      for (const [i, foe] of ['baron', 'whiskers', 'fuse', 'clawdia', 'brutus', 'grub'].entries()) {
         const page = await shot(foe, 0);
         assert.equal(page['game.raiders'], 1);
         assert.equal(page['game.page'], i);
@@ -170,6 +170,7 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
     await press('north');
     await toClock(1300);
     await h.step(120);
+    await shot('bulldog', 3);
     await duel([69, 130, 191, -201, 252, 324], 381);
     await toClock(1510);
     await press('north');
@@ -182,7 +183,9 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
     await h.step(120);
     await duel([60, 118, 176, -186, 234, 292, 331], 413);
     await toClock(1810);
-    await h.step(120);
+    await h.step(70);
+    await shot('gate', 2);
+    await h.step(50);
     await shot('boss', 3);
     await duel(
       [

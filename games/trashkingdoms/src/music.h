@@ -82,7 +82,7 @@ static void score(void) {
         continue;
       if (g.u[i].kind == DOG)
         play(7, 2, .27f, false);
-      if (g.u[i].kind == TRUCK) {
+      if (g.u[i].kind == BOAR) {
         play(2, -4, .52f, false);
         play(3, -9, .37f, false);
       }

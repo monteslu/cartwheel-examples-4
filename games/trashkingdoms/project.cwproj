@@ -9,6 +9,6 @@ export.windows-x64.platform = "windows-x64"
 export.macos-arm64.platform = "macos"
 export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
-description = "Command three squads across a canal city. Zoom in on the march, seize outposts and stop the Collector before the raiders take your cardboard keep."
+description = "Command three squads across a canal city. Zoom in on the march, seize outposts and stop Baron von Bin before the raiders take your cardboard keep."
 art = art
 players = 1

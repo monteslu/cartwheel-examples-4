@@ -12,3 +12,4 @@ items.png
 field.png
 relics.png
 contraband.png
+barons.png
