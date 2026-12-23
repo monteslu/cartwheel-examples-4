@@ -22,7 +22,7 @@
 #define DIM C(0xbebaddff)
 static Run g;
 static cw_font serif, sans;
-static cw_texture crew, foes, city, street, forge, garden, items, glow, fieldTex;
+static cw_texture crew, foes, city, street, forge, garden, items, glow, fieldTex, relics;
 static bool mirrored;
 static cw_action buttons[ACTIONS];
 static int art, record, played;
@@ -35,9 +35,6 @@ static const char *power[] = {"Fork of Fury", "Tin Plate",  "Pizza Crust",
                               "Espresso",     "Barbed Lid", "Soda Pop"};
 static const char *effect[] = {"+4 attack",      "+3 armor",          "+25 health",
                                "Faster attacks", "+9 counter damage", "+25 starting rally"};
-static const char *flavor[] = {"Still has ketchup on it.", "May contain beans.",
-                               "The good kind of stale.",  "No sleep till garbage day.",
-                               "Do not lick the rim.",     "Now with extra bubbles."};
 static const char *callout[] = {"Snatch", "Dive bomb", "Claw rush", "Body slam", "Acid spray", "Compactor"};
 static const unsigned colors[] = {0xff6650ff, 0xb7fc54ff, 0xffb534ff, 0xc49cffff, 0xffdc70ff, 0x44e6d0ff};
 static float clock_s(void) { return g.tick / 60.f; }
@@ -139,7 +136,12 @@ static void titlemark(float x, float y, float scale) {
                      : INK);
   }
 }
+#include "knights.inc"
 static void home(void) {
+  if (book && !art) {
+    court();
+    return;
+  }
   if (art == 4) {
     rect(960, 540, 1920, 1080, 0, C(0x000000ff));
     titlemark(960, 540, 2.42f);
@@ -171,14 +173,16 @@ static void home(void) {
   sparks(62, 975);
   panel(960, 173, 948, 280, C(0xc88c48ff));
   titlemark(960, 158, 1.17f);
-  panel(960, 978, 790, 141, GOLD);
+  panel(960, 978, 1040, 141, GOLD);
   if (record) {
     char night[96];
     snprintf(night, sizeof night, "{left}    Night %d    {right}", g.night + 1);
     prompt(night, 960, 921, 32);
   } else
     txt("Garbage day is coming. Defend the block.", 960, 950, 30, CREAM);
-  prompt(record ? "{order}   Continue the reign" : "{order}   Rally the crew", 960, 988, 34);
+  prompt(record ? "{order}   Continue the reign       {special}   Meet the knights"
+                : "{order}   Rally the crew       {special}   Meet the knights",
+         960, 987, 32);
 }
 static int district(void) { return g.stage * 2 + g.route; }
 #include "battlefield.inc"
@@ -208,7 +212,12 @@ static void cards(void) {
     txt(effect[p], x, y + 222, 31, MINT);
   }
   panel(960, 930, 1560, 192, GOLD);
-  txt(flavor[g.offers[g.pick]], 960, 888, 36, CREAM);
+  int pick = g.offers[g.pick];
+  int speaker = teams[g.attacker][pick % 2];
+  actor(speaker, 307, 931, 152, 0, CW_WHITE, false);
+  char quip[160];
+  snprintf(quip, sizeof quip, "%s    \"%s\"", names[speaker], banter[g.attacker][pick]);
+  txt(quip, 1024, 888, 33, CREAM);
   prompt("{left} {right}   Choose         {order}   Take prize", 960, 953, 31);
 }
 static float fx(int i) { return (float[]){610, 363, 208, 1310, 1557, 1712}[i]; }
@@ -256,15 +265,18 @@ static void strikeFx(int i) {
   if (u.lunge && u.hp) {
     float t = 1 - u.lunge / 27.f, a = fx(i), b = fy(i), x = fx(u.target), y = fy(u.target);
     cw_color c = i < 3 ? C(colors[u.kind]) : ROSE;
-    for (int j = 0; j < 15; j++) {
-      float f = fminf(1, fmaxf(0, t * 1.85f - j * .028f));
-      float px = a + (x - a) * f, py = b + (y - b) * f - 405 * f * (1 - f);
-      float r = (16 - j) * sinf(3.14159f * t);
-      if (f > 0 && f < 1) {
-        halo(px, py, 6 * r, c);
-        disc(px, py, r, 11 > j ? CREAM : c);
+    if (i < 3)
+      signature(u.kind, t, a, b, x, y);
+    else
+      for (int j = 0; j < 15; j++) {
+        float f = fminf(1, fmaxf(0, t * 1.85f - j * .028f));
+        float px = a + (x - a) * f, py = b + (y - b) * f - 405 * f * (1 - f);
+        float r = (16 - j) * sinf(3.14159f * t);
+        if (f > 0 && f < 1) {
+          halo(px, py, 6 * r, c);
+          disc(px, py, r, 11 > j ? CREAM : c);
+        }
       }
-    }
   }
   if (!u.wound)
     return;
@@ -398,6 +410,7 @@ static void gallery(int argc, const char **argv, cw_reply *r) {
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
+  book = page = 0;
   reset(&g, record);
 }
 static void menu(cw_shell_screen s, void *u) {
@@ -417,6 +430,15 @@ static void fixed(void *u, double dt) {
       mask |= 1 << i;
     if (cw_action_pressed(0, buttons[i]))
       g.heldKeys |= 1 << i;
+  }
+  if (g.mode == TITLE && (book || (mask & (1 << SPECIAL)))) {
+    if (mask & (1 << SPECIAL | 1 << BACK))
+      book = !book;
+    else
+      page = (page + 6 + !!(mask & (1 << RIGHT)) - !!(mask & (1 << LEFT))) % 6;
+    if (mask)
+      play(0, 10 + page, .3f, false);
+    mask = 0;
   }
   if (g.mode == TITLE && record) {
     int direction = !!(mask & (1 << RIGHT)) - !!(mask & (1 << LEFT));
@@ -468,7 +490,10 @@ static void init(void *u) {
   forge = cw_texture_load("forge.png", NULL);
   garden = cw_texture_load("garden.png", NULL);
   items = cw_texture_load("items.png", NULL);
+  relics = cw_texture_load("relics.png", NULL);
   instruments();
+  cw_debug_i32("game.book", &book);
+  cw_debug_i32("game.page", &page);
   cw_debug_i32("map.routed", &g.routed);
   cw_debug_i32("map.siege", &g.siege);
   cw_debug_i32("map.zoom", &g.zoom);

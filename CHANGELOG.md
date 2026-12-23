@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+**Trash Kingdoms** adds an illustrated roster. Choose Meet the knights on the
+title screen to browse all six fighters, their relics and their abilities.
+Look for the Royal Flush in battle and listen for the plunger popping free.
+Each squad now has its own opinions about the six spoils of war.
+
+The cart keeps the existing combat timing and balance. The rules suite and
+the WebGPU and GL controller runs cover the campaign. The controller runs
+also browse the six entries and return to the title.
+
 ## 0.7.0
 
 **Trash Kingdoms** now puts you in command of three squads on a continuous

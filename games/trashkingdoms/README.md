@@ -7,6 +7,20 @@ diner, an overgrown amusement park and a pile of wet cardboard into a kingdom.
 
 [Download the single-player cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/trashkingdoms.wasc)
 
+## Meet the knights
+
+Press the left face button on the title screen to open the illustrated roster.
+Browse with left and right, then use the right face button to return. Each knight
+shows off a prized possession and explains their role in a fight.
+
+![Sir Honks and the Royal Flush](art/honks.jpg)
+
+Ruffles pulled Excalifork from a frozen lasagna. Fizz bottles Eau de Dumpster.
+Pip delivers the Acorn Express. Mabel packs bandages in a sardine tin. Buck
+swings the Gravy Train. Sir Honks insists his plunger is a lance.
+
+![The plunger flies at the north bridge](art/plunger.jpg)
+
 ## Command the canal
 
 ![Three simultaneous orders](art/orders.jpg)

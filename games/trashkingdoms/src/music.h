@@ -1,9 +1,9 @@
 // A tiny pizzicato band. One 16th note per eight ticks. All samples are mono.
-static cw_sound notes[6];
+static cw_sound notes[7];
 static void instruments(void) {
   static float pcm[19200];
   unsigned seed = 42;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 7; i++) {
     for (int j = 0; j < 19200; j++) {
       float t = j / 48000.f;
       float phase = 6.283185f * 220 * t;
@@ -25,6 +25,10 @@ static void instruments(void) {
         break;
       case 4:
         v = sinf(phase * (1.9f - t * 2)) + .43f * sinf(phase * 4.3f);
+        break;
+      case 6:
+        // Rubber cup releasing with a fast upward pitch sweep.
+        v = sinf(6.283185f * (88 * t + 2050 * t * t)) + .21f * sinf(phase * 2);
         break;
       default:
         v = noise * sinf(phase * (.4f + t)) * .4f;
@@ -64,6 +68,10 @@ static void score(void) {
     if (g.mode == FIGHT && n % 2)
       play(1, b + (n % 4 == 1 ? 7 : 12), .13f, true);
   }
+  if (g.mode == FIGHT)
+    for (int i = 0; i < 3; i++)
+      if (g.u[i].kind == GOOSE && g.u[i].lunge == 6 && g.u[i].hp)
+        play(6, 1, .44f, false);
   switch (g.voice) {
   case 1:
     play(0, 14, .45f, false);

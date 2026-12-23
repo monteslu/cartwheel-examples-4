@@ -32,6 +32,18 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
   try {
     await h.step(80);
     await shot('title', 0);
+    if (!video) {
+      await press('west');
+      for (const [i, knight] of ['honks', 'mabel', 'ruffles', 'fizz', 'buck', 'pip'].entries()) {
+        const page = await shot(knight, 0);
+        assert.equal(page['game.book'], 1);
+        assert.equal(page['game.page'], i);
+        await press('right');
+      }
+      assert.equal((await h.state())['game.page'], 0);
+      await press('east');
+      assert.equal((await h.state())['game.book'], 0);
+    }
     const hold = async (button, n) => {
       await call('input', { op: 'set', ports: [{ [button]: true }] }, h.session);
       await h.step(n);
@@ -102,6 +114,12 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
     // Positive offsets guard, negative offsets spend the meter. Let the host run each battle in bulk.
     const duel = async (offsets, duration, boss = false) => {
       const f = h.frame;
+      if (duration === 318) {
+        await h.step(45);
+        await shot('plunger', 3);
+        await h.step(9);
+        await shot('suction', 3);
+      }
       const timeline = offsets.map((t) => ({
         frame: f + Math.abs(t),
         until: f + Math.abs(t) + 2,
@@ -109,6 +127,7 @@ for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.sl
       }));
       await h.timeline(timeline, f + duration + 12);
       if (!boss) {
+        if (duration === 318) await shot('banter', 4);
         assert.equal((await h.state())['game.phase'], 4);
         await press('south');
       }

@@ -6,10 +6,10 @@
   "title": "title.jpg",
   "screenshots": [
     { "path": "orders.jpg", "label": "Plan all three marches while the field is paused" },
-    { "path": "zoom.jpg", "label": "Track the Crown Guard on the western bank" },
+    { "path": "honks.jpg", "label": "Meet Sir Honks, Knight of the Porcelain Throne" },
     { "path": "bridge.jpg", "label": "Sir Honks and Pip intercept the northern raiders" },
     { "path": "siege.jpg", "label": "Hold three outposts to open the Foundry" },
-    { "path": "fight.jpg", "label": "Swiftwings clash with the raiders" },
+    { "path": "plunger.jpg", "label": "Sir Honks launches the Royal Flush" },
     { "path": "boss.jpg", "label": "Face the Collector at the furnace" }
   ]
 }

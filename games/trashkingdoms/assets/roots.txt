@@ -10,3 +10,4 @@ forge.png
 garden.png
 items.png
 field.png
+relics.png
