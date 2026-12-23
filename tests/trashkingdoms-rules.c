@@ -1,76 +1,104 @@
 #include "campaign.h"
+#include <math.h>
 #include <assert.h>
 #include <stdio.h>
-
 static void tap(Run *r, int key) { step(r, 1 << key); }
-static Run campaign(int night, int choices, int play) {
+static Run begin(int night) {
   Run r;
   reset(&r, night);
   tap(&r, ORDER);
-  for (int stage = 0; stage < 5; stage++) {
-    assert(r.mode == MAP && r.stage == stage);
-    if ((choices >> stage) & 1)
-      tap(&r, DOWN);
-    tap(&r, ORDER);
-    assert(r.mode == LINEUP);
-    tap(&r, ORDER);
-    assert(r.mode == FIGHT);
-    int t = 0;
-    while (r.mode == FIGHT) {
-      int keys = play && threat(&r) && r.wind == 9 ? 1 << ORDER : 0;
-      if (play && r.focus == 100)
-        keys |= 1 << SPECIAL;
-      step(&r, keys);
-      assert(++t < 3600);
-      assert(r.focus >= 0 && r.focus <= 100);
-      for (int j = 0; j < 6; j++)
-        assert(r.u[j].hp >= 0 && r.u[j].hp <= r.u[j].max);
-    }
-    if (r.mode != LOOT)
-      break;
-    int p = bonus(&r), old = r.perks[p];
-    assert(r.offers[0] != r.offers[1] && r.offers[0] != r.offers[2] && r.offers[1] != r.offers[2]);
-    if (!play || !(choices & (1 << stage)))
-      tap(&r, RIGHT);
-    tap(&r, ORDER);
-    assert(r.perks[p] > old);
-    assert(r.squad[0] != r.squad[1] && r.squad[1] != r.squad[2] && r.squad[0] != r.squad[2]);
-  }
+  assert(r.mode == MAP);
   return r;
 }
+static void move(Run *r, int i, Point target) {
+  r->selected = i;
+  r->follow = 0;
+  r->cursor = target;
+  tap(r, ORDER);
+}
+static void tick(Run *r) {
+  if (r->mode == FIGHT)
+    step(r, (r->wind == 10 ? 1 << ORDER : 0) | (r->focus == 100 ? 1 << SPECIAL : 0));
+  else if (r->mode == LOOT)
+    tap(r, ORDER);
+  else
+    step(r, 0);
+  for (int i = 0; i < 6; i++)
+    assert(r->perks[i] >= 0);
+  for (int i = 0; i < ARMIES; i++) {
+    Point p = r->army[i].pos;
+    if (p.x > 845 && p.x < 1035)
+      assert(p.y == 176 || p.y == 515 || p.y == 824);
+  }
+}
 int main(void) {
-  for (int mask = 0; mask < 16; mask++) {
-    Run r = campaign(0, mask, 1);
-    assert(r.mode == WON && r.stage == 4 && r.parries > 0);
-    tap(&r, ORDER);
-    assert(r.mode == MAP && r.stage == 0 && r.night == 1 && r.parries == 0);
+  for (int i = 0; i < 3; i++) {
+    Run r = begin(0);
+    r.army[0].pos = (Point){650, (float[]){210, 498, 860}[i]};
+    move(&r, 0, (Point){1300, r.army[0].pos.y});
+    for (int t = 0; t < 280; t++)
+      tick(&r);
+    assert(r.army[0].pos.x > 845 && r.army[0].pos.x < 1035);
+    move(&r, 0, sites[1]);
+    for (int t = 0; t < 300; t++)
+      tick(&r);
+    assert(r.army[0].pos.x < 845);
   }
-  for (int night = 1; night <= 8; night++) {
-    Run r = campaign(night, 0, 1);
-    assert(r.mode == WON);
-  }
-  Run r = campaign(0, 0, 0);
+  Run r = begin(0);
+  tap(&r, PLAN);
+  tap(&r, BACK);
+  assert(r.selected == 1);
+  tap(&r, SPECIAL);
+  assert(r.stock == 0 && r.army[1].boost == 360);
+  move(&r, 1, sites[2]);
+  r.heldKeys = 1 << CLOSER;
+  for (int t = 0; t < 150; t++)
+    tick(&r);
+  assert(r.zoom == 365 && r.clock == 0 && r.army[1].travel == 0);
+  r.heldKeys = 0;
+  tap(&r, PLAN);
+  assert(r.army[1].travel > 0);
+  r = begin(0);
+  r.army[3].pos = r.army[0].pos;
+  tick(&r);
+  assert(r.mode == CONTACT && r.support >= 0 && count(&r, 0) == 3);
+  Run paired = r;
+  tap(&paired, SPECIAL);
+  assert(paired.mode == MAP && paired.routed && !paired.army[3].active && paired.stock == 0);
+  tap(&r, ORDER);
+  tap(&r, BACK);
+  assert(r.u[0].kind == SKUNK && r.rotate == 120);
+  tap(&r, BACK);
+  assert(r.u[0].kind == SKUNK);
+  r = begin(0);
+  r.army[3].pos = sites[KEEP];
+  for (int t = 0; t < 360; t++)
+    tick(&r);
   assert(r.mode == LOST);
   tap(&r, ORDER);
-  assert(r.mode == MAP && r.stage == 0 && r.parries == 0);
-  tap(&r, ORDER);
-  tap(&r, DOWN);
-  assert(r.squad[0] == SKUNK && r.squad[1] == KING);
-  tap(&r, BACK);
-  assert(r.mode == MAP);
-  tap(&r, ORDER);
-  tap(&r, ORDER);
-  while (r.enemy < 0)
-    step(&r, 0);
-  int hp = r.u[0].hp;
-  tap(&r, ORDER);
-  while (r.enemy >= 0)
-    step(&r, 0);
-  assert(!r.parries && r.u[0].hp < hp);
-  int before = r.u[0].hp;
-  tap(&r, BACK);
-  assert(r.rotate == 120 && r.u[2].hp == before && r.u[0].kind == KING);
-  tap(&r, BACK);
-  assert(r.u[0].kind == KING);
-  puts("ok   16 paths, escalating nights, upgrades, swaps, early guard, defeat and restart");
+  assert(r.mode == MAP && r.breach == 0);
+  for (int night = 0; night < 9; night++) {
+    r = begin(night);
+    tap(&r, PLAN);
+    move(&r, 0, sites[0]);
+    move(&r, 1, sites[2]);
+    move(&r, 2, sites[1]);
+    tap(&r, PLAN);
+    int marched = 0, sent = 0;
+    for (int t = 0; t < 12000 && r.mode != WON && r.mode != LOST; t++) {
+      if (r.mode == MAP && r.held >= 3 && !marched) {
+        move(&r, 0, sites[MILL]);
+        marched = 1;
+      }
+      if (r.mode == MAP && r.held >= 3 && r.clock > 1510 && !sent) {
+        move(&r, 1, sites[MILL]);
+        sent = 1;
+      }
+      tick(&r);
+    }
+    assert(r.mode == WON && r.held >= 3 && r.parries > 0 && r.clashes >= 2);
+    tap(&r, ORDER);
+    assert(r.mode == MAP && r.night == night + 1 && r.held == 0);
+  }
+  puts("ok   all bridges, redirects, pause, zoom, rally, support, rotation, defeat, retry and nine sieges");
 }

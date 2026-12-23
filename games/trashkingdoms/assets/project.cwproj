@@ -13,3 +13,6 @@ input.order = pad:south
 input.special = pad:west
 input.pause = pad:start
 input.back = pad:east
+input.plan = pad:north
+input.closer = pad:rshoulder
+input.wider = pad:lshoulder

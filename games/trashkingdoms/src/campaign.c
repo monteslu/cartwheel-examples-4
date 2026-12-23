@@ -1,9 +1,8 @@
 #include "campaign.h"
 #include <string.h>
 
-int bonus(const Run *r) {
-  return (int[]){ARMOR, POWER, FEAST, CHARGE, HASTE, SPIKES, POWER, ARMOR, 0}[2 * r->stage + r->route];
-}
+#include <math.h>
+static void deploy(Run *r);
 static int min(int a, int b) { return a < b ? a : b; }
 static int max(int a, int b) { return a > b ? a : b; }
 static const int hp[] = {128, 86, 84, 86, 112, 177, 65, 60, 88, 125, 84, 530};
@@ -20,7 +19,7 @@ void reset(Run *r, int night) {
   r->squad[0] = KING;
   r->squad[1] = SKUNK;
   r->squad[2] = SCOUT;
-  r->unlocked = 7;
+  deploy(r);
   r->enemy = -1;
 }
 int count(const Run *r, int side) {
@@ -56,7 +55,7 @@ int opponent(int district, int slot, int night) {
   int foe = squads[district][slot];
   return foe == TRUCK ? TRUCK : RAT + (foe - RAT + night) % 5;
 }
-void encounter(Run *r) {
+static void encounter(Run *r) {
   r->rotate = 0;
   int k = r->stage * 2 + r->route;
   for (int i = 0; i < 3; i++) {
@@ -196,17 +195,29 @@ static void enemyTurn(Run *r) {
   r->delay = max(8, 26 - 3 * r->stage);
   r->enemy = -1;
 }
+#include "field.inc"
+
 static void reward(Run *r) {
-  r->history[r->stage] = r->route;
+  r->clashes++;
   if (r->stage == 4) {
     r->mode = WON;
     r->voice = 9;
     return;
   }
+  r->army[r->defender].active = 0;
+  int left = 0, total = 0;
+  for (int i = 0; i < 3; i++) {
+    Unit *u = r->u + i;
+    if (u->kind == r->squad[0] || u->kind == r->squad[1]) {
+      left += u->hp;
+      total += u->max;
+    }
+  }
+  r->army[r->attacker].strength = max(20, 100 * left / total);
   r->mode = LOOT;
   r->pick = 0;
   r->voice = 8;
-  r->offers[0] = r->stage < 3 ? RECRUIT + r->stage : (r->route ? SPIKES : HASTE);
+  r->offers[0] = next(r) % 6;
   for (int j = 1; j < 3; j++) {
     do {
       r->offers[j] = next(r) % 6;
@@ -238,7 +249,18 @@ static void fight(Run *r, int keys) {
   }
   if (!count(r, 0)) {
     if (!--r->delay) {
+      r->army[r->attacker].active = 0;
+      r->notice = r->attacker + 1;
       r->mode = LOST;
+      for (int i = 0; i < TEAMS; i++)
+        if (r->army[i].active) {
+          r->selected = i;
+          r->follow = 1;
+          r->cursor = r->army[i].pos;
+          r->mode = MAP;
+          r->plan = 1;
+          break;
+        }
       r->voice = 10;
     }
     return;
@@ -258,17 +280,6 @@ static void fight(Run *r, int keys) {
     r->wind = 0;
   }
 }
-static void cycle(Run *r, int dir) {
-  int old = r->squad[r->slot], k = old;
-  do {
-    k = (k + dir + 6) % 6;
-  } while (!(r->unlocked & (1 << k)));
-  for (int j = 0; j < 3; j++)
-    if (r->squad[j] == k)
-      r->squad[j] = old;
-  r->squad[r->slot] = k;
-  encounter(r);
-}
 void step(Run *r, int keys) {
   r->voice = 0;
   r->tick++;
@@ -277,33 +288,22 @@ void step(Run *r, int keys) {
   case TITLE:
     if (yes) {
       r->mode = MAP;
-      encounter(r);
       r->voice = 1;
     }
     break;
   case MAP:
-    if (dir && r->stage != 4) {
-      r->route ^= 1;
-      r->voice = 1;
-      encounter(r);
-    }
-    if (yes) {
-      r->mode = LINEUP;
-      r->slot = 0;
-      r->voice = 1;
-    }
+    field(r, keys);
     break;
-  case LINEUP:
-    if (keys & (1 << LEFT | 1 << RIGHT))
-      r->slot = (r->slot + dir + 3) % 3;
-    if (keys & (1 << UP | 1 << DOWN))
-      cycle(r, dir);
-    if (keys >> BACK & 1)
+  case CONTACT:
+    if ((keys >> SPECIAL & 1) && r->support >= 0 && r->stock >= 2 && r->defender < ARMIES) {
+      r->stock -= 2;
+      r->army[r->defender].active = 0;
+      r->clashes++;
       r->mode = MAP;
-    else if (yes) {
-      encounter(r);
+      r->voice = 8;
+      r->routed = 100;
+    } else if (yes || !--r->countdown) {
       r->mode = FIGHT;
-      r->delay = 28;
       r->voice = 1;
     }
     break;
@@ -316,19 +316,9 @@ void step(Run *r, int keys) {
       r->voice = 1;
     }
     if (yes) {
-      int p = r->offers[r->pick];
-      if (p >= RECRUIT) {
-        int hero = MEDIC + p - RECRUIT;
-        r->unlocked |= 1 << hero;
-        r->squad[hero == TANK ? 0 : 1] = hero;
-      } else
-        r->perks[p]++;
-      r->perks[bonus(r)]++;
-      r->stage++;
+      r->perks[r->offers[r->pick]]++;
       r->mode = MAP;
-      r->route = 0;
       r->voice = 4;
-      encounter(r);
     }
     break;
   case WON:
@@ -337,7 +327,6 @@ void step(Run *r, int keys) {
       int n = r->night + (r->mode == WON);
       reset(r, n);
       r->mode = MAP;
-      encounter(r);
     }
     break;
   }

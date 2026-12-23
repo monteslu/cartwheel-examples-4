@@ -9,6 +9,6 @@ export.windows-x64.platform = "windows-x64"
 export.macos-arm64.platform = "macos"
 export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
-description = "Lead six dumpster knights through a neon city. Choose a route, put your toughest animal up front and time your counters against the municipal garbage truck."
+description = "Command three squads across a canal city. Zoom in on the march, seize outposts and stop the Collector before the raiders take your cardboard keep."
 art = art
 players = 1

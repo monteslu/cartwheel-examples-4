@@ -1,68 +1,163 @@
-import {mkdirSync} from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import {openCart,ROOT,call} from './lib/romdev.mjs';
-const dir=ROOT+'/out/gate/trashkingdoms';
-mkdirSync(dir,{recursive:true});
-for(const gpu of process.argv.length>2?process.argv.slice(2):['webgpu','gl']){
- const h=await openCart('trashkingdoms',{gpu,seed:42,tag:'trashkingdoms'});
- const shot=async(name,phase)=>{
-   const s=await h.state();
-   console.log(gpu,name,s['game.phase'],s['game.tick'],s['game.wind'],s['game.focus'],s['game.parries']);
-   await h.shot(dir+'/'+name+'-'+gpu+'.png');
-   assert.equal(s['game.phase'],phase);
-   return s;
- };
- const press=async(button,n=5)=>{
-   await call('input',{op:'set',ports:[{[button]:true}]},h.session);
-   await h.step(2);
-   await call('input',{op:'set',ports:[{}]},h.session);
-   await h.step(n-2);
- };
- try{
-   await h.step(80);
-   await shot('title',0);
-   if(gpu==='webgpu')for(const [i,name] of ['','cover','icon','background','logo',''].entries()){
-     await h.command('gallery '+i);
-     await h.step(3);
-     if(name)await shot(name,0);
-   }
-   await press('south'); await shot('map',1);
-   await press('down');assert.equal((await shot('fork',1))['game.route'],1);
-   await press('up');await press('south');await shot('crew',2);
-   await press('down');assert.equal((await shot('swap',2))['game.front'],1);
-   await press('up');await press('south',38);await shot('stand',3);
-   await h.step(18);const guard=await shot('guard',3);
-   assert.ok(guard['game.wind']>0&&guard['game.wind']<=18);
-   await press('south',19);assert.equal((await shot('parry',3))['game.parries'],1);
-   await h.step(10);await shot("recoil",3);await h.step(30);await shot('attack',3);
-   await press('east');assert.equal((await h.state())['game.lead'],1);
-   await h.step(420);await shot('loot',4);
-   await press('south');assert.equal((await shot('second',1))['game.stage'],1);
-   await press('south');await shot('medic',2);
-   // Input offsets from the formation confirmation. Negative offsets fire Royal Rush.
-   // Play in batches so we can check the real controller path without polling for every swing.
-   const rounds=[
-     [59,112,176,-187,240,262,326,379,432],
-     [59,120,-131,170,232,282,-293,343,393],
-     [48,-59,106,164,222,-233,280,338],
-     [70,-81,125,180,246,-257,301,367,433,-444,499,556,601,-612,658,703,760,-771]
-   ];
-   for(let stage=1;stage<=4;stage++){
-     if(stage>1)await press('south');
-     const start=h.frame+2;
-     const taps=[0,...rounds[stage-1]].map(offset=>{
-       const frame=start+Math.abs(offset);
-       return {frame,buttons:[offset<0?'west':'south'],until:frame+2};
-     });
-     await h.timeline(taps.slice(0,1),start+34);
-     if(stage===4)await shot('boss',3);
-     if(stage===1)await shot('garden',3);
-     await h.timeline(taps.slice(1),start+[0,560,520,480,940][stage]);
-     if(stage===4)break;
-     assert.equal((await h.state())['game.phase'],4);
-     await press('right');await press('south');
-   }
-   assert.equal((await shot('victory',6))['game.parries'],32);
-   await press('south');assert.equal((await h.state())['game.night'],1);
- }finally{await h.close();}
+import { openCart, ROOT, call } from './lib/romdev.mjs';
+const dir = ROOT + '/out/gate/trashkingdoms';
+mkdirSync(dir, { recursive: true });
+const video = process.argv.includes('--video');
+for (const gpu of video ? ['webgpu'] : process.argv.length > 2 ? process.argv.slice(2) : ['webgpu', 'gl']) {
+  const h = await openCart('trashkingdoms', { gpu, seed: 42, tag: 'trashkingdoms' });
+  const shot = async (name, phase) => {
+    const s = await h.state();
+    console.log(
+      gpu,
+      name,
+      s['game.phase'],
+      s['game.tick'],
+      s['map.clock'],
+      s['map.zoom'],
+      s['map.selected'],
+      s['map.held'],
+      s['map.moving'],
+    );
+    await h.shot(dir + '/' + name + '-' + gpu + '.png');
+    assert.equal(s['game.phase'], phase);
+    return s;
+  };
+  const press = async (button, n = 5) => {
+    await call('input', { op: 'set', ports: [{ [button]: true }] }, h.session);
+    await h.step(2);
+    await call('input', { op: 'set', ports: [{}] }, h.session);
+    await h.step(n - 2);
+  };
+  try {
+    await h.step(80);
+    await shot('title', 0);
+    const hold = async (button, n) => {
+      await call('input', { op: 'set', ports: [{ [button]: true }] }, h.session);
+      await h.step(n);
+      await call('input', { op: 'set', ports: [{}] }, h.session);
+      await h.step(3);
+    };
+    await press('south');
+    await shot('map', 1);
+    await press('north');
+    const start = await h.state();
+    await hold('up', 46);
+    await press('south');
+    await press('east');
+    await hold('up', 19);
+    await hold('right', 159);
+    await shot('path', 1);
+    await press('south');
+    await press('east');
+    await hold('down', 22);
+    await hold('left', 13);
+    await press('south');
+    assert.equal((await shot('orders', 1))['map.clock'], start['map.clock']);
+    if (video) {
+      const steps = [];
+      const hold = (frames, button) =>
+        steps.push({ frames, input: { ports: [button ? { [button]: true } : {}] } });
+      hold(36);
+      hold(3, 'east');
+      hold(23);
+      hold(3, 'north');
+      hold(57);
+      hold(55, 'r');
+      hold(43);
+      hold(3, 'east');
+      hold(70);
+      hold(55, 'l');
+      hold(40);
+      hold(55, 'r');
+      hold(168);
+      const frames = steps.reduce((a, s) => a + s.frames, 0);
+      await call('frame', { op: 'video', frames, steps, path: dir + '/march.mp4' }, h.session);
+      assert.equal((await h.state())['game.phase'], 2);
+      continue;
+    }
+    await press('east');
+    await press('north', 68);
+    assert.equal((await shot('march', 1))['map.moving'], 1);
+    await hold('r', 56);
+    await h.step(20);
+    assert.equal((await shot('zoom', 1))['map.zoom'], 365);
+    await h.step(20);
+    await shot('stride', 1);
+    await press('east', 30);
+    await shot('swift', 1);
+    await hold('l', 55);
+    await h.step(75);
+    await shot('capture', 1);
+    await h.step(26);
+    await shot('crossing', 1);
+    await hold('r', 54);
+    await h.step(14);
+    await shot('bridge', 1);
+    await h.step(46);
+    await h.step(40);
+    await shot('contact', 2);
+    await h.step(80);
+    await shot('fight', 3);
+    // Positive offsets guard, negative offsets spend the meter. Let the host run each battle in bulk.
+    const duel = async (offsets, duration, boss = false) => {
+      const f = h.frame;
+      const timeline = offsets.map((t) => ({
+        frame: f + Math.abs(t),
+        until: f + Math.abs(t) + 2,
+        buttons: [t > 0 ? 'south' : 'west'],
+      }));
+      await h.timeline(timeline, f + duration + 12);
+      if (!boss) {
+        assert.equal((await h.state())['game.phase'], 4);
+        await press('south');
+      }
+    };
+    const toClock = async (tick) => {
+      const remaining = tick - (await h.state())['map.clock'];
+      assert.ok(remaining >= 0);
+      await h.step(remaining);
+      assert.equal((await h.state())['map.clock'], tick);
+    };
+    await duel([69, 125, 205, -215, 261], 318);
+    await hold('l', 55);
+    await toClock(960);
+    assert.equal((await shot('siege', 1))['map.held'], 3);
+    await press('north');
+    await press('east');
+    await press('east');
+    await hold('right', 196);
+    await hold('down', 46);
+    await press('south');
+    await press('north');
+    await toClock(1300);
+    await h.step(120);
+    await duel([69, 130, 191, -201, 252, 324], 381);
+    await toClock(1510);
+    await press('north');
+    await press('east');
+    await hold('right', 21);
+    await hold('down', 46);
+    await press('south');
+    await press('north');
+    await toClock(1680);
+    await h.step(120);
+    await duel([60, 118, 176, -186, 234, 292, 331], 413);
+    await toClock(1810);
+    await h.step(120);
+    await shot('boss', 3);
+    await duel(
+      [
+        80, 135, 190, -200, 256, 311, 366, 432, -437, 498, 564, -629, 639, 684, 741, 786, -796, 843, 888, 954,
+        999, -1008,
+      ],
+      1056,
+      true,
+    );
+    assert.equal((await shot('victory', 6))['game.parries'], 30);
+    await press('south');
+    assert.equal((await h.state())['game.night'], 1);
+  } finally {
+    await h.close();
+  }
 }

@@ -7,19 +7,56 @@ diner, an overgrown amusement park and a pile of wet cardboard into a kingdom.
 
 [Download the single-player cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/trashkingdoms.wasc)
 
-## Win a night
+## Command the canal
 
-![Choose a district](art/map.jpg)
+![Three simultaneous orders](art/orders.jpg)
 
-Four forks give you 16 ways to reach the Collector. Each district gives the whole crew
-a guaranteed upgrade and a second prize of your choice. Everyone starts each fight at
-full health. Upgrades stack until you win or lose the night.
+All three squads are on the field from the start. The Crown Guard marches with Ruffles
+and Fizz. Sir Honks and Pip lead the fast Swiftwings. Buck and Mabel form the Ironbacks,
+a slower pair that can take a beating. Each squad keeps moving when you switch away.
 
-Move up or down to pick a district. In formation, move left or right between slots and
-up or down to cycle through your unlocked fighters. Choosing someone already in the
-formation swaps the pair. The lead draws most attacks. The rear adds four attack.
+| Gamepad | Map action |
+|---|---|
+| D-pad or left stick | Aim anywhere on the field. The line previews the route, including the bridge your squad will use. |
+| Bottom face | Send the selected squad to the cursor. Issue another order to redirect it. |
+| Right face | Cycle to the next surviving squad and follow it. |
+| Right and left shoulders | Hold to zoom in or out between the full field and 3.65×. The inset tracks the other squads. |
+| Top face | Freeze the tactical clock to issue orders. Press again to resume. |
+| Left face | Spend two supplies to recover up to 35 strength and march faster for six seconds. |
 
-![The starting lineup](art/crew.jpg)
+![Tracking Sir Honks and Pip](art/bridge.jpg)
+
+Try sending the Crown Guard north to Burger Keep, the Ironbacks south to the
+Glasshouse and the Swiftwings across the north bridge to the Big Wheel.
+The yellow diamond follows your selection. Mint marks your side, red marks raiders.
+
+## Open the Foundry
+
+Stay at a post for two uncontested seconds to capture it. Each produces one supply
+every eight seconds, up to a shared stock of twelve. A post grants its bonus while
+you hold it. Your keep and friendly posts heal stationary and passing squads.
+
+| Outpost | Crew bonus |
+|---|---|
+| Burger Keep | 25 extra health |
+| Glasshouse | Three armor |
+| Big Wheel | Faster attacks |
+| Tire Gardens | Four attack |
+
+Hold any three posts continuously for 15 seconds and send a squad to the Foundry
+on the east bank to face the Collector. The garrison tries to retake your eastern
+posts. If you drop below three, the siege timer resets. If raiders occupy your
+keep for six seconds, or all three squads fall, the night is lost.
+
+![Three posts held](art/siege.jpg)
+
+## When armies meet
+
+The camera closes in on contact. The tactical clock stops while the fight plays out.
+A nearby allied squad lends its leader as a third fighter. With that support and
+two supplies, use **Pincer attack** during the countdown to rout a raiding party
+on the field. Fighting it out instead earns a choice of army upgrades on victory.
+The Collector always fights.
 
 | Fighter | What they do |
 |---|---|
@@ -32,7 +69,7 @@ formation swaps the pair. The lead draws most attacks. The rear adds four attack
 
 ## Fight
 
-![The counter window](art/guard.jpg)
+![The north bridge skirmish](art/fight.jpg)
 
 Your crew attacks on its own. Use the three orders shown along the bottom.
 
@@ -45,7 +82,7 @@ Your crew attacks on its own. Use the three orders shown along the bottom.
 * **Royal Rush** spends a full meter to hit every enemy and heal every surviving ally.
   Attacks and counters fill the meter. Save a rush for the Collector's faster second phase.
 
-![Recruit or upgrade](art/loot.jpg)
+Squads carry their remaining strength back onto the map. A defeated pair is out for the night.
 
 A loss lets you retry the same night. A win saves the next night and changes the enemy
 lineups. Their strength climbs through night nine. Move left or right on the title screen
@@ -60,6 +97,7 @@ The dual WebGPU and GL cart is `build/cart-wgpu/carts/trashkingdoms.wasc`.
 Run `tests/trashkingdoms-rules.sh` for simulation checks. The romdev playthrough
 `node tests/trashkingdoms-play.mjs` drives the cart from the title to the next night on both backends.
 Use `scripts/trashkingdoms-make-art.sh` to refresh launcher art from the WebGPU run.
+Run `node tests/trashkingdoms-play.mjs --video` to record the march and zoom clip with game audio.
 
 ## Credits
 

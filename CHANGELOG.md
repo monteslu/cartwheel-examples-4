@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0
+
+**Trash Kingdoms** now puts you in command of three squads on a continuous
+battlefield. Hold the shoulders to zoom, move the cursor to preview your crossing,
+and give each squad its own destination while time is paused.
+
+Capture outposts for supplies and combat bonuses. Hold three for 15 seconds to
+open the Foundry while raiders try to take your keep. Nearby allies can reinforce
+a battle or rout a raiding party on the map with a pincer attack.
+
+The launcher gallery and guide show the new battlefield. Tests cover all three
+bridges, mid-crossing orders, zoom, capture, pincer attacks, defeat and retry,
+nine nights of simulation and complete controller runs on WebGPU and GL.
+
 ## 0.6.0
 
 **Trash Kingdoms** joins the collection. Lead a squad of three dumpster knights

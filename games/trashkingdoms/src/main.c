@@ -22,20 +22,15 @@
 #define DIM C(0xbebaddff)
 static Run g;
 static cw_font serif, sans;
-static cw_texture crew, foes, city, street, forge, garden, items, glow;
-static cw_action buttons[7];
+static cw_texture crew, foes, city, street, forge, garden, items, glow, fieldTex;
+static bool mirrored;
+static cw_action buttons[ACTIONS];
 static int art, record, played;
 static const char *names[] = {"Ruffles",  "Fizz", "Pip",     "Mabel",  "Sir Honks", "Buck",
                               "Whiskers", "Fuse", "Clawdia", "Brutus", "Grub",      "The Collector"};
-static const char *role[] = {"King", "Alchemist", "Archer", "Medic", "Lancer", "Bulwark"};
-static const char *skill[] = {"Double damage to foes below one third health.",
-                              "Poisons the entire enemy crew.",
-                              "Picks off the weakest enemy first.",
-                              "Restores health to the most wounded ally.",
-                              "Delays attacks with a mighty honk.",
-                              "Shrugs off nine damage from each direct hit."};
-static const char *places[] = {"Burger Keep", "Bottle Bridge", "Ivy Court",  "Tire Gardens",   "Neon Pier",
-                               "Can Alley",   "The Big Wheel", "Scrap Market", "The Last Pickup"};
+static const char *places[] = {"North Bridge",  "Bottle Bridge", "Glasshouse Road",
+                               "Tire Gardens",  "Neon Pier",     "Foundry Guard",
+                               "The Big Wheel", "Canal Road",    "The Last Pickup"};
 static const char *power[] = {"Fork of Fury", "Tin Plate",  "Pizza Crust",
                               "Espresso",     "Barbed Lid", "Soda Pop"};
 static const char *effect[] = {"+4 attack",      "+3 armor",          "+25 health",
@@ -97,6 +92,15 @@ static void actor(int k, float x, float y, float w, float rot, cw_color color, b
   // One square per portrait. Keep the endcaps of the neighbouring weapons out.
   int cell = k % 6;
   int l = cell % 3 * 512, r = l + 512;
+  // The tail next to the lance crosses the nominal portrait boundary.
+  if (k == GOOSE) {
+    l = 506;
+    r = 1012;
+  }
+  if (k == MEDIC)
+    r = 505;
+  if (k == TANK)
+    l = 1026;
   int top = cell / 3 * 512 + 2, h = 508;
   if (k >= 6) {
     l += 42;
@@ -111,6 +115,7 @@ static void actor(int k, float x, float y, float w, float rot, cw_color color, b
                              .rotation = rot,
                              .pivot = {.5f, .5f},
                              .color = color,
+                             .flip_x = mirrored,
                              .flip_y = mirror});
 }
 static void sparks(int n, float floor) {
@@ -176,65 +181,7 @@ static void home(void) {
   prompt(record ? "{order}   Continue the reign" : "{order}   Rally the crew", 960, 988, 34);
 }
 static int district(void) { return g.stage * 2 + g.route; }
-static void routeMap(void) {
-  const int xs[] = {280, 576, 787, 908, 1155, 1260, 1370, 1584, 1740};
-  const int ys[] = {305, 521, 264, 775, 370, 737, 221, 620, 342};
-  sprite(city, 960, 540, 1920, 1080, 0, CW_WHITE);
-  rect(960, 540, 1920, 1080, 0, C(0x100d2938));
-  float x = 225, y = 798;
-  for (int stage = 0; stage < 5; stage++) {
-    int chosen = stage * 2 + (stage < g.stage ? g.history[stage] : g.route);
-    if (stage <= g.stage) {
-      int n = stage == g.stage && stage != 4 ? 2 : 1;
-      for (int j = 0; j < n; j++) {
-        int k = j ? chosen ^ 1 : chosen;
-        line(x, y, xs[k], ys[k], 11, INK);
-        line(x, y, xs[k], ys[k], 6, j ? DIM : stage < g.stage ? MINT : GOLD);
-      }
-      if (stage < g.stage) {
-        x = xs[chosen];
-        y = ys[chosen];
-      }
-    }
-  }
-  disc(x, y, 55, INK);
-  actor(g.squad[0], x, y, 101, 0, CW_WHITE, false);
-  for (int i = 0; i < 9; i++) {
-    if (i / 2 < g.stage)
-      continue;
-    float a = xs[i], b = ys[i];
-    if (i / 2 > g.stage) {
-      disc(a, b, 19, INK);
-      diamond(a, b, 16, GOLD);
-      continue;
-    }
-    bool selected = i == district();
-    float r = selected ? 70 + 4 * pulse(0) : 48;
-    if (selected)
-      halo(a, b, 302, GOLD);
-    disc(a, b, r + 6, INK);
-    disc(a, b, r + 2, selected ? GOLD : DIM);
-    disc(a, b, r - 5, INK);
-    actor(opponent(i, 0, g.night), a, b, 1.7f * r, 0, CW_WHITE, false);
-    panel(a, b - r - 29, 258, 53, selected ? GOLD : DIM);
-    txt(places[i], a, b - r - 29, 29, selected ? GOLD : CREAM);
-  }
-  char s[120];
-  snprintf(s, sizeof s, "Night %d    /    District %d of 5", g.night + 1, g.stage + 1);
-  panel(960, 65, 760, 89, GOLD);
-  heading(s, 960, 63, 37);
-  panel(960, 958, 1488, 185, GOLD);
-  heading(places[district()], 960, 910, 43);
-  if (g.stage == 4)
-    txt("Stop the garbage truck before it empties the kingdom.", 960, 963, 31, CREAM);
-  else {
-    snprintf(s, sizeof s, "Claim %s    /    %s for the whole crew", power[bonus(&g)], effect[bonus(&g)]);
-    txt(s, 960, 963, 31, MINT);
-  }
-  prompt(g.stage < 4 ? "{up} {down}   Choose route         {order}   Set formation"
-                     : "{order}   Set formation",
-         960, 995, 30);
-}
+#include "battlefield.inc"
 static void item(int p, float x, float y, float size) {
   cw_r2d_sprite(&(cw_sprite){.texture = items,
                              .src = cw_rect_make(p % 3 * 512 + 1, p / 3 * 512 + 1, 510, 510),
@@ -243,56 +190,26 @@ static void item(int p, float x, float y, float size) {
                              .pivot = {.5f, .5f},
                              .color = CW_WHITE});
 }
-static void cards(bool loot) {
-  int pick = loot ? g.pick : g.slot;
+static void cards(void) {
   panel(960, 108, 1220, 147, GOLD);
-  heading(loot ? "Spoils of war" : "Assemble your crew", 960, 81, 57);
-  char s[180];
-  if (loot)
-    snprintf(s, sizeof s, "%s secured. Choose one more prize.", power[bonus(&g)]);
-  else
-    snprintf(s, sizeof s, "%s    /    %s, %s and %s", places[district()], names[g.u[3].kind],
-             names[g.u[4].kind], names[g.u[5].kind]);
-  txt(s, 960, 145, 30, MINT);
+  heading("Spoils of war", 960, 81, 57);
+  txt("Raiding party beaten. Pick an upgrade for every squad.", 960, 145, 30, MINT);
   for (int i = 0; i < 3; i++) {
     int p = g.offers[i];
-    bool hero = !loot || p >= RECRUIT;
-    int k = loot ? p - RECRUIT + MEDIC : g.squad[i];
-    float x = 435 + 525 * i, y = i == pick ? 487 : 514;
-    cw_color tint = i == pick ? GOLD : C(0x797795ff);
-    if (i == pick)
+    float x = 435 + 525 * i, y = i == g.pick ? 487 : 514;
+    cw_color tint = i == g.pick ? GOLD : C(0x797795ff);
+    if (i == g.pick)
       halo(x, y, 780, alpha(GOLD, .35f));
     panel(x, y, 470, 544, tint);
-    txt(loot ? (hero ? "RECRUIT" : "CREW UPGRADE")
-             : ((const char *[]){"FRONT   /   First hit", "MIDDLE   /   Support", "REAR   /   +4 attack"})[i],
-        x, y - 222, 28, tint);
-    if (hero) {
-      halo(x, y - 31, 409, alpha(C(colors[k]), .52f));
-      actor(k, x, y - 23, 314, sinf(clock_s() * 2 + i) * .023f, CW_WHITE, false);
-      heading(names[k], x, y + 162, 44);
-      if (loot)
-        snprintf(s, sizeof s, "%s", role[k]);
-      else
-        snprintf(s, sizeof s, "%d health    /    %d attack", g.u[i].max, g.u[i].attack + (i == 2 ? 4 : 0));
-      txt(s, x, y + 222, 28, MINT);
-    } else {
-      cw_color tint2 = C(colors[p]);
-      halo(x, y - 25, 405, tint2);
-      item(p, x, y - 23 + 6 * sinf(clock_s() * 2 + i), 283);
-      heading(power[p], x, y + 162, 40);
-      txt(effect[p], x, y + 222, 31, MINT);
-    }
+    txt("ARMY UPGRADE", x, y - 222, 28, tint);
+    halo(x, y - 25, 405, C(colors[p]));
+    item(p, x, y - 23 + 6 * sinf(clock_s() * 2 + i), 283);
+    heading(power[p], x, y + 162, 40);
+    txt(effect[p], x, y + 222, 31, MINT);
   }
   panel(960, 930, 1560, 192, GOLD);
-  int prize = g.offers[pick];
-  const char *desc =
-      loot ? (prize < RECRUIT ? flavor[prize] : skill[MEDIC + prize - RECRUIT]) : skill[g.squad[pick]];
-  txt(desc, 960, 888, 36, CREAM);
-  prompt(
-      loot
-          ? "{left} {right}   Choose         {order}   Take prize"
-          : "{left} {right}   Slot      {up} {down}   Change fighter      {back}   Map      {order}   Battle",
-      960, 953, 31);
+  txt(flavor[g.offers[g.pick]], 960, 888, 36, CREAM);
+  prompt("{left} {right}   Choose         {order}   Take prize", 960, 953, 31);
 }
 static float fx(int i) { return (float[]){610, 363, 208, 1310, 1557, 1712}[i]; }
 static float fy(int i) { return (float[]){639, 450, 711}[i % 3]; }
@@ -380,7 +297,8 @@ static void battle(void) {
   panel(960, 83, 955, 129, C(0xbb934dff));
   heading(places[district()], 960, 61, 50);
   char s[96];
-  snprintf(s, sizeof s, "District %d of 5       /       %d counters", g.stage + 1, g.parries);
+  snprintf(s, sizeof s, "%s     /     %s     /     %d counters", callsign[g.attacker],
+           g.support >= 0 ? "Reinforced" : "Solo", g.parries);
   txt(s, 960, 117, 27, CREAM);
   float px = 1848;
   for (int i = 0; i < 6; i++)
@@ -440,11 +358,11 @@ static void result(void) {
   heading(win ? "Long live the trash!" : "Curbside defeat", 960, 200, 74);
   actor(win ? KING : TRUCK, 960, 492, 413, -.04f, CW_WHITE, false);
   char s[140];
-  snprintf(s, sizeof s, "Night %d     /     %d districts won     /     %d counters", g.night + 1,
-           g.stage + win, g.parries);
+  snprintf(s, sizeof s, "Night %d     /     %d battles won     /     %d counters", g.night + 1, g.clashes,
+           g.parries);
   txt(s, 960, 751, 32, MINT);
   txt(win ? "The city is yours. Tomorrow they bring reinforcements."
-          : "A perfect guard turns their strongest swing against them.",
+          : "Guard your keep and keep squads close for reinforcements.",
       960, 819, 32, CREAM);
   prompt(win ? "{order}   Take on the next night" : "{order}   Try this night again", 960, 886, 36);
 }
@@ -454,8 +372,8 @@ static void draw(void *u, double interp) {
   cw_r2d_begin(NULL);
   if (g.mode == TITLE || art)
     home();
-  else if (g.mode == MAP)
-    routeMap();
+  else if (g.mode == MAP || g.mode == CONTACT)
+    battlefield();
   else {
     sprite(g.stage == 4 ? forge : g.stage % 2 ? garden : street, 960, 540, 1920, 1080, 0, CW_WHITE);
     if (g.mode != FIGHT)
@@ -463,8 +381,8 @@ static void draw(void *u, double interp) {
     sparks(39, 931);
     if (g.mode == FIGHT)
       battle();
-    else if (g.mode == LOOT || g.mode == LINEUP)
-      cards(g.mode == LOOT);
+    else if (g.mode == LOOT)
+      cards();
     else
       result();
   }
@@ -493,9 +411,13 @@ static void fixed(void *u, double dt) {
   if (!cw_shell_update())
     return;
   int mask = 0;
-  for (int i = 0; i < 7; i++)
+  g.heldKeys = 0;
+  for (int i = 0; i < ACTIONS; i++) {
     if (cw_action_just_pressed(0, buttons[i]))
       mask |= 1 << i;
+    if (cw_action_pressed(0, buttons[i]))
+      g.heldKeys |= 1 << i;
+  }
   if (g.mode == TITLE && record) {
     int direction = !!(mask & (1 << RIGHT)) - !!(mask & (1 << LEFT));
     if (direction)
@@ -503,6 +425,7 @@ static void fixed(void *u, double dt) {
   }
   int old = g.mode;
   step(&g, mask);
+  camera();
   score();
   played = g.tick;
   if (g.voice == 3 || g.voice == 7)
@@ -517,8 +440,8 @@ static void init(void *u) {
   (void)u;
   cw_project_load_input();
   cw_quality_full_resolution(true);
-  const char *keys[] = {"left", "right", "up", "down", "order", "special", "back"};
-  for (int i = 0; i < 7; i++)
+  const char *keys[] = {"left", "right", "up", "down", "order", "special", "back", "plan", "closer", "wider"};
+  for (int i = 0; i < ACTIONS; i++)
     buttons[i] = cw_action_find(keys[i]);
   serif = cw_font_load("fonts/Cinzel.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
@@ -539,12 +462,26 @@ static void init(void *u) {
   glow = cw_texture_load("glow.png", NULL);
   crew = cw_texture_load("crew.png", NULL);
   foes = cw_texture_load("foes.png", NULL);
+  fieldTex = cw_texture_load("field.png", NULL);
   city = cw_texture_load("city.png", NULL);
   street = cw_texture_load("street.png", NULL);
   forge = cw_texture_load("forge.png", NULL);
   garden = cw_texture_load("garden.png", NULL);
   items = cw_texture_load("items.png", NULL);
   instruments();
+  cw_debug_i32("map.routed", &g.routed);
+  cw_debug_i32("map.siege", &g.siege);
+  cw_debug_i32("map.zoom", &g.zoom);
+  cw_debug_i32("map.clock", &g.clock);
+  cw_debug_i32("map.held", &g.held);
+  cw_debug_i32("map.selected", &g.selected);
+  cw_debug_i32("map.plan", &g.plan);
+  cw_debug_i32("map.follow", &g.follow);
+  cw_debug_i32("map.stock", &g.stock);
+  cw_debug_i32("map.breach", &g.breach);
+  cw_debug_i32("map.support", &g.support);
+  cw_debug_i32("map.clashes", &g.clashes);
+  cw_debug_i32("map.moving", &g.army[0].moving);
   cw_debug_command("gallery", "gallery 0..4 for launcher art", gallery);
   cw_debug_i32("game.phase", &g.mode);
   cw_debug_i32("game.tick", &played);

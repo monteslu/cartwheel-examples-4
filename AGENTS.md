@@ -133,6 +133,6 @@ on the Radeon 890M at 1080p.
 ## Trash Kingdoms
 
 Keep the 60 Hz campaign in `games/trashkingdoms/src/campaign.c` independent of the renderer.
-Run `tests/trashkingdoms-rules.sh` for all 16 routes, night progression, rotation, loss and restart.
+Run `tests/trashkingdoms-rules.sh` for bridge routing, capture, support, night progression, rotation, loss and restart.
 Run `node tests/trashkingdoms-play.mjs` through the remote GPU pool for GL and WebGPU.
 Use `scripts/trashkingdoms-make-art.sh` to package those captures, then rebuild the cart.

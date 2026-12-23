@@ -9,3 +9,4 @@ street.png
 forge.png
 garden.png
 items.png
+field.png

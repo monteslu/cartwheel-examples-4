@@ -14,16 +14,18 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Trash Kingdoms
 
-![Ruffles and the dumpster knights](games/trashkingdoms/art/title.jpg)
+![Three squads receive orders on the canal battlefield](games/trashkingdoms/art/orders.jpg)
 
-Garbage day is coming. Lead three dumpster knights through five real-time battles
-and stop the Collector before it empties the kingdom. Pick a district, set your
-formation and time your guard to throw attacks back at the other crew.
-Recruit a possum medic or take the espresso and hope you can finish the fight first.
+Dispatch the Crown Guard, Swiftwings and Ironbacks across a canal city in real time.
+Pause to set independent destinations, zoom in to follow a march and catch raiders
+on the bridges. Protect your cardboard keep while holding three outposts long enough
+to open the Foundry.
 
-![The Collector at the scrapyard furnace](games/trashkingdoms/art/boss.jpg)
+![Sir Honks and Pip approaching the north bridge](games/trashkingdoms/art/bridge.jpg)
 
-[How to play, the six fighters and the 16 routes](games/trashkingdoms/README.md)
+[Watch the 10-second march and zoom clip](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.7.0/trashkingdoms-march.mp4)
+
+[Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
 
 ## Crownfall
 
@@ -333,7 +335,7 @@ rainfield:
 
 ### Trash Kingdoms
 
-Run `tests/trashkingdoms-rules.sh` for routes, counters, upgrades, losses and retries.
+Run `tests/trashkingdoms-rules.sh` for bridge routing, capture, reinforcements, losses and retries.
 Run `node tests/trashkingdoms-play.mjs` with romdev for a full campaign on WebGPU and GL.
 
 ### Crownfall
