@@ -78,9 +78,9 @@ static void draw(void *u, double dt) {
       label(heavy, str, 367, 390, 32, 1, CW_WHITE);
     }
     box(960, 1017, 1200, 72, INK);
-    prompt(
-        "{pedal}  Hold to pedal       {brake}  Brake       {jump}  Hop through orange gates for extra speed",
-        960, 1017, 30);
+    prompt("{pedal}  Hold to pedal       {brake}  Brake       {jump}  Jump red gaps     /     Chain orange "
+           "gates",
+           960, 1017, 30);
   } else if (g.phase == RACING) {
     box(173, 99, 244, 108, INK);
     snprintf(str, sizeof str, "%02d", (int)(roadSpeed() * 3.6f));
@@ -98,7 +98,21 @@ static void draw(void *u, double dt) {
     if (progress > 1)
       box(715 + progress / 2, 60, progress, 9, ORANGE);
     box(715 + 490 * g.rival / length(k), 60, 6, 21, CW_WHITE);
-    if (g.notice) {
+    float half = gap(k, g.marker), distance = 45 * g.marker - g.s;
+    if (half && distance < 34 && g.height == 0) {
+      // The hop lasts 42 ticks. Signal only when it can reach the far lip.
+      bool clear = distance + half < g.speed * .66f;
+      bool slow = g.speed * .66f < half * 2 + .7f;
+      box(960, 157, 422, 80, clear ? C(0xc22614ef) : INK);
+      if (clear)
+        prompt("{jump}  JUMP NOW", 960, 138, 38);
+      else if (slow)
+        prompt("{pedal}  MORE SPEED", 960, 140, 34);
+      else {
+        snprintf(str, sizeof str, "GAP IN   %.1f s", (distance - half) / g.speed);
+        label(heavy, str, 960, 157, 36, 1, C(0xffbc58ff));
+      }
+    } else if (g.notice) {
       snprintf(str, sizeof str, "%s    x%d",
                g.result == 2 ? "AIR BOOST"
                : g.result    ? "BOOST"
@@ -110,7 +124,7 @@ static void draw(void *u, double dt) {
     box(960, 471, 780, 302, INK);
     label(heavy,
           g.phase == FIRST  ? "FIRST PLACE"
-          : g.phase == FALL ? "OFF THE RIDGE"
+          : g.phase == FALL ? (g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE")
                             : "RIVAL WINS",
           960, 395, 78, -2, CW_WHITE);
     snprintf(str, sizeof str, "%s    /    %.2f s    /    %d gates", name[k], g.tick / 60.f, g.gates);
@@ -189,6 +203,8 @@ static void init(void *u) {
   cw_debug_i32("game.phase", &g.phase);
   cw_debug_i32("game.tick", &g.tick);
   cw_debug_i32("game.route", &g.route);
+  cw_debug_i32("game.cleared", &g.cleared);
+  cw_debug_i32("game.missed", &g.missedGap);
   cw_debug_i32("game.gates", &g.gates);
 }
 cw_app_desc cw_main(int argc, char **argv) {

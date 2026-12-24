@@ -8,6 +8,17 @@ int main(int argc, char **argv) {
     Ride r;
     const int drop[] = {2700, 5400, 10800};
     assert(lroundf(elevation(k, 0) - elevation(k, length(k))) == drop[k]);
+    // A slow hop at the red line must run out of airtime inside the gap.
+    reset(&r, k, true);
+    r.s = 42.9f;
+    r.speed = 3;
+    advance(&r, 0, false, false, true);
+    for (int tick = 0; tick < 48; tick++)
+      advance(&r, 0, false, false, false);
+    assert(r.phase == FALL && r.missedGap && !r.cleared);
+    reset(&r, k, true);
+    assert(!r.missedGap && !r.fallTicks && r.phase == RACING);
+    assert(!voidAt(k, 43) && voidAt(k, 43.1f) && !voidAt(k, 47));
     float steepest = 0;
     for (int i = 0; i < length(k); i++) {
       float grade = elevation(k, i) - elevation(k, i + 1);
@@ -21,6 +32,8 @@ int main(int argc, char **argv) {
       while (r.phase == RACING && r.tick < 12000) {
         float d = 45 * r.marker - r.s;
         float aim = gate(k, r.marker) * fmaxf(0, 1 - fmaxf(0, d - 3) / 16);
+        if (k == 2)
+          aim *= .62f;
         float err = aim - r.x - .21f * r.slide;
         int steer = test == 0 ? 0 : test == 1 ? -1 : test == 2 ? 0 : (err > .09f) - (err < -.09f);
         if (argc > 1 && k == replay && test == 3)
@@ -29,6 +42,10 @@ int main(int argc, char **argv) {
       }
       if (argc > 1 && k == replay && test == 3)
         putchar(10);
+      if (test == 0 || test == 2)
+        assert(r.missedGap && !r.cleared);
+      if (test == 3)
+        assert(r.cleared == (k == 0 ? 8 : k == 1 ? 16 : 30));
       if (test == 1)
         assert(r.phase == FALL);
       else if (test == 3)

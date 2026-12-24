@@ -136,9 +136,12 @@ static P ground(float s, float x) {
             -s);
 }
 static void turf(float s, int i) {
-  float x = i * width(s);
+  float rim = edge(route, s);
+  float track = fminf(width(s), rim * .86f);
+  float x = i * track;
   if (abs(i) > 1)
-    x = (i < 0 ? -1 : 1) * (width(s) + .46f * (abs(i) - 1));
+    x = (i < 0 ? -1 : 1) *
+        (abs(i) <= 6 ? track + (rim - track) * (abs(i) - 1) * .2f : rim + .46f * (abs(i) - 6));
   P a = ground(s, x);
   // Continue down the exposed rock face with height-based UVs, so texels
   // stay small even where the cross section drops nearly vertically.
@@ -190,7 +193,10 @@ static void forest(int end) {
     int count = 2 + (int)(rnd() * 5);
     for (int j = 0; j < count; j++) {
       float x = side * (3.20f + rnd() * .68f);
-      P root = ground(s + 5 * rnd(), x);
+      float t = s + 5 * rnd();
+      if (voidAt(route, t) || edge(route, t) < 2)
+        continue;
+      P root = ground(t, x);
       pine(add(root, PT(0, -.9f, 0)), 3 + rnd() * 5);
     }
   }
@@ -198,15 +204,34 @@ static void forest(int end) {
   for (int i = 0; i < end * 2; i++) {
     float s = (i + rnd()) * .5f, x = (1.21f + rnd() * 3.5f) * (rnd() < .5f ? -1 : 1);
     float r = .04f + .16f * rnd() * (fabsf(x) - 1);
+    if (voidAt(route, s) || fabsf(x) > edge(route, s))
+      continue;
     P base = ground(s, x);
     rod(add(base, PT(0, -r, 0)), add(base, PT(.14f * r, r * rnd(), 0)), 1.16f * r, .51f * r, 0xa19472, 5);
   }
+}
+// Match both sides of the cut to the outside rows of the cliff mesh.
+static void cliffVertex(float s, int column, int row) {
+  float u = column / 8.f, rim = edge(route, s);
+  P p = ground(s, u * rim);
+  P side = ground(s, copysignf(rim + .46f * row, u));
+  float depth = elevation(route, s) - side.y;
+  float grain = sinf(13.3f * u + s + depth * .2f) * cosf(u * 4.12f - s * .37f);
+  if (row) {
+    p.x = path(route, s) + u * (rim + .46f * row);
+    p.y = side.y + .22f * (1 - u * u) * grain;
+    p.z += .28f * (1 - u * u) * grain;
+  }
+  float light = (.58f + .17f * grain) / (1 + .14f * depth);
+  vertex(p, lit(t3_color_hex(0xc9d4e0), light), p.x * .22f + s * .17f, p.y * .18f + grain * .043f);
 }
 static void ridge(int length) {
   for (int j = 0; j < 2; j++) {
     material(j ? GRASS : SOIL);
     for (int f = -9; f < length * 2; f++) {
       float a = f / 2.f, b = (f + 1) / 2.f;
+      if (voidAt(route, (a + b) * .5f))
+        continue;
       for (int i = -12; i < 12; i++) {
         if (((i >= -1 && i < 1) || i < -6 || i >= 6) == j)
           continue;
@@ -219,9 +244,31 @@ static void ridge(int length) {
       }
     }
   }
+  // Cap the exposed dirt at each lip so the ridge has a solid cross section.
+  material(SOIL);
+  for (int i = 45; i < length - 60; i += 45) {
+    float half = gap(route, i / 45);
+    if (!half)
+      continue;
+    for (int side = -1; side <= 1; side += 2) {
+      float s = i + side * half;
+      for (int j = -8; j < 8; j++) {
+        for (int row = 0; row < 6; row++) {
+          cliffVertex(s, j, row);
+          cliffVertex(s, j + 1, row);
+          cliffVertex(s, j + 1, row + 1);
+          cliffVertex(s, j, row);
+          cliffVertex(s, j + 1, row + 1);
+          cliffVertex(s, j, row + 1);
+        }
+      }
+    }
+  }
   material(PLAIN);
   for (int i = 0; i < length * 34; i++) {
     float s = (i + rnd()) / 34.f, x = (.72f + 2.42f * rnd()) * (rnd() < .5f ? 1 : -1);
+    if (voidAt(route, s) || fabsf(x) > edge(route, s))
+      continue;
     P p = ground(s, x);
     float h = .025f + .26f * rnd() * rnd() * (1 + .54f * cosf(s * 1.3f + x));
     Tint c = lit(t3_color_hex(rnd() < .48f ? 0x84ae19 : 0xc1d943), .3f + rnd() * .9f);
@@ -234,8 +281,25 @@ static void ridge(int length) {
   }
   for (int i = 45; i <= length - 60; i += 45) {
     bool end = i == length - 60;
+    float span = gap(route, i / 45), lip = i - span;
+    if (span) {
+      // Broken red takeoff line and bright arrows on the approach.
+      for (int side = -1; side <= 1; side += 2) {
+        for (int arrow = 0; arrow < 3; arrow++) {
+          float s = lip - 1.1f - arrow * 1.4f;
+          P off = PT(0, .055f, -.025f);
+          panel(add(ground(s, .02f * side), off), add(ground(s - .35f, .47f * side), off),
+                add(ground(s - .53f, .47f * side), off), add(ground(s - .18f, .02f * side), off),
+                t3_color_hex(arrow ? 0xffed78 : 0xff311b));
+        }
+        P tip = ground(lip, side * 1.45f);
+        rod(ground(lip, 0), tip, .055f, .055f, 0xff2c1b, 5);
+        P landing = ground(i + span, side * 1.45f);
+        rod(ground(i + span, 0), landing, .055f, .055f, 0x81ffba, 5);
+      }
+    }
     for (int side = -1; side <= 1; side += 2) {
-      P p = ground(i, end ? side * 4 : gate(route, i / 45) + side * 1.05f);
+      P p = ground(lip, end ? side * 4 : span ? side * 1.45f : gate(route, i / 45) + side * 1.05f);
       if (end)
         p.y = elevation(route, i) - 6;
       float pitch = atanf((elevation(route, i - 1) - elevation(route, i + 1)) * .5f);
@@ -244,7 +308,7 @@ static void ridge(int length) {
       rod(add(p, PT(0, -.4f, 0)), a, .035f, .027f, 0x182438, 6);
       panel(a, add(a, add(PT(side * .36f, 0, .05f), mul(up, -.12f))),
             add(a, add(PT(side * .26f, 0, .05f), mul(up, -.66f))), add(a, mul(up, -.61f)),
-            t3_color_hex(0xff4307));
+            t3_color_hex(span ? 0xff1327 : 0xff6407));
       if (end && side == 1)
         for (int j = 0; j < 16; j++)
           for (int k = 0; k < 2; k++) {
@@ -503,12 +567,16 @@ static void view(void) {
   }
   float s = g.s, t = g.rival;
   P p = ground(s, g.x), a = ground(t, .45f * sinf(t * .21f) + (1.18f * fmaxf(0, 1 - fabsf(t - s) / 5)));
-  t3_object_set_position(racer, a.x, a.y, a.z);
+  int sector = (int)(t / 45 + .5f);
+  float arc = gap(route, sector) ? fmaxf(0, 1 - powf((t - 45 * sector) / 5.5f, 2)) : 0;
+  float leanAngle = atanf((elevation(route, t - 1) - elevation(route, t + 1)) * .5f);
+  t3_object_set_position(racer, a.x, a.y + arc * 1.25f * cosf(leanAngle),
+                         a.z - arc * 1.25f * sinf(leanAngle));
   t3_object_set_rotation(racer, atanf((elevation(route, t + 1) - elevation(route, t - 1)) * .5f),
                          (path(route, t - 1) - path(route, t + 1)) * .5f, -.12f * cosf(t * .14f));
   for (int j = 0; j < 16; j++) {
     float u = fmodf(g.tick * .033f + j * .0625f, 1);
-    float scale = g.phase == SELECT ? 0 : (.3f + 1.36f * u) * fminf(1, 5 * (1 - u));
+    float scale = g.phase == SELECT || arc > 0 ? 0 : (.3f + 1.36f * u) * fminf(1, 5 * (1 - u));
     P d = ground(t - .88f - u * 3.4f, .45f * sinf(t * .21f) + u * cosf(j * 19.67f));
     t3_object_set_position(dust[j], d.x, d.y + .17f + u * .52f, d.z);
     t3_object_set_scale(dust[j], scale, scale, scale);
@@ -521,6 +589,12 @@ static void view(void) {
   float facing = (path(route, s + 9) - path(route, s)) * .086f + .035f * g.lean;
   float x = p.x + copysignf(9 * f, g.x), z = p.z - .84f * sinf(pitch) - f * g.speed * .73f;
   float y = p.y + 1.62f + .43f * grade + g.height - f * g.speed * .73f * grade - 6 * f * f;
+  if (g.missedGap) {
+    // Carry the view into the break without crossing the far wall.
+    z = p.z - .6f - f * .85f;
+    x = p.x + g.slide * f * .36f;
+    y = p.y + 1.62f + .43f * grade - f * g.speed * grade * .45f - 13 * f * f;
+  }
   float dive = fminf(1, f);
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
   facing *= 1 - dive;

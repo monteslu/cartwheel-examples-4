@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 src=out/gate/skybreak
 art=games/skybreak/art
 font=games/skybreak/assets/fonts/Lato-BlackItalic.ttf
-for frame in launch chase gate city descent orbit jump; do
+for frame in launch chase gate approach city descent orbit jump; do
  magick "$src/$frame-webgpu.png" -sampling-factor 4:4:4 -quality 95 "$art/$frame.jpg"
 done
 magick -background none -font "$font" -pointsize 280 -fill white label:SKYBREAK -trim +repage -bordercolor none -border 16 -resize 1500x "$art/logo.png"

@@ -37,14 +37,7 @@ for (const gpu of vertigo
             : '/tests/skybreak.inputs'),
         'utf8',
       ).trim();
-    for (const [from, to, name] of vertigo
-      ? [[0, inputs.length, 'summit-finish']]
-      : [
-          [0, 189, 'gate'],
-          [189, 362, 'descent'],
-          [362, 507, 'orbit'],
-          [507, inputs.length, 'finish'],
-        ]) {
+    const replay = async (from, to, name) => {
       let frame = h.frame + 1;
       const entries = [];
       for (const [run] of inputs.slice(from, to).matchAll(/(.)\1*/g)) {
@@ -57,12 +50,27 @@ for (const gpu of vertigo
       }
       await h.timeline(entries, frame - 1);
       assert.equal(await shot(name), name.endsWith('finish') ? 2 : 1);
-    }
+    };
+    await replay(0, inputs.length, vertigo ? 'summit-finish' : 'finish');
     const finish = await h.state();
     console.log('gates', finish['game.gates']);
     assert.equal(finish['game.phase'], 2);
     assert.equal(finish['game.gates'], vertigo ? 59 : 23);
+    assert.equal(finish['game.cleared'], vertigo ? 30 : 8);
     if (vertigo) continue;
+    await play(3, { east: true });
+    await play(3);
+    await replay(0, 189, 'gate');
+    await replay(189, 362, 'descent');
+    await replay(362, 507, 'orbit');
+    await play(3, { east: true });
+    await play(165, { south: true });
+    await shot('approach');
+    await play(35, { south: true });
+    assert.equal(await shot('washout'), 4);
+    assert.equal((await h.state())['game.missed'], 1);
+    await play(64);
+    await shot('missed');
     await play(3, { east: true });
     await play(3);
     await play(24, { south: true });
@@ -91,7 +99,11 @@ for (const gpu of vertigo
         {
           op: 'video',
           frames: 304,
-          steps: [{ frames: 304, input: { ports: [{ south: true }] } }],
+          steps: [
+            { frames: 163, input: { ports: [{ south: true }] } },
+            { frames: 3, input: { ports: [{ south: true, west: true }] } },
+            { frames: 138, input: { ports: [{ south: true }] } },
+          ],
           path: dir + '/ride.mp4',
         },
         h.session,

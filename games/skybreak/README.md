@@ -5,11 +5,11 @@
 Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
 
-| Route | Horizontal distance | Vertical drop | Gates |
-| --- | ---: | ---: | ---: |
-| Cloudspire | 1,080 m | 2,700 m | 23 |
-| The Narrows | 1,800 m | 5,400 m | 39 |
-| Saint Vertigo | 2,700 m | 10,800 m | 59 |
+| Route | Horizontal distance | Vertical drop | Gates | Required jumps |
+| --- | ---: | ---: | ---: | ---: |
+| Cloudspire | 1,080 m | 2,700 m | 23 | 8 |
+| The Narrows | 1,800 m | 5,400 m | 39 | 16 |
+| Saint Vertigo | 2,700 m | 10,800 m | 59 | 30 |
 
 The top right counter measures the vertical drop still ahead. The gap to your rival and the
 progress bar track horizontal distance. The speedometer includes vertical travel, so expect
@@ -23,10 +23,18 @@ The revised courses start with fresh records. Times from the original build do n
 
 Select a route with the directional pad or left stick. Follow the controller glyphs on the route screen.
 Hold Ride to pedal and steer left or right to stay on the dirt. Brake before a tight bend.
-The camera looks down the upcoming pitch. Watch the orange flags beyond the crest.
+Watch the flags beyond the crest and line up early. Some stretches on Saint Vertigo
+narrow to just 1.16 metres across.
 Grass eats speed. Ride too far over the edge and the camera follows you into the drop. You can retry immediately.
 
-![An airborne gate bonus](art/gate.jpg)
+**Red flags mark a washout.** Keep pedalling. Follow the yellow arrows and jump when
+the cue appears. Clear the mint landing line, then straighten up before the next ledge.
+Jump too early and you can land in the gap. If you see MORE SPEED, pedalling gives you
+a longer jump.
+
+![The takeoff cue at the first washout](art/approach.jpg)
+
+![Crossing the first gap](art/gate.jpg)
 
 Pass between the orange flags to chain speed boosts. Hop about six metres before a gate to
 cross it in the air for a bigger boost. Steering has less effect while airborne. A missed gate
@@ -47,7 +55,7 @@ node tests/cart-art.mjs skybreak
 
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
-both backends, a fall, a retry, route selection and a short WebGPU recording.
+both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
 input fixtures come from `tests/skybreak-rules.sh --inputs` and
 `tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery
