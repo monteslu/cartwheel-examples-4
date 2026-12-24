@@ -1,3 +1,4 @@
+#include <string.h>
 #include "campaign.h"
 #include "cartwheel/audio.h"
 #include "cartwheel/quality.h"
@@ -200,6 +201,7 @@ static void home(void) {
 }
 static int district(void) { return g.stage * 2 + g.route; }
 #include "battlefield.inc"
+#include "diorama.inc"
 static void item(int p, float x, float y, float size) {
   cw_r2d_sprite(&(cw_sprite){.texture = items,
                              .src = cw_rect_make(p % 3 * 512 + 1, p / 3 * 512 + 1, 510, 510),
@@ -461,7 +463,10 @@ static void result(void) {
 static void draw(void *u, double interp) {
   (void)u;
   (void)interp;
-  cw_r2d_begin(NULL);
+  bool board = !art && (g.mode == MAP || g.mode == CONTACT || g.mode == FIGHT);
+  if (board)
+    drawDistrict();
+  cw_r2d_begin(board ? &(cw_r2d_pass_desc){.clear = false} : NULL);
   if (g.mode == TITLE || art)
     home();
   else if (g.mode == STORY)
@@ -601,6 +606,8 @@ static void init(void *u) {
   cw_debug_i32("game.page", &page);
   cw_debug_i32("map.routed", &g.routed);
   cw_debug_i32("map.siege", &g.siege);
+  cw_debug_u32("board.triangles", &boardTriangles);
+  cw_debug_u32("board.skipped", &boardSkipped);
   cw_debug_i32("map.zoom", &g.zoom);
   cw_debug_i32("map.clock", &g.clock);
   cw_debug_i32("map.held", &g.held);
@@ -642,6 +649,7 @@ cw_app_desc cw_main(int argc, char **argv) {
                           .height = 1080,
                           .debug = true,
                           .init = init,
+                          .shutdown = finishDistrict,
                           .fixed_update = fixed,
                           .render = draw};
   cw_project_apply_app(&a);

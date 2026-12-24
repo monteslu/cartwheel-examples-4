@@ -27,6 +27,10 @@ for (const gpu of video || tour || tacticalVideo
     );
     await h.shot(dir + '/' + name + '-' + gpu + '.png');
     assert.equal(s['game.phase'], phase);
+    if ([1, 2, 3].includes(phase)) {
+      assert.equal(s['board.skipped'], 0, name + ' has missing shader states');
+      assert.ok(s['board.triangles'] > 40000, name + ' is missing the district mesh');
+    }
     return s;
   };
   const press = async (button, n = 5) => {

@@ -21,7 +21,7 @@ Sir Honks leads the appeal with a plunger, two wet socks and a rubber chicken un
 Across six chapters, the case of the crown tax turns into a chase for a stolen fork,
 a ride in a rocket-powered refrigerator and a showdown on the moon.
 
-Dispatch the Crown Guard, Swiftwings and Ironbacks across a canal city in real time.
+Dispatch the Crown Guard, Swiftwings and Ironbacks across six 3D districts in real time.
 Pause to set independent destinations, zoom in to follow a march and catch raiders
 on the bridges. Protect your cardboard keep while holding three outposts long enough
 to open the Foundry.
@@ -32,13 +32,11 @@ recruit a defeated raider and rearrange the crew.
 
 ![Two individual orders at the north bridge](games/trashkingdoms/art/tactics.jpg)
 
-[Watch the bridge fight](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.10.0/trashkingdoms-tactics.mp4) · [Watch the 10-second march and zoom clip](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.9.1/trashkingdoms-march.mp4)
-
 ![The moonlit laundry district](games/trashkingdoms/art/wash.jpg)
 
 ![Admiral Whiskers guards Grate Hall](games/trashkingdoms/art/luna-boss.jpg)
 
-[Watch the expedition](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.12.0/trashkingdoms-expedition.mp4) · [Campaign guide](games/trashkingdoms/README.md#the-crown-tax-case) · [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
+[Watch the 3D expedition](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.13.0/trashkingdoms-districts.mp4) · [Campaign guide](games/trashkingdoms/README.md#the-crown-tax-case) · [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
 
 ## Crownfall
 
@@ -350,6 +348,8 @@ rainfield:
 
 Run `tests/trashkingdoms-rules.sh` for bridge routing, capture, reinforcements, losses and retries.
 Run `node tests/trashkingdoms-play.mjs` with romdev for a full campaign on WebGPU and GL.
+The replay checks the board triangle count and missing draw states at each map and fight capture.
+After a material change, regenerate both tables with `ninja -C build/native trashkingdoms_programs` and rebuild.
 
 ### Crownfall
 

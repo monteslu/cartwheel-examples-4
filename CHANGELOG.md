@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0
+
+**Trash Kingdoms** now renders all six tactical districts in real time with
+Cartwheel Engine and three.c. Zoom from the full board into a bridge fight
+or follow Brutus back to his enormous brass washing machine. The camera dips
+as it approaches the squads. The bridges, paving stones, banks, trees and
+buildings are geometry, and the river surface moves beneath the crossings.
+
+Fighters and story cards keep their illustrated artwork. Squad orders,
+terrain bonuses, save progress and the six missions are unchanged.
+The romdev campaign test now checks for missing 3D draws on both backends.
+
 ## 0.12.0
 
 **Trash Kingdoms** continues the crown tax case with three new chapters. Stop

@@ -58,10 +58,12 @@ for (const gpu of ['webgpu', 'gl']) {
     );
     assert.equal((await h.state())['game.phase'], 1);
     await measure('overview');
+    assert.equal((await h.state())['board.skipped'], 0);
     const zoom = h.frame + 2;
     await h.timeline([{ frame: zoom, buttons: ['r'], until: zoom + 60 }], zoom + 80);
     assert.equal((await h.state())['map.zoom'], 365);
     await measure('tracking');
+    assert.equal((await h.state())['board.skipped'], 0);
     assert.equal((await h.state())['game.phase'], 1);
   } finally {
     await h.close();

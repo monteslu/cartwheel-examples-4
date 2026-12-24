@@ -225,9 +225,24 @@ static void radar(void) {
   line(a + w, b, a + w, b + h, 2, CREAM);
   line(a, b + h, a + w, b + h, 2, CREAM);
 }
+static float boardPitch(void) { return .86f - .064f * (z - 1); }
+static void spinCycle(void) {
+  // Project soap in the washer door onto the same plane as its brass rim.
+  float tilt = sqrtf(1 - boardPitch() * boardPitch());
+  Point drum = view((Point){sites[MILL].x + 40, sites[MILL].y + 41 - 76 * tilt});
+  if (drum.x > 1920 + 80 * z || drum.y < -80 * z || drum.y > 1080 + 80 * z)
+    return;
+  for (int j = 0; j < 30; j++) {
+    float angle = j * 2.4f - clock_s() * (1.5f + .22f * sinf(j));
+    float orbit = z * (19 + 14 * sinf(j * 4.5f + clock_s()));
+    float px = drum.x + orbit * cosf(angle), py = drum.y + tilt * orbit * sinf(angle);
+    float rad = z * (1.1f + 2.35f * pulse(j));
+    disc(px, py, rad, alpha(C(0xbaffffff), .63f));
+    disc(px, py, rad * .74f, C(0x168bbaaf));
+    disc(px - rad * .26f, py - rad * .33f, rad * .29f, CW_WHITE);
+  }
+}
 static void battlefield(void) {
-  Point m = view((Point){960, 540});
-  sprite(maps[g.chapter], m.x, m.y, 1920 * z, 1080 * z, 0, CW_WHITE);
   for (int i = 0; i < 47; i++) {
     float phase = i * 2.39f + .023f * g.clock;
     Point p = view((Point){944 + 40 * sinf(i * 4.7f), fmodf(167.f * i + .33f * g.clock, 1080)});
@@ -236,6 +251,7 @@ static void battlefield(void) {
       diamond(p.x, p.y, z * (2 + 1.5f * cosf(phase)), alpha(CREAM, .55f + .4f * sinf(phase)));
   }
   if (g.chapter == LAUNDRY) {
+    spinCycle();
     // Small soap bubbles rise from the stream, then drift sideways and pop.
     for (int j = 0; j < 24; j++) {
       float age = fmodf(j * .61803f + g.clock * (.003f + .0012f * sinf(j * 7.1f)), 1);

@@ -45,7 +45,7 @@ witnesses arrive, the Baron gets his day in court.
 
 The verdict settled the tax dispute. Unfortunately, nobody washed the fork.
 
-[Watch all three new districts in motion](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.12.0/trashkingdoms-expedition.mp4)
+[Watch the camera zoom into the three expedition districts](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.13.0/trashkingdoms-districts.mp4)
 
 ### 4. The Big Dip
 
@@ -188,7 +188,13 @@ keep for six seconds, or all three squads fall, the night is lost.
 
 ## When armies meet
 
-The camera closes in on the same map. Other armies wait during the skirmish
+The camera tilts as you zoom from the whole district to a single squad.
+Cartwheel draws the banks, bridges, moving river and buildings in 3D.
+The fighters keep their illustrated portraits and the fight stays where
+the squads met. Try following the Swiftwings across North Bridge, then
+zooming out to check who is defending your keep.
+
+Other armies wait during the skirmish
 unless you call one in. Use **Set tactics** at contact to plan before the first hit.
 A nearby allied squad lends its leader if your third slot is free. With that support and
 two supplies, use **Pincer attack** during the countdown to rout a raiding party
@@ -259,9 +265,11 @@ Run `tests/trashkingdoms-rules.sh` for simulation checks. The romdev playthrough
 Use `scripts/trashkingdoms-make-art.sh` to refresh launcher art from the WebGPU run.
 Run `node tests/trashkingdoms-play.mjs --video` to record the march and zoom clip with game audio. Use `--tactics-video` to record the first bridge fight and check recruitment.
 Use `--tour` on WebGPU to capture the three expedition districts during a full playthrough.
+Run `node tests/trashkingdoms-perf.mjs` on a timing lane to measure both backends at 1× and 3.65×.
 
 ## Credits
 
-Original AI-assisted character, item and environment illustrations made with OpenAI image
-generation. The cart synthesizes its music and sound effects. Cinzel ships under the
+Cartwheel Engine and three.c draw the tactical districts at runtime.
+The illustrated characters, items and story backgrounds were made with
+OpenAI image generation. The cart synthesizes its music and sound effects. Cinzel ships under the
 [SIL Open Font License](assets/fonts/Cinzel-OFL.txt).
