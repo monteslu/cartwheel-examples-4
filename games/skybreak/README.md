@@ -15,6 +15,11 @@ The top right counter measures the vertical drop still ahead. The gap to your ri
 progress bar track horizontal distance. The speedometer includes vertical travel, so expect
 arcade speeds of hundreds of kilometres per hour on the steepest pitches.
 
+Cloudspire starts at sunrise above a glacial river. The Narrows follows an autumn lake
+at sunset. Saint Vertigo looks down through cloud banks onto a river town.
+
+![The Narrows in autumn](art/ember.jpg)
+
 ![Dropping through the suspended districts](art/orbit.jpg)
 
 The revised courses start with fresh records. Times from the original build do not carry over.
@@ -59,15 +64,17 @@ both backends, a missed jump, a fall, a retry, route selection and a short WebGP
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
 input fixtures come from `tests/skybreak-rules.sh --inputs` and
 `tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery
-with `scripts/skybreak-make-art.sh` after capturing the WebGPU run.
+with `scripts/skybreak-make-art.sh` after capturing the WebGPU run. For art iteration,
+`node tests/skybreak-play.mjs webgpu --gallery` skips the full race replay.
 
 ## How it works
 
 The 60 Hz simulation and the 3D terrain share the same curve and elevation functions.
-Cartwheel Engine and three.c draw the ridge, gates, viaducts, towers and rival in real time.
-The handlebars are a responsive foreground illustration. The distant valley is an aerial
-backdrop beneath banks of clouds placed in 3D. The closer trees use crossed foliage planes. Tilted terraced cities
-surround the ridge. The renderer groups static geometry by height so distant stretches can be skipped.
+Cartwheel Engine and three.c draw the ridge, gates, viaducts, towers, balloons and rival in real time.
+The handlebars are a responsive foreground illustration. Each valley uses its own aerial
+backdrop beneath banks of clouds placed in 3D. Crossed foliage planes give the pines depth,
+and the wildflowers follow the slope. The cliff faces and broken trail ends share the same
+granite material. Tilted terraced cities surround the ridge. The renderer groups static geometry by height so distant stretches can be skipped.
 
 The cockpit, landscape and textures were generated with OpenAI image generation.
 The dust uses the soft particle from Trash Kingdoms. The tire and wind loop was generated with Sound.

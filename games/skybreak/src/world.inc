@@ -23,7 +23,7 @@ static t3_renderer *render;
 static t3_camera *eye;
 static t3_scene *world;
 static t3_object *parent, *racer, *sky;
-enum { VISTA, STONE, GRASS, SOIL, PINE, PUFF, PLAIN, MAXV = 30000 };
+enum { VISTA, STONE, GRASS, SOIL, PINE, PUFF, DAWN, EMBER, BLOOM, ROCK, PLAIN, MAXV = 30000 };
 static cw_res surface[PLAIN];
 static float opacity = 1;
 static int n, tex, route = -1;
@@ -56,14 +56,14 @@ static t3_object *flush(void) {
     t3_release(a);
     t3_material_set_map(mat, cw_res_texture(surface[tex]));
   }
-  if (tex == PINE)
+  if (tex == PINE || tex == BLOOM)
     mat->alpha_test = .38f;
   if (opacity < 1) {
     mat->transparent = true;
     mat->opacity = opacity;
     mat->depth_write = false;
   }
-  mat->fog = tex != VISTA;
+  mat->fog = tex != VISTA && tex != DAWN && tex != EMBER;
   mat->vertex_colors = true;
   mat->side = T3_DOUBLE_SIDE;
   t3_mesh *mesh = t3_mesh_new(geo, mat);
@@ -145,16 +145,23 @@ static void turf(float s, int i) {
   P a = ground(s, x);
   // Continue down the exposed rock face with height-based UVs, so texels
   // stay small even where the cross section drops nearly vertically.
-  if (tex == SOIL && abs(i) >= 6) {
+  if (tex == ROCK) {
     float depth = elevation(route, s) - a.y;
-    float wear = .53f + .18f * sinf(2.1f * s + .64f * depth) + .12f * cosf(depth * .39f + s * .78f);
+    float wear = .86f + .18f * sinf(2.1f * s + .64f * depth) + .12f * cosf(depth * .39f + s * .78f);
     vertex(a, lit(t3_color_hex(0xabc4e4), wear), s * .11f + .06f * cosf(depth * .33f),
            depth * .117f + .12f * sinf(.28f * s));
     return;
   }
   float sun =
       .84f + .19f * cosf(x * .92f + s * .47f) + .13f * sinf(s * 1.44f - x * 2.4f) + .12f * cosf(s * .167f);
-  float shade = fminf(1, .51f + fabsf(sinf(s * .082f + x * .042f - 1.86f)) * .87f);
+  float shade = fminf(1, .42f + fabsf(sinf(s * .082f + x * .232f - 1.86f + .71f * cosf(s * .246f))) * .96f);
+  float rimLight = fmaxf(0, x) * .22f;
+  Tint light = route == 2 ? WHITE : t3_color_hex(route == 1 ? 0xffc388 : 0xffe5b0);
+  light.r += rimLight + (route == 1 && tex == GRASS ? 1.2f : 0);
+  float shadow = 1 - shade;
+  light.r *= 1 - .8f * shadow;
+  light.b += .82f * shadow;
+  light.g += .13f * shadow;
   if (tex == SOIL) {
     sun *= i ? .60f : 1.32f;
     if (!i)
@@ -162,8 +169,7 @@ static void turf(float s, int i) {
     a = ground(s, x);
   } else
     sun *= fmaxf(.26f, 1 - .048f * x * x);
-  vertex(a, lit(shade < .9f ? t3_color_hex(0xc0d4ff) : WHITE, sun * shade),
-         a.x * .235f + .09f * s + .16f * cosf(s * .48f),
+  vertex(a, lit(light, sun * shade * 1.19f), a.x * .235f + .09f * s + .16f * cosf(s * .48f),
          s * .226f - .114f * x + .12f * sinf(x * .58f + s * .68f));
 }
 // Crossing foliage planes keep their depth as the rider passes.
@@ -185,6 +191,43 @@ static void pine(P base, float size) {
     vertex(b, d, r, .998f);
   }
 }
+// Tip the foliage toward the normal of each slope. The vertical relief
+// makes upright billboards disappear when looking straight down.
+static void flowers(int end) {
+  material(BLOOM);
+  seed = 987203 + route;
+  for (int i = 0; i < end * 6; i++) {
+    float s = (i + rnd()) / 6, side = rnd() < .5f ? 1 : -1;
+    float verge = width(s) + .13f, space = edge(route, s) - verge;
+    if (space < .25f || voidAt(route, s))
+      continue;
+    float x = side * (verge + space * rnd());
+    float patch = sinf(.72f * s + side) + .57f * cosf(1.43f * s - 3 * x) + .73f * sinf(.19f * s);
+    bool bloom = patch > .41f && rnd() < .57f;
+    int type = bloom ? (int)(rnd() * 3) : 3;
+    float h = (.13f + .25f * rnd()) * (bloom ? 1.55f : .87f);
+    float w = h * (.27f + .41f * rnd());
+    float pitch = atanf(elevation(route, s - .5f) - elevation(route, s + .5f));
+    P normal = PT(0, cosf(pitch), -sinf(pitch));
+    P foot = add(ground(s, x), mul(normal, -.045f));
+    P tip = add(foot, add(mul(normal, h), PT((rnd() - .5f) * .19f, .04f, 0)));
+    P across = PT(w, 0, 0);
+    Tint root = lit(t3_color_hex(0x75923c), .48f),
+         light = lit(t3_color_hex(route == 1 ? 0xffcf83 : 0xfff7dc), .92f + .68f * rnd());
+    float l = .25f * type + .006f, r = l + .238f;
+    if (rnd() < .5f) {
+      float tmp = l;
+      l = r;
+      r = tmp;
+    }
+    vertex(add(foot, across), root, l, .995f);
+    vertex(add(foot, mul(across, -1)), root, r, .995f);
+    vertex(add(tip, across), light, l, .005f);
+    vertex(add(tip, across), light, l, .005f);
+    vertex(add(tip, mul(across, -1)), light, r, .005f);
+    vertex(add(foot, mul(across, -1)), root, r, .995f);
+  }
+}
 static void forest(int end) {
   material(PINE);
   seed = 68115 + route;
@@ -200,14 +243,14 @@ static void forest(int end) {
       pine(add(root, PT(0, -.9f, 0)), 3 + rnd() * 5);
     }
   }
-  material(PLAIN);
+  material(ROCK);
   for (int i = 0; i < end * 2; i++) {
     float s = (i + rnd()) * .5f, x = (1.21f + rnd() * 3.5f) * (rnd() < .5f ? -1 : 1);
     float r = .04f + .16f * rnd() * (fabsf(x) - 1);
     if (voidAt(route, s) || fabsf(x) > edge(route, s))
       continue;
     P base = ground(s, x);
-    rod(add(base, PT(0, -r, 0)), add(base, PT(.14f * r, r * rnd(), 0)), 1.16f * r, .51f * r, 0xa19472, 5);
+    rod(add(base, PT(0, -r, 0)), add(base, PT(.14f * r, r * rnd(), 0)), 1.16f * r, .51f * r, 0xffedc5, 7);
   }
 }
 // Match both sides of the cut to the outside rows of the cliff mesh.
@@ -222,18 +265,18 @@ static void cliffVertex(float s, int column, int row) {
     p.y = side.y + .22f * (1 - u * u) * grain;
     p.z += .28f * (1 - u * u) * grain;
   }
-  float light = (.58f + .17f * grain) / (1 + .14f * depth);
-  vertex(p, lit(t3_color_hex(0xc9d4e0), light), p.x * .22f + s * .17f, p.y * .18f + grain * .043f);
+  float light = (1.12f + .35f * grain + .32f * u) / (1 + .088f * depth);
+  vertex(p, lit(t3_color_hex(0xffeed5), light), p.x * .134f + s * .17f, p.y * .094f + grain * .043f);
 }
 static void ridge(int length) {
-  for (int j = 0; j < 2; j++) {
-    material(j ? GRASS : SOIL);
+  for (int j = 0; j < 3; j++) {
+    material(j == 2 ? ROCK : j ? GRASS : SOIL);
     for (int f = -9; f < length * 2; f++) {
       float a = f / 2.f, b = (f + 1) / 2.f;
       if (voidAt(route, (a + b) * .5f))
         continue;
       for (int i = -12; i < 12; i++) {
-        if (((i >= -1 && i < 1) || i < -6 || i >= 6) == j)
+        if ((i < -6 || i >= 6 ? 2 : i >= -1 && i < 1 ? 0 : 1) != j)
           continue;
         turf(a, i);
         turf(a, i + 1);
@@ -245,7 +288,7 @@ static void ridge(int length) {
     }
   }
   // Cap the exposed dirt at each lip so the ridge has a solid cross section.
-  material(SOIL);
+  material(ROCK);
   for (int i = 45; i < length - 60; i += 45) {
     float half = gap(route, i / 45);
     if (!half)
@@ -265,20 +308,6 @@ static void ridge(int length) {
     }
   }
   material(PLAIN);
-  for (int i = 0; i < length * 34; i++) {
-    float s = (i + rnd()) / 34.f, x = (.72f + 2.42f * rnd()) * (rnd() < .5f ? 1 : -1);
-    if (voidAt(route, s) || fabsf(x) > edge(route, s))
-      continue;
-    P p = ground(s, x);
-    float h = .025f + .26f * rnd() * rnd() * (1 + .54f * cosf(s * 1.3f + x));
-    Tint c = lit(t3_color_hex(rnd() < .48f ? 0x84ae19 : 0xc1d943), .3f + rnd() * .9f);
-    vertex(add(p, PT(-.038f, -.04f, 0)), lit(c, .14f), 0, 0);
-    vertex(add(p, PT(.036f, -.04f, 0)), lit(c, .25f), 0, 0);
-    vertex(add(p, PT(.21f * rnd() - .07f, h, 0)), c, 0, 0);
-    if (rnd() < .04f)
-      tri(add(p, PT(-.043f, h, 0)), add(p, PT(.039f, h, 0)), add(p, PT(0, h + .077f, 0)),
-          t3_color_hex(rnd() < .5f ? 0xffdf34 : 0xfffbeb));
-  }
   for (int i = 45; i <= length - 60; i += 45) {
     bool end = i == length - 60;
     float span = gap(route, i / 45), lip = i - span;
@@ -325,7 +354,8 @@ static P arch(P origin, float angle, float radius, float tilt, float z) {
   return add(origin, PT(x, sinf(angle) * radius, tilt * x + z));
 }
 static void facade(P a, P b, P c, P d, float u, float v, float span, float gain) {
-  Tint bright = lit(WHITE, gain), dark = lit(t3_color_hex(0xd7dcff), gain * .72f);
+  Tint bright = lit(t3_color_hex(route == 2 ? 0xeaffff : 0xffdfae), gain * 1.26f);
+  Tint dark = lit(t3_color_hex(0xa2bfef), gain * .57f);
   vertex(a, dark, u, v);
   vertex(b, dark, u + span, v);
   vertex(c, bright, u + span, v + span);
@@ -338,6 +368,85 @@ static void facade(P a, P b, P c, P d, float u, float v, float span, float gain)
 static P orbit(P o, float angle, float radius, float tilt) {
   float x = cosf(angle) * radius, z = sinf(angle) * radius;
   return add(o, PT(x, x * tilt + .17f * z, z));
+}
+// Each envelope is sewn from lobed strips. A bright seam on the sunward
+// edge and a warm throat keep the silhouette readable against the river.
+static P silk(P o, float r, float a, float t) {
+  float radius = r * (.111f + .889f * powf(fmaxf(0, sinf(t * 3.1415926f)), .69f) * (.67f + .56f * t));
+  radius *= .84f - .018f * cosf(12 * a);
+  return add(o, PT(radius * cosf(a), r * (2.48f * t - 1.42f), radius * sinf(a)));
+}
+static Tint silkLight(unsigned col, float a, float t) {
+  float seam = .78f - .19f * cosf(12 * a);
+  float sun = fmaxf(0, .72f * cosf(a) + .64f * (2 * t - 1) - .18f * sinf(a));
+  Tint c = lit(t3_color_hex(col), seam * (.26f + sun * 1.09f));
+  c.r += .17f * sun * sun + .06f * (1 - t);
+  c.b += .03f * (1 - sun);
+  return c;
+}
+static void balloon(P o, float r, int pattern) {
+  static const unsigned silkColors[][2] = {{0xc51d39, 0xffbd32},
+                                           {0x086583, 0xffe7a2},
+                                           {0xff7322, 0x662448},
+                                           {0x283559, 0xfca740},
+                                           {0x8b245b, 0xff7052}};
+  for (int i = 0; i < 36; i++) {
+    float a = i * 6.2831853f / 36, b = (i + 1) * 6.2831853f / 36;
+    for (int j = 0; j < 12; j++) {
+      float t = j / 12.f, f = (j + 1) / 12.f;
+      P p = silk(o, r, a, t), q = silk(o, r, b, t), l = silk(o, r, a, f), h = silk(o, r, b, f);
+      unsigned col = silkColors[pattern][((i / 3) + (pattern == 2 ? j / 3 : 0)) % 2];
+      if (j == 2 || j == 10 || (pattern == 1 && j == 6))
+        col = 0xffefd0;
+      Tint pa = silkLight(col, a, t), pb = silkLight(col, b, t), pc = silkLight(col, b, f),
+           pd = silkLight(col, a, f);
+      vertex(p, pa, 0, 0);
+      vertex(q, pb, 0, 0);
+      vertex(h, pc, 0, 0);
+      vertex(p, pa, 0, 0);
+      vertex(h, pc, 0, 0);
+      vertex(l, pd, 0, 0);
+    }
+    if (i % 9 == 0)
+      rod(silk(o, r, a, 0), add(o, PT(.09f * r * cosf(a), -1.68f * r, .09f * r * sinf(a))), .007f * r,
+          .006f * r, 0x36201b, 4);
+  }
+  rod(add(o, PT(0, 1.055f * r, 0)), add(o, PT(0, 1.072f * r, 0)), .13f * r, .087f * r, 0x6b2b24, 12);
+  rod(add(o, PT(0, -1.84f * r, 0)), add(o, PT(0, -1.67f * r, 0)), .107f * r, .137f * r, 0x7d3f23, 8);
+  rod(add(o, PT(0, -1.54f * r, 0)), add(o, PT(0, -1.41f * r, 0)), .024f * r, .05f * r, 0xffbd43, 6);
+}
+static void flotilla(int end) {
+  material(PLAIN);
+  seed = 432115 + route;
+  int pattern = route;
+  for (float s = 34; s < end; s += 110 + rnd() * 165) {
+    float side = s == 34 ? -1 : rnd() > .5f ? 1 : -1;
+    float x = side * (34 + 47 * rnd());
+    P o = PT(x, elevation(route, s) - 32, -s - 14);
+    float radius = 7.5f + 5 * rnd();
+    if (s == 34) {
+      o = route == 0 ? PT(-26, -22, -41) : route == 1 ? PT(32, -27, -53) : PT(-45, -28, -64);
+      radius = route == 0 ? 4.5f : 6.5f;
+    }
+    balloon(o, radius, pattern % 5);
+    if (rnd() < .45f)
+      balloon(add(o, PT(43 * side, -58, -43)), 6 + rnd() * 5, (pattern + 3) % 5);
+    pattern += 2;
+  }
+}
+// Copper roofs with a flared eave, lantern and gold finial.
+static void crown(P top, float w, float height, int style) {
+  unsigned patina = style == 1 ? 0x13777f : style == 2 ? 0x23455c : 0x31596c;
+  P eave = add(top, PT(0, .09f * w, 0));
+  P middle = add(top, PT(0, height * (style == 1 ? .47f : .26f), 0));
+  P neck = add(top, PT(0, height * .71f, 0));
+  P point = add(top, PT(0, height, 0));
+  rod(top, eave, 1.52f * w, 1.56f * w, 0xf4c57c, 10);
+  rod(eave, middle, 1.54f * w, (style == 1 ? 1.02f : .79f) * w, patina, 10);
+  rod(middle, neck, (style == 1 ? 1.02f : .79f) * w, .22f * w, patina, 10);
+  rod(neck, add(neck, PT(0, .12f * w, 0)), .26f * w, .27f * w, 0xffcf79, 8);
+  rod(neck, point, .22f * w, .013f * w, 0x294558, 7);
+  rod(point, add(point, PT(0, w * .46f, 0)), w * .055f, .01f, 0xffcf73, 5);
 }
 static void terraces(int end) {
   for (int pass = 0; pass < 2; pass++) {
@@ -369,8 +478,7 @@ static void terraces(int end) {
           continue;
         P top = add(tower, PT(0, height, 0));
         if (pass) {
-          rod(top, add(top, PT(0, w * 2.6f, 0)), w * 1.58f, .3f, i % 3 ? 0x176575 : 0x374465, 7);
-          rod(top, add(top, PT(0, 2, 0)), w * 1.52f, w * 1.51f, 0xe2b883, 7);
+          crown(top, w, w * (2.25f + .92f * sinf(2 * a + height)), (int)height % 3);
         } else {
           for (int j = 0; j < 4; j++) {
             float angle = a + j * 1.5707963f;
@@ -400,21 +508,29 @@ static void city(int end) {
         float a = (i - .15f * blocks) * 4.49f / blocks, b = a + 4.49f / blocks;
         P p = arch(center, a, r, tilt, 4), q = arch(center, b, r, tilt, 4),
           h = arch(center, a, r + 9, tilt, 4), j = arch(center, b, r + 9, tilt, 4);
-        float sun = .69f + .25f * cosf(a) + .15f * rnd();
+        float sun = .73f + .43f * cosf(a) + .18f * rnd();
         float spire = rnd(), size = rnd() * 12 + 4;
         if (!layer) {
           facade(h, j, q, p, i % 3 * .3333f, .3333f * (i % 2), .66667f, sun);
           panel(p, q, add(q, PT(0, 0, -8)), add(p, PT(0, 0, -8)), lit(t3_color_hex(0xbccaff), .3f));
         } else {
           rod(p, q, .41f, .41f, 0xbfae92, 5);
-          rod(h, j, .75f, .75f, 0x93847b, 5);
+          rod(h, j, .57f, .57f, 0x644734, 6);
+          rod(add(h, PT(0, 0, .48f)), add(j, PT(0, 0, .48f)), .19f, .19f, 0xffce72, 5);
           rod(add(p, mul(add(h, mul(p, -1)), .47f)), add(q, mul(add(j, mul(q, -1)), .47f)), .18f, .18f,
               0xf7d8a2, 4);
           rod(add(p, PT(0, 0, .5f)), add(h, PT(0, 0, 1)), .17f, .29f, 0xe5bf86, 5);
           rod(p, h, .32f, .53f, 0xb4a188, 5);
           if (spire < .66f) {
             P tip = arch(center, a, r + 9 + size, tilt, 3);
-            rod(h, tip, 1.8f, .14f, spire < .28f ? 0x22616a : 0x25364c, 8);
+            P delta = add(tip, mul(h, -1));
+            P ledge = add(h, mul(delta, .24f)), neck = add(h, mul(delta, .57f));
+            rod(h, ledge, 1.51f, 1.68f, 0x806545, 7);
+            rod(ledge, add(ledge, mul(delta, .022f)), 2.01f, 1.95f, 0xf6cf7b, 8);
+            rod(ledge, neck, 1.98f, .72f, spire < .28f ? 0x327e82 : 0x32496a, 8);
+            rod(neck, tip, .69f, .055f, 0x24455e, 8);
+            rod(neck, add(neck, mul(delta, .033f)), .74f, .72f, 0xfdda88, 8);
+            rod(tip, add(tip, mul(delta, .106f)), .13f, .018f, 0xffd370, 5);
             if (size > 10)
               rod(p, arch(center, a, r - 4, tilt, 4), .83f, .05f, 0x48566b, 6);
           }
@@ -463,7 +579,7 @@ static void city(int end) {
 // over and between them while the valley remains far in the distance.
 static void clouds(int end) {
   material(PUFF);
-  opacity = .23f;
+  opacity = .154f;
   seed = 348821 + route;
   for (float s = 20; s < end + 160; s += 33 + rnd() * 79) {
     float side = rnd() < .5f ? 1 : -1;
@@ -474,7 +590,8 @@ static void clouds(int end) {
       P p = add(center, PT(88 * rnd() - 44, 8 * rnd() - 4, 32 * rnd() - 16));
       P l = PT(w, 0, 0), up = PT(0, h, -h);
       panel(add(add(p, l), up), add(add(p, mul(l, -1)), up), add(add(p, mul(l, -1)), mul(up, -1)),
-            add(add(p, l), mul(up, -1)), lit(WHITE, .82f + .34f * rnd()));
+            add(add(p, l), mul(up, -1)),
+            lit(t3_color_hex(route == 2 ? 0xeafaff : 0xffecd9), .82f + .34f * rnd()));
     }
   }
   flush();
@@ -522,7 +639,7 @@ static void bike(void) {
   flush();
   parent = (t3_object *)world;
   material(PUFF);
-  opacity = .42f;
+  opacity = .19f;
   for (int j = 0; j < 16; j++) {
     panel(PT(-.52f, .48f, 0), PT(.52f, .48f, 0), PT(.52f, -.48f, 0), PT(-.52f, -.48f, 0),
           t3_color_hex(0xffda98));
@@ -536,7 +653,8 @@ static void view(void) {
   if (!render) {
     render = cw_render3d_window_renderer(w, h);
     eye = t3_perspective_camera_new(77, 1920.f / 1080, .05f, 6000);
-    const char *names[] = {"vista.png", "stone.png", "meadow.png", "soil.png", "pine.png", "puff.png"};
+    const char *names[] = {"vista.png", "stone.png", "meadow.png", "soil.png",     "pine.png",
+                           "puff.png",  "dawn.png",  "ember.png",  "blossoms.png", "gneiss.png"};
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
       surface[i] = cw_res_load(names[i], CW_RES_TEXTURE);
@@ -546,10 +664,10 @@ static void view(void) {
     if (world)
       t3_release(world);
     world = t3_scene_new();
-    world->fog = t3_fog_linear(0xadcfe1, 60, 2300);
+    world->fog = t3_fog_linear(g.route == 0 ? 0xf1d6ae : g.route == 1 ? 0xffb593 : 0xadcfe1, 60, 2480);
     parent = (t3_object *)world;
     route = g.route;
-    material(VISTA);
+    material(route == 0 ? DAWN : route == 1 ? EMBER : VISTA);
     panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
           WHITE);
     sky = flush();
@@ -559,8 +677,10 @@ static void view(void) {
     bandCount = 0;
     terraces(end);
     city(end);
+    flotilla(end);
     ridge(end);
     forest(end);
+    flowers(end);
     clouds(end);
     staticCourse = false;
     bike();
@@ -604,7 +724,7 @@ static void view(void) {
     band->mesh->visible = band->highest > y - 2450 && band->lowest < y + 380;
   }
   float descent = fminf(1, elevation(route, s) / elevation(route, length(route)));
-  float zoom = 1 + .58f * descent * descent;
+  float zoom = (route == 2 ? 1 : .945f) + .43f * descent * descent;
   t3_object_set_scale(sky, zoom, zoom, 1);
   t3_object_set_position(sky, x - .17f * s, y, p.z);
   t3_object_look_at(eye, x + facing, y - tanf(pitch), z - 1);

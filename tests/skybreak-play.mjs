@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { openCart, ROOT, call } from './lib/romdev.mjs';
 const dir = ROOT + '/out/gate/skybreak';
 mkdirSync(dir, { recursive: true });
+const gallery = process.argv.includes('--gallery');
+const backends = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const vertigo = process.argv.includes('--vertigo');
+if (gallery && vertigo) throw new Error('Choose either --vertigo or --gallery.');
 for (const gpu of vertigo
   ? ['webgpu']
-  : process.argv.length > 2
-    ? process.argv.slice(2)
+  : backends.length
+    ? backends
     : ['webgpu', 'gl']) {
   const h = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak' });
   const shot = async (name) => {
@@ -51,15 +54,17 @@ for (const gpu of vertigo
       await h.timeline(entries, frame - 1);
       assert.equal(await shot(name), name.endsWith('finish') ? 2 : 1);
     };
-    await replay(0, inputs.length, vertigo ? 'summit-finish' : 'finish');
-    const finish = await h.state();
-    console.log('gates', finish['game.gates']);
-    assert.equal(finish['game.phase'], 2);
-    assert.equal(finish['game.gates'], vertigo ? 59 : 23);
-    assert.equal(finish['game.cleared'], vertigo ? 30 : 8);
-    if (vertigo) continue;
-    await play(3, { east: true });
-    await play(3);
+    if (!gallery) {
+      await replay(0, inputs.length, vertigo ? 'summit-finish' : 'finish');
+      const finish = await h.state();
+      console.log('gates', finish['game.gates']);
+      assert.equal(finish['game.phase'], 2);
+      assert.equal(finish['game.gates'], vertigo ? 59 : 23);
+      assert.equal(finish['game.cleared'], vertigo ? 30 : 8);
+      if (vertigo) continue;
+      await play(3, { east: true });
+      await play(3);
+    }
     await replay(0, 189, 'gate');
     await replay(189, 362, 'descent');
     await replay(362, 507, 'orbit');
@@ -90,6 +95,9 @@ for (const gpu of vertigo
     await play(3, { east: true });
     await play(3, { right: true });
     await shot('second');
+    await play(23, { south: true });
+    await shot('ember');
+    await play(3, { east: true });
     await play(3);
     await play(3, { right: true });
     await shot('third');
