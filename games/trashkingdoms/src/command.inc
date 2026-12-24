@@ -9,7 +9,8 @@ static Point feet(int i) {
   Unit u = g.u[i];
   Point a = tile(u.from), b = tile(u.cell);
   float f = u.walk / 12.f;
-  return (Point){b.x + (a.x - b.x) * f, b.y + (a.y - b.y) * f + 69 - 15 * sinf(f * 3.14159f)};
+  return (Point){b.x + (a.x - b.x) * f,
+                 b.y + (a.y - b.y) * f + 69 - (g.chapter == LUNA ? 44 : 15) * sinf(f * 3.14159f)};
 }
 static float sizeOf(int i) { return (i == 3 && g.stage == 4 ? 71 : 54) * z; }
 static float fx(int i) { return feet(i).x; }
@@ -44,6 +45,19 @@ static void tiles(void) {
       rect(p.x, p.y + 83, 148, 35, 17, alpha(INK, .94f));
       txt(type == RIDGE ? "High ground" : "Ambush", p.x, p.y + 83, 23, tone);
     }
+  }
+  if (g.treat >= 0 && occupant(&g, g.treat) < 0) {
+    Point p = tile(g.treat);
+    float y = p.y + 5 * sinf(.08f * g.tick);
+    halo(p.x, y, 183, alpha(GOLD, .72f));
+    disc(p.x, y, 59, GOLD);
+    disc(p.x, y, 54, INK);
+    item(g.chapter == FONDUE ? FEAST : g.chapter == FREEZE ? ARMOR : CHARGE, p.x, y, 93);
+    rect(p.x, p.y + 73, 153, 37, 15, INK);
+    txt(g.chapter == FONDUE   ? "Heal all"
+        : g.chapter == FREEZE ? "Guard"
+                              : "Full rush",
+        p.x, p.y + 73, 25, GOLD);
   }
   if (!g.tactics)
     return;
@@ -81,13 +95,17 @@ static void commands(void) {
   snprintf(s, sizeof s, "%s    /    %s    /    Range %d", names[u.kind], knights[u.kind].relic, reach(&g, i));
   heading(s, 960, 60, 39);
   if (j >= 3)
-    snprintf(s, sizeof s, "%s    %d / %d HP    /    %s", names[g.u[j].kind], g.u[j].hp, g.u[j].max,
+    snprintf(s, sizeof s, "%s    %d / %d HP    /    %s", speakerName(g.u[j].kind), g.u[j].hp, g.u[j].max,
              gap(u.cell, g.aim) > reach(&g, i) ? "Advance to attack"
              : flanked(&g, i, j)               ? "Flank +14"
              : u.hidden                        ? "Ambush +24"
                                                : "In range");
   else
-    snprintf(s, sizeof s, "%s    /    %s", land[terrain(&g, g.aim)],
+    snprintf(s, sizeof s, "%s    /    %s",
+             g.aim == g.treat
+                 ? (const char *[]){"Dip crust   +32 health for all", "Ice plate   1.5 seconds of guard",
+                                    "Space fizz   Full royal rush"}[g.chapter - FONDUE]
+                 : land[terrain(&g, g.aim)],
              j >= 0                             ? names[g.u[j].kind]
              : routeCell(&g, u.cell, g.aim) < 0 ? "Blocked"
                                                 : "Move here");

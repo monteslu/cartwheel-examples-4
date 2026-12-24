@@ -1,6 +1,6 @@
 #pragma once
 enum { TITLE, MAP, CONTACT, FIGHT, LOOT, LOST, WON, STORY };
-enum { CANAL, LAUNDRY, COURT, CHAPTERS };
+enum { CANAL, LAUNDRY, COURT, FONDUE, FREEZE, LUNA, CHAPTERS };
 enum { LEFT, RIGHT, UP, DOWN, ORDER, SPECIAL, BACK, PLAN, CLOSER, WIDER, ACTIONS };
 enum { KING, SKUNK, SCOUT, MEDIC, GOOSE, TANK, RAT, BIRD, CAT, DOG, BUG, BOAR };
 enum { POWER, ARMOR, FEAST, HASTE, SPIKES, CHARGE };
@@ -19,7 +19,8 @@ typedef struct {
 } Unit;
 typedef struct {
   int mode, night, stage, route, pick, tick, delay, parries;
-  int chapter, evidence, cargo[TEAMS], news, newsTime;
+  int treat, treatTime;
+  int chapter, progress, evidence, cargo[TEAMS], news, newsTime;
   int crew[TEAMS][3], editing, slot, swap, recruit, vacancy;
   Point center;
   int bridge, tactics, chosen, aim, relief, joining, bonus, flash, moves, orders;

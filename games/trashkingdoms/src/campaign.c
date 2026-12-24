@@ -53,6 +53,15 @@ int opponent(int district, int slot, int night) {
   static const int squads[][3] = {{RAT, CAT, BIRD}, {BUG, RAT, BIRD}, {DOG, CAT, RAT},
                                   {CAT, BUG, BIRD}, {BUG, DOG, CAT},  {DOG, BIRD, RAT},
                                   {CAT, BIRD, DOG}, {DOG, BUG, CAT},  {BOAR, BIRD, RAT}};
+  int arc = night % CHAPTERS - FONDUE;
+  if (arc >= 0) {
+    static const int bosses[][3] = {{BUG, CAT, DOG}, {BIRD, BUG, CAT}, {RAT, DOG, BIRD}};
+    if (district == 8)
+      return bosses[arc][slot];
+    // The district boss cannot turn up as a recruit before the showdown.
+    static const int guards[][4] = {{DOG, RAT, BIRD, CAT}, {BUG, DOG, CAT, RAT}, {BIRD, BUG, DOG, CAT}};
+    return guards[arc][(district + slot + night / CHAPTERS) % 4];
+  }
   if (night % CHAPTERS == LAUNDRY) {
     // Brutus stays at the washer until both socks are accounted for.
     if (district == 8)
@@ -70,6 +79,11 @@ static void encounter(Run *r) {
     unit(r, i, r->squad[i]);
     int foe = opponent(k, i, r->night);
     unit(r, i + 3, foe);
+    if (k == 8 && i == 0 && r->chapter >= FONDUE) {
+      Unit *boss = r->u + 3;
+      boss->hp = boss->max = 700 + 32 * min(8, r->night);
+      boss->attack += 9;
+    }
     if (k == 8 && r->chapter == LAUNDRY && i == 0) {
       // Brutus guards the washer with a reinforced basket of wet socks.
       r->u[3].max *= 3;
@@ -194,7 +208,7 @@ static void order(Run *r, int keys) {
     r->voice = 4;
   }
   if ((keys >> ORDER & 1) && !r->cooldown) {
-    r->guard = 18;
+    r->guard = max(18, r->guard);
     r->cooldown = 42;
     r->voice = 1;
   }
@@ -226,6 +240,8 @@ static void enemyTurn(Run *r) {
       r->wind = r->turn % 2 ? 31 : 43;
     if (k == RAT && r->night > 0)
       r->wind = 26;
+    if (r->chapter == LUNA && k == RAT && r->stage == 4)
+      r->wind = r->u[3].hp * 2 < r->u[3].max ? 29 : 48;
     r->target = k == BIRD ? weakest(r, 0) : nearest(r, r->enemy);
     r->voice = 6;
     return;
@@ -264,6 +280,10 @@ static void enemyTurn(Run *r) {
         break;
       }
     int armor = 3 * r->perks[ARMOR] + (r->u[t].kind == TANK ? 9 : 0);
+    if (k == RAT && r->chapter == LUNA && r->stage == 4) {
+      // The grater shreds stored rush, and a successful guard saves it.
+      r->focus = max(0, r->focus - 18);
+    }
     r->combo = 0;
     hit(r, t, max(3, u->attack - armor));
     if (k == BOAR || k == BUG)

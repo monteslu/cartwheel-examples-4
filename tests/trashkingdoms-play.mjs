@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { openCart, ROOT, call } from './lib/romdev.mjs';
 const dir = ROOT + '/out/gate/trashkingdoms';
 mkdirSync(dir, { recursive: true });
+const tour = process.argv.includes('--tour');
 const tacticalVideo = process.argv.includes('--tactics-video');
 const video = process.argv.includes('--video');
-for (const gpu of video || tacticalVideo
+for (const gpu of video || tour || tacticalVideo
   ? ['webgpu']
   : process.argv.length > 2
     ? process.argv.slice(2)
@@ -274,9 +275,30 @@ for (const gpu of video || tacticalVideo
           790, 847, 892, -902,
         ],
       ],
+      [
+        [464, 562, 69, 121, 174, 226, 279, -289, 331, 369, 421, 473],
+        [782, 446, 60, 113, 177, -187, 230, 283, 336, 389],
+        [1234, 328, 54, 115, 161, -171, 222],
+        [1257, 443, 49, 107, -117, 154, 212, 270, 328, -338, 386],
+        [1671, 605, 60, 104, -114, 159, 214, 258, 313, -323, 368, 412, 467, -486, 522],
+      ],
+      [
+        [460, 626, 69, 136, 189, 256, 309, -317, 358, 425, 492, 568, -578],
+        [776, 419, 49, 98, 151, -161, 200, 253, 302, 361, -371],
+        [1217, 499, 69, 119, 180, -190, 230, 291, 341, -396, 424],
+        [1605, 319, 45, 103, -113, 146, 204, 262],
+        [1915, 639, 60, 115, -125, 159, 214, 269, -286, 313, 368, 423, -461, 467, 522, 577],
+      ],
+      [
+        [456, 430, 69, 136, 203, -213, 270, 337],
+        [770, 574, 60, 113, 177, -187, 230, 294, 347, 411, -421, 464, 517],
+        [1202, 492, 69, 130, 191, -201, 252, 313, 374, -396, 435],
+        [1257, 389, 49, 107, 154, -164, 212, 259, 292],
+        [1671, 625, 67, 122, -132, 177, 239, 294, -336, 349, 392, 447, 490, -500, 545],
+      ],
     ];
     for (const [idx, rows] of chapters.entries()) {
-      const title = idx ? 'court' : 'wash';
+      const title = ['wash', 'court', 'fondue', 'freeze', 'luna'][idx];
       assert.equal((await shot(title + '-story', 7))['game.night'], idx + 1);
       await press('south');
       await press('north');
@@ -292,18 +314,55 @@ for (const gpu of video || tacticalVideo
       await press('south');
       await press('east', 25);
       await shot(title, 1);
-      await press('north');
+      let recorded = 0;
+      if (tour && idx >= 2) {
+        const steps = [
+          [32],
+          [3, 'north'],
+          [3, 'east'],
+          [14],
+          [53, 'r'],
+          [48],
+          [53, 'l'],
+          [18],
+          [3, 'east'],
+          [48, 'r'],
+          [43],
+          [55, 'l'],
+          [20],
+          [3, 'east'],
+          [45],
+        ].map(([frames, button]) => ({ frames, input: { ports: [button ? { [button]: true } : {}] } }));
+        recorded = steps.reduce((n, s) => n + s.frames, 0);
+        await call(
+          'frame',
+          { op: 'video', frames: recorded, steps, path: dir + '/' + title + '-tour.mp4' },
+          h.session,
+        );
+        assert.equal((await h.state())['map.zoom'], 100);
+      } else await press('north');
       await toClock(435);
       await shot(title + '-first', 1);
-      await press('north');
-      await hold('right', 196);
-      await hold('down', 46);
-      await press('south');
-      await press('north');
+      if (idx !== 3) {
+        await press('north');
+        await hold('right', 196);
+        await hold('down', 46);
+        await press('south');
+        await press('north');
+      }
       for (const [j, [clock, duration, ...offsets]] of rows.entries()) {
         const last = j === 4;
+        if (idx === 3 && j === 2) {
+          await toClock(860);
+          assert.equal((await h.state())['game.progress'], 800);
+          await press('north');
+          await hold('right', 196);
+          await hold('down', 46);
+          await press('south');
+          await press('north');
+        }
         if (last) {
-          await toClock(1450);
+          await toClock(idx === 3 ? 1625 : 1450);
           await shot(title + '-escort', 1);
           await press('north');
           await press('east');
@@ -316,11 +375,14 @@ for (const gpu of video || tacticalVideo
         await toClock(clock);
         if (last) {
           await h.step(70);
-          assert.equal((await shot(title + '-gate', 2))['game.evidence'], 3);
+          const gate = await shot(title + '-gate', 2);
+          assert.equal(gate['map.siege'], 900);
+          if (idx < 2) assert.equal(gate['game.evidence'], 3);
         }
         await h.step(last ? 50 : 120);
         if (last || j === 0) await shot(title + (last ? '-boss' : '-bridge'), 3);
-        const f = h.frame;
+        // Video steps bypass the frame helper. The next timeline resynchronizes it.
+        const f = h.frame + (j === 0 ? recorded : 0);
         await h.timeline(
           offsets.map((t) => ({
             frame: f + Math.abs(t),
@@ -334,7 +396,7 @@ for (const gpu of video || tacticalVideo
         await press('south');
       }
     }
-    assert.equal((await h.state())['game.night'], 3);
+    assert.equal((await h.state())['game.night'], 6);
   } finally {
     await h.close();
   }

@@ -71,6 +71,8 @@ static void formation(Run *r) {
   for (int i = 0; i < 6; i++)
     place(&r->u[i], (int[]){9, 1, 14, 11, 5, 20}[i]);
   r->tactics = r->chosen = r->flash = r->joining = 0;
+  r->treat = r->chapter >= FONDUE ? 8 : -1;
+  r->treatTime = 0;
   r->aim = 9;
   r->relief = -1;
   if (!r->u[2].hp) {
@@ -138,6 +140,8 @@ static void maneuver(Run *r, int keys) {
   }
 }
 static void motion(Run *r) {
+  if (r->treatTime)
+    r->treatTime--;
   if (r->flash)
     r->flash--;
   if (r->joining) {
@@ -166,6 +170,19 @@ static void motion(Run *r) {
       continue;
     if (u->walk && --u->walk)
       continue;
+    if (i < 3 && u->cell == r->treat && u->goal == u->cell) {
+      r->treat = -1;
+      r->treatTime = 80;
+      r->voice = 4;
+      if (r->chapter == FONDUE) {
+        for (int j = 0; j < 3; j++)
+          if (r->u[j].hp < r->u[j].max)
+            heal(&r->u[j], 32);
+      } else if (r->chapter == FREEZE)
+        r->guard = 91;
+      else
+        r->focus = 100;
+    }
     if (u->mark >= 0 && !r->u[u->mark].hp)
       u->mark = -1;
     if (u->cell != u->goal) {

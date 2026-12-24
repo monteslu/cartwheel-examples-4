@@ -62,7 +62,30 @@ static void trail(Point from, Point to, cw_color c) {
 static void exhibit(int bit, float x, float y) {
   disc(x, y, 36, GOLD);
   disc(x, y, 32, INK);
-  if (g.chapter == LAUNDRY) {
+  if (g.chapter >= FONDUE) {
+    if (g.chapter == FONDUE) {
+      disc(x, y, 24, ROSE);
+      disc(x, y, 18, INK);
+      for (int i = 0; i < 3; i++) {
+        float a = i * 2.094f + g.clock * .025f;
+        line(x, y, x + 20 * cosf(a), y + 20 * sinf(a), 6, GOLD);
+      }
+      disc(x, y, 7, GOLD);
+    } else if (g.chapter == FREEZE) {
+      rect(x, y - 5, 13, 35, 6, CREAM);
+      disc(x, y + 12, 12, CREAM);
+      rect(x, y, 7, 28, 3, ROSE);
+      disc(x, y + 12, 8, ROSE);
+    } else {
+      diamond(x, y, 21, GOLD);
+      for (int j = -1; j <= 1; j += 2)
+        for (int i = 0; i < 3; i++) {
+          float dx = 14 + 4 * i;
+          line(x + j * dx, y - 7 - i * 3, x + j * (dx + 3), y, 3, MINT);
+          line(x + j * dx, y + 7 + i * 3, x + j * (dx + 3), y, 3, MINT);
+        }
+    }
+  } else if (g.chapter == LAUNDRY) {
     float flip = bit == 1 ? 1 : -1;
     rect(x + 4 * flip, y - 3, 19, 37, 6, CREAM);
     rect(x - 3 * flip, y + 12, 33, 16, 8, CREAM);
@@ -149,10 +172,12 @@ static void march(int i) {
                     : j    ? 13
                            : 0) *
                        scale;
-    float hop = (a.moving ? fabsf(sinf(step)) * 9 : 1.6f * pulse(i + j)) * scale;
+    float hop = (a.moving ? fabsf(sinf(step * (g.chapter == LUNA ? .48f : 1))) * (g.chapter == LUNA ? 18 : 9)
+                          : 1.6f * pulse(i + j)) *
+                scale;
     sprite(glow, px, py, w * 1.56f, w * .53f, 0, C(0x091125f9));
 
-    if (a.moving)
+    if (a.moving && g.chapter != LUNA)
       for (int t = 0; t < 3; t++) {
         float age = fmodf(a.travel * .018f + t * .3333f, 1);
         disc(px - dir * (21 + age * 43) * scale, py - age * age * 22 * scale, scale * (2 + age * 5),
@@ -224,6 +249,20 @@ static void battlefield(void) {
       disc(p.x - rad * .35f, p.y - rad * .27f, rad * .25f, CREAM);
     }
   }
+  if (g.chapter == FREEZE || g.chapter == LUNA) {
+    for (int i = 0; i < 90; i++) {
+      float t = g.clock * (.25f + .18f * sinf(i * 7.3f));
+      Point p = view((Point){
+          fmodf(1920 + 1291.27f * i + 32 * cosf(i * 14.1f + t * .017f), 1920),
+          fmodf(713.6f * i + 57 * cosf(i * 4.2f) + 1080 + (g.chapter == FREEZE ? t : -t * .22f) + 108000,
+                1080)});
+      float sz = z * (1.7f + .83f * sinf(i * 7.47f));
+      if (g.chapter == FREEZE)
+        disc(p.x, p.y, sz, alpha(CW_WHITE, .84f));
+      else
+        diamond(p.x, p.y, sz * 2, alpha(MINT, .22f + .68f * pulse(i)));
+    }
+  }
   if (g.mode == FIGHT) {
     rect(960, 540, 1920, 1080, 0, alpha(INK, g.tactics ? .37f : .19f));
     return;
@@ -279,7 +318,7 @@ static void battlefield(void) {
   if (g.mode == CONTACT) {
     panel(960, 100, 960, 130, ROSE);
     snprintf(s, sizeof s, "%s    /    %s", callsign[g.attacker],
-             g.defender == ARMIES ? names[opponent(8, 0, g.night)] : "Raiders spotted");
+             g.defender == ARMIES ? speakerName(opponent(8, 0, g.night)) : "Raiders spotted");
     heading(s, 960, 78, 39);
     txt(g.support >= 0 ? "Allied reinforcements in range" : "Fighting without support", 960, 133, 28, MINT);
     // Keep the threat short enough to read during the two-second contact window.
@@ -291,7 +330,17 @@ static void battlefield(void) {
                                      {"Your castle owes me back taxes.", "Permit to honk, please."}};
     int foe = g.u[3].kind;
     snprintf(s, sizeof s, "%s    \"%s\"", names[foe], taunt[foe - RAT][(g.night + g.clashes) % 2]);
-    if (g.chapter != CANAL) {
+    if (g.chapter >= FONDUE) {
+      static const char *remarks[][5] = {
+          {"A river of cheese. I have peaked.", "No diving. It's very stringy.", "I only came for the cream.",
+           "Fetch me a breadstick.", "My ladle outranks you."},
+          {"I was told there would be fondue.", "My co-pilot is a frozen pea.",
+           "My tongue is stuck to the runway.", "My nose is supposed to be cold.",
+           "I'm here to defrost the pilot."},
+          {"I brought my own grater.", "I flew here. Never again.", "I pushed a cup into orbit.",
+           "One throw. Still waiting.", "Nobody can hear me crunch."}};
+      snprintf(s, sizeof s, "%s    \"%s\"", speakerName(foe), remarks[g.chapter - FONDUE][foe - RAT]);
+    } else if (g.chapter != CANAL) {
       static const char *warnings[2][5] = {
           {"That sock was like a brother to me.", "Air dry? Finally, a job for me.",
            "I folded those. With my claws.", "No fetch before the rinse.", "Cold wash. I bleed green."},
@@ -300,7 +349,7 @@ static void battlefield(void) {
       if (foe != BOAR)
         snprintf(s, sizeof s, "%s    \"%s\"", names[foe], warnings[g.chapter - 1][foe - RAT]);
     }
-    if (g.defender == ARMIES && g.chapter != CANAL)
+    if (g.defender == ARMIES && (g.chapter == LAUNDRY || g.chapter == COURT))
       snprintf(s, sizeof s, "%s",
                g.chapter == LAUNDRY ? "Brutus    \"Nobody touches my delicates.\""
                                     : "Baron von Bin    \"I object to the chicken.\"");
@@ -321,7 +370,17 @@ static void battlefield(void) {
   panel(960, 55, 810, 83, g.plan ? GOLD : MINT);
   if (g.breach)
     snprintf(s, sizeof s, "Save your keep!    %d seconds", (419 - g.breach) / 60);
-  else if (g.chapter == LAUNDRY)
+  else if (g.chapter >= FONDUE) {
+    if (g.siege == 900)
+      snprintf(s, sizeof s, "Send a squad to %s", postName[g.chapter][MILL]);
+    else if (g.chapter == FONDUE)
+      snprintf(s, sizeof s, "Hold Oven and Pump together    /    %.1f s", (120 - g.progress) / 60.f);
+    else if (g.chapter == FREEZE)
+      snprintf(s, sizeof s, "Staff Toaster or Thermos    /    Heat %d%%", g.progress / 8);
+    else
+      snprintf(s, sizeof s, "%s    /    Patrols beaten %d of 3",
+               g.owner[0] == 1 ? "Dish online" : "Capture the Dish", g.clashes < 3 ? g.clashes : 3);
+  } else if (g.chapter == LAUNDRY)
     snprintf(s, sizeof s, "%s",
              g.evidence == 3   ? "Take both socks to the Spin Cycle"
              : g.evidence == 1 ? "Find the other sock at Lost & Found"
@@ -341,6 +400,10 @@ static void battlefield(void) {
   else
     snprintf(s, sizeof s, "Hold three outposts     %d / 3     •     Defend your keep", g.held);
   txt(s, 960, 55, 32, g.breach ? ROSE : CREAM);
+  if (g.chapter == FREEZE && g.progress > 0) {
+    float width = 746 * g.progress / 800.f;
+    rect(960 + (width - 746) / 2, 91, width, 8, 4, g.progress == 800 ? MINT : GOLD);
+  }
   panel(1655, 55, 484, 83, MINT);
   snprintf(s, sizeof s, "%s    /    %d supplies    /    %.1fx", g.plan ? "Paused" : "Live", g.stock, z);
   txt(s, 1655, 55, 29, g.plan ? GOLD : MINT);
@@ -358,9 +421,15 @@ static void battlefield(void) {
     txt(bulletin[g.news], 960, 908, 31, CREAM);
   } else if (!g.follow || g.plan || z > 1.45f) {
     int site = nearby(target);
-    const char *benefits[] = {
-        "Extra health", "Extra armor",  "Faster attacks",
-        "Extra damage", "Recover here", g.chapter == LAUNDRY ? "Challenge Brutus" : "Defeat Baron von Bin"};
+    const char *benefits[] = {"Extra health",
+                              "Extra armor",
+                              "Faster attacks",
+                              "Extra damage",
+                              "Recover here",
+                              g.chapter >= FONDUE    ? (const char *[]){"Defeat Grub", "Defeat Fuse",
+                                                                        "Defeat Whiskers"}[g.chapter - FONDUE]
+                              : g.chapter == LAUNDRY ? "Challenge Brutus"
+                                                     : "Defeat Baron von Bin"};
     if (site >= 0)
       snprintf(s, sizeof s, "%s    /    %s", postName[g.chapter][site], benefits[site]);
     else

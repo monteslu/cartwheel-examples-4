@@ -9,6 +9,6 @@ export.windows-x64.platform = "windows-x64"
 export.macos-arm64.platform = "macos"
 export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
-description = "Command three squads in a crown tax dispute. Seize the Foundry, recover a receipt from two wet socks and escort a rubber chicken to court."
+description = "Command three squads across six chapters. Appeal the crown tax, escort a rubber chicken to court and launch a refrigerator to stop a rat from grating the moon."
 art = art
 players = 1

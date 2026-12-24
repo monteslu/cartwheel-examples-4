@@ -131,6 +131,15 @@ static void engage(Run *r, int team, int other) {
 // Each clue belongs to exactly one carrier or to the court once filed.
 // A fallen escort releases its witness back to the original post.
 int clue(const Run *r, int site) {
+  if (r->chapter >= FONDUE) {
+    if (r->siege == 900)
+      return 0;
+    if (r->chapter == FONDUE)
+      return site == 2 || site == 3;
+    if (r->chapter == FREEZE)
+      return site == 0 || site == 3;
+    return site == 0;
+  }
   if (r->chapter == CANAL)
     return 0;
   int bit = site == 0 ? 1 : site == 3 ? 2 : 0;
@@ -145,6 +154,42 @@ static void announce(Run *r, int news) {
   r->voice = 8;
 }
 static void mission(Run *r) {
+  if (r->chapter >= FONDUE) {
+    if (r->siege == 900)
+      return;
+    int done = 0;
+    if (r->chapter == FONDUE) {
+      // The two valves must stay under friendly control for two full seconds.
+      int both = r->owner[2] == 1 && r->owner[3] == 1;
+      if (!r->news && (r->owner[2] == 1 || r->owner[3] == 1))
+        announce(r, 9);
+      r->progress = both ? r->progress + 1 : 0;
+      done = r->progress >= 120;
+    } else if (r->chapter == FREEZE) {
+      // Heat comes from staffed buildings. An unattended boiler cools gradually.
+      int staffed = 0;
+      for (int i = 0; i < TEAMS; i++)
+        if (r->army[i].active) {
+          int post = nearby(r->army[i].pos);
+          if ((post == 0 || post == 3) && r->owner[post] == 1)
+            staffed |= 1 << post;
+        }
+      int gain = staffed == 9 ? 4 : staffed ? 2 : -1;
+      r->progress = min(800, max(0, r->progress + gain));
+      if (!r->news && staffed)
+        announce(r, 11);
+      done = r->progress == 800;
+    } else {
+      if (!r->news && r->owner[0] == 1)
+        announce(r, 13);
+      done = r->owner[0] == 1 && r->clashes >= 3;
+    }
+    if (done) {
+      r->siege = 900;
+      announce(r, 10 + 2 * (r->chapter - FONDUE));
+    }
+    return;
+  }
   if (r->chapter == CANAL) {
     if (!r->news && r->held)
       announce(r, 1);

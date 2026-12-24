@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0
+
+**Trash Kingdoms** continues the crown tax case with three new chapters. Stop
+a fondue flood in **The Big Dip**, heat a rocket-powered refrigerator in
+**Cold Launch** and stop Admiral Whiskers from grating the moon in **The Last
+Grate**. Existing night unlocks carry over. Start the expedition on night four.
+
+Chef Grub, Fuse and Admiral Whiskers have new boss artwork and dialogue.
+Look for one-use pickups during skirmishes. Move a fighter onto the marked
+space to heal the crew, extend guard or fill Royal Rush.
+
+The rules suite covers twelve nights and all three new mission conditions.
+Controller replays cover the six chapters through night seven on WebGPU and GL.
+
 ## 0.11.0
 
 **Trash Kingdoms** turns the crown tax dispute into a three-night campaign.

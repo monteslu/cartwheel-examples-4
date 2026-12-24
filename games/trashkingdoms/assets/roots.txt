@@ -15,3 +15,7 @@ contraband.png
 barons.png
 wash.png
 court.png
+fondue.png
+freeze.png
+luna.png
+bosses.png

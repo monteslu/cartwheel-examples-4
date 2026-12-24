@@ -17,8 +17,9 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 ![Three squads receive orders on the canal battlefield](games/trashkingdoms/art/orders.jpg)
 
 Ruffles wore a tin can for one day. Baron von Bin charged him six years of crown tax.
-In this three-chapter campaign Sir Honks leads the appeal with a plunger, two wet
-socks and a rubber chicken under oath.
+Sir Honks leads the appeal with a plunger, two wet socks and a rubber chicken under oath.
+Across six chapters, the case of the crown tax turns into a chase for a stolen fork,
+a ride in a rocket-powered refrigerator and a showdown on the moon.
 
 Dispatch the Crown Guard, Swiftwings and Ironbacks across a canal city in real time.
 Pause to set independent destinations, zoom in to follow a march and catch raiders
@@ -35,7 +36,9 @@ recruit a defeated raider and rearrange the crew.
 
 ![The moonlit laundry district](games/trashkingdoms/art/wash.jpg)
 
-[Campaign guide](games/trashkingdoms/README.md#the-crown-tax-case) · [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
+![Admiral Whiskers guards Grate Hall](games/trashkingdoms/art/luna-boss.jpg)
+
+[Watch the expedition](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.12.0/trashkingdoms-expedition.mp4) · [Campaign guide](games/trashkingdoms/README.md#the-crown-tax-case) · [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
 
 ## Crownfall
 

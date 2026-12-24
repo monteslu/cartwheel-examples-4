@@ -8,8 +8,8 @@
     { "path": "orders.jpg", "label": "Plan all three marches while the field is paused" },
     { "path": "tactics.jpg", "label": "Mark Whiskers and send Pip uphill" },
     { "path": "wash.jpg", "label": "Recover both striped socks in the moonlit laundry" },
-    { "path": "wash-boss.jpg", "label": "Challenge Brutus at the Spin Cycle" },
-    { "path": "plunger.jpg", "label": "Sir Honks launches the Royal Flush" },
-    { "path": "court-escort.jpg", "label": "Escort two witnesses to High Court" }
+    { "path": "fondue.jpg", "label": "Stop the flood at Fort Brie" },
+    { "path": "freeze.jpg", "label": "Heat the launch pad in the frozen foothills" },
+    { "path": "luna-boss.jpg", "label": "Face Admiral Whiskers at Grate Hall" }
   ]
 }

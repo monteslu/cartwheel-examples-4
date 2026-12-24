@@ -22,8 +22,8 @@
 #define DIM C(0xbebaddff)
 static Run g;
 static cw_font serif, sans;
-static cw_texture crew, foes, city, street, forge, garden, items, glow, maps[CHAPTERS], relics, contraband,
-    barons;
+static cw_texture crew, foes, city, street, forge, garden, items, glow, maps[CHAPTERS], bosses, relics,
+    contraband, barons;
 static bool mirrored;
 static cw_action buttons[ACTIONS];
 static int art, record, played;
@@ -112,6 +112,10 @@ static void actor(int k, float x, float y, float w, float rot, cw_color color, b
   if (k == DOG || k == BOAR) {
     sheet = barons;
     source = k == DOG ? cw_rect_make(37, 108, 772, 772) : cw_rect_make(843, 0, 930, 886);
+  }
+  if (g.chapter >= FONDUE && g.mode != TITLE && k == opponent(8, 0, g.night)) {
+    sheet = bosses;
+    source = cw_rect_make((g.chapter - FONDUE) * 724 + 2, 2, 720, 720);
   }
   cw_r2d_sprite(&(cw_sprite){.texture = sheet,
                              .src = source,
@@ -254,7 +258,7 @@ static void fighter(int i) {
   float foot = y + w * (u.kind == BUG ? .36f : u.kind >= RAT && u.kind < DOG ? .41f : .45f);
   float rot = side * (lunge * .19f - hit * .15f + .023f * sinf(i + clock_s() * 4));
   float opacity = u.hp ? 1 : u.wound / 28.f;
-  y -= lunge * 24 + 5 * pulse(i);
+  y -= lunge * (g.chapter == LUNA ? 42 : 24) + (g.chapter == LUNA ? 14 : 5) * pulse(i);
   cw_color tint = u.hp ? CW_WHITE : alpha(CW_WHITE, opacity);
   sprite(glow, x, foot, w * 1.5f, 62, 0, C(0x090625ee));
   if (g.tactics && i == g.chosen)
@@ -379,9 +383,11 @@ static void battle(void) {
       }
       px -= 71;
     }
-  if (g.flash || g.joining) {
+  if (g.flash || g.joining || g.treatTime) {
     panel(262, 97, 428, 91, MINT);
-    txt(g.joining          ? "Reinforcements en route"
+    txt(g.treatTime        ? (const char *[]){"Everyone gets fondue!", "Frozen solid!",
+                                              "Zero gravity soda!"}[g.chapter - FONDUE]
+        : g.joining        ? "Reinforcements en route"
         : g.bonus & BLOCK  ? "Buck intercepts!"
         : g.bonus & PULL   ? "Plunger pull!"
         : g.bonus & AMBUSH ? "Ambush!"
@@ -402,7 +408,9 @@ static void battle(void) {
     bool now = threat(&g);
     cw_color tint = now ? MINT : GOLD;
     snprintf(s, sizeof s, "%s    /    %s",
-             k == BOAR && g.chapter == COURT           ? "Objection!"
+             g.enemy == 3 && g.stage == 4 && g.chapter >= FONDUE
+                 ? (const char *[]){"Hot dip", "Express post", "Shred rush"}[g.chapter - FONDUE]
+             : k == BOAR && g.chapter == COURT         ? "Objection!"
              : k == DOG && g.chapter == LAUNDRY        ? "Tumble dry"
              : k == BOAR && g.u[3].hp * 2 < g.u[3].max ? "Late fees"
                                                        : callout[k - RAT],
@@ -569,6 +577,11 @@ static void init(void *u) {
   maps[CANAL] = cw_texture_load("field.png", NULL);
   maps[LAUNDRY] = cw_texture_load("wash.png", NULL);
   maps[COURT] = cw_texture_load("court.png", NULL);
+  maps[FONDUE] = cw_texture_load("fondue.png", NULL);
+  maps[FREEZE] = cw_texture_load("freeze.png", NULL);
+  maps[LUNA] = cw_texture_load("luna.png", NULL);
+  bosses = cw_texture_load("bosses.png", NULL);
+  cw_debug_i32("game.progress", &g.progress);
   cw_debug_i32("game.chapter", &g.chapter);
   cw_debug_i32("game.evidence", &g.evidence);
   cw_debug_i32("game.news", &g.news);

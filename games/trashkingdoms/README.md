@@ -41,9 +41,54 @@ witnesses arrive, the Baron gets his day in court.
 
 ![Taking the baker to High Court](art/court-escort.jpg)
 
-The verdict ends the case. Continue for another three nights at higher
-difficulty. Existing saves keep their unlocked night numbers. Choose an
-earlier night on the title screen to start the case from the beginning.
+## The fork incident
+
+The verdict settled the tax dispute. Unfortunately, nobody washed the fork.
+
+[Watch all three new districts in motion](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.12.0/trashkingdoms-expedition.mp4)
+
+### 4. The Big Dip
+
+![A river of fondue runs through Fort Brie](art/fondue.jpg)
+
+Someone jammed the pump. Split the crew across the north and south bridges.
+Hold the Oven and Pump on the east bank at the same time for two seconds.
+Losing either before the timer runs out resets it. Once the cheese stops
+rising, head to the Big Pot. Chef Grub has a ladle and some explaining to do.
+
+![Chef Grub at the Big Pot](art/fondue-boss.jpg)
+
+### 5. Cold Launch
+
+![The refrigerator launch pad](art/freeze.jpg)
+
+Whiskers has fled to the moon. Fuse has a refrigerator with rocket engines.
+Capture the Toaster or the Thermos and leave a squad there. Staff both to
+heat twice as fast. The gauge cools when both are empty. At 100 percent,
+the pad stays open. Challenge Fuse at the Fridge Pad for a ride.
+
+![Fuse defends his lunch](art/freeze-boss.jpg)
+
+### 6. The Last Grate
+
+![The Dish and the Grate Hall on the moon](art/luna.jpg)
+
+Capture the Dish and beat three patrols. Pincer attacks count. Keep the Dish
+until the signal goes through, then march on Grate Hall. Guard the admiral's
+grater or lose 18 points of Royal Rush. His attacks speed up below half health.
+
+![Admiral Whiskers at Grate Hall](art/luna-boss.jpg)
+
+### Battlefield snacks
+
+In chapters four through six, pause combat and send a fighter onto the gold
+pickup. Stop there to use it once per fight. A crust dipped in fondue restores
+up to 32 health to each surviving fighter. The ice plate guards for 1.5 seconds.
+Space fizz fills Royal Rush immediately.
+
+Existing saves keep their unlocked night numbers. If you finished Trial by Pie,
+choose night four on the title screen to start The Big Dip. The six chapters
+repeat from night seven. Each night starts with fresh squads and supplies.
 
 ## Meet the knights
 
@@ -210,9 +255,10 @@ to replay unlocked nights. Your best unlock stays saved.
 From the repository root, run `scripts/fetch-deps.sh` and `scripts/build.sh trashkingdoms`.
 The dual WebGPU and GL cart is `build/cart-wgpu/carts/trashkingdoms.wasc`.
 Run `tests/trashkingdoms-rules.sh` for simulation checks. The romdev playthrough
-`node tests/trashkingdoms-play.mjs` drives the cart through all three chapters and into night four on both backends.
+`node tests/trashkingdoms-play.mjs` drives the cart through all six chapters and into night seven on both backends.
 Use `scripts/trashkingdoms-make-art.sh` to refresh launcher art from the WebGPU run.
 Run `node tests/trashkingdoms-play.mjs --video` to record the march and zoom clip with game audio. Use `--tactics-video` to record the first bridge fight and check recruitment.
+Use `--tour` on WebGPU to capture the three expedition districts during a full playthrough.
 
 ## Credits
 

@@ -175,7 +175,76 @@ static void missions(void) {
   assert(r.mode == CONTACT && r.evidence == 3 && r.u[3].kind == BOAR);
   puts("ok   both socks, witness pickup, rescue after a lost escort and trial");
 }
+static void expedition(void) {
+  // A v0.11.0 unlock of night four is still stored as the integer 3.
+  Run saved;
+  reset(&saved, 3);
+  assert(saved.mode == TITLE && saved.chapter == FONDUE);
+  tap(&saved, ORDER);
+  assert(saved.mode == STORY && saved.night == 3);
+  Run r = begin(FONDUE);
+  for (int i = TEAMS; i < ARMIES; i++)
+    r.army[i].active = 0;
+  r.owner[2] = r.owner[3] = 1;
+  for (int i = 0; i < 119; i++)
+    tick(&r);
+  assert(!r.siege && r.progress == 119);
+  r.owner[2] = -1;
+  tick(&r);
+  assert(!r.progress);
+  r.owner[2] = 1;
+  for (int i = 0; i < 120; i++)
+    tick(&r);
+  assert(r.siege == 900);
+  r = begin(FREEZE);
+  r.owner[0] = r.owner[3] = 1;
+  r.army[0].pos = r.army[0].goal = sites[0];
+  tick(&r);
+  assert(r.progress == 2);
+  r.army[2].pos = r.army[2].goal = sites[3];
+  tick(&r);
+  assert(r.progress == 6);
+  for (int i = 0; i < TEAMS; i++)
+    r.army[i].pos = r.army[i].goal = sites[KEEP];
+  tick(&r);
+  assert(r.progress == 5);
+  r = begin(LUNA);
+  r.clashes = 3;
+  tick(&r);
+  assert(!r.siege);
+  r.owner[0] = 1;
+  tick(&r);
+  assert(r.siege == 900);
+  for (int ch = FONDUE; ch <= LUNA; ch++) {
+    r = begin(ch);
+    r.army[3].pos = r.army[0].pos;
+    tick(&r);
+    tap(&r, PLAN);
+    assert(r.tactics && r.treat == 8);
+    r.u[0].hp -= 48;
+    tap(&r, LEFT);
+    tap(&r, ORDER);
+    tap(&r, PLAN);
+    for (int i = 0; i < 12; i++)
+      tick(&r);
+    assert(r.treat == -1 && r.treatTime);
+    if (ch == FONDUE)
+      assert(r.u[0].hp == r.u[0].max - 16);
+    if (ch == FREEZE) {
+      assert(r.guard == 90);
+      tap(&r, ORDER);
+      assert(r.guard == 89);
+    }
+    if (ch == LUNA)
+      assert(r.focus == 100);
+    for (int i = TEAMS; i < ARMIES; i++)
+      for (int j = 0; j < 2; j++)
+        assert(opponent(raider(i), j, ch) != opponent(8, 0, ch));
+  }
+  puts("ok   both valves, heating, cooling, lunar lock and one-use pickups");
+}
 int main(void) {
+  expedition();
   missions();
   tactics();
   for (int i = 0; i < 3; i++) {
@@ -227,7 +296,7 @@ int main(void) {
   assert(r.mode == STORY);
   tap(&r, ORDER);
   assert(r.mode == MAP && r.breach == 0);
-  for (int night = 0; night < 9; night++) {
+  for (int night = 0; night < 12; night++) {
     r = begin(night);
     tap(&r, PLAN);
     move(&r, 0, sites[0]);
@@ -236,19 +305,30 @@ int main(void) {
     tap(&r, PLAN);
     int marched = 0, sent = 0;
     for (int t = 0; t < 12000 && r.mode != WON && r.mode != LOST; t++) {
-      if (r.mode == MAP && (r.chapter ? r.owner[0] == 1 : r.held >= 3) && !marched) {
+      if (r.mode == MAP &&
+          (r.chapter == FREEZE ? r.progress == 800
+           : r.chapter         ? r.owner[0] == 1
+                               : r.held >= 3) &&
+          !marched) {
         move(&r, 0, sites[MILL]);
         marched = 1;
       }
-      if (r.mode == MAP && !sent && (r.chapter ? r.owner[3] == 1 : r.held >= 3 && r.clock > 1510)) {
+      if (r.mode == MAP && !sent &&
+          (r.chapter >= FONDUE ? r.siege == 900
+           : r.chapter         ? r.owner[3] == 1
+                               : r.held >= 3 && r.clock > 1510)) {
         move(&r, r.chapter ? 2 : 1, sites[MILL]);
         sent = 1;
       }
       tick(&r);
     }
-    assert(r.mode == WON && (r.chapter ? r.evidence == 3 : r.held >= 3) && r.parries > 0 && r.clashes >= 2);
+    assert(r.mode == WON &&
+           (r.chapter >= FONDUE ? r.siege == 900
+            : r.chapter         ? r.evidence == 3
+                                : r.held >= 3) &&
+           r.parries > 0 && r.clashes >= 2);
     tap(&r, ORDER);
     assert(r.mode == STORY && r.night == night + 1 && r.held == 0);
   }
-  puts("ok   all bridges, redirects, pause, zoom, rally, support, rotation, defeat, retry and nine sieges");
+  puts("ok   all bridges, redirects, pause, zoom, rally, support, rotation, defeat, retry and twelve nights");
 }
