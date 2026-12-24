@@ -46,12 +46,20 @@ static void prompt(const char *s, float x, float y, float sz) {
 static void box(float x, float y, float w, float h, cw_color color) {
   cw_r2d_round_rect(cw_rect_make(x - w / 2, y - h / 2, w, h), 4, 6, color);
 }
+static float roadSpeed(void) {
+  // Simulation progress is horizontal. Include the vertical descent in
+  // the speedometer and air rush, smoothing over the length of the bike.
+  float grade = (elevation(g.route, g.s - 1) - elevation(g.route, g.s + 1)) * .5f;
+  float turn = (path(g.route, g.s + 1) - path(g.route, g.s - 1)) * .5f;
+  return g.speed * sqrtf(1 + grade * grade + turn * turn);
+}
 static void draw(void *u, double dt) {
   (void)u;
   (void)dt;
   view();
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
-  sprite(bars, 960 + 28 * g.lean, 904 - 34 * g.height, 2130, 1030, .075f * g.lean, CW_WHITE);
+  sprite(bars, 960 + 28 * g.lean, 887 - 34 * g.height + g.fallTicks * 6, 2130, 1030, .075f * g.lean,
+         CW_WHITE);
   char str[96];
   int k = g.route;
   if (g.phase == SELECT) {
@@ -62,6 +70,9 @@ static void draw(void *u, double dt) {
     snprintf(str, sizeof str, "%02d    %s    /    %d m", k + 1, name[k], length(k));
     label(heavy, str, 367, 263, 41, 0, CW_WHITE);
     prompt("{left} {right}  Route      {pedal}  Ride", 367, 315, 31);
+    snprintf(str, sizeof str, "%d m  VERTICAL DROP", (int)roundf(elevation(k, 0) - elevation(k, length(k))));
+    box(1660, 88, 410, 78, INK);
+    label(heavy, str, 1660, 88, 32, 1, CW_WHITE);
     if (best[k]) {
       snprintf(str, sizeof str, "BEST    %.2f s", best[k] / 60.f);
       label(heavy, str, 367, 390, 32, 1, CW_WHITE);
@@ -72,8 +83,8 @@ static void draw(void *u, double dt) {
         960, 1017, 30);
   } else if (g.phase == RACING) {
     box(173, 99, 244, 108, INK);
-    snprintf(str, sizeof str, "%02d", (int)(g.speed * 3.6f));
-    label(heavy, str, 127, 96, 81, -2, CW_WHITE);
+    snprintf(str, sizeof str, "%02d", (int)(roadSpeed() * 3.6f));
+    label(heavy, str, 127, 96, roadSpeed() > 27.77f ? 61 : 81, -2, CW_WHITE);
     label(heavy, "KM/H", 234, 110, 27, 0, C(0xff8a37ff));
     box(1710, 99, 318, 108, INK);
     snprintf(str, sizeof str, "%.2f s    /    %d m", g.tick / 60.f, (int)(length(k) - g.s));
@@ -93,7 +104,7 @@ static void draw(void *u, double dt) {
                g.chain);
       label(heavy, str, 960, 162, 45, 1, CW_WHITE);
     }
-  } else {
+  } else if (g.phase != FALL || g.fallTicks >= 64) {
     box(960, 471, 780, 302, INK);
     label(heavy,
           g.phase == FIRST  ? "FIRST PLACE"
@@ -121,11 +132,15 @@ static void fixed(void *u, double dt) {
   (void)u;
   (void)dt;
   bool active = cw_shell_update();
-  cw_voice_set_pitch(trail, .61f + g.speed * .025f);
-  cw_voice_set_volume(trail,
-                      active && g.phase == RACING ? (.25f + g.speed * .023f) * (1 - g.height * .78f) : 0);
+  float rush = fminf(1, roadSpeed() / 43);
+  cw_voice_set_pitch(trail, .64f + rush * .77f);
+  cw_voice_set_volume(trail, active && g.phase == RACING ? (.21f + rush * .72f) * (1 - g.height * .61f)
+                             : active && g.phase == FALL ? .6f * (1 - g.fallTicks / 72.f)
+                                                         : 0);
   if (!active)
     return;
+  if (g.phase == FALL && g.fallTicks < 72)
+    g.fallTicks++;
   bool tap[6], held[6];
   for (int i = 0; i < 6; i++) {
     tap[i] = cw_action_just_pressed(0, button[i]);
@@ -161,7 +176,7 @@ static void init(void *u) {
                                  .shared_screen = true,
                                  .prompts_setting = true,
                                  .game_save_size = 3 * sizeof(int),
-                                 .game_save_version = 1,
+                                 .game_save_version = 2,
                                  .start = begin,
                                  .menu_update = menu,
                                  .font = heavy,

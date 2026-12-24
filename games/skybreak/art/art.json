@@ -7,7 +7,7 @@
   "screenshots": [
     { "path": "jump.jpg", "label": "Hop above the ridge at Cloudspire" },
     { "path": "city.jpg", "label": "Chase the leader through the spires" },
-    { "path": "gate.jpg", "label": "Line up a gate boost" },
+    { "path": "gate.jpg", "label": "Look down the plunge after the first gate" },
     { "path": "descent.jpg", "label": "Descend through the sky city" }
   ]
 }

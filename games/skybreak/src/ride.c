@@ -6,12 +6,13 @@ float path(int route, float s) {
   return 5 * sinf(t * .037f) + 1.65f * sinf(t * .083f) + .59f * sinf(t * .164f);
 }
 float elevation(int route, float s) {
-  float t = s + route * 67;
-  return -(.37f + .046f * route) * s + 1.56f * cosf(t * .089f) + .48f * cosf(t * .174f) +
-         .18f * sinf(t * .31f);
+  // Integrate several grades so a rounded lip gives way to a long plunge.
+  float t = s * (1 + .085f * route);
+  return -(.97f + .095f * route) * s + 4.7f * sinf(.096f * t) + 1.48f * sinf(.184f * t) +
+         4.8f * sinf(.043f * t) + .33f * cosf(.31f * t);
 }
 float edge(int route, float s) {
-  return 3.65f - .33f * route + .48f * cosf(s * .143f) + .24f * sinf(s * .38f);
+  return 2.79f - .12f * route + .29f * cosf(s * .143f) + .22f * sinf(s * .38f);
 }
 float gate(int route, int i) {
   return (sinf(5.1f * i + route * 2) + .2f * cosf(i * 2.73f)) * (.85f + .32f * route);
@@ -42,7 +43,7 @@ void advance(Ride *r, int steer, bool pedal, bool brake, bool jump) {
       r->height = r->lift = 0;
   } else {
     float rough = fminf(1, fmaxf(0, (fabsf(r->x) - .87f) * 1.15f));
-    float target = 10 + grade * 7 + (pedal ? 6 : 0) - rough * 9;
+    float target = 8.95f + grade * 3.9f + (pedal ? 6 : 0) - rough * 9;
     r->speed = fmaxf(3, r->speed + (brake ? -17 : (target - r->speed) * .97f) / 60);
   }
   r->s += r->speed / 60;

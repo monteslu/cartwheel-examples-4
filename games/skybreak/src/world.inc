@@ -106,13 +106,14 @@ static void rod(P a, P b, float base, float top, unsigned col, int sides) {
   }
 }
 static float width(float s) {
-  return .92f + .09f * sinf(s * 1.18f) + .07f * cosf(s * 3.6f) + .12f * cosf(.38f * s);
+  return .65f + .06f * sinf(s * 1.18f) + .035f * cosf(s * 3.6f) + .12f * cosf(.38f * s);
 }
 static P ground(float s, float x) {
   float d = fmaxf(0, fabsf(x) - .8f);
+  float cliff = fmaxf(0, fabsf(x) - edge(route, s));
   return PT(path(route, s) + x,
-            elevation(route, s) - d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) -
-                .013f * cosf(x * 8 + s * .3f),
+            elevation(route, s) - 4.4f * cliff * cliff -
+                d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) - .013f * cosf(x * 8 + s * .3f),
             -s);
 }
 static void turf(float s, int i) {
@@ -120,6 +121,15 @@ static void turf(float s, int i) {
   if (abs(i) > 1)
     x = (i < 0 ? -1 : 1) * (width(s) + .46f * (abs(i) - 1));
   P a = ground(s, x);
+  // Continue down the exposed rock face with height-based UVs, so texels
+  // stay small even where the cross section drops nearly vertically.
+  if (tex == SOIL && abs(i) >= 6) {
+    float depth = elevation(route, s) - a.y;
+    float wear = .53f + .18f * sinf(2.1f * s + .64f * depth) + .12f * cosf(depth * .39f + s * .78f);
+    vertex(a, lit(t3_color_hex(0xabc4e4), wear), s * .11f + .06f * cosf(depth * .33f),
+           depth * .117f + .12f * sinf(.28f * s));
+    return;
+  }
   float sun =
       .84f + .19f * cosf(x * .92f + s * .47f) + .13f * sinf(s * 1.44f - x * 2.4f) + .12f * cosf(s * .167f);
   float shade = fminf(1, .51f + fabsf(sinf(s * .082f + x * .042f - 1.86f)) * .87f);
@@ -156,13 +166,13 @@ static void pine(P base, float size) {
 static void forest(int end) {
   material(PINE);
   seed = 68115 + route;
-  for (float s = 7; s < end; s += 5 + 16 * rnd()) {
+  for (float s = 48; s < end; s += 32 + 49 * rnd()) {
     int side = rnd() < .5f ? 1 : -1;
     int count = 2 + (int)(rnd() * 5);
     for (int j = 0; j < count; j++) {
-      float x = side * (3.55f + rnd() * 1.73f);
+      float x = side * (3.20f + rnd() * .68f);
       P root = ground(s + 5 * rnd(), x);
-      pine(add(root, PT(0, -.9f, 0)), 4 + rnd() * 9);
+      pine(add(root, PT(0, -.9f, 0)), 3 + rnd() * 5);
     }
   }
   material(PLAIN);
@@ -179,7 +189,7 @@ static void ridge(int length) {
     for (int f = -9; f < length * 3; f++) {
       float a = f / 3.f, b = (f + 1) / 3.f;
       for (int i = -12; i < 12; i++) {
-        if ((i == -1 || i == 0) == j)
+        if (((i >= -1 && i < 1) || i < -6 || i >= 6) == j)
           continue;
         turf(a, i);
         turf(a, i + 1);
@@ -192,7 +202,7 @@ static void ridge(int length) {
   }
   material(PLAIN);
   for (int i = 0; i < length * 62; i++) {
-    float s = rnd() * length, x = (.9f + 3.6f * rnd()) * (rnd() < .5f ? 1 : -1);
+    float s = rnd() * length, x = (.72f + 2.42f * rnd()) * (rnd() < .5f ? 1 : -1);
     P p = ground(s, x);
     float h = .025f + .26f * rnd() * rnd() * (1 + .54f * cosf(s * 1.3f + x));
     Tint c = lit(t3_color_hex(rnd() < .48f ? 0x84ae19 : 0xc1d943), .3f + rnd() * .9f);
@@ -241,9 +251,9 @@ static void city(int end) {
   for (int layer = 0; layer < 2; layer++) {
     material(layer ? PLAIN : STONE);
     seed = 57893 + route;
-    for (float s = 39 + route * 5; s < end + 170; s += 80 + rnd() * 116) {
-      float r = 29 + 33 * rnd(), tilt = rnd() - .5f;
-      P center = PT(path(route, s) + r * (rnd() - .5f), elevation(route, s) + 13 + 10 * rnd() - r, -s);
+    for (float s = 60 + route * 5; s < end + 170; s += 107 + rnd() * 128) {
+      float r = 58 + 38 * rnd(), tilt = rnd() - .5f;
+      P center = PT(path(route, s) + r * (rnd() - .5f) * .62f, elevation(route, s) + 31 + 14 * rnd() - r, -s);
       int blocks = (int)(r * .6f);
       for (int i = 0; i < blocks; i++) {
         float a = (i - .15f * blocks) * 4.49f / blocks, b = a + 4.49f / blocks;
@@ -271,7 +281,7 @@ static void city(int end) {
       }
       // Clusters of tower houses around the abutments
       for (int side = -1; side <= 1; side += 2)
-        for (int i = 0; i < 16; i++) {
+        for (int i = 0; i < 9; i++) {
           float x = side * r * (.97f + rnd() * .69f), w = 3 + rnd() * 9;
           P o = add(center, PT(x, rnd() * r * 1.24f, tilt * x - rnd() * 38));
           float peak = w * (.63f + rnd() * 2);
@@ -307,6 +317,27 @@ static void city(int end) {
         }
     }
   }
+}
+// Cloud banks sit in world space below the ridge. The rider passes
+// over and between them while the valley remains far in the distance.
+static void clouds(int end) {
+  material(PUFF);
+  opacity = .18f;
+  seed = 348821 + route;
+  for (float s = 20; s < end + 160; s += 33 + rnd() * 79) {
+    float side = rnd() < .5f ? 1 : -1;
+    P center = PT(side * (30 + 92 * rnd()), elevation(route, s) - 55 - 91 * rnd(), -s);
+    int count = 7 + (int)(rnd() * 12);
+    for (int i = 0; i < count; i++) {
+      float w = 16 + 29 * rnd(), h = w * (.21f + .29f * rnd());
+      P p = add(center, PT(88 * rnd() - 44, 8 * rnd() - 4, 32 * rnd() - 16));
+      P l = PT(w, 0, 0), up = PT(0, h, -h);
+      panel(add(add(p, l), up), add(add(p, mul(l, -1)), up), add(add(p, mul(l, -1)), mul(up, -1)),
+            add(add(p, l), mul(up, -1)), lit(WHITE, .82f + .34f * rnd()));
+    }
+  }
+  flush();
+  opacity = 1;
 }
 static t3_object *dust[16];
 static void bike(void) {
@@ -363,7 +394,7 @@ static void view(void) {
   cw_drawable_size(&w, &h);
   if (!render) {
     render = cw_render3d_window_renderer(w, h);
-    eye = t3_perspective_camera_new(70, 1920.f / 1080, .05f, 4300);
+    eye = t3_perspective_camera_new(77, 1920.f / 1080, .05f, 6000);
     const char *names[] = {"vista.png", "stone.png", "meadow.png", "soil.png", "pine.png", "puff.png"};
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
@@ -374,24 +405,25 @@ static void view(void) {
     if (world)
       t3_release(world);
     world = t3_scene_new();
-    world->fog = t3_fog_linear(0xadcfe1, 18, 1000);
+    world->fog = t3_fog_linear(0xadcfe1, 26, 1350);
     parent = (t3_object *)world;
     route = g.route;
     material(VISTA);
-    panel(PT(-3900, 2200, -2000), PT(3900, 2200, -2000), PT(3900, -2200, -2000), PT(-3900, -2200, -2000),
+    panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
           WHITE);
     sky = flush();
-    t3_object_set_rotation(sky, -.425f, 0, 0);
+    t3_object_set_rotation(sky, -.86f, 0, 0);
     int end = length(route) + 60;
     city(end);
     ridge(end);
     forest(end);
+    clouds(end);
     bike();
   }
   float s = g.s, t = g.rival;
   P p = ground(s, g.x), a = ground(t, .45f * sinf(t * .21f) + (1.18f * fmaxf(0, 1 - fabsf(t - s) / 5)));
   t3_object_set_position(racer, a.x, a.y, a.z);
-  t3_object_set_rotation(racer, (elevation(route, t + 1) - elevation(route, t - 1)) * .48f,
+  t3_object_set_rotation(racer, atanf((elevation(route, t + 1) - elevation(route, t - 1)) * .5f),
                          (path(route, t - 1) - path(route, t + 1)) * .5f, -.12f * cosf(t * .14f));
   for (int j = 0; j < 16; j++) {
     float u = fmodf(g.tick * .033f + j * .0625f, 1);
@@ -400,14 +432,22 @@ static void view(void) {
     t3_object_set_position(dust[j], d.x, d.y + .17f + u * .52f, d.z);
     t3_object_set_scale(dust[j], scale, scale, scale);
   }
-  float y = p.y + 1.57f + g.height;
-  t3_object_set_position(eye, p.x, y, p.z);
-  t3_object_set_position(sky, p.x - 0.23f * s, y, p.z);
-  float slope = (elevation(route, s + 7) - elevation(route, s - 2)) / 9;
-  t3_object_look_at(eye, p.x + (path(route, s + 9) - path(route, s)) * .62f + .29f * g.lean,
-                    y + 9 * (slope * .52f - .24f), p.z - 9);
+  float f = g.fallTicks / 60.f;
+  float grade = (elevation(route, s) - elevation(route, s + 12)) / 12;
+  float pitch = .17f + atanf(.89f * grade) + .038f * g.height;
+  // Keep the rider above the normal to the slope. On a miss, momentum
+  // carries the view over the lip as the bike drops away.
+  float facing = (path(route, s + 9) - path(route, s)) * .086f + .035f * g.lean;
+  float x = p.x + copysignf(9 * f, g.x), z = p.z - f * g.speed * .73f;
+  float y = p.y + 1.62f + .55f * grade + g.height - f * g.speed * .73f * grade - 6 * f * f;
+  float dive = fminf(1, f);
+  pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
+  facing *= 1 - dive;
+  t3_object_set_position(eye, x, y, z);
+  t3_object_set_position(sky, x - .3f * s, y, p.z);
+  t3_object_look_at(eye, x + facing, y - tanf(pitch), z - 1);
   t3_object_set_quaternion(
-      sky, t3_quat_slerp(t3_quat_from_axis_angle(PT(1, 0, 0), -.425f), eye->base.quaternion, .37f));
+      sky, t3_quat_slerp(t3_quat_from_axis_angle(PT(1, 0, 0), -.86f), eye->base.quaternion, .66f));
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);

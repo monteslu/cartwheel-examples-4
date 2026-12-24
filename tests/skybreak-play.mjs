@@ -54,6 +54,10 @@ for (const gpu of process.argv.length > 2
     await shot('city');
     await play(60, { right: true });
     assert.equal(await shot('edge'), 4);
+    await play(22);
+    await shot('fall');
+    await play(52);
+    await shot('retry');
     await play(3, { south: true });
     assert.equal((await h.state())['game.phase'], 1);
     await play(3, { east: true });
@@ -67,8 +71,8 @@ for (const gpu of process.argv.length > 2
         'frame',
         {
           op: 'video',
-          frames: 210,
-          steps: [{ frames: 210, input: { ports: [{ south: true }] } }],
+          frames: 304,
+          steps: [{ frames: 304, input: { ports: [{ south: true }] } }],
           path: dir + '/ride.mp4',
         },
         h.session,

@@ -6,6 +6,16 @@ int main(int argc, char **argv) {
   (void)argv;
   for (int k = 0; k < 3; k++) {
     Ride r;
+    const int drop[] = {436, 674, 940};
+    assert(lroundf(elevation(k, 0) - elevation(k, length(k))) == drop[k]);
+    float steepest = 0;
+    for (int i = 0; i < length(k); i++) {
+      float grade = elevation(k, i) - elevation(k, i + 1);
+      steepest = fmaxf(steepest, grade);
+      assert(edge(k, i) > fabsf(gate(k, i / 45)) || i % 45 != 0);
+    }
+    assert(steepest > 1.7f);
+
     for (int test = 0; test < 4; test++) {
       reset(&r, k, true);
       while (r.phase == RACING && r.tick < 4800) {
@@ -19,7 +29,7 @@ int main(int argc, char **argv) {
       }
       if (argc > 1 && k == 0 && test == 3)
         putchar(10);
-      assert(r.phase == (test == 1 ? FALL : test == 2 ? SECOND : test == 3 ? FIRST : k == 2 ? FALL : SECOND));
+      assert(r.phase == (test == 1 ? FALL : test == 2 ? SECOND : test == 3 ? FIRST : k > 0 ? FALL : SECOND));
       if (test == 3)
         assert(r.gates == length(k) / 45 - 1);
       if (argc == 1)

@@ -15,11 +15,11 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Chasing the leader above Cloudspire](games/skybreak/art/chase.jpg)
+![Looking down the first plunge at Cloudspire](games/skybreak/art/gate.jpg)
 
 Race a mountain bike down a knife-edge ridge above a floating cathedral city. Steer into the
 bends, find the dirt line and jump between the orange flags for a bigger boost. Beat the rider
-in red on three descents from 450 to 810 metres.
+in red on three descents with vertical drops ranging from 436 to 940 metres.
 
 [Controls, routes and build instructions](games/skybreak/README.md)
 

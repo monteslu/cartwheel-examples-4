@@ -2,7 +2,7 @@
 #include <stdbool.h>
 enum { SELECT, RACING, FIRST, SECOND, FALL };
 typedef struct {
-  int route, phase, tick, gates, chain, notice, result, marker;
+  int route, phase, tick, gates, chain, notice, result, marker, fallTicks;
   float s, speed, rival, x, slide, lean, height, lift;
 } Ride;
 int length(int route);
