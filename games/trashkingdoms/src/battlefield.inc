@@ -229,12 +229,12 @@ static float boardPitch(void) { return .86f - .064f * (z - 1); }
 static void spinCycle(void) {
   // Project soap in the washer door onto the same plane as its brass rim.
   float tilt = sqrtf(1 - boardPitch() * boardPitch());
-  Point drum = view((Point){sites[MILL].x + 40, sites[MILL].y + 41 - 76 * tilt});
+  Point drum = view((Point){sites[MILL].x + 31, sites[MILL].y + 62 - 264 * (.117f + .5f * tilt)});
   if (drum.x > 1920 + 80 * z || drum.y < -80 * z || drum.y > 1080 + 80 * z)
     return;
   for (int j = 0; j < 30; j++) {
     float angle = j * 2.4f - clock_s() * (1.5f + .22f * sinf(j));
-    float orbit = z * (19 + 14 * sinf(j * 4.5f + clock_s()));
+    float orbit = z * (17 + 12 * sinf(j * 4.5f + clock_s()));
     float px = drum.x + orbit * cosf(angle), py = drum.y + tilt * orbit * sinf(angle);
     float rad = z * (1.1f + 2.35f * pulse(j));
     disc(px, py, rad, alpha(C(0xbaffffff), .63f));
@@ -242,7 +242,23 @@ static void spinCycle(void) {
     disc(px - rad * .26f, py - rad * .33f, rad * .29f, CW_WHITE);
   }
 }
+static void lamplight(void) {
+  // Lanterns share the bridge posts' position and project with camera pitch.
+  float tilt = sqrtf(1 - boardPitch() * boardPitch());
+  for (int j = 0; j < 3; j++) {
+    float y = ((float[]){176, 515, 824})[j];
+    for (int i = 0; i < 4; i++) {
+      Point p = view((Point){i & 1 ? 1064 : 816, y + (i & 2 ? 44 : -44) - tilt * 35});
+      if (p.x < -160 || p.x > 2080 || p.y < -160 || p.y > 1240)
+        continue;
+      float t = pulse(j * 7 + i * 2.34f);
+      halo(p.x, p.y, (54 + 8 * t) * z, alpha(C(0xff8725ff), .57f + .15f * t));
+      disc(p.x, p.y, 3.4f * z, CREAM);
+    }
+  }
+}
 static void battlefield(void) {
+  lamplight();
   for (int i = 0; i < 47; i++) {
     float phase = i * 2.39f + .023f * g.clock;
     Point p = view((Point){944 + 40 * sinf(i * 4.7f), fmodf(167.f * i + .33f * g.clock, 1080)});

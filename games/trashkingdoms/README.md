@@ -45,7 +45,7 @@ witnesses arrive, the Baron gets his day in court.
 
 The verdict settled the tax dispute. Unfortunately, nobody washed the fork.
 
-[Watch the camera zoom into the three expedition districts](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.13.0/trashkingdoms-districts.mp4)
+[Watch the earlier 0.13.0 expedition](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.13.0/trashkingdoms-districts.mp4)
 
 ### 4. The Big Dip
 
@@ -189,7 +189,10 @@ keep for six seconds, or all three squads fall, the night is lost.
 ## When armies meet
 
 The camera tilts as you zoom from the whole district to a single squad.
-Cartwheel draws the banks, bridges, moving river and buildings in 3D.
+Cartwheel draws the banks, oak planks and rippling water in 3D. Each
+landmark has its own illustration on a curved mesh. Look for Ruffles’s
+cardboard castle on the west bank and the brass washer full of suds in
+the east. Lanterns mark all three crossings.
 The fighters keep their illustrated portraits and the fight stays where
 the squads met. Try following the Swiftwings across North Bridge, then
 zooming out to check who is defending your keep.
@@ -265,11 +268,12 @@ Run `tests/trashkingdoms-rules.sh` for simulation checks. The romdev playthrough
 Use `scripts/trashkingdoms-make-art.sh` to refresh launcher art from the WebGPU run.
 Run `node tests/trashkingdoms-play.mjs --video` to record the march and zoom clip with game audio. Use `--tactics-video` to record the first bridge fight and check recruitment.
 Use `--tour` on WebGPU to capture the three expedition districts during a full playthrough.
+Set `TK_THROUGH_WASH=1` to play just the opening chapter and Spin Cycle for close-up checks.
 Run `node tests/trashkingdoms-perf.mjs` on a timing lane to measure both backends at 1× and 3.65×.
 
 ## Credits
 
 Cartwheel Engine and three.c draw the tactical districts at runtime.
-The illustrated characters, items and story backgrounds were made with
+The character, item, scenery and material illustrations were made with
 OpenAI image generation. The cart synthesizes its music and sound effects. Cinzel ships under the
 [SIL Open Font License](assets/fonts/Cinzel-OFL.txt).

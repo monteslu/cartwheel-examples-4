@@ -2,6 +2,7 @@
 // position on the playing plane stays registered to view() as the camera dips.
 #include "cartwheel/platform.h"
 #include "cartwheel/render3d.h"
+#include "cartwheel/resource.h"
 #include "three.h"
 #include <stdlib.h>
 typedef t3_vec3 Geo;
@@ -29,8 +30,8 @@ typedef struct {
   unsigned lawn, light, path, river, foam, leaf, bloom, roof, wall;
 } Palette;
 static const Palette districts[] = {
-    {0x22704a, 0x9cc445, 0xe9b071, 0x04618a, 0x56ffe4, 0x16855b, 0xff6740, 0xb33c2c, 0xffdc94},
-    {0x0a514a, 0x67bf79, 0x97869c, 0x0944aa, 0x58faff, 0x036c61, 0xfa78cf, 0x743ac1, 0xffbf62},
+    {0x184d28, 0xaabe32, 0xe9b071, 0x00616a, 0x56ffe4, 0x16855b, 0xff6740, 0xb33c2c, 0xffdc94},
+    {0x092e41, 0x45a068, 0x97869c, 0x064779, 0x58faff, 0x036c61, 0xfa78cf, 0x743ac1, 0xffbf62},
     {0xa24c28, 0xf4ae3b, 0xf7cc93, 0x252076, 0xa3a4ff, 0xca3721, 0xffae17, 0xa32440, 0xffe6ad},
     {0x5a8234, 0xe7c242, 0xcf7850, 0xe86610, 0xfff58c, 0x56761b, 0xff4e47, 0xd63523, 0xffce49},
     {0x508fcc, 0xf1ffff, 0x9fbcdb, 0x073183, 0x57faff, 0x106186, 0xff335b, 0xd8273e, 0xc3efff},
@@ -40,6 +41,31 @@ enum { CHUNK3 = 48000 };
 static Geo pos3[CHUNK3];
 static Pigment col3[CHUNK3];
 static int count3;
+enum { TURF3, CAPITAL3, GROVE3, KEEP3, SHOP3, POLAR3, TRADE3, BANK3, WOOD3, WATER3, DRUM3, FINISH3 };
+static int surface = -1;
+static cw_res materials3[FINISH3];
+static t3_vec2 uv3[CHUNK3];
+static void fabrics3(void) {
+  const char *names[FINISH3] = {"sod.png",   "capitals.png", "grove.png", "keeps.png",
+                                "shops.png", "polar.png",    "trade.png", "banks.png",
+                                "wood.png",  "ripples.png",  "drum.png"};
+  for (int i = 0; i < FINISH3; i++) {
+    cw_res_texture_set_srgb(names[i], true);
+    materials3[i] = cw_res_load(names[i], CW_RES_TEXTURE);
+  }
+}
+// Soft contact shadows on the static terrain. Store at half a grid cell,
+// so baking cost is proportional to the footprint of each object.
+static float shadeField[240][410];
+static void shadow3(float x, float y, float size) {
+  float u = (x + 75 + size * .22f) * .2f, v = (y + 60 - size * .22f) * .2f, r = size * .2f;
+  for (int j = fmaxf(0, v - r); j < 240 && j < v + r; j++)
+    for (int i = fmaxf(0, u - r * 1.6f); i < 410 && i < u + r * 1.6f; i++) {
+      float a = (i - u) / r, b = (j - v) / r;
+      float s = fmaxf(0, 1 - .52f * a * a - 2.95f * b * b);
+      shadeField[j][i] = fmaxf(shadeField[j][i], s * s);
+    }
+}
 static t3_geometry *submit3(bool dynamic) {
   t3_geometry *geo = t3_geometry_new();
   t3_attribute *positions = t3_attribute_new(T3_FLOAT32, pos3, count3, 3);
@@ -51,6 +77,29 @@ static t3_geometry *submit3(bool dynamic) {
   t3_release(positions);
   t3_release(colors);
   t3_material *mat = t3_mesh_basic_material_new(0xffffff);
+  if (surface >= 0) {
+    if (surface == TURF3) {
+      for (int i = 0; i < count3; i++) {
+        Geo p = pos3[i];
+        float x = p.x, z = p.z;
+        float u = x + .19f * z + 19 * sinf(z * .016f) + 9 * cosf(x * .025f);
+        float v = z - .13f * x + 11 * cosf(x * .021f) + 14 * sinf(z * .013f);
+        uv3[i] = (t3_vec2){u / 573.f, v / 382.f};
+      }
+    } else if (surface == WOOD3) {
+      for (int i = 0; i < count3; i++) {
+        Geo v = pos3[i];
+        uv3[i] = (t3_vec2){(v.x - 810) / 275.f, (v.z + v.y * .4f) / 1060.f};
+      }
+    } else if (surface != WATER3)
+      mat->alpha_test = .39f;
+    t3_attribute *uv = t3_attribute_new(T3_FLOAT32, uv3, count3, 2);
+    if (dynamic)
+      uv->usage = T3_DYNAMIC_DRAW;
+    t3_geometry_set_attribute(geo, T3_ATTR_UV, uv);
+    t3_release(uv);
+    t3_material_set_map(mat, cw_res_texture(materials3[surface]));
+  }
   mat->vertex_colors = true;
   mat->side = T3_DOUBLE_SIDE;
   t3_mesh *mesh = t3_mesh_new(geo, mat);
@@ -103,6 +152,10 @@ static void block3(float x, float y, float h, float w, float depth, float rise, 
   panel3(d, c, pt3(r, t, h + rise), a, p, shade3(p, 1.27f));
 }
 static float bank3(float y) { return 6 * sinf(.022f * y) + 4 * cosf(.051f * y); }
+static float shore3(float y, int side) {
+  float d = 7 * sinf(.076f * y + side * 2.6f) + 3 * cosf(.153f * y + side) + 4 * sinf(.0321f * y);
+  return 940 + bank3(y) + side * (92 + d);
+}
 static float road3(float x, float y) {
   float u = x < 940 ? x : 1880 - x;
   float bend = 34 * sinf(u * .0105f + g.chapter) * sinf((u - 845) * .0062f);
@@ -121,7 +174,8 @@ static Pigment earth3(float x, float y) {
     if (d < 13500)
       p = shade3(p, .31f + .69f * d / 13500);
   }
-  return shade3(p, .78f + .3f * rnd3());
+  float shade = shadeField[(int)((y + 60) * .2f)][(int)((x + 75) * .2f)];
+  return tint3(shade3(p, 1.4f + .47f * rnd3()), RGB(0x121631), .88f * shade);
 }
 static void ground3(void) {
   enum { N = 90 };
@@ -133,9 +187,15 @@ static void ground3(void) {
       Pigment pw = {0}, pn = {0};
       for (int i = 0; i <= N; i++) {
         float y = j * 10 - 40 + (rnd3() - .5f) * 7;
-        float x = (side ? 1035 : 845) + bank3(y) + (side ? 1 : -1) * (i * 10 + (i ? rnd3() * 6 - 3 : 0));
-        Geo v = pt3(x, y, 0);
+        int sign = side ? 1 : -1;
+        float bank = shore3(y, sign);
+        float x = bank + sign * (i * 10 + (i ? rnd3() * 6 - 3 : 0));
+        // Blend to an even grid outside the floodplain.
+        x += (940 + sign * 92 - bank) * fminf(1, i / 7.f);
+        Geo v = pt3(x, y, i == 0 ? -3.f : 0.f);
         Pigment p = earth3(x, y);
+        if (i == 0)
+          p = tint3(p, RGB(0x493e2a), .68f);
         if (j && i) {
           facet(west, nw, v, pw, pn, p);
           facet(nw, prev[i], v, pn, ink[i], p);
@@ -217,12 +277,12 @@ static void wild3(void) {
 static void crossings3(void) {
   for (int i = 0; i < 3; i++) {
     float y = (float[]){176, 515, 824}[i];
-    unsigned beam = g.chapter == FREEZE ? 0x36568e : g.chapter == LUNA ? 0x422164 : 0x71372a;
+    unsigned beam = g.chapter == FREEZE ? 0x36568e : g.chapter == LUNA ? 0x422164 : 0x997678;
     block3(940, y, 0, 256, 89, 4, beam);
     float x = 814;
     while (x < 1066) {
       float w = fminf(1066 - x, 11 + rnd3() * 9);
-      block3(x + w * .5f, y, 4, w - 1, 82 + rnd3() * 5, 2, rnd3() < .5f ? pal.path : pal.wall);
+      block3(x + w * .5f, y, 4, w - 1, 82 + rnd3() * 5, 2, rnd3() < .5f ? 0xffede1 : 0xd7c1b3);
       if (w > 5) {
         for (int j = 0; j < 6; j++) {
           float xx = x + 2 + rnd3() * (w - 4), yy = y + rnd3() * 58 - 32;
@@ -256,292 +316,142 @@ static void crossings3(void) {
     }
   }
 }
-static void orchard3(void) {
-  for (int i = 0; i < 3400; i++) {
-    float x = rnd3() * 1920, y = rnd3() * 1080, d = fabsf(x - 940 - bank3(y));
-    if (d < 103)
-      continue;
-    float r = rnd3() * 2 + 1;
-    if (road3(x, y) < 34) {
-      lathe(x, y, .06f, r * 1.8f, r, .65f, .55f, 5, rnd3() < .5f ? pal.path : 0xffdeae);
-      continue;
-    }
-    if (i % 3 == 0) {
-      for (int j = 0; j < 4; j++) {
-        Geo a = pt3(x + rnd3() * 6, y + rnd3() * 4, 0), b = a, c = a;
-        b.x += 2;
-        c.y += 3 + rnd3() * 7;
-        c.x += rnd3() * 7 - 2;
-        facet(a, b, c, RGB(pal.lawn), RGB(pal.leaf), RGB(pal.light));
+// Group individual scenery meshes by material. Vertex depth follows the
+// curvature of each crown or facade. The base stays on the ground when
+// the camera changes pitch and the eaves project over the road.
+static void surface3(int sheet) {
+  if (count3)
+    submit3(false);
+  surface = sheet;
+}
+static void relief3(int cell, float x, float y, float width, float height, bool reverse, Pigment light) {
+  if (count3 + 6 * 8 * 6 > CHUNK3)
+    submit3(false);
+  for (int row = 0; row < 6; row++)
+    for (int column = 0; column < 8; column++) {
+      static const int order[] = {0, 1, 3, 0, 3, 2};
+      for (int k = 0; k < 6; k++) {
+        float u = (column + (order[k] & 1)) / 8.f, v = (row + (order[k] >> 1)) / 6.f;
+        float crown = 4 * u * (1 - u) * sinf(v * 3.14159265f);
+        float depth = height * (.074f * crown - .43f * v);
+        pos3[count3] = pt3(x + (u - .5f) * width, y + depth, 1 + height * (.88f * v + .11f * crown));
+        col3[count3] = shade3(light, .68f + .4f * sqrtf(v) + .11f * crown);
+        float tu = reverse ? 1 - u : u;
+        float top = cell / 3 * 512 + 2, bottom = top + 508;
+        if (surface == DRUM3) {
+          uv3[count3++] = (t3_vec2){.002f + .996f * tu, .998f - .996f * v};
+          continue;
+        }
+        if (surface == CAPITAL3 && cell == 4)
+          top = 473;
+        uv3[count3++] =
+            (t3_vec2){(cell % 3 * 512 + 2 + tu * 508) / 1536.f, (bottom + (top - bottom) * v) / 1024.f};
       }
-    } else if (i % 5 == 0) {
-      lathe(x, y, 0, r, r, .55f, r, 5, rnd3() < .6f ? pal.bloom : 0xfff1b8);
     }
-  }
-  for (int i = 0; i < 680; i++) {
-    float x = rnd3() * 1920, y = rnd3() * 1100;
-    if (i < 132) {
-      y = rnd3() * 1080;
-      x = 940 + bank3(y) + (i % 2 ? 1 : -1) * (88 + rnd3() * 30);
-    }
-    float d = fabsf(x - 940);
-    if (d < 78 || road3(x, y) < 55)
-      continue;
-    bool far = true;
-    for (int j = 0; j < 6; j++)
-      if (hypotf(x - sites[j].x, y - sites[j].y) < 125)
-        far = false;
-    if (!far)
-      continue;
-    float r = 6 + rnd3() * 23;
-    if (d < 124) {
-      float rise = 13 + rnd3() * r * .55f;
-      lathe(x, y, -13, r, r * .74f, .43f + rnd3() * .37f, rise, 5 + i % 4,
-            rnd3() < .5f ? 0x716182 : 0x50546a);
-      for (int chip = 0; chip < 3; chip++) {
-        float w = r * (.18f + rnd3() * .33f);
-        lathe(x + r * (rnd3() * 2 - 1), y + r * (rnd3() * 2 - 1), -11, w, w * .83f, .54f, 7 + rnd3() * 8, 6,
-              chip ? 0x716476 : 0x39354f);
+}
+static void embankments3(void) {
+  surface3(BANK3);
+  for (int side = -1; side <= 1; side += 2) {
+    float y = -5;
+    while (y < 1130) {
+      y += 23 + rnd3() * 65;
+      float x = shore3(y, side) + side * rnd3() * 8;
+      if (road3(x, y) < 56)
+        continue;
+      float w = 25 + rnd3() * 50;
+      int kind = g.chapter == FREEZE ? 3 : rnd3() < .46f ? 0 : 5;
+      relief3(kind, x, y, w, w * (.54f + rnd3() * .44f), rnd3() < .5f, RGB(0xffffff));
+      shadow3(x, y, w * .64f);
+      if (g.chapter == FREEZE || g.chapter == LUNA)
+        continue;
+      if (rnd3() < .68f) {
+        float b = 15 + rnd3() * 28;
+        relief3(1, x + side * 14, y + 9, b, b * 1.17f, side == 1, RGB(0xe8ffbc));
       }
-      continue;
-    }
-    if (x > 125 && x < 1795 && y > 75 && y < 955 && rnd3() < .67f)
-      continue;
-    lathe(x + r * .47f, y + 4, .08f, r * 1.24f, r * .81f, .88f, .2f, 9, pal.lawn);
-    if (g.chapter == LUNA) {
-      for (int j = 0; j < 3; j++)
-        lathe(x + rnd3() * r, y + rnd3() * r, 0, r * .46f, r * .46f, 0, r * (1 + rnd3() * 2), 5,
-              j ? pal.leaf : pal.bloom);
-    } else {
-      lathe(x, y, 0, r * .2f, r * .2f, .56f, r * 2, 6, 0x663535);
-      if (g.chapter == FREEZE) {
+      if ((g.chapter == CANAL || g.chapter == LAUNDRY) && rnd3() < .52f) {
         for (int j = 0; j < 3; j++) {
-          float w = r * (1.2f - j * .23f);
-          lathe(x, y, r * (.75f + j * .91f), w, w, 0, w * 2.2f, 8, pal.leaf);
-          lathe(x, y, r * (1.22f + j * .91f), w * .84f, w * .84f, 0, w * 1.98f, 8,
-                g.chapter == FREEZE ? 0xe3fdff : pal.light);
-        }
-      } else {
-        unsigned color = rnd3() < .18f ? pal.bloom : pal.leaf;
-        for (int j = 0; j < 5; j++) {
-          float xx = x + r * cosf(2.4f * j) * .61f, yy = y + r * sinf(2.4f * j) * .66f,
-                h = r * (1.22f + j * .24f), w = r * (.59f + rnd3() * .38f);
-          lathe(xx, yy, h, w, w, .79f, w * .76f, 7, color);
-          for (int k = 0; k < 5; k++) {
-            float a = rnd3() * TAU3;
-            float rr = w * (.27f + rnd3() * .34f);
-            lathe(xx + .74f * w * cosf(a), yy + .74f * w * sinf(a), h + w * .31f, rr, rr, .3f, rr * 1.28f, 6,
-                  k ? color : pal.light);
-          }
-          lathe(xx, yy, h + w * .76f, w * .79f, w * .79f, .35f, w * .43f, 7, color);
+          float s = 9 + rnd3() * 19;
+          relief3(4, x - side * (21 + rnd3() * 22), y + rnd3() * 35 - 17, s, s * .58f, j == 1, RGB(0xd5fff4));
         }
       }
     }
   }
-}
-static void porthole3(float x, float y, float h, float radius, unsigned rim, unsigned glass) {
-  for (int i = 0; i < 24; i++) {
-    float a = i * TAU3 / 24, b = (i + 1) * TAU3 / 24;
-    Geo p = pt3(x + radius * cosf(a), y, h + radius * sinf(a)),
-        q = pt3(x + radius * cosf(b), y, h + radius * sinf(b));
-    Geo u = pt3(x + radius * .8f * cosf(a), y + 2, h + radius * .8f * sinf(a)),
-        v = pt3(x + radius * .8f * cosf(b), y + 2, h + radius * .8f * sinf(b));
-    panel3(p, q, v, u, shade3(RGB(rim), .45f), shade3(RGB(rim), 1.15f + .65f * sinf(a)));
-    facet(u, v, pt3(x, y + 1, h), shade3(RGB(glass), 1 - .67f * sinf(a)),
-          shade3(RGB(glass), 1 - .67f * sinf(b)), RGB(0x141c42));
+  for (int j = 0; j < 72; j++) {
+    float x = rnd3() * 1920, y = rnd3() * 1090;
+    if (fabsf(x - 940) < 150 || road3(x, y) < 65)
+      continue;
+    float size = 19 + rnd3() * 43;
+    int kind = g.chapter == FREEZE ? 3 : g.chapter == LUNA ? 0 : (j % 9 == 0 ? 2 : j % 3 ? 1 : 5);
+    relief3(kind, x, y, size, size * (.48f + rnd3() * .58f), rnd3() < .5f, RGB(0xe8e6ff));
+    shadow3(x, y, size * .6f);
   }
 }
-static void spire3(float x, float y, float w, float h, unsigned roof) {
-  lathe(x, y, 0, w, w, .88f, h, 10, pal.wall);
-  for (int j = 1; j <= 3; j++)
-    lathe(x, y, h * j / 3 - 5, w, w, 1, 5, 10, 0x683345);
-  for (int i = -1; i <= 1; i++) {
-    float xx = x + i * w * .52f, yy = y + w * (i ? .82f : .963f);
-    block3(xx, yy, h * .39f, w * .28f, 4, h * .2f, 0x39243b);
-    block3(xx, yy + 2, h * .42f, w * .14f, 3, h * .14f, 0xffe77c);
+// A low shelf of wet shingle gives the water a broken edge under the sedges.
+static void shingle3(void) {
+  for (int side = -1; side <= 1; side += 2) {
+    for (int n = 0; n < 460; n++) {
+      float y = 1080 * rnd3(), r = 1 + 5 * rnd3();
+      float x = shore3(y, side) + side * (rnd3() * 17 - 8);
+      unsigned color = g.chapter == FREEZE ? 0x91bed7 : (n % 3 ? 0x816754 : 0x536271);
+      lathe(x, y, -11, r * 1.46f, r, .58f, 6 + rnd3() * 7, 5 + n % 3, color);
+    }
   }
-  lathe(x, y, h, w * 1.22f, w * 1.22f, .54f, w, 10, roof);
-  lathe(x, y, h + w, w * .66f, w * .66f, 0, w, 10, roof);
-  lathe(x, y, h + 2 * w, 3, 3, 1, 18, 6, 0xffc452);
-  block3(x + 10, y, h + 2 * w + 7, 20, 2, 10, roof);
+}
+static void woodlands3(void) {
+  surface3(GROVE3);
+  // Leave long, unbroken sightlines down all three approach roads. Large
+  // silhouettes frame the board, smaller undergrowth follows the water.
+  for (int j = 0; j < 535; j++) {
+    float x = rnd3() * 1940, y = rnd3() * 1170;
+    if (fabsf(x - 940) < 138)
+      continue;
+    float edge = fminf(fminf(x, 1920 - x), fminf(y - 84, 1110 - y));
+    bool border = edge < 77;
+    if (!border && rnd3() < .83f)
+      continue;
+    bool tall = border && rnd3() < .65f;
+    float w = tall ? 80 + rnd3() * 127 : 14 + rnd3() * (border ? 69 : 37);
+    if (edge > 35 && road3(x, y) < 41 + w * .17f)
+      continue;
+    bool clear = true;
+    for (int n = 0; n < 6; n++)
+      if (hypotf(x - sites[n].x, y - sites[n].y) < 90 + .54f * w)
+        clear = false;
+    if (!clear)
+      continue;
+    int kind = tall ? (rnd3() < (g.chapter == COURT ? .77f : .29f) ? 1 : 0) : (rnd3() < .5f ? 3 : 4);
+    if (g.chapter == FREEZE)
+      kind = 2;
+    if (g.chapter == LUNA)
+      kind = 5;
+    float h = w * (.63f + .55f * rnd3());
+    float warm = rnd3();
+    Pigment tone = {.48f + .61f * warm, .55f + rnd3() * .52f, 1.14f - .73f * warm};
+    if (g.chapter == LAUNDRY)
+      tone.r *= .71f;
+    if (g.chapter == FREEZE)
+      tone.b *= 1.46f;
+    relief3(kind, x, y, w, h, rnd3() < .5f, tone);
+    shadow3(x, y, w * .68f);
+  }
 }
 static void borough3(void) {
-  const unsigned gold = 0xffb841, iron = 0x382a49, red = 0xce2437;
+  // Four outposts, the keep and the chapter's siege target.
+  static const int stations[CHAPTERS][4] = {{3, 2, 1, 4},     {6, 18, 7, 5},    {8, 19, 9, 5},
+                                            {20, 21, 10, 11}, {12, 22, 13, 14}, {15, 17, 16, 23}};
   for (int i = 0; i < 6; i++) {
-    float x = sites[i].x + (i == 5 ? 40 : i % 2 ? 37 : -34), y = sites[i].y - 14;
-    float r = i == 5 ? 97 : i == 4 ? 78 : 55;
-    lathe(x, y, 0, r, r * .77f, .94f, 10, 12, iron);
-    lathe(x, y, 10, r * .94f, r * .72f, .96f, 4, 12, gold);
-    if (i == 4) {
-      spire3(x - 49, y, 25, 72, 0x176bba);
-      spire3(x + 49, y, 25, 82, 0x176bba);
-      block3(x, y, 14, 73, 59, 51, pal.wall);
-      block3(x, y + 31, 14, 26, 4, 35, iron);
-      for (int j = -2; j <= 2; j++)
-        block3(x + 14 * j, y + 23, 65, 9, 11, 12, pal.wall);
-      // Vary the silhouettes as well as the trim. The named outposts
-      // should be recognisable from the opposite bank with labels hidden.
-    } else if (i == 0 && g.chapter == CANAL) {
-      lathe(x, y, 14, 44, 38, 1, 20, 16, 0xd6752d);
-      lathe(x, y, 34, 47, 40, 1, 7, 14, 0x9bd343);
-      lathe(x, y, 41, 46, 39, .95f, 16, 16, 0x7e3424);
-      block3(x, y, 57, 77, 67, 5, gold);
-      lathe(x, y, 62, 46, 40, 1, 9, 16, red);
-      lathe(x, y, 71, 47, 39, .7f, 20, 16, 0xf59a31);
-      lathe(x, y, 91, 33, 27, .4f, 9, 16, 0xffb641);
-      for (int j = 0; j < 21; j++) {
-        float a = rnd3() * TAU3, d = 7 + rnd3() * 23;
-        lathe(x + cosf(a) * d, y + sinf(a) * d * .78f, 101 - d * .24f, 3, 1.6f, .61f, 2, 6, 0xffefaf);
-      }
-    } else if (i == 1 && (g.chapter == CANAL || g.chapter == LUNA || g.chapter == LAUNDRY)) {
-      for (int j = 0; j < 6; j++) {
-        float r = 48 * sqrtf(1 - j * j / 36.f);
-        lathe(x, y, 14 + j * 10, r, .82f * r, sqrtf((36.f - (j + 1) * (j + 1)) / (36 - j * j)), 9.7f, 16,
-              0x28bbcf);
-        lathe(x, y, 12 + j * 10, r + 1, .82f * r + 1, 1, 3, 16, iron);
-      }
-      lathe(x, y, 71, 14, 14, .45f, 12, 10, gold);
-      block3(x, y + 38, 14, 22, 6, 22, iron);
-    } else if (i == 2 && g.chapter == CANAL) {
-      for (int j = -1; j <= 1; j += 2)
-        block3(x + 19 * j, y, 14, 9, 19, 52, iron);
-      porthole3(x, y + 12, 74, 49, gold, 0x962473);
-      for (int j = 0; j < 10; j++) {
-        float a = j * TAU3 / 10;
-        float xx = x + cosf(a) * 48, h = 74 + sinf(a) * 48;
-        block3(xx, y + 17, h - 9, 15, 12, 13, j % 2 ? red : 0x1472ba);
-        block3(xx, y + 17, h + 4, 16, 13, 3, gold);
-      }
-      porthole3(x, y + 19, 74, 11, gold, red);
-    } else if (i == 0 && g.chapter == FREEZE) {
-      block3(x, y, 14, 81, 49, 52, 0x5b9bb4);
-      block3(x, y, 64, 72, 26, 3, iron);
-      block3(x, y, 66, 55, 14, 33, 0xb36327);
-      block3(x, y, 67, 47, 16, 28, 0xf0b054);
-      porthole3(x + 23, y + 26, 36, 10, iron, red);
-    } else if (i == 2 && g.chapter == FREEZE) {
-      for (int j = 0; j < 6; j++) {
-        float r = 47 * sqrtf(1 - j * j / 36.f);
-        lathe(x, y, 14 + j * 9, r, r, .92f, 8, 12, pal.wall);
-      }
-      porthole3(x, y + 46, 26, 22, 0xa6d6ff, 0x102256);
-    } else if (i == 3) {
-      for (int j = -1; j <= 1; j++) {
-        float xx = x + j * 28, yy = y + (j == 0 ? 15 : -9);
-        int n = j == 1 ? 3 : j == 0 ? 2 : 5;
-        for (int k = 0; k < n; k++) {
-          lathe(xx, yy, 14 + 15 * k, 17, 17, 1, 13, 12, g.chapter == CANAL ? iron : pal.roof);
-          lathe(xx, yy, 27 + 15 * k, 16, 16, 1, 2, 12, gold);
-        }
-        lathe(xx, yy, 14 + 15 * n, 10, 10, 1, 1, 12, iron);
-        if (g.chapter == CANAL) {
-          for (int k = 0; k < 6; k++)
-            lathe(xx + rnd3() * 14 - 7, yy + rnd3() * 14 - 7, 16 + 15 * n, 5, 5, .2f, 6 + rnd3() * 9, 6,
-                  k % 2 ? pal.bloom : pal.light);
-        }
-      }
-    } else if (i == 2 && (g.chapter == LAUNDRY || g.chapter == FONDUE)) {
-      lathe(x, y, 14, 38, 38, 1, 12, 14, iron);
-      lathe(x, y, 26, 29, 29, 1, 61, 16, pal.roof);
-      for (int j = 0; j < 7; j++)
-        lathe(x, y, 29 + j * 8, 30, 30, 1, 2, 16, pal.wall);
-      lathe(x, y, 87, 39, 39, .97f, 12, 14, gold);
-      if (g.chapter == FONDUE)
-        porthole3(x, y + 31, 54, 22, iron, 0xff6020);
-    } else if (i == 0) {
-      block3(x, y, 14, 77, 52, 45, pal.wall);
-      for (int j = -3; j <= 3; j++) {
-        unsigned stripe = j % 2 ? pal.roof : 0xffe7a1;
-        block3(x + 12 * j, y, 59, 12, 70, 5, stripe);
-        block3(x + 12 * j, y + 34, 49, 12, 4, 13, stripe);
-      }
-      block3(x, y + 27, 24, 62, 3, 24, iron);
-      for (int j = -2; j <= 2; j++)
-        lathe(x + 12 * j, y + 32, 22, 7, 7, .64f, 10, 7, j % 2 ? pal.bloom : gold);
-      lathe(x, y, 64, 19, 19, .25f, 20, 8, pal.roof);
-    } else if (i < 4) {
-      spire3(x, y, 25 + i * 3, 42 + i * 8, pal.roof);
-      if (g.chapter == COURT && i == 2)
-        porthole3(x, y + 36, 60, 26, gold, 0xffd27e);
-      if (i == 1)
-        lathe(x - 31, y + 15, 14, 16, 16, .22f, 35, 10, pal.foam);
-    } else if (g.chapter == LAUNDRY) {
-      block3(x, y, 14, 145, 86, 123, 0xae6234);
-      block3(x, y, 135, 153, 94, 9, gold);
-      for (int k = -1; k <= 1; k += 2) {
-        lathe(x + k * 69, y + 38, 13, 9, 9, 1, 146, 10, gold);
-        lathe(x + k * 69, y + 38, 159, 15, 15, 0, 24, 10, pal.roof);
-      }
-      block3(x, y + 44, 16, 134, 5, 114, iron);
-      for (int j = -1; j <= 1; j += 2) {
-        block3(x + j * 61, y + 48, 20, 6, 6, 109, gold);
-        block3(x + j * 50, y + 49, 118, 11, 4, 7, 0xffeba4);
-      }
-      porthole3(x, y + 51, 76, 59, 0xf19634, iron);
-      porthole3(x, y + 55, 76, 50, gold, 0x36d8ff);
-      for (int k = 0; k < 14; k++) {
-        float a = k * TAU3 / 14;
-        porthole3(x + 53 * cosf(a), y + 59, 76 + 53 * sinf(a), 2.9f, 0xffffca, iron);
-      }
-      for (int k = -1; k <= 1; k += 2) {
-        lathe(x + k * 45, y - 18, 144, 12, 12, .93f, 39, 12, iron);
-        for (int j = 0; j <= 2; j++)
-          lathe(x + k * 45, y - 18, 147 + j * 15, 14, 14, 1, 4, 12, gold);
-        lathe(x + k * 45, y - 18, 183, 11, 11, 1, 1, 12, 0x101431);
-      }
-      for (int j = -3; j <= 3; j++)
-        block3(x + 6 * j, y, 144, 3, 33, 1, iron);
-      for (int k = 0; k < 7; k++) {
-        block3(x - 51 + k * 17, y + 45, 137, 12, 6, 5, k % 2 ? 0x983821 : gold);
-      }
-      lathe(x - 61, y + 69, 0, 25, 22, 1.1f, 27, 13, 0x924520);
-      for (int k = 0; k < 3; k++)
-        lathe(x - 61, y + 69, 4 + 10 * k, 28, 25, 1, 2, 13, gold);
-      for (int k = 0; k < 20; k++)
-        lathe(x - 61 + rnd3() * 32 - 16, y + 69 + rnd3() * 26 - 13, 27, 6, 6, .6f, 7 + rnd3() * 10, 7,
-              0xcbffff);
-      block3(x - 64, y + 96, 16, 16, 3, 16, red);
-      block3(x - 69, y + 96, 9, 25, 4, 7, red);
-      for (int j = 0; j < 9; j++)
-        lathe(x - 37 + 9 * j, y + 61, 43 + 5 * cosf(j), 6, 5, .73f, 6 + j % 3, 8, 0xd8ffff);
-    } else if (g.chapter == FONDUE) {
-      lathe(x, y, 14, 60, 60, 1.34f, 70, 20, 0xb54918);
-      lathe(x, y, 84, 86, 86, .95f, 10, 20, gold);
-      lathe(x, y, 94, 74, 74, 1, 3, 20, 0xffcb13);
-      for (int j = 0; j < 8; j++)
-        lathe(x - 50 + rnd3() * 100, y - 40 + rnd3() * 80, 97, 9, 9, .38f, 7, 8, 0xffef77);
-      block3(x + 37, y, 97, 9, 9, 99, 0x744134);
-    } else if (g.chapter == FREEZE) {
-      block3(x, y, 14, 92, 70, 162, red);
-      block3(x, y + 36, 118, 92, 3, 5, iron);
-      block3(x - 27, y + 41, 57, 7, 7, 45, 0xfefeee);
-      for (int k = -1; k <= 1; k += 2) {
-        lathe(x + k * 57, y, 14, 19, 19, .73f, 93, 10, 0xb3cbde);
-        lathe(x + k * 57, y, 107, 17, 17, 0, 40, 10, red);
-      }
-    } else if (g.chapter == LUNA) {
-      for (int k = 0; k < 9; k++) {
-        float w = 80 * sqrtf(1 - k * k / 81.f);
-        lathe(x, y, 14 + k * 11, w, w, sqrtf((81.f - (k + 1) * (k + 1)) / (81 - k * k)), 11, 24, gold);
-      }
-      porthole3(x, y + 81, 45, 34, iron, pal.foam);
-      for (int j = 0; j < 5; j++)
-        porthole3(x - 49 + 23 * j, y + 63, 79 + 6 * sinf(j * 4), 9, 0xf78a1a, 0x87320a);
-    } else {
-      block3(x, y, 14, 146, 74, 82, pal.wall);
-      block3(x, y + 37, 14, 47, 5, 65, iron);
-      for (int k = -1; k <= 1; k += 2) {
-        if (g.chapter == CANAL) {
-          lathe(x + k * 56, y, 14, 22, 22, .62f, 141, 12, iron);
-          for (int j = 0; j < 3; j++)
-            lathe(x + k * 56, y, 106 + j * 21, 18, 18, 1, 7, 12, red);
-        } else
-          spire3(x + 69 * k, y, 26, 100, pal.roof);
-      }
-      lathe(x, y, 96, 81, 56, .42f, 40, 8, pal.roof);
-      porthole3(x, y + 42, 98, 17, gold, 0xff9434);
-    }
+    int id = i == MILL ? g.chapter : i == KEEP ? 0 : stations[g.chapter][i];
+    float x = sites[i].x + (i == MILL ? 55 : i == KEEP ? -84 : (i < 2 ? -76 : 72));
+    float y = sites[i].y + (i == MILL ? 62 : i == KEEP ? 51 : i % 2 ? 77 : 37);
+    float size = i == MILL ? 264 : i == KEEP ? 219 : i % 2 ? 158 : 143;
+    bool laundry = i == MILL && g.chapter == LAUNDRY;
+    if (laundry)
+      x -= 15;
+    surface3(laundry ? DRUM3 : i == MILL ? CAPITAL3 : KEEP3 + id / 6);
+    shadow3(x, y, size * .56f);
+    relief3(id % 6, x, y, size, size, false, RGB(0xffffff));
   }
+  surface3(-1);
 }
 enum { ACROSS = 26, ROWS3 = 180 };
 _Static_assert(ACROSS * ROWS3 * 6 <= CHUNK3, "the river must fit in one dynamic batch");
@@ -563,13 +473,13 @@ static void flow3(float time) {
                 .69f * cosf(along * .121f - u * .019f - time * 1.41f) +
                 .54f * sinf(.237f * y + .012f * u - time * 1.97f) +
                 .31f * cosf(.092f * u - .168f * along + time * .93f);
-      float edge = fabsf(x - 940 - bank3(y));
+      float edge = 92 - fabsf(x - shore3(y, x > 940 ? 1 : -1));
       Geo v = pt3(x, y, -8 + f * 1.66f);
-      float reflection = .085f * fminf(4, f * f) + fmaxf(0, (edge - 58) * .011f);
+      float reflection = .065f * fminf(4, f * f) + fmaxf(0, (edge - 51) * .012f);
       for (int k = 0; k < 3; k++)
         if (fabsf(y - ((float[]){176, 515, 824})[k]) < 58)
           reflection *= .24f;
-      Pigment c = tint3(deep, light, reflection);
+      Pigment c = shade3(tint3(deep, light, reflection), 1.86f);
       if (f > 1.83f)
         c = tint3(c, RGB(0xffffe8), .76f);
       if (j && i) {
@@ -582,10 +492,20 @@ static void flow3(float time) {
       p[i] = pw = c;
     }
   }
-  if (!stream)
+  for (int i = 0; i < count3; i++) {
+    Geo p = pos3[i];
+    uv3[i] = (t3_vec2){(p.x + .11f * p.z + p.y * 1.43f - 696) / 548.f,
+                       (p.z - 179 - p.y * 1.15f + 6 * sinf(time + p.x * .027f)) / 650.f};
+  }
+  if (!stream) {
+    surface = WATER3;
     stream = submit3(true);
-  else {
+    surface = -1;
+  } else {
     t3_attribute *a = stream->attributes[T3_ATTR_POSITION], *b = stream->attributes[T3_ATTR_COLOR];
+    t3_attribute *uv = stream->attributes[T3_ATTR_UV];
+    memcpy(uv->array, uv3, count3 * sizeof(t3_vec2));
+    uv->version++;
     memcpy(a->array, pos3, count3 * sizeof(Geo));
     memcpy(b->array, col3, count3 * sizeof(Pigment));
     a->version++;
@@ -598,6 +518,7 @@ static void drawDistrict(void) {
   cw_drawable_size(&w, &h);
   if (!stageRenderer) {
     stageRenderer = cw_render3d_window_renderer(w, h);
+    fabrics3();
     lens = t3_orthographic_camera_new(-960, 960, 540, -540, 1, 8000);
   }
   if (districtId != g.chapter) {
@@ -608,14 +529,19 @@ static void drawDistrict(void) {
     districtId = g.chapter;
     rng3 = 343523u + districtId * 53;
     pal = districts[districtId];
+    memset(shadeField, 0, sizeof shadeField);
+    embankments3();
+    woodlands3();
+    borough3();
+    surface3(TURF3);
     ground3();
-    orchard3();
+    surface3(-1);
+    shingle3();
     pavement3();
     wild3();
+    surface3(WOOD3);
     crossings3();
-    borough3();
-    if (count3)
-      submit3(false);
+    surface3(-1);
   }
   flow3(clock_s() * (g.chapter == FONDUE ? .65f : 1.65f));
   float x = (960 - camX) / z, y = (540 - camY) / z, pitch = boardPitch();
@@ -640,6 +566,9 @@ static void finishDistrict(void *user) {
   (void)user;
   if (boardScene)
     t3_release(boardScene);
+  if (stageRenderer)
+    for (int i = 0; i < FINISH3; i++)
+      cw_res_release(materials3[i]);
   if (lens)
     t3_release(lens);
   if (stageRenderer)

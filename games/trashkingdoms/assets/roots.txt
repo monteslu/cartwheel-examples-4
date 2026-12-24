@@ -19,3 +19,14 @@ fondue.png
 freeze.png
 luna.png
 bosses.png
+sod.png
+capitals.png
+grove.png
+keeps.png
+shops.png
+polar.png
+banks.png
+wood.png
+ripples.png
+trade.png
+drum.png

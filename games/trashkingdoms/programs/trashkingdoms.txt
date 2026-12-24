@@ -1,1 +1,3 @@
 basic+vcol+ds
+basic+map+vcol+rep+ds
+basic+map+vcol+rep+atest+ds

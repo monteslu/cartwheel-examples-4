@@ -32,11 +32,11 @@ recruit a defeated raider and rearrange the crew.
 
 ![Two individual orders at the north bridge](games/trashkingdoms/art/tactics.jpg)
 
-![The moonlit laundry district](games/trashkingdoms/art/wash.jpg)
+![Brutus guards the municipal washer](games/trashkingdoms/art/wash-boss.jpg)
 
 ![Admiral Whiskers guards Grate Hall](games/trashkingdoms/art/luna-boss.jpg)
 
-[Watch the 3D expedition](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.13.0/trashkingdoms-districts.mp4) · [Campaign guide](games/trashkingdoms/README.md#the-crown-tax-case) · [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
+[Watch the 0.13.0 expedition](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.13.0/trashkingdoms-districts.mp4) · [Campaign guide](games/trashkingdoms/README.md#the-crown-tax-case) · [Meet the raiders](games/trashkingdoms/README.md#meet-the-raiders) · [Meet Sir Honks and the other knights](games/trashkingdoms/README.md#meet-the-knights) · [Squad controls, outpost bonuses and siege tactics](games/trashkingdoms/README.md)
 
 ## Crownfall
 
