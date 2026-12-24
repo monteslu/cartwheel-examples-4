@@ -1,0 +1,14 @@
+; skybreak's release builds: node <host sdk>/tools/cwexport.mjs --project games/skybreak --preset <preset>
+name = "skybreak"
+app = "skybreak"
+title = "Skybreak"
+app_id = "org.cartwheel.skybreak"
+export.linux-x64.platform = "linux-x64"
+export.linux-arm64.platform = "linux-arm64"
+export.windows-x64.platform = "windows-x64"
+export.macos-arm64.platform = "macos"
+export.android-arm64.platform = "android-arm64"
+author = "Luis Montes"
+description = "Race a rival down three alpine ridges above a floating cathedral city. Chain gates and time your jumps to take the lead."
+art = art
+players = 1

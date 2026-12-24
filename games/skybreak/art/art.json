@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "chase.jpg",
+  "logo": "logo.png",
+  "title": "launch.jpg",
+  "screenshots": [
+    { "path": "jump.jpg", "label": "Hop above the ridge at Cloudspire" },
+    { "path": "city.jpg", "label": "Chase the leader through the spires" },
+    { "path": "gate.jpg", "label": "Line up a gate boost" },
+    { "path": "descent.jpg", "label": "Descend through the sky city" }
+  ]
+}

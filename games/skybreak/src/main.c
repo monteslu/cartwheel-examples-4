@@ -1,0 +1,193 @@
+#include "cartwheel/audio.h"
+#include "cartwheel/core.h"
+#include "cartwheel/debug.h"
+#include "cartwheel/input.h"
+#include "cartwheel/project.h"
+#include "cartwheel/prompt.h"
+#include "cartwheel/quality.h"
+#include "cartwheel/render2d.h"
+#include "cartwheel/scene_file.h"
+#include "cartwheel/shell.h"
+#include "cartwheel/ui.h"
+#include "ride.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#define C cw_hex
+#define V cw_v2
+#include <stdlib.h>
+static Ride g;
+#include "world.inc"
+static cw_voice trail;
+static cw_texture bars;
+static cw_font heavy, sans;
+static cw_action button[6];
+static int *best;
+static const char *name[] = {"Cloudspire", "The Narrows", "Saint Vertigo"};
+#define ORANGE C(0xff570aff)
+#define INK C(0x081523db)
+static void sprite(cw_texture tex, float x, float y, float w, float h, float rot, cw_color c) {
+  cw_r2d_sprite(&(cw_sprite){
+      .texture = tex, .pos = {x, y}, .size = {w, h}, .rotation = rot, .pivot = {.5f, .5f}, .color = c});
+}
+static void label(cw_font f, const char *str, float x, float y, float size, float space, cw_color c) {
+  cw_text_style st = {.size = size,
+                      .color = c,
+                      .letter_spacing = space,
+                      .shadow_color = C(0x070916dc),
+                      .shadow_offset = {0, 2},
+                      .shadow_softness = 1};
+  cw_text_metrics m = cw_font_measure(f, str, &st);
+  cw_r2d_text(f, str, V(x - m.width / 2, y - size * .5f), &st);
+}
+static void prompt(const char *s, float x, float y, float sz) {
+  cw_prompt_text(sans, s, 0, V(x, y), sz, CW_WHITE, CW_ALIGN_CENTER);
+}
+static void box(float x, float y, float w, float h, cw_color color) {
+  cw_r2d_round_rect(cw_rect_make(x - w / 2, y - h / 2, w, h), 4, 6, color);
+}
+static void draw(void *u, double dt) {
+  (void)u;
+  (void)dt;
+  view();
+  cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
+  sprite(bars, 960 + 28 * g.lean, 904 - 34 * g.height, 2130, 1030, .075f * g.lean, CW_WHITE);
+  char str[96];
+  int k = g.route;
+  if (g.phase == SELECT) {
+    box(367, 201, 628, 305, INK);
+    box(60, 201, 14, 305, ORANGE);
+    label(heavy, "SKYBREAK", 367, 120, 105, -4, CW_WHITE);
+    label(heavy, "DOWNHILL    /    MTB", 367, 202, 26, 6, C(0xff8f3aff));
+    snprintf(str, sizeof str, "%02d    %s    /    %d m", k + 1, name[k], length(k));
+    label(heavy, str, 367, 263, 41, 0, CW_WHITE);
+    prompt("{left} {right}  Route      {pedal}  Ride", 367, 315, 31);
+    if (best[k]) {
+      snprintf(str, sizeof str, "BEST    %.2f s", best[k] / 60.f);
+      label(heavy, str, 367, 390, 32, 1, CW_WHITE);
+    }
+    box(960, 1017, 1200, 72, INK);
+    prompt(
+        "{pedal}  Hold to pedal       {brake}  Brake       {jump}  Hop through orange gates for extra speed",
+        960, 1017, 30);
+  } else if (g.phase == RACING) {
+    box(173, 99, 244, 108, INK);
+    snprintf(str, sizeof str, "%02d", (int)(g.speed * 3.6f));
+    label(heavy, str, 127, 96, 81, -2, CW_WHITE);
+    label(heavy, "KM/H", 234, 110, 27, 0, C(0xff8a37ff));
+    box(1710, 99, 318, 108, INK);
+    snprintf(str, sizeof str, "%.2f s    /    %d m", g.tick / 60.f, (int)(length(k) - g.s));
+    label(heavy, str, 1710, 75, 31, 0, CW_WHITE);
+    snprintf(str, sizeof str, "%s   %.1f m", g.s > g.rival ? "LEAD" : "CHASE", fabsf(g.s - g.rival));
+    label(heavy, str, 1710, 121, 29, 1, C(0xffbf64ff));
+    box(960, 60, 490, 9, INK);
+    float progress = 490 * g.s / length(k);
+    if (progress > 1)
+      box(715 + progress / 2, 60, progress, 9, ORANGE);
+    box(715 + 490 * g.rival / length(k), 60, 6, 21, CW_WHITE);
+    if (g.notice) {
+      snprintf(str, sizeof str, "%s    x%d",
+               g.result == 2 ? "AIR BOOST"
+               : g.result    ? "BOOST"
+                             : "MISSED",
+               g.chain);
+      label(heavy, str, 960, 162, 45, 1, CW_WHITE);
+    }
+  } else {
+    box(960, 471, 780, 302, INK);
+    label(heavy,
+          g.phase == FIRST  ? "FIRST PLACE"
+          : g.phase == FALL ? "OFF THE RIDGE"
+                            : "RIVAL WINS",
+          960, 395, 78, -2, CW_WHITE);
+    snprintf(str, sizeof str, "%s    /    %.2f s    /    %d gates", name[k], g.tick / 60.f, g.gates);
+    label(heavy, str, 960, 484, 36, 0, C(0xffaf57ff));
+    prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
+  }
+  cw_r2d_end();
+  cw_shell_draw();
+}
+static void begin(int players, void *u) {
+  (void)players;
+  (void)u;
+  reset(&g, g.route, false);
+}
+static void menu(cw_shell_screen s, void *u) {
+  (void)u;
+  if (s == CW_SHELL_TITLE)
+    cw_shell_start(1);
+}
+static void fixed(void *u, double dt) {
+  (void)u;
+  (void)dt;
+  bool active = cw_shell_update();
+  cw_voice_set_pitch(trail, .61f + g.speed * .025f);
+  cw_voice_set_volume(trail,
+                      active && g.phase == RACING ? (.25f + g.speed * .023f) * (1 - g.height * .78f) : 0);
+  if (!active)
+    return;
+  bool tap[6], held[6];
+  for (int i = 0; i < 6; i++) {
+    tap[i] = cw_action_just_pressed(0, button[i]);
+    held[i] = cw_action_pressed(0, button[i]);
+  }
+  if (tap[5])
+    reset(&g, g.route, false);
+  else if (g.phase != RACING) {
+    if (g.phase == SELECT && (tap[0] || tap[1]))
+      reset(&g, (g.route + 3 + tap[1] - tap[0]) % 3, false);
+    if (tap[2])
+      reset(&g, g.route, true);
+  } else {
+    advance(&g, held[1] - held[0], held[2], held[3], tap[4]);
+    if (g.phase == FIRST && (!best[g.route] || g.tick < best[g.route])) {
+      best[g.route] = g.tick;
+      cw_shell_save_commit();
+    }
+  }
+}
+static void init(void *u) {
+  cw_project_load_input();
+  cw_quality_full_resolution(true);
+  (void)u;
+  const char *keys[] = {"left", "right", "pedal", "brake", "jump", "back"};
+  for (int i = 0; i < 6; i++)
+    button[i] = cw_action_find(keys[i]);
+  heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
+  sans = cw_ui_font_sans();
+  cw_prompt_set_font(sans);
+  cw_shell_init(&(cw_shell_desc){.title = "Skybreak",
+                                 .max_players = 1,
+                                 .shared_screen = true,
+                                 .prompts_setting = true,
+                                 .game_save_size = 3 * sizeof(int),
+                                 .game_save_version = 1,
+                                 .start = begin,
+                                 .menu_update = menu,
+                                 .font = heavy,
+                                 .accent = ORANGE});
+  trail = cw_audio_play(cw_sound_load("trail.wav", NULL), &(cw_play_desc){.loop = true, .volume = .001f});
+  best = cw_shell_game_save();
+  bars = cw_texture_load("bars.png", NULL);
+  cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.tick", &g.tick);
+  cw_debug_i32("game.route", &g.route);
+  cw_debug_i32("game.gates", &g.gates);
+}
+cw_app_desc cw_main(int argc, char **argv) {
+  (void)argc;
+  (void)argv;
+  cw_scene_register_builtin_types();
+  static cw_app_desc a = {.title = "Skybreak",
+                          .width = 1920,
+                          .height = 1080,
+                          .debug = true,
+                          .init = init,
+                          .shutdown = shutdownGame,
+                          .fixed_update = fixed,
+                          .render = draw};
+  cw_project_apply_app(&a);
+  a.save = cw_shell_save_region();
+  a.save_size = cw_shell_save_region_size();
+  return cw_scene_app("scenes/main.cwscene", &a);
+}

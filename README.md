@@ -1,16 +1,28 @@
 # cartwheel-examples-4
 
-Four games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.132.0.
+Five games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.132.0.
 Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU and GL.
 
 | Game | Players | Download |
 |---|---|---|
+| [Skybreak](#skybreak) | 1 | [Build from source](games/skybreak/README.md) |
 | [Trash Kingdoms](#trash-kingdoms) | 1 | [trashkingdoms.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/trashkingdoms.wasc) |
 | [Crownfall](#crownfall) | 1–4 local | [crownfall.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/crownfall.wasc) |
 | [Groundswell](#groundswell) | 1 | [groundswell.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/groundswell.wasc) |
 | [Rainfield](#rainfield-working-name) | 1 | [rainfield.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/rainfield.wasc) |
 
 [All releases and changelogs](https://github.com/monteslu/cartwheel-examples-4/releases)
+
+## Skybreak
+
+![Chasing the leader above Cloudspire](games/skybreak/art/chase.jpg)
+
+Race a mountain bike down a knife-edge ridge above a floating cathedral city. Steer into the
+bends, find the dirt line and jump between the orange flags for a bigger boost. Beat the rider
+in red on three descents from 450 to 810 metres.
+
+[Controls, routes and build instructions](games/skybreak/README.md)
+
 
 ## Trash Kingdoms
 
@@ -286,7 +298,7 @@ scripts/build.sh                    # build/native (this machine) and build/cart
 scripts/build.sh rainfield          # only some apps
 ```
 
-All four carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_auto.wasc` and
+All five carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_auto.wasc` and
 `rainfield_auto.wasc` play themselves.
 
 ## Tests
@@ -371,6 +383,6 @@ The game code uses the [MIT licence](LICENSE).
   [games/groundswell/assets-src/CREDITS.md](games/groundswell/assets-src/CREDITS.md) lists each. The buildings,
   people and trees are the game's own.
 - **rainfield**: sound and music are synthesised by the game at load.
-- All four games use the font Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
+- Skybreak uses Lato Black Italic. The other four games use Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
 
 Groundswell and Rainfield changes before their move here are in `games/<game>/CHANGELOG.md`.

@@ -1,7 +1,7 @@
 # Working in cartwheel-examples-4
 
-Four games built with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine), one directory each under
-`games/`: `groundswell`, `rainfield`, `crownfall` and `trashkingdoms`. They build against the prebuilt engine SDKs pinned in `scripts/deps.lock`
+Five games built with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine), one directory each under
+`games/`: `groundswell`, `rainfield`, `crownfall`, `trashkingdoms` and `skybreak`. They build against the prebuilt engine SDKs pinned in `scripts/deps.lock`
 and ship as one dual GL + WebGPU cart each (`build/cart-wgpu/carts/<game>.wasc`). There is no GL-only cart: test GL
 by running the same cart on a GL host.
 
@@ -29,15 +29,15 @@ Gates and screenshots that use the GPU go through the engine's GPU lock, which a
 (127.0.0.1:7331, or `ROMDEV_URL`), in ranges: one frame step or one input timeline a span, never a call a frame.
 Split a game's whole suite into short lock holds rather than one long one.
 
-The repository pins one engine release for all four games. When you move the pin, change the engine commit and every
-SDK line (with its sha256) in `scripts/deps.lock`, run `scripts/fetch-deps.sh`, build all four games, and run the smoke,
+The repository pins one engine release for all five games. When you move the pin, change the engine commit and every
+SDK line (with its sha256) in `scripts/deps.lock`, run `scripts/fetch-deps.sh`, build all five games, and run the smoke,
 art, version and prompt checks plus the gates of whatever the engine's changelog between the two pins can change.
 Say in the CHANGELOG which checks ran.
 
 Releases: `CHANGELOG.md` has one section a released version (`## <version>`, no section for unreleased work); a `v*`
-tag on a commit that is green on main publishes all four carts. Fixes are a patch version, features a minor one.
+tag on a commit that is green on main publishes all five carts. Fixes are a patch version, features a minor one.
 
-## Rules for all four games
+## Rules for all five games
 
 - Prompts through `cartwheel/prompt.h`: text names the action and the engine draws the glyph. No key names, no `key:`
   bindings, never a button's letter or colour in text or art.

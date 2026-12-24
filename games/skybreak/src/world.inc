@@ -1,0 +1,427 @@
+// Static batches use the course coordinate system (forward is -Z).
+#include "cartwheel/platform.h"
+#include "cartwheel/render3d.h"
+#include "cartwheel/resource.h"
+#include "three.h"
+typedef t3_vec3 P;
+typedef t3_color Tint;
+#define PT(x, y, z) ((P){x, y, z})
+#define WHITE t3_color_hex(0xffffff)
+static P add(P a, P b) { return PT(a.x + b.x, a.y + b.y, a.z + b.z); }
+static P mul(P a, float k) { return PT(a.x * k, a.y * k, a.z * k); }
+static P cross(P a, P b) { return PT(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); }
+static P unit(P a) { return mul(a, 1 / sqrtf(a.x * a.x + a.y * a.y + a.z * a.z)); }
+static Tint lit(Tint a, float k) { return (Tint){a.r * k, a.g * k, a.b * k}; }
+static unsigned seed;
+static float rnd(void) {
+  seed ^= seed << 13;
+  seed ^= seed >> 17;
+  seed ^= seed << 5;
+  return (seed >> 8) / 16777216.f;
+}
+static t3_renderer *render;
+static t3_camera *eye;
+static t3_scene *world;
+static t3_object *parent, *racer, *sky;
+enum { VISTA, STONE, GRASS, SOIL, PINE, PUFF, PLAIN, MAXV = 30000 };
+static cw_res surface[PLAIN];
+static float opacity = 1;
+static int n, tex, route = -1;
+static P xyz[MAXV];
+static Tint rgb[MAXV];
+static t3_vec2 uv[MAXV];
+static t3_object *flush(void) {
+  if (!n)
+    return NULL;
+  t3_geometry *geo = t3_geometry_new();
+  t3_material *mat = t3_mesh_basic_material_new(0xffffff);
+  t3_attribute *a = t3_attribute_new(T3_FLOAT32, xyz, n, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_POSITION, a);
+  t3_release(a);
+  a = t3_attribute_new(T3_FLOAT32, rgb, n, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_COLOR, a);
+  t3_release(a);
+  if (tex != PLAIN) {
+    a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
+    t3_geometry_set_attribute(geo, T3_ATTR_UV, a);
+    t3_release(a);
+    t3_material_set_map(mat, cw_res_texture(surface[tex]));
+  }
+  if (tex == PINE)
+    mat->alpha_test = .38f;
+  if (opacity < 1) {
+    mat->transparent = true;
+    mat->opacity = opacity;
+    mat->depth_write = false;
+  }
+  mat->fog = tex != VISTA;
+  mat->vertex_colors = true;
+  mat->side = T3_DOUBLE_SIDE;
+  t3_mesh *mesh = t3_mesh_new(geo, mat);
+  t3_object_add(parent, mesh);
+  t3_release(mesh);
+  t3_release(mat);
+  t3_release(geo);
+  n = 0;
+  return (t3_object *)mesh;
+}
+static void material(int i) {
+  flush();
+  tex = i;
+}
+static void vertex(P p, Tint c, float u, float v) {
+  if (n == MAXV)
+    flush();
+  xyz[n] = p;
+  rgb[n] = c;
+  uv[n++] = (t3_vec2){u, v};
+}
+static void tri(P a, P b, P c, Tint t) {
+  vertex(a, t, 0, 0);
+  vertex(b, t, 1, 0);
+  vertex(c, t, .5f, 1);
+}
+static void panel(P a, P b, P c, P d, Tint t) {
+  vertex(a, t, 0, 0);
+  vertex(b, t, 1, 0);
+  vertex(c, t, 1, 1);
+  vertex(c, t, 1, 1);
+  vertex(d, t, 0, 1);
+  vertex(a, t, 0, 0);
+}
+static void rod(P a, P b, float base, float top, unsigned col, int sides) {
+  P w = unit(add(b, mul(a, -1))), u = unit(cross(w, fabsf(w.y) < .9f ? PT(0, 1, 0) : PT(1, 0, 0))),
+    v = cross(w, u), q = u;
+  for (int i = 1; i <= sides; i++) {
+    float theta = i * 6.2831853f / sides;
+    P m = add(mul(u, cosf(theta)), mul(v, sinf(theta)));
+    Tint c = lit(t3_color_hex(col), .58f + .36f * m.y - .29f * m.x + .13f * m.z);
+    P l = add(a, mul(q, base)), r = add(a, mul(m, base)), h = add(b, mul(m, top)), j = add(b, mul(q, top));
+    panel(l, r, h, j, c);
+    if (top > 0)
+      tri(j, h, b, c);
+    if (base > 0)
+      tri(r, l, a, c);
+    q = m;
+  }
+}
+static float width(float s) {
+  return .92f + .09f * sinf(s * 1.18f) + .07f * cosf(s * 3.6f) + .12f * cosf(.38f * s);
+}
+static P ground(float s, float x) {
+  float d = fmaxf(0, fabsf(x) - .8f);
+  return PT(path(route, s) + x,
+            elevation(route, s) - d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) -
+                .013f * cosf(x * 8 + s * .3f),
+            -s);
+}
+static void turf(float s, int i) {
+  float x = i * width(s);
+  if (abs(i) > 1)
+    x = (i < 0 ? -1 : 1) * (width(s) + .46f * (abs(i) - 1));
+  P a = ground(s, x);
+  float sun =
+      .84f + .19f * cosf(x * .92f + s * .47f) + .13f * sinf(s * 1.44f - x * 2.4f) + .12f * cosf(s * .167f);
+  float shade = fminf(1, .51f + fabsf(sinf(s * .082f + x * .042f - 1.86f)) * .87f);
+  if (tex == SOIL) {
+    sun *= i ? .60f : 1.32f;
+    if (!i)
+      x = .13f * sinf(s * 1.6f);
+    a = ground(s, x);
+  } else
+    sun *= fmaxf(.26f, 1 - .048f * x * x);
+  vertex(a, lit(shade < .9f ? t3_color_hex(0xc0d4ff) : WHITE, sun * shade),
+         a.x * .235f + .09f * s + .16f * cosf(s * .48f),
+         s * .226f - .114f * x + .12f * sinf(x * .58f + s * .68f));
+}
+// Crossing foliage planes keep their depth as the rider passes.
+static void pine(P base, float size) {
+  int tree = (int)(3 * rnd());
+  float l = tree / 3.f + .003f, r = l + .327f;
+  float angle = rnd() * .8f - .4f;
+  float spread = size * (.17f + .10f * rnd());
+  float light = .77f + .54f * rnd();
+  for (int j = 0; j < 2; j++, angle += 1.57f) {
+    P v = PT(cosf(angle) * spread, 0, sinf(angle) * spread);
+    P a = add(base, v), b = add(base, mul(v, -1)), h = PT(size * (rnd() - .5f) * .1f, size, 0);
+    Tint c = lit(WHITE, light), d = lit(t3_color_hex(0xb7ceaf), light * .56f);
+    vertex(a, d, l, .998f);
+    vertex(b, d, r, .998f);
+    vertex(add(a, h), c, l, .002f);
+    vertex(add(a, h), c, l, .002f);
+    vertex(add(b, h), c, r, .002f);
+    vertex(b, d, r, .998f);
+  }
+}
+static void forest(int end) {
+  material(PINE);
+  seed = 68115 + route;
+  for (float s = 7; s < end; s += 5 + 16 * rnd()) {
+    int side = rnd() < .5f ? 1 : -1;
+    int count = 2 + (int)(rnd() * 5);
+    for (int j = 0; j < count; j++) {
+      float x = side * (3.55f + rnd() * 1.73f);
+      P root = ground(s + 5 * rnd(), x);
+      pine(add(root, PT(0, -.9f, 0)), 4 + rnd() * 9);
+    }
+  }
+  material(PLAIN);
+  for (int i = 0; i < end * 2; i++) {
+    float s = rnd() * end, x = (1.21f + rnd() * 3.5f) * (rnd() < .5f ? -1 : 1);
+    float r = .04f + .16f * rnd() * (fabsf(x) - 1);
+    P base = ground(s, x);
+    rod(add(base, PT(0, -r, 0)), add(base, PT(.14f * r, r * rnd(), 0)), 1.16f * r, .51f * r, 0xa19472, 5);
+  }
+}
+static void ridge(int length) {
+  for (int j = 0; j < 2; j++) {
+    material(j ? GRASS : SOIL);
+    for (int f = -9; f < length * 3; f++) {
+      float a = f / 3.f, b = (f + 1) / 3.f;
+      for (int i = -12; i < 12; i++) {
+        if ((i == -1 || i == 0) == j)
+          continue;
+        turf(a, i);
+        turf(a, i + 1);
+        turf(b, i);
+        turf(b, i);
+        turf(a, i + 1);
+        turf(b, i + 1);
+      }
+    }
+  }
+  material(PLAIN);
+  for (int i = 0; i < length * 62; i++) {
+    float s = rnd() * length, x = (.9f + 3.6f * rnd()) * (rnd() < .5f ? 1 : -1);
+    P p = ground(s, x);
+    float h = .025f + .26f * rnd() * rnd() * (1 + .54f * cosf(s * 1.3f + x));
+    Tint c = lit(t3_color_hex(rnd() < .48f ? 0x84ae19 : 0xc1d943), .3f + rnd() * .9f);
+    vertex(add(p, PT(-.038f, -.04f, 0)), lit(c, .14f), 0, 0);
+    vertex(add(p, PT(.036f, -.04f, 0)), lit(c, .25f), 0, 0);
+    vertex(add(p, PT(.21f * rnd() - .07f, h, 0)), c, 0, 0);
+    if (rnd() < .04f)
+      tri(add(p, PT(-.043f, h, 0)), add(p, PT(.039f, h, 0)), add(p, PT(0, h + .077f, 0)),
+          t3_color_hex(rnd() < .5f ? 0xffdf34 : 0xfffbeb));
+  }
+  for (int i = 45; i <= length; i += 45) {
+    bool end = i == length;
+    for (int side = -1; side <= 1; side += 2) {
+      P p = ground(i, end ? side * 4 : gate(route, i / 45) + side * 1.05f);
+      if (end)
+        p.y = elevation(route, i) - 6;
+      P a = add(p, PT(0, end ? 10 : 1.34f, 0));
+      rod(add(p, PT(0, -.4f, 0)), a, .035f, .027f, 0x182438, 6);
+      panel(a, add(a, PT(side * .36f, -.12f, .12f)), add(a, PT(side * .26f, -.66f, .15f)),
+            add(a, PT(0, -.61f, 0)), t3_color_hex(0xff4307));
+      if (end && side == 1)
+        for (int j = 0; j < 16; j++)
+          for (int k = 0; k < 2; k++) {
+            P o = add(a, PT(-j * .5f, -k * .5f, 0));
+            panel(o, add(o, PT(-.5f, 0, 0)), add(o, PT(-.5f, -.5f, 0)), add(o, PT(0, -.5f, 0)),
+                  t3_color_hex((k + j) % 2 ? 0xffffff : 0x111827));
+          }
+    }
+  }
+}
+// Suspended cathedral viaducts. Offset the two feet in depth to expose the soffit.
+static P arch(P origin, float angle, float radius, float tilt, float z) {
+  float x = cosf(angle) * radius;
+  return add(origin, PT(x, sinf(angle) * radius, tilt * x + z));
+}
+static void facade(P a, P b, P c, P d, float u, float v, float span, float gain) {
+  Tint bright = lit(WHITE, gain), dark = lit(t3_color_hex(0xd7dcff), gain * .72f);
+  vertex(a, dark, u, v);
+  vertex(b, dark, u + span, v);
+  vertex(c, bright, u + span, v + span);
+  vertex(a, dark, u, v);
+  vertex(c, bright, u + span, v + span);
+  vertex(d, bright, u, v + span);
+}
+static void city(int end) {
+  for (int layer = 0; layer < 2; layer++) {
+    material(layer ? PLAIN : STONE);
+    seed = 57893 + route;
+    for (float s = 39 + route * 5; s < end + 170; s += 80 + rnd() * 116) {
+      float r = 29 + 33 * rnd(), tilt = rnd() - .5f;
+      P center = PT(path(route, s) + r * (rnd() - .5f), elevation(route, s) + 13 + 10 * rnd() - r, -s);
+      int blocks = (int)(r * .6f);
+      for (int i = 0; i < blocks; i++) {
+        float a = (i - .15f * blocks) * 4.49f / blocks, b = a + 4.49f / blocks;
+        P p = arch(center, a, r, tilt, 4), q = arch(center, b, r, tilt, 4),
+          h = arch(center, a, r + 9, tilt, 4), j = arch(center, b, r + 9, tilt, 4);
+        float sun = .69f + .25f * cosf(a) + .15f * rnd();
+        float spire = rnd(), size = rnd() * 12 + 4;
+        if (!layer) {
+          facade(h, j, q, p, i % 3 * .3333f, .3333f * (i % 2), .66667f, sun);
+          panel(p, q, add(q, PT(0, 0, -8)), add(p, PT(0, 0, -8)), lit(t3_color_hex(0xbccaff), .3f));
+        } else {
+          rod(p, q, .41f, .41f, 0xbfae92, 5);
+          rod(h, j, .75f, .75f, 0x93847b, 5);
+          rod(add(p, mul(add(h, mul(p, -1)), .47f)), add(q, mul(add(j, mul(q, -1)), .47f)), .18f, .18f,
+              0xf7d8a2, 4);
+          rod(add(p, PT(0, 0, .5f)), add(h, PT(0, 0, 1)), .17f, .29f, 0xe5bf86, 5);
+          rod(p, h, .32f, .53f, 0xb4a188, 5);
+          if (spire < .66f) {
+            P tip = arch(center, a, r + 9 + size, tilt, 3);
+            rod(h, tip, 1.8f, .14f, spire < .28f ? 0x22616a : 0x25364c, 8);
+            if (size > 10)
+              rod(p, arch(center, a, r - 4, tilt, 4), .83f, .05f, 0x48566b, 6);
+          }
+        }
+      }
+      // Clusters of tower houses around the abutments
+      for (int side = -1; side <= 1; side += 2)
+        for (int i = 0; i < 16; i++) {
+          float x = side * r * (.97f + rnd() * .69f), w = 3 + rnd() * 9;
+          P o = add(center, PT(x, rnd() * r * 1.24f, tilt * x - rnd() * 38));
+          float peak = w * (.63f + rnd() * 2);
+          float span = (i % 3 + 1) / 3.f;
+          P eave = add(o, PT(0, 0, -w * .5f));
+          if (layer) {
+            for (int k = 0; k < 12; k += 2 + i % 3) {
+              P cornice = add(o, PT(-w * .53f, -k * w, .1f));
+              rod(cornice, add(cornice, PT(w * 1.06f, 0, 0)), w * .047f, w * .047f, 0xb69472, 4);
+            }
+            for (int j = -1; j <= 1; j += 2) {
+              P pillar = add(o, PT(j * w * .48f, 0, 0));
+              rod(pillar, add(pillar, PT(0, -w * 13, 0)), w * .04f, w * .12f, 0x807162, 5);
+              rod(pillar, add(pillar, PT(0, peak * .43f, 0)), w * .091f, .03f, 0x253944, 6);
+            }
+            rod(add(eave, PT(0, -13 * w, 0)), add(eave, PT(0, -16 * w, 0)), w * .74f, .08f, 0x495664, 8);
+            rod(eave, add(eave, PT(0, peak * .09f, 0)), w * .77f, w * .74f, 0x907857, 8);
+            if (i % 4 == 1) {
+              rod(eave, add(eave, PT(0, peak * .61f, 0)), w * .64f, w * .45f, 0x236363, 12);
+              rod(add(eave, PT(0, peak * .61f, 0)), add(eave, PT(0, peak, 0)), w * .45f, .02f, 0x317679, 12);
+            } else
+              rod(add(o, PT(0, 0, -w * .5f)), add(o, PT(0, peak, -w * .5f)), w * .74f, .07f,
+                  i % 3 ? 0x3c5564 : 0x1b7a78, 8);
+            rod(add(o, PT(-w * .55f, 0, 0)), add(o, PT(w * .55f, 0, 0)), .47f, .47f, 0xe4cea6, 5);
+          } else
+            for (int k = 0; k < 13; k++) {
+              P top = add(o, PT(-w * .5f, -k * w, 0)), right = add(top, PT(w, 0, 0)), down = PT(0, -w, 0);
+              facade(top, right, add(right, down), add(top, down), i * .33333f, k * span, span,
+                     side < 0 ? .89f : .64f);
+              P corner = side < 0 ? right : top, back = add(corner, PT(0, 0, -w));
+              facade(corner, back, add(back, down), add(corner, down), .3333f, k * span, span, .34f);
+            }
+        }
+    }
+  }
+}
+static t3_object *dust[16];
+static void bike(void) {
+  material(PLAIN);
+  racer = t3_object_new();
+  t3_object_add(parent, racer);
+  t3_release(racer);
+  parent = racer;
+  for (int i = -1; i <= 1; i += 2) {
+    P hub = PT(0, .35f, i * .62f), last = add(hub, PT(0, .35f, 0));
+    for (int k = 1; k <= 28; k++) {
+      float a = k * 6.2831853f / 28;
+      P next = add(hub, PT(0, .35f * cosf(a), .35f * sinf(a)));
+      rod(last, next, .046f, .046f, 0x161520, 7);
+      rod(hub, next, .004f, .004f, 0xbac4cb, 3);
+      last = next;
+    }
+    rod(hub, PT(0, .33f, 0), .031f, .031f, 0xff8613, 7);
+    rod(hub, PT(0, .91f, i > 0 ? .12f : -.49f), .038f, .028f, 0x53627a, 7);
+    P foot = PT(i * .145f, .34f, i * .17f), knee = PT(i * .21f, .73f, -.25f),
+      elbow = PT(i * .39f, 1.18f, -.08f);
+    rod(PT(i * .1f, 1, .12f), knee, .135f, .095f, 0x20203a, 9);
+    rod(knee, foot, .09f, .061f, 0x141827, 8);
+    rod(foot, add(foot, PT(0, 0, -.18f)), .08f, .065f, 0xff5313, 8);
+    rod(PT(i * .15f, 1.36f, -.19f), elbow, .101f, .072f, 0xff1526, 8);
+    rod(elbow, PT(i * .33f, .95f, -.49f), .074f, .049f, 0x1f2028, 7);
+  }
+  rod(PT(-.4f, .95f, -.49f), PT(.4f, .95f, -.49f), .026f, .026f, 0x121521, 8);
+  rod(PT(0, .88f, .12f), PT(0, 1.07f, .09f), .158f, .186f, 0x171c2d, 10);
+  rod(PT(0, 1.06f, .11f), PT(0, 1.4f, -.2f), .174f, .224f, 0xff1423, 14);
+  rod(PT(0, 1.15f, .055f), PT(0, 1.21f, 0), .196f, .2f, 0xfff7ea, 14);
+  rod(PT(0, 1.41f, -.29f), PT(0, 1.57f, -.33f), .119f, .174f, 0x101122, 12);
+  rod(PT(0, 1.57f, -.33f), PT(0, 1.67f, -.35f), .177f, .12f, 0xff4706, 12);
+  flush();
+  opacity = .43f;
+  for (int j = 0; j < 16; j++) {
+    float a = j * .392699f, b = a + .392699f;
+    tri(PT(0, .066f, 0), PT(.38f * cosf(a), .066f, 1.06f * sinf(a)),
+        PT(.38f * cosf(b), .066f, 1.06f * sinf(b)), t3_color_hex(0x291828));
+  }
+  flush();
+  parent = (t3_object *)world;
+  material(PUFF);
+  opacity = .42f;
+  for (int j = 0; j < 16; j++) {
+    panel(PT(-.52f, .48f, 0), PT(.52f, .48f, 0), PT(.52f, -.48f, 0), PT(-.52f, -.48f, 0),
+          t3_color_hex(0xffda98));
+    dust[j] = flush();
+  }
+  opacity = 1;
+}
+static void view(void) {
+  int w, h;
+  cw_drawable_size(&w, &h);
+  if (!render) {
+    render = cw_render3d_window_renderer(w, h);
+    eye = t3_perspective_camera_new(70, 1920.f / 1080, .05f, 4300);
+    const char *names[] = {"vista.png", "stone.png", "meadow.png", "soil.png", "pine.png", "puff.png"};
+    for (int i = 0; i < PLAIN; i++) {
+      cw_res_texture_set_srgb(names[i], true);
+      surface[i] = cw_res_load(names[i], CW_RES_TEXTURE);
+    }
+  }
+  if (route != g.route) {
+    if (world)
+      t3_release(world);
+    world = t3_scene_new();
+    world->fog = t3_fog_linear(0xadcfe1, 18, 1000);
+    parent = (t3_object *)world;
+    route = g.route;
+    material(VISTA);
+    panel(PT(-3900, 2200, -2000), PT(3900, 2200, -2000), PT(3900, -2200, -2000), PT(-3900, -2200, -2000),
+          WHITE);
+    sky = flush();
+    t3_object_set_rotation(sky, -.425f, 0, 0);
+    int end = length(route) + 60;
+    city(end);
+    ridge(end);
+    forest(end);
+    bike();
+  }
+  float s = g.s, t = g.rival;
+  P p = ground(s, g.x), a = ground(t, .45f * sinf(t * .21f) + (1.18f * fmaxf(0, 1 - fabsf(t - s) / 5)));
+  t3_object_set_position(racer, a.x, a.y, a.z);
+  t3_object_set_rotation(racer, (elevation(route, t + 1) - elevation(route, t - 1)) * .48f,
+                         (path(route, t - 1) - path(route, t + 1)) * .5f, -.12f * cosf(t * .14f));
+  for (int j = 0; j < 16; j++) {
+    float u = fmodf(g.tick * .033f + j * .0625f, 1);
+    float scale = g.phase == SELECT ? 0 : (.3f + 1.36f * u) * fminf(1, 5 * (1 - u));
+    P d = ground(t - .88f - u * 3.4f, .45f * sinf(t * .21f) + u * cosf(j * 19.67f));
+    t3_object_set_position(dust[j], d.x, d.y + .17f + u * .52f, d.z);
+    t3_object_set_scale(dust[j], scale, scale, scale);
+  }
+  float y = p.y + 1.57f + g.height;
+  t3_object_set_position(eye, p.x, y, p.z);
+  t3_object_set_position(sky, p.x - 0.23f * s, y, p.z);
+  float slope = (elevation(route, s + 7) - elevation(route, s - 2)) / 9;
+  t3_object_look_at(eye, p.x + (path(route, s + 9) - path(route, s)) * .62f + .29f * g.lean,
+                    y + 9 * (slope * .52f - .24f), p.z - 9);
+  t3_object_set_quaternion(
+      sky, t3_quat_slerp(t3_quat_from_axis_angle(PT(1, 0, 0), -.425f), eye->base.quaternion, .37f));
+  t3_renderer_reset_bindings(render);
+  t3_renderer_set_size(render, w, h);
+  cw_render3d_window_target(render);
+  t3_renderer_render(render, world, eye);
+}
+static void shutdownGame(void *u) {
+  (void)u;
+  if (world)
+    t3_release(world);
+  if (eye)
+    t3_release(eye);
+  if (render) {
+    for (int i = 0; i < PLAIN; i++)
+      cw_res_release(surface[i]);
+    t3_renderer_destroy(render);
+  }
+}
