@@ -7,12 +7,16 @@ The first bend comes quickly. Try a few short taps to steer, then let go as the 
 
 | Route | Horizontal distance | Vertical drop | Gates |
 | --- | ---: | ---: | ---: |
-| Cloudspire | 450 m | 436 m | 9 |
-| The Narrows | 630 m | 674 m | 13 |
-| Saint Vertigo | 810 m | 940 m | 17 |
+| Cloudspire | 1,080 m | 2,700 m | 23 |
+| The Narrows | 1,800 m | 5,400 m | 39 |
+| Saint Vertigo | 2,700 m | 10,800 m | 59 |
 
-The speedometer includes vertical travel. The distance remaining and the gap to your rival
-use forward progress along the course. Each descent has pitches steeper than 60 degrees.
+The top right counter measures the vertical drop still ahead. The gap to your rival and the
+progress bar track horizontal distance. The speedometer includes vertical travel, so expect
+arcade speeds of hundreds of kilometres per hour on the steepest pitches.
+
+![Dropping through the suspended districts](art/orbit.jpg)
+
 The revised courses start with fresh records. Times from the original build do not carry over.
 
 ## Riding
@@ -44,7 +48,9 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a fall, a retry, route selection and a short WebGPU recording.
-The input fixture comes from `tests/skybreak-rules.sh --inputs`. Rebuild the launcher gallery
+Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
+input fixtures come from `tests/skybreak-rules.sh --inputs` and
+`tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery
 with `scripts/skybreak-make-art.sh` after capturing the WebGPU run.
 
 ## How it works
@@ -52,7 +58,8 @@ with `scripts/skybreak-make-art.sh` after capturing the WebGPU run.
 The 60 Hz simulation and the 3D terrain share the same curve and elevation functions.
 Cartwheel Engine and three.c draw the ridge, gates, viaducts, towers and rival in real time.
 The handlebars are a responsive foreground illustration. The distant valley is an aerial
-backdrop beneath banks of clouds placed in 3D. The closer trees use crossed foliage planes.
+backdrop beneath banks of clouds placed in 3D. The closer trees use crossed foliage planes. Tilted terraced cities
+surround the ridge. The renderer groups static geometry by height so distant stretches can be skipped.
 
 The cockpit, landscape and textures were generated with OpenAI image generation.
 The dust uses the soft particle from Trash Kingdoms. The tire and wind loop was generated with Sound.

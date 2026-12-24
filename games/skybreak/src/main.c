@@ -86,11 +86,13 @@ static void draw(void *u, double dt) {
     snprintf(str, sizeof str, "%02d", (int)(roadSpeed() * 3.6f));
     label(heavy, str, 127, 96, roadSpeed() > 27.77f ? 61 : 81, -2, CW_WHITE);
     label(heavy, "KM/H", 234, 110, 27, 0, C(0xff8a37ff));
-    box(1710, 99, 318, 108, INK);
-    snprintf(str, sizeof str, "%.2f s    /    %d m", g.tick / 60.f, (int)(length(k) - g.s));
-    label(heavy, str, 1710, 75, 31, 0, CW_WHITE);
+    box(1700, 99, 352, 108, INK);
+    snprintf(str, sizeof str, "%.1f s   /   %d m", g.tick / 60.f,
+             (int)ceilf(elevation(k, g.s) - elevation(k, length(k))));
+    label(heavy, str, 1700, 75, 29, 0, CW_WHITE);
+    label(heavy, "DROP REMAINING", 1700, 174, 22, 2, CW_WHITE);
     snprintf(str, sizeof str, "%s   %.1f m", g.s > g.rival ? "LEAD" : "CHASE", fabsf(g.s - g.rival));
-    label(heavy, str, 1710, 121, 29, 1, C(0xffbf64ff));
+    label(heavy, str, 1700, 121, 29, 1, C(0xffbf64ff));
     box(960, 60, 490, 9, INK);
     float progress = 490 * g.s / length(k);
     if (progress > 1)
@@ -176,7 +178,7 @@ static void init(void *u) {
                                  .shared_screen = true,
                                  .prompts_setting = true,
                                  .game_save_size = 3 * sizeof(int),
-                                 .game_save_version = 2,
+                                 .game_save_version = 3,
                                  .start = begin,
                                  .menu_update = menu,
                                  .font = heavy,

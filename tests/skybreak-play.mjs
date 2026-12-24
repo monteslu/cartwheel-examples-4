@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { openCart, ROOT, call } from './lib/romdev.mjs';
 const dir = ROOT + '/out/gate/skybreak';
 mkdirSync(dir, { recursive: true });
-for (const gpu of process.argv.length > 2
-  ? process.argv.slice(2)
-  : ['webgpu', 'gl']) {
+const vertigo = process.argv.includes('--vertigo');
+for (const gpu of vertigo
+  ? ['webgpu']
+  : process.argv.length > 2
+    ? process.argv.slice(2)
+    : ['webgpu', 'gl']) {
   const h = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak' });
   const shot = async (name) => {
     await h.shot(dir + '/' + name + '-' + gpu + '.png');
@@ -19,14 +22,29 @@ for (const gpu of process.argv.length > 2
   };
   try {
     await play(15);
-    assert.equal(await shot('launch'), 0);
+    assert.equal(await shot(vertigo ? 'vertigo-start' : 'launch'), 0);
+    if (vertigo) {
+      await play(3, { left: true });
+      await play(3);
+      assert.equal((await h.state())['game.route'], 2);
+    }
     const inputs =
-      '.' + readFileSync(ROOT + '/tests/skybreak.inputs', 'utf8').trim();
-    for (const [from, to, name] of [
-      [0, 189, 'gate'],
-      [189, 362, 'descent'],
-      [362, inputs.length, 'finish'],
-    ]) {
+      '.' +
+      readFileSync(
+        ROOT +
+          (vertigo
+            ? '/tests/skybreak-vertigo.inputs'
+            : '/tests/skybreak.inputs'),
+        'utf8',
+      ).trim();
+    for (const [from, to, name] of vertigo
+      ? [[0, inputs.length, 'summit-finish']]
+      : [
+          [0, 189, 'gate'],
+          [189, 362, 'descent'],
+          [362, 507, 'orbit'],
+          [507, inputs.length, 'finish'],
+        ]) {
       let frame = h.frame + 1;
       const entries = [];
       for (const [run] of inputs.slice(from, to).matchAll(/(.)\1*/g)) {
@@ -38,12 +56,13 @@ for (const gpu of process.argv.length > 2
         frame += run.length;
       }
       await h.timeline(entries, frame - 1);
-      assert.equal(await shot(name), name === 'finish' ? 2 : 1);
+      assert.equal(await shot(name), name.endsWith('finish') ? 2 : 1);
     }
     const finish = await h.state();
     console.log('gates', finish['game.gates']);
     assert.equal(finish['game.phase'], 2);
-    assert.equal(finish['game.gates'], 9);
+    assert.equal(finish['game.gates'], vertigo ? 59 : 23);
+    if (vertigo) continue;
     await play(3, { east: true });
     await play(3);
     await play(24, { south: true });

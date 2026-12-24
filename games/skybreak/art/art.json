@@ -8,6 +8,7 @@
     { "path": "jump.jpg", "label": "Hop above the ridge at Cloudspire" },
     { "path": "city.jpg", "label": "Chase the leader through the spires" },
     { "path": "gate.jpg", "label": "Look down the plunge after the first gate" },
-    { "path": "descent.jpg", "label": "Descend through the sky city" }
+    { "path": "descent.jpg", "label": "Pass through the first suspended district" },
+    { "path": "orbit.jpg", "label": "Look through the terraces to the river below" }
   ]
 }
