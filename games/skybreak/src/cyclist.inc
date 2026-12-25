@@ -2,17 +2,19 @@
 // joints, with the pedal, crank and leg samples driven by one phase.
 typedef struct {
   t3_mesh *mesh;
-  const uint8_t *poses;
+  const uint8_t *poses, *base;
   unsigned poseCount, stride;
 } Motion;
 typedef struct {
-  Motion suit, jersey;
+  Motion parts[13];
+  int count;
+  t3_object *body;
+  t3_mesh *shadow;
   t3_object *front, *rear, *crank, *left, *right;
 } Rig;
 static Rig rigs[2];
 static cw_res kit;
 
-static t3_object *playerShadow, *rivalShadow;
 static t3_object *mount(t3_object *root, float x, float y, float z) {
   t3_object *part = t3_object_new();
   t3_object_add(root, part);
@@ -20,17 +22,9 @@ static t3_object *mount(t3_object *root, float x, float y, float z) {
   t3_release(part);
   return part;
 }
-static void samplePose(const uint8_t *data, int count, P *points, Tint *colors) {
-  const int16_t *p = (const int16_t *)data;
-  const uint8_t *c = data + 6 * count;
-  for (int i = 0; i < count; i++, p += 3, c += 3) {
-    points[i] = PT(p[0] * .0001f, p[1] * .0001f, p[2] * .0001f);
-    colors[i] = (Tint){c[0] / 156.f, c[1] / 156.f, c[2] / 156.f};
-  }
-}
-// ride.bin stores indexed parts. Each header holds vertex, index and pose
-// counts, followed by indices, UVs, and quantized positions and lighting.
-static void partMesh(const uint8_t **cursor, int map, Motion *motion) {
+// Each part has a shared albedo followed by positions and normals per pose.
+static void partMesh(Rig *rig, const uint8_t **cursor, int map) {
+  Motion *motion = &rig->parts[rig->count++];
   const cw_blob *asset = cw_res_blob(kit);
   size_t remaining = asset->len - (size_t)(*cursor - asset->data);
   if (remaining < 12)
@@ -38,37 +32,38 @@ static void partMesh(const uint8_t **cursor, int map, Motion *motion) {
   const uint32_t *header = (const uint32_t *)*cursor;
   unsigned vertices = header[0], indices = header[1], frames = header[2];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 ||
-      frames != (motion ? 24u : 1u) ||
-      12 + indices * 4 + vertices * 8 + frames * ((vertices * 9 + 3) & ~3u) > remaining)
+      frames != (rig->count <= 2 ? 24u : 1u) ||
+      12 + indices * 4 + vertices * 8 + ((vertices * 3 + 3) & ~3u) + frames * ((vertices * 9 + 3) & ~3u) >
+          remaining)
     CW_FATAL("Invalid Skybreak mesh size");
   const uint32_t *idx = header + 3;
   const uint8_t *coords = (const uint8_t *)(idx + indices);
-  const uint8_t *data = coords + vertices * sizeof *uv;
-  unsigned step = (vertices * 9 + 3) & ~3u;
-  *cursor = data + frames * step;
-  if (motion) {
-    motion->poses = data;
-    motion->poseCount = frames;
-    motion->stride = step;
-  }
+  motion->base = coords + vertices * sizeof *uv;
+  motion->poses = motion->base + ((vertices * 3 + 3) & ~3u);
+  motion->stride = (vertices * 9 + 3) & ~3u;
+  motion->poseCount = frames;
+  *cursor = motion->poses + frames * motion->stride;
   material(map);
-  samplePose(data, vertices, xyz, rgb);
+  const int16_t *p = (const int16_t *)motion->poses;
+  for (unsigned i = 0; i < vertices; i++, p += 3) {
+    xyz[i] = PT(p[0] * .0001f, p[1] * .0001f, p[2] * .0001f);
+    rgb[i] = WHITE;
+  }
   memcpy(uv, coords, vertices * sizeof *uv);
   n = vertices;
   t3_mesh *mesh = (t3_mesh *)flush();
   t3_attribute *index = t3_attribute_new(T3_UINT32, idx, indices, 1);
   t3_geometry_set_index(mesh->geometry, index);
   t3_release(index);
-  if (motion) {
-    motion->mesh = mesh;
+  motion->mesh = mesh;
+  if (frames > 1)
     mesh->geometry->attributes[T3_ATTR_POSITION]->usage = T3_DYNAMIC_DRAW;
-    mesh->geometry->attributes[T3_ATTR_COLOR]->usage = T3_DYNAMIC_DRAW;
-  }
+  mesh->geometry->attributes[T3_ATTR_COLOR]->usage = T3_DYNAMIC_DRAW;
 }
-static void fittings(const uint8_t **cursor, t3_object *node) {
+static void fittings(Rig *rig, const uint8_t **cursor, t3_object *node) {
   parent = node;
-  partMesh(cursor, BIKE, NULL);
-  partMesh(cursor, PLAIN, NULL);
+  partMesh(rig, cursor, BIKE);
+  partMesh(rig, cursor, PLAIN);
 }
 static t3_object *bike(bool local) {
   Rig *rig = &rigs[local];
@@ -76,70 +71,108 @@ static t3_object *bike(bool local) {
     CW_FATAL("Missing Skybreak rider data");
   const uint8_t *cursor = cw_res_blob(kit)->data;
   t3_object *body = mount((t3_object *)world, 0, 0, 0);
-  parent = body;
-  partMesh(&cursor, SUIT, &rig->suit);
-  partMesh(&cursor, local ? JERSEY : PLAIN, &rig->jersey);
-  fittings(&cursor, body);
+  rig->count = 0;
+  parent = rig->body = body;
+  partMesh(rig, &cursor, SUIT);
+  partMesh(rig, &cursor, local ? JERSEY : PLAIN);
+  fittings(rig, &cursor, body);
   rig->front = mount(body, 0, .372f, -.799f);
   rig->rear = mount(body, 0, .372f, .433f);
-  fittings(&cursor, rig->front);
-  fittings(&cursor, rig->rear);
+  fittings(rig, &cursor, rig->front);
+  fittings(rig, &cursor, rig->rear);
   rig->crank = mount(body, 0, .342f, 0);
   parent = rig->crank;
-  partMesh(&cursor, PLAIN, NULL);
+  partMesh(rig, &cursor, PLAIN);
   rig->left = mount(rig->crank, .105f, 0, .17f);
   rig->right = mount(rig->crank, -.105f, 0, -.17f);
-  fittings(&cursor, rig->left);
-  fittings(&cursor, rig->right);
-  parent = body;
-  material(PLAIN);
-  opacity = .39f;
-  for (int j = 0; j < 24; j++) {
-    float a = j * .2617994f, b = a + .2617994f;
-    tri(PT(0, .044f, 0), PT(.30f * cosf(a), .044f, 1.02f * sinf(a)),
-        PT(.30f * cosf(b), .044f, 1.02f * sinf(b)), t3_color_hex(0x241620));
-  }
-  t3_object *shadow = flush();
-  if (local)
-    playerShadow = shadow;
-  else
-    rivalShadow = shadow;
+  fittings(rig, &cursor, rig->left);
+  fittings(rig, &cursor, rig->right);
   parent = (t3_object *)world;
-  opacity = 1;
+  rig->shadow = newShadow();
   return body;
 }
-static void animate(Motion *motion, float phase, bool red);
 static void pedal(Rig *rig, float phase, float distance) {
   t3_object_set_rotation(rig->front, -distance / .372f, 0, 0);
   t3_object_set_rotation(rig->rear, -distance / .372f, 0, 0);
   t3_object_set_rotation(rig->crank, -phase, 0, 0);
   t3_object_set_rotation(rig->left, phase, 0, 0);
   t3_object_set_rotation(rig->right, phase, 0, 0);
-  animate(&rig->suit, phase, false);
-  animate(&rig->jersey, phase, rig == &rigs[0]);
 }
-static void animate(Motion *motion, float phase, bool red) {
-  const uint8_t *poses = motion->poses;
-  unsigned poseCount = motion->poseCount, stride = motion->stride;
-  t3_attribute *pos = motion->mesh->geometry->attributes[T3_ATTR_POSITION];
-  t3_attribute *col = motion->mesh->geometry->attributes[T3_ATTR_COLOR];
-  float t = phase * (poseCount / 6.2831853f);
-  unsigned frame = (unsigned)t % poseCount;
-  samplePose(poses + frame * stride, pos->count, xyz, rgb);
-  samplePose(poses + (frame + 1) % poseCount * stride, pos->count, pos->array, col->array);
-  float w = t - floorf(t);
-  for (int i = 0; i < pos->count; i++) {
-    P *v = (P *)pos->array + i;
-    Tint *c = (Tint *)col->array + i;
-    *v = add(mul(xyz[i], 1 - w), mul(*v, w));
-    c->r = rgb[i].r + w * (c->r - rgb[i].r);
-    c->g = rgb[i].g + w * (c->g - rgb[i].g);
-    c->b = rgb[i].b + w * (c->b - rgb[i].b);
-    if (red) {
-      c->g *= .024f;
-      c->b *= .013f;
+static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
+  P origin = rig->body->position;
+  rig->shadow->base.visible = false;
+  if (!visible || fabsf(s - g.s) > 100)
+    return;
+  float transmission = cloudCover(origin);
+  bool cast = fabsf(s - g.s) < 28 && transmission > .15f;
+  if (!cast && !rig->body->visible)
+    return;
+  if (cast)
+    beginShadow();
+  P viewDir = unit(t3_vec3_sub(eyePos, origin));
+  P halfDir = unit(add(day.direction, viewDir));
+  for (int part = 0; part < rig->count; part++) {
+    Motion *m = &rig->parts[part];
+    t3_geometry *geo = m->mesh->geometry;
+    t3_attribute *pos = geo->attributes[T3_ATTR_POSITION], *col = geo->attributes[T3_ATTR_COLOR];
+    P *v = pos->array;
+    Tint *colors = col->array;
+    float t = phase * (m->poseCount / 6.2831853f);
+    unsigned frame = (unsigned)t % m->poseCount;
+    float w = t - floorf(t);
+    const int16_t *a = (const int16_t *)(m->poses + frame * m->stride);
+    const int16_t *b = (const int16_t *)(m->poses + (frame + 1) % m->poseCount * m->stride);
+    const int8_t *na = (const int8_t *)(a + 3 * pos->count);
+    const int8_t *nb = (const int8_t *)(b + 3 * pos->count);
+    t3_quat rotation = rig->body->quaternion;
+    P offset = PT(0, 0, 0);
+    t3_quat local = t3_quat_identity();
+    for (t3_object *node = m->mesh->base.parent; node != rig->body; node = node->parent) {
+      offset = add(node->position, t3_vec3_apply_quat(offset, node->quaternion));
+      local = t3_quat_multiply(node->quaternion, local);
     }
+    offset = t3_vec3_apply_quat(offset, rotation);
+    rotation = t3_quat_multiply(rotation, local);
+    // Transform the lighting and projection axes once per rigid part.
+    t3_quat inv = {-rotation.x, -rotation.y, -rotation.z, rotation.w};
+    P lightDir = t3_vec3_apply_quat(day.direction, inv);
+    P highlight = t3_vec3_apply_quat(halfDir, inv);
+    P up = t3_vec3_apply_quat(PT(0, 1, 0), inv);
+    P sx = mul(t3_vec3_apply_quat(shadowX, inv), .22f);
+    P sy = mul(t3_vec3_apply_quat(shadowY, inv), .22f);
+    t3_vec2 center = shadowUV(offset);
+    for (int i = 0; i < pos->count; ++i, a += 3, b += 3, na += 3, nb += 3) {
+      if (m->poseCount > 1)
+        v[i] = mul(PT(a[0] + w * (b[0] - a[0]), a[1] + w * (b[1] - a[1]), a[2] + w * (b[2] - a[2])), .0001f);
+      if (cast)
+        uv[i] = (t3_vec2){center.x + dot(v[i], sx), center.y + dot(v[i], sy)};
+      if (!rig->body->visible)
+        continue;
+      P normal =
+          mul(PT(na[0] + w * (nb[0] - na[0]), na[1] + w * (nb[1] - na[1]), na[2] + w * (nb[2] - na[2])),
+              1 / 127.f);
+      const uint8_t *base = m->base + i * 3;
+      Tint c = {base[0] / 156.f, base[1] / 156.f, base[2] / 156.f};
+      if (part == 1 && rig == rigs) {
+        c.g *= .024f;
+        c.b *= .013f;
+      }
+      c = irradiance(c, transmission * fmaxf(0, dot(normal, lightDir)), dot(normal, up));
+      float spec = fmaxf(0, dot(normal, highlight));
+      spec *= spec;
+      spec *= spec;
+      spec *= spec;
+      spec *= spec;
+      spec *= part > 1 ? spec * .72f : .075f;
+      spec *= transmission;
+      colors[i] = (Tint){c.r + spec, c.g + spec * .94f, c.b + spec * .86f};
+    }
+    if (cast)
+      castPart(geo->index);
+    if (m->poseCount > 1)
+      pos->version++;
+    col->version++;
   }
-  pos->version++;
-  col->version++;
+  if (cast)
+    receiveShadow(rig->shadow, origin, s, transmission);
 }

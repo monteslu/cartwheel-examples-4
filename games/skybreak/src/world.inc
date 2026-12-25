@@ -48,6 +48,7 @@ static int n, tex, route = -1;
 static P xyz[MAXV];
 static Tint rgb[MAXV];
 static t3_vec2 uv[MAXV];
+#include "daylight.inc"
 // Scene-owned batches. Exclude entire bands once the rider has passed
 // above their top or they are below the backdrop. Never cull the moving bike.
 typedef struct {
@@ -132,7 +133,7 @@ static void rod(P a, P b, float base, float top, unsigned col, int sides) {
   for (int i = 1; i <= sides; i++) {
     float theta = i * 6.2831853f / sides;
     P m = add(mul(u, cosf(theta)), mul(v, sinf(theta)));
-    Tint c = lit(t3_color_hex(col), .58f + .36f * m.y - .29f * m.x + .13f * m.z);
+    Tint c = daylight(t3_color_hex(col), m, cloudCover(a));
     P l = add(a, mul(q, base)), r = add(a, mul(m, base)), h = add(b, mul(m, top)), j = add(b, mul(q, top));
     panel(l, r, h, j, c);
     if (top > 0)
@@ -263,26 +264,20 @@ static void turf(float s, int i, int layer) {
   }
   if (layer >= 2)
     x = side * hypotf(a.x - centerline(s).x, a.z - centerline(s).z);
-  float sun =
-      .84f + .19f * cosf(x * .92f + s * .47f) + .13f * sinf(s * 1.44f - x * 2.4f) + .12f * cosf(s * .167f);
-  float shade = fminf(1, .42f + fabsf(sinf(s * .082f + x * .232f - 1.86f + .71f * cosf(s * .246f))) * .96f);
-  float rimLight = fminf(2, fmaxf(0, x)) * .08f;
+  float sun = .93f + .07f * cosf(x * .92f + s * .47f) + .06f * sinf(s * 1.44f - x * 2.4f);
   Tint light = route == 2 ? WHITE : t3_color_hex(route == 1 ? 0xffc388 : 0xddeab8);
   if (route == CATHEDRAL)
     light = (Tint){1.6f, .58f, .26f};
   if (route == ICEFALL)
     light = tex == SOIL ? (Tint){1.25f, 2.3f, 4.5f} : (Tint){1.45f, 2.55f, 4.2f};
-  light.r += rimLight + (route == 1 && tex == GRASS ? 1.2f : 0);
-  float shadow = 1 - shade;
-  light.r *= 1 - .8f * shadow;
-  light.b += .82f * shadow;
-  light.g += .13f * shadow;
+  if (route == NARROWS && tex == GRASS)
+    light.r *= 1.65f;
   if (tex == SOIL) {
     float wear = fabsf(x - .12f * sinf(.79f * s));
     sun *= (.74f + .63f / (1 + 15 * wear * wear)) * (abs(i) == 4 ? .54f : 1);
     if (route <= TIDEFALL)
       light = (Tint){1.24f, 1.13f, 1.01f};
-    vertex(a, lit(light, sun * shade), .45f + x * .51f + .16f * sinf(.66f * s) + .024f * s,
+    vertex(a, lit(light, sun), .45f + x * .51f + .16f * sinf(.66f * s) + .024f * s,
            (s - a.y * .66f) * .247f + .06f * cosf(2.07f * s + x));
     return;
   } else
@@ -291,7 +286,7 @@ static void turf(float s, int i, int layer) {
   // across the valley or the outer wall drops almost vertically.
   float drop = layer == 2 ? ground(s, side * rim).y - a.y : 0;
   float across = x + side * .85f * drop;
-  vertex(a, lit(light, sun * shade * 1.19f), across * .26f + .14f * sinf(.31f * s),
+  vertex(a, lit(light, sun * 1.19f), across * .26f + .14f * sinf(.31f * s),
          (s - elevation(route, s) * .57f) * .22f - .072f * across + .12f * sinf(x * .58f + s * .68f));
 }
 // Crossing foliage planes keep their depth as the rider passes.
@@ -342,6 +337,7 @@ static void flowers(int end) {
     P across = PT(w, 0, 0);
     Tint root = lit(t3_color_hex(0x75923c), .48f),
          light = lit(t3_color_hex(route == 1 ? 0xffcf83 : 0xfff7dc), .92f + .68f * rnd());
+    light = daylight(light, normal, cloudCover(base));
     float l = .25f * type + .006f, r = l + .238f;
     if (rnd() < .5f) {
       float tmp = l;
@@ -412,6 +408,7 @@ static void ridge(int length) {
       // Only the flatter shelves hold turf. Follow each shoulder independently.
       int left = 6 + (int)(5.9f * shoulderWidth(a, -1));
       int right = 6 + (int)(5.9f * shoulderWidth(a, 1));
+      P smooth = unit(add(uphillNormal(a, incline(a)), lateral(bearing(a), bankAngle(a))));
       for (int i = -16; i < 16; i++) {
         if (j == 0 ? (i < -4 || i >= 4)
                    : (i < -left || i >= right ? 3
@@ -425,6 +422,7 @@ static void ridge(int length) {
         turf(b, i, j);
         turf(a, i + 1, j);
         turf(b, i + 1, j);
+        shadePatch(smooth, j == 3 ? .94f : j == 2 ? .78f : j == 1 ? .53f : .38f);
       }
     }
   }
@@ -513,6 +511,7 @@ static void clouds(int end) {
   opacity = 1;
 }
 static t3_object *dust[16];
+#include "shadows.inc"
 #include "cyclist.inc"
 static void spray(void) {
   material(PUFF);
@@ -539,6 +538,8 @@ static void pose(t3_object *body, float slope, float heading, float spin, float 
 enum { PATCHES = 14, METRES = 3 };
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
+static Tint original[PATCHES][MAXV];
+static bool shaded[PATCHES];
 static void patch(int id) {
   int slot = (id + PATCHES) % PATCHES;
   if (detail[slot] && patchId[slot] == id)
@@ -563,7 +564,9 @@ static void patch(int id) {
     P base = ground(s, x);
     float clump =
         .48f * sinf(3.83f * s + x * 7) + .32f * cosf(s * 1.31f - x * 4.7f) + .2f * cosf(s * 8.2f + x * 2);
-    float light = (.65f + .29f * sinf(.47f * s + x)) * (.9f + .35f * rnd());
+    float light = .72f + .39f * rnd();
+    float transmission = cloudCover(base);
+    normal = unit(add(normal, lateral(bearing(s), bankAngle(s))));
     if (gravel) {
       float size = .009f + .053f * r * rnd();
       if (route >= CATHEDRAL && rnd() < .7f)
@@ -577,7 +580,9 @@ static void patch(int id) {
       for (int j = 1; j <= 5; j++) {
         float a = 1.256637f * j;
         P b = add(base, add(PT(size * cosf(a), 0, 0), mul(forward, size * sinf(a) * 1.3f)));
-        tri(last, peak, b, lit(c, light * (.68f + .48f * cosf(a))));
+        tri(last, peak, b,
+            daylight(lit(c, light), unit(cross(t3_vec3_sub(peak, last), t3_vec3_sub(b, last))),
+                     transmission));
         last = b;
       }
       continue;
@@ -600,7 +605,9 @@ static void patch(int id) {
       P mid = add(mul(add(p, tip), .5f), mul(normal, .19f * l));
       P w = PT(.005f + .007f * rnd(), 0, 0);
       P thin = mul(w, .64f);
-      Tint sun = lit(top, light * (.62f + .6f * rnd()));
+      P blade = unit(add(normal, lateral(bearing(s), .65f * (dx + sweep))));
+      Tint sun = daylight(lit(top, light * (.76f + .6f * rnd())), blade, transmission);
+      sun.g += .075f * transmission;
       Tint half = lit(sun, .65f);
       vertex(add(p, w), root, 0, 0);
       vertex(add(p, mul(w, -1)), root, 0, 0);
@@ -625,10 +632,49 @@ static void patch(int id) {
   t3_attribute *pos = geo->attributes[T3_ATTR_POSITION], *col = geo->attributes[T3_ATTR_COLOR];
   memcpy(pos->array, xyz, count * sizeof *xyz);
   memcpy(col->array, rgb, count * sizeof *rgb);
+  memcpy(original[slot], rgb, count * sizeof *rgb);
+  shaded[slot] = false;
   pos->usage = col->usage = T3_DYNAMIC_DRAW;
   pos->version++;
   col->version++;
   n = 0;
+}
+// Sample the same projected silhouette on the grass and loose gravel.
+// Restore a patch once when it leaves the shadow, including on retries.
+static void shadeGrass(void) {
+  for (int slot = 0; slot < PATCHES; slot++) {
+    t3_geometry *geo = detail[slot]->geometry;
+    t3_attribute *col = geo->attributes[T3_ATTR_COLOR];
+    P *v = geo->attributes[T3_ATTR_POSITION]->array;
+    Tint *c = col->array;
+    if (shaded[slot]) {
+      memcpy(c, original[slot], geo->draw_count * sizeof(*c));
+      col->version++;
+      shaded[slot] = false;
+    }
+    for (int r = 0; r < 2; r++) {
+      Rig *rig = &rigs[r];
+      float delta = (r ? g.s : g.rival) - patchId[slot] * METRES;
+      if (!rig->shadow->base.visible || delta < -2 || delta > METRES + 2)
+        continue;
+      t3_material *mat = rig->shadow->materials[0];
+      const uint8_t *alpha = (const uint8_t *)mat->map->pixels + 3;
+      P origin = rig->body->position;
+      for (int i = 0; i < geo->draw_count; i++) {
+        P d = PT(v[i].x - origin.x, v[i].y - origin.y, v[i].z - origin.z);
+        int x = (int)((.5f + dot(d, shadowX) * .22f) * RES);
+        int y = (int)((.5f + dot(d, shadowY) * .22f) * RES);
+        if ((unsigned)x >= RES || (unsigned)y >= RES)
+          continue;
+        float shadow = mat->opacity * alpha[4 * (y * RES + x)] / 255.f;
+        c[i].r *= 1 - shadow;
+        c[i].g *= 1 - .94f * shadow;
+        c[i].b *= 1 - .63f * shadow;
+      }
+      col->version++;
+      shaded[slot] = true;
+    }
+  }
 }
 // The next spur lies across the ravine. Its crest, folded rock walls and
 // stands of firs share the same surface so they move together in parallax.
@@ -649,9 +695,10 @@ static void spurPoint(float s, int j) {
   P along = add(spur(s + .25f, u), mul(spur(s - .25f, u), -1));
   P across = add(spur(s, u + .05f), mul(spur(s, u - .05f), -1));
   P normal = unit(cross(across, along));
-  float sun = fmaxf(0, -.74f * normal.x + .64f * normal.y + .21f * normal.z);
+  float sun = cloudCover(a);
   float shadow = .79f + .16f * cosf(a.z * .035f + 3 * u) + .11f * sinf(a.x * .088f + a.z * .014f);
-  Tint c = lit(tex == GRASS ? (Tint){1.18f, 1.19f, .68f} : (Tint){.72f, .85f, .97f}, (.22f + sun) * shadow);
+  Tint c = lit(tex == GRASS ? (Tint){1.18f, 1.19f, .68f} : (Tint){.72f, .85f, .97f}, shadow);
+  c = daylight(c, normal, sun);
   c.b += .055f;
   if (tex == ROCK) {
     float ledge = .64f + .18f * cosf(.17f * a.y + .09f * a.z) + .17f * sinf(.32f * a.x + u);
@@ -712,6 +759,8 @@ static void view(void) {
         ((unsigned[]){0xabc8df, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
     parent = (t3_object *)world;
     route = g.route;
+    day = weather[route];
+    day.direction = unit(day.direction);
     material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
     panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
           WHITE);
@@ -743,8 +792,6 @@ static void view(void) {
   float leanAngle = incline(t);
   a = add(a, mul(uphillNormal(t, leanAngle), arc * 1.25f));
   t3_object_set_position(racer, a.x, a.y, a.z);
-  rivalShadow->visible = arc == 0;
-  playerShadow->visible = g.height == 0 && !g.fallTicks;
   float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
   pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -1.6f * bankAngle(t) + .32f * arc);
   for (int j = 0; j < 16; j++) {
@@ -777,7 +824,8 @@ static void view(void) {
   facing += (angle - facing) * dive;
   player->visible = cameraMode != HELMET;
   pedal(&rigs[0], .133f * g.tick, run(t));
-  if (player->visible) {
+  // Keep casting the bike shadow in helmet view, even with the mesh hidden.
+  {
     pedal(&rigs[1], g.crank, run(s));
     float slope = incline(s);
     float jump = g.height * 1.65f;
@@ -791,19 +839,24 @@ static void view(void) {
     t3_object_set_position(player, px, py, pz);
     pose(player, slope - .16f * jump + .65f * f, -angle - .08f * g.slide, spin,
          -.25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
-    bool close = cameraMode == SHOULDER;
-    float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
-    float offset = close ? .84f : 0;
-    eyePos = add(bikePos, lateral(angle, offset));
-    eyePos = add(eyePos, along(angle, above * sinf(slope) - back * cosf(slope)));
-    x = eyePos.x;
-    z = eyePos.z;
-    y = py + back * sinf(slope) + above * cosf(slope);
-    float sight = slope + (close ? .055f : .119f);
-    facing = angle + .16f * (bearing(s + 6) - angle) - offset * .16f;
-    pitch = sight;
+    if (player->visible) {
+      bool close = cameraMode == SHOULDER;
+      float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
+      float offset = close ? .84f : 0;
+      eyePos = add(bikePos, lateral(angle, offset));
+      eyePos = add(eyePos, along(angle, above * sinf(slope) - back * cosf(slope)));
+      x = eyePos.x;
+      z = eyePos.z;
+      y = py + back * sinf(slope) + above * cosf(slope);
+      float sight = slope + (close ? .055f : .119f);
+      facing = angle + .16f * (bearing(s + 6) - angle) - offset * .16f;
+      pitch = sight;
+    }
   }
   t3_object_set_position(eye, x, y, z);
+  relight(&rigs[0], .133f * g.tick, t, PT(x,y,z), true);
+  relight(&rigs[1], g.crank, s, PT(x,y,z), !g.fallTicks);
+  shadeGrass();
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];
     band->mesh->visible = band->highest > y - 2450 && band->lowest < y + 380;

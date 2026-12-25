@@ -145,11 +145,13 @@ def save(P, N, uv, idx, base):
     write([len(uv), len(idx), len(P)], "<u4")
     write(idx, "<u4")
     write(uv, "<f4")
+    # Albedo is shared by every pose. Keep the normals in the same
+    # handedness as the positions so the sun stays fixed through a spin.
+    write(np.clip(base * 156, 0, 255), "u1")
+    out.write(bytes(-out.tell() % 4))
     for p, n in zip(P, N, strict=True):
-        sun = np.clip(n @ [-0.78, 0.59, -0.2], 0, 1)
-        col = base * (0.32 + 0.93 * sun[:, None] + 0.12 * np.maximum(n[:, 1:2], 0))
         write(np.round(p * [10000, 10000, -10000]), "<i2")
-        write(np.clip(col * 156, 0, 255), "u1")
+        write(np.round(np.clip(n, -1, 1) * [127, 127, -127]), "i1")
         out.write(bytes(-out.tell() % 4))
 
 

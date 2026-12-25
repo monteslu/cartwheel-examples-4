@@ -27,3 +27,8 @@ and grips constrain the skeleton. Two-link inverse kinematics positions
 the elbows and knees. The renderer interpolates 24 samples per revolution
 and animates the pedals and wheels independently. Keep the order of the
 parts in sync with `games/skybreak/src/cyclist.inc`.
+
+Each part stores a shared RGB albedo after the UVs. Each pose contains signed
+16-bit positions and signed 8-bit normals, both with the Z axis flipped.
+Albedo and each pose end at a four-byte boundary. The game interpolates these
+normals and transforms the sun and view vectors into each part’s local space.

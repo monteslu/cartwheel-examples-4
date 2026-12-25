@@ -113,6 +113,12 @@ granite material. Broad shoulders rise on either side of the trail and give way 
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
 
+Each route has its own sunlight direction, sky colour and cloud cover. The terrain
+uses the slope of its triangles to calculate direct light. Both riders cast shadows
+onto nearby trail surfaces, including individual grass blades. The shadows use the
+current pose of the bike and rider, even in Helmet view. Distant scenery uses the
+lighting in the backdrop.
+
 The rider and bike use the [Cyclist](https://tevy.dev/models/cyclist) and
 [Mountain bicycle](https://tevy.dev/models/mountain-bicycle) models from tevy (CC0 1.0).
 [The rider tools](../../scripts/skybreak-rider/README.md) fit the cyclist to the bike
