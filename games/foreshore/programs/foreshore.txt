@@ -1,0 +1,10 @@
+basic+map+vcol+rep+ds
+basic+vcol+fog+ds
+basic+map+vcol+fog+rep+ds
+basic+map+vcol+fog+rep+atest+ds
+basic+vcol+fog+trans+ds
+basic+map+vcol+fog+rep+trans+ds
+# closure (tools/programs.mjs): 3 state(s), the surveyed materials in the environments surveyed for their class
+basic+map+vcol+fog+trans+rep+ds
+basic+map+vcol+rep+atest+ds
+basic+vcol+ds

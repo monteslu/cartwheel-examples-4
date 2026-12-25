@@ -1,11 +1,12 @@
 # cartwheel-examples-4
 
-Five games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.132.0.
+Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.132.0.
 Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU and GL.
 
 | Game | Players | Download |
 |---|---|---|
 | [Skybreak](#skybreak) | 1 | [Build from source](games/skybreak/README.md) |
+| [Foreshore](#foreshore) | 1 | [Build from source](games/foreshore/README.md) |
 | [Trash Kingdoms](#trash-kingdoms) | 1 | [trashkingdoms.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/trashkingdoms.wasc) |
 | [Crownfall](#crownfall) | 1–4 local | [crownfall.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/crownfall.wasc) |
 | [Groundswell](#groundswell) | 1 | [groundswell.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/groundswell.wasc) |
@@ -26,6 +27,14 @@ Switch between three camera views and land a 360 for a speed boost.
 
 [Controls, routes and build instructions](games/skybreak/README.md)
 
+
+## Foreshore
+
+![Racing the coastal road](games/foreshore/art/cliff.jpg)
+
+Carve a longboard down a 1.12 km coastal road. Tuck to catch the blue rider and slide to make the tightest turns. Watch for oncoming cars.
+
+[Controls, gameplay and build instructions](games/foreshore/README.md)
 
 ## Trash Kingdoms
 
@@ -301,7 +310,7 @@ scripts/build.sh                    # build/native (this machine) and build/cart
 scripts/build.sh rainfield          # only some apps
 ```
 
-All five carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_auto.wasc` and
+All six carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_auto.wasc` and
 `rainfield_auto.wasc` play themselves.
 
 ## Tests

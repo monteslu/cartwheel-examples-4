@@ -16,9 +16,9 @@ concurrency:
 
 env:
   # every game in the repo (the release ships one cart each)
-  GAMES: "groundswell rainfield crownfall trashkingdoms skybreak"
+  GAMES: "groundswell rainfield crownfall trashkingdoms skybreak foreshore"
   # games whose text passes the engine's prompt check (tools/check-prompts.mjs)
-  PROMPT_GAMES: "groundswell rainfield crownfall trashkingdoms skybreak"
+  PROMPT_GAMES: "groundswell rainfield crownfall trashkingdoms skybreak foreshore"
 
 # The games ship as dual GL + WebGPU carts (.wasc), built against the prebuilt cart SDK pinned in
 # scripts/deps.lock (cartwheel-engine's release asset): only the games compile.
@@ -99,6 +99,8 @@ jobs:
             cmd: tests/trashkingdoms-rules.sh
           - name: skybreak
             cmd: tests/skybreak-rules.sh
+          - name: foreshore
+            cmd: tests/foreshore-rules.sh
           # groundswell: the newcomer bot grows homes a tier, the sea runs up a dug channel and the people reach the
           # rally flag, on several seeds; the controls (nobody shapes, no channel, no flag) must fail
           - name: groundswell rules

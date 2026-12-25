@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "cliff.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "tuck.jpg", "label": "Tuck for speed" },
+    { "path": "slide.jpg", "label": "Slide into the turn" },
+    { "path": "pass.jpg", "label": "Dodge traffic on the descent" },
+    { "path": "cliff.jpg", "label": "Follow the clifftop road" }
+  ]
+}
