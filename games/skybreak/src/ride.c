@@ -1,16 +1,37 @@
 #include "ride.h"
 #include <math.h>
-int length(int route) { return 1080 + 630 * route + 90 * route * route; }
+int length(int route) {
+  static const int distance[ROUTES] = {1080, 1800, 2700, 1350, 1620, 2160};
+  return distance[route];
+}
 float path(int route, float s) {
+  if (route == TIDEFALL)
+    return 13 * sinf(.022f * s) + 2.7f * sinf(.069f * s) + .52f * cosf(.131f * s);
+  if (route == CATHEDRAL)
+    return 3.1f * cosf(.075f * s) + 1.19f * sinf(.117f * s) + .45f * sinf(.161f * s);
+  if (route == ICEFALL)
+    return 7 * sinf(.037f * s) - 1.38f * sinf(.082f * s) + .31f * cosf(.176f * s);
   float t = s * (1 + .13f * route) + route * 89;
   return 5 * sinf(t * .037f) + 1.65f * sinf(t * .083f) + .59f * sinf(t * .164f);
 }
 float elevation(int route, float s) {
   // Integrate long pitches with different wavelengths and a rounded summit.
   // Subtract the linear endpoint error to anchor the finish exactly.
-  const float drop[] = {2700, 5400, 10800};
+  const float drop[] = {2700, 5400, 10800, 3600, 5940, 9900};
   float end = length(route), grade = drop[route] / end;
   float f = .045f + .003f * route, h = .113f - .005f * route;
+  if (route == TIDEFALL) {
+    f = .027f;
+    h = .091f;
+  }
+  if (route == CATHEDRAL) {
+    f = .074f;
+    h = .144f;
+  }
+  if (route == ICEFALL) {
+    f = .032f;
+    h = .097f;
+  }
   float waves = .47f * sinf(f * s) / f + .27f * sinf(h * s) / h + .22f * sinf(.018f * s) / .018f;
   float tail = .47f * sinf(f * end) / f + .27f * sinf(h * end) / h + .22f * sinf(.018f * end) / .018f;
   return grade * (waves - s * (1 + tail / end));
@@ -19,13 +40,17 @@ float elevation(int route, float s) {
 float gap(int route, int index) {
   if (index < 1 || 45 * index >= length(route))
     return 0;
-  static const unsigned char sectors[3][31] = {{1, 4, 6, 9, 13, 14, 18, 22},
-                                               {1, 3, 6, 7, 10, 13, 15, 16, 18, 21, 25, 28, 29, 33, 35, 38},
-                                               {1,  3,  4,  6,  8,  11, 12, 15, 17, 18, 19, 22, 24, 26, 27,
-                                                31, 32, 34, 35, 38, 41, 42, 45, 47, 48, 51, 53, 54, 56, 59}};
+  static const unsigned char sectors[ROUTES][31] = {
+      {1, 4, 6, 9, 13, 14, 18, 22},
+      {1, 3, 6, 7, 10, 13, 15, 16, 18, 21, 25, 28, 29, 33, 35, 38},
+      {1,  3,  4,  6,  8,  11, 12, 15, 17, 18, 19, 22, 24, 26, 27,
+       31, 32, 34, 35, 38, 41, 42, 45, 47, 48, 51, 53, 54, 56, 59},
+      {1, 3, 7, 9, 10, 15, 18, 21, 24, 26, 29},
+      {1, 2, 5, 8, 9, 12, 14, 16, 17, 21, 23, 25, 26, 30, 31, 34},
+      {1, 4, 5, 6, 8, 10, 11, 15, 17, 20, 21, 23, 25, 26, 29, 31, 34, 35, 36, 39, 41, 43, 44, 46, 47}};
   for (int j = 0; sectors[route][j]; j++) {
     if (sectors[route][j] == index)
-      return 2 + .5f * ((index - 1 + 3 * j) % (route + 2));
+      return 2 + .5f * ((index - 1 + 3 * j) % (route % 3 + 2));
   }
   return 0;
 }
@@ -34,9 +59,11 @@ bool voidAt(int route, float s) {
   return fabsf(s - 45 * index) < gap(route, index);
 }
 float edge(int route, float s) {
+  int end = length(route);
+  route %= 3;
   float full = 2.79f - .12f * route + .29f * cosf(s * .143f) + .22f * sinf(s * .38f);
   int sector = (int)(s / 45);
-  if (sector < 1 || sector * 45 >= length(route) || (sector * 7 + route) % 11 < 3 - route)
+  if (sector < 1 || sector * 45 >= end || (sector * 7 + route) % 11 < 3 - route)
     return full;
   float center = 45 * sector + 22 + 1.4f * sinf(2.67f * sector);
   float span = 4 + 1.5f * cosf(1.72f * sector + route);
@@ -45,7 +72,7 @@ float edge(int route, float s) {
   return blade + (full - blade) * u * u * (3 - 2 * u);
 }
 float gate(int route, int i) {
-  return (sinf(5.1f * i + route * 2) + .2f * cosf(i * 2.73f)) * (.85f + .32f * route);
+  return (sinf(5.1f * i + route * 2) + .2f * cosf(i * 2.73f)) * (.85f + .32f * (route % 3));
 }
 void reset(Ride *r, int route, bool racing) {
   *r = (Ride){.route = route, .phase = racing ? RACING : SELECT, .rival = 6.5f, .speed = 8, .marker = 1};
@@ -77,7 +104,7 @@ void advance(Ride *r, int steer, bool pedal, bool brake, bool jump) {
     r->speed = fmaxf(3, r->speed + (brake ? -17 : (target - r->speed) * .97f) / 60);
   }
   r->s += r->speed / 60;
-  r->rival += (15.3f + 1.2f * k + 1.5f * sinf(r->tick * .011f)) / 60;
+  r->rival += (15.3f + 1.2f * (k % 3) + 1.5f * sinf(r->tick * .011f)) / 60;
   if (voidAt(k, r->s) && r->height <= 0) {
     r->missedGap = 1;
     r->phase = FALL;

@@ -10,6 +10,9 @@ The first bend comes quickly. Try a few short taps to steer, then let go as the 
 | Cloudspire | 1,080 m | 2,700 m | 23 | 8 |
 | The Narrows | 1,800 m | 5,400 m | 39 | 16 |
 | Saint Vertigo | 2,700 m | 10,800 m | 59 | 30 |
+| Tidefall | 1,350 m | 3,600 m | 29 | 11 |
+| Red Cathedral | 1,620 m | 5,940 m | 35 | 16 |
+| Icefall | 2,160 m | 9,900 m | 47 | 25 |
 
 The top right counter measures the vertical drop still ahead. The gap to your rival and the
 progress bar track horizontal distance. The speedometer includes vertical travel, so expect
@@ -17,12 +20,14 @@ arcade speeds of hundreds of kilometres per hour on the steepest pitches.
 
 Cloudspire starts at sunrise above a glacial river. The Narrows follows an autumn lake
 at sunset. Saint Vertigo looks down through cloud banks onto a river town.
+Tidefall sweeps around a tropical bay dotted with lighthouses. Red Cathedral threads
+short turns past sandstone arches. Icefall drops beneath a cable car line into a glacial valley.
 
 ![The Narrows in autumn](art/ember.jpg)
 
 ![Dropping through the suspended districts](art/orbit.jpg)
 
-The revised courses start with fresh records. Times from the original build do not carry over.
+Adding the three new routes preserves your times on the first three.
 
 ## Riding
 
@@ -61,6 +66,7 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
+Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
 input fixtures come from `tests/skybreak-rules.sh --inputs` and
 `tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery

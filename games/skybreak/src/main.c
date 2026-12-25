@@ -23,7 +23,8 @@ static cw_texture bars;
 static cw_font heavy, sans;
 static cw_action button[6];
 static int *best;
-static const char *name[] = {"Cloudspire", "The Narrows", "Saint Vertigo"};
+static const char *name[] = {"Cloudspire", "The Narrows",   "Saint Vertigo",
+                             "Tidefall",   "Red Cathedral", "Icefall"};
 #define ORANGE C(0xff570aff)
 #define INK C(0x081523db)
 static void sprite(cw_texture tex, float x, float y, float w, float h, float rot, cw_color c) {
@@ -67,8 +68,8 @@ static void draw(void *u, double dt) {
     box(60, 201, 14, 305, ORANGE);
     label(heavy, "SKYBREAK", 367, 120, 105, -4, CW_WHITE);
     label(heavy, "DOWNHILL    /    MTB", 367, 202, 26, 6, C(0xff8f3aff));
-    snprintf(str, sizeof str, "%02d    %s    /    %d m", k + 1, name[k], length(k));
-    label(heavy, str, 367, 263, 41, 0, CW_WHITE);
+    snprintf(str, sizeof str, "%d / %d    %s    %d m", k + 1, ROUTES, name[k], length(k));
+    label(heavy, str, 367, 263, 37, 0, CW_WHITE);
     prompt("{left} {right}  Route      {pedal}  Ride", 367, 315, 31);
     snprintf(str, sizeof str, "%d m  VERTICAL DROP", (int)roundf(elevation(k, 0) - elevation(k, length(k))));
     box(1660, 88, 410, 78, INK);
@@ -166,7 +167,7 @@ static void fixed(void *u, double dt) {
     reset(&g, g.route, false);
   else if (g.phase != RACING) {
     if (g.phase == SELECT && (tap[0] || tap[1]))
-      reset(&g, (g.route + 3 + tap[1] - tap[0]) % 3, false);
+      reset(&g, (g.route + ROUTES + tap[1] - tap[0]) % ROUTES, false);
     if (tap[2])
       reset(&g, g.route, true);
   } else {
@@ -191,7 +192,7 @@ static void init(void *u) {
                                  .max_players = 1,
                                  .shared_screen = true,
                                  .prompts_setting = true,
-                                 .game_save_size = 3 * sizeof(int),
+                                 .game_save_size = ROUTES * sizeof(int),
                                  .game_save_version = 3,
                                  .start = begin,
                                  .menu_update = menu,

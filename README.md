@@ -17,9 +17,9 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Looking down the first plunge at Cloudspire](games/skybreak/art/gate.jpg)
 
-Race a mountain bike down a knife-edge ridge above a floating cathedral city. Steer into the
+Race a mountain bike down a knife-edge ridge above floating cities, coral reefs and glaciers. Steer into the
 bends, jump the washouts at red flags and chain orange gates for speed. Beat the rider
-in red on three descents with vertical drops ranging from 2.7 to 10.8 kilometres.
+in red on six descents with vertical drops ranging from 2.7 to 10.8 kilometres.
 
 [Controls, routes and build instructions](games/skybreak/README.md)
 

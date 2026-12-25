@@ -23,7 +23,23 @@ static t3_renderer *render;
 static t3_camera *eye;
 static t3_scene *world;
 static t3_object *parent, *racer, *sky;
-enum { VISTA, STONE, GRASS, SOIL, PINE, PUFF, DAWN, EMBER, BLOOM, ROCK, PLAIN, MAXV = 30000 };
+enum {
+  VISTA,
+  STONE,
+  GRASS,
+  SOIL,
+  PINE,
+  PUFF,
+  DAWN,
+  EMBER,
+  BLOOM,
+  ROCK,
+  REEF,
+  MESA,
+  FROST,
+  PLAIN,
+  MAXV = 30000
+};
 static cw_res surface[PLAIN];
 static float opacity = 1;
 static int n, tex, route = -1;
@@ -63,7 +79,7 @@ static t3_object *flush(void) {
     mat->opacity = opacity;
     mat->depth_write = false;
   }
-  mat->fog = tex != VISTA && tex != DAWN && tex != EMBER;
+  mat->fog = tex != VISTA && tex != DAWN && tex != EMBER && (tex < REEF || tex > FROST);
   mat->vertex_colors = true;
   mat->side = T3_DOUBLE_SIDE;
   t3_mesh *mesh = t3_mesh_new(geo, mat);
@@ -116,7 +132,17 @@ static void rod(P a, P b, float base, float top, unsigned col, int sides) {
     P m = add(mul(u, cosf(theta)), mul(v, sinf(theta)));
     Tint c = lit(t3_color_hex(col), .58f + .36f * m.y - .29f * m.x + .13f * m.z);
     P l = add(a, mul(q, base)), r = add(a, mul(m, base)), h = add(b, mul(m, top)), j = add(b, mul(q, top));
-    panel(l, r, h, j, c);
+    if (tex == ROCK && (base > 1 || top > 1)) {
+      // Project each face along its dominant horizontal axis, keeping the
+      // grain in world units even on the tallest sea stacks.
+      P corners[] = {l, r, h, h, j, l};
+      for (int k = 0; k < 6; k++) {
+        P p = corners[k];
+        float u = fabsf(m.x) > fabsf(m.z) ? p.z : p.x;
+        vertex(p, c, u * .033f + p.y * .006f, p.y * .028f - u * .013f);
+      }
+    } else
+      panel(l, r, h, j, c);
     if (top > 0)
       tri(j, h, b, c);
     if (base > 0)
@@ -135,7 +161,7 @@ static P ground(float s, float x) {
                 d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) - .013f * cosf(x * 8 + s * .3f),
             -s);
 }
-static void turf(float s, int i) {
+static void turf(float s, int i, int layer) {
   float rim = edge(route, s);
   float track = fminf(width(s), rim * .86f);
   float x = i * track;
@@ -145,11 +171,15 @@ static void turf(float s, int i) {
   P a = ground(s, x);
   // Continue down the exposed rock face with height-based UVs, so texels
   // stay small even where the cross section drops nearly vertically.
-  if (tex == ROCK) {
+  if (layer == 2) {
     float depth = elevation(route, s) - a.y;
     float wear = .86f + .18f * sinf(2.1f * s + .64f * depth) + .12f * cosf(depth * .39f + s * .78f);
-    vertex(a, lit(t3_color_hex(0xabc4e4), wear), s * .11f + .06f * cosf(depth * .33f),
-           depth * .117f + .12f * sinf(.28f * s));
+    vertex(a,
+           lit(t3_color_hex(route == CATHEDRAL ? 0xff7840
+                            : route == ICEFALL ? 0x93eaff
+                                               : 0xabc4e4),
+               wear),
+           s * .11f + .06f * cosf(depth * .33f), depth * .117f + .12f * sinf(.28f * s));
     return;
   }
   float sun =
@@ -157,6 +187,10 @@ static void turf(float s, int i) {
   float shade = fminf(1, .42f + fabsf(sinf(s * .082f + x * .232f - 1.86f + .71f * cosf(s * .246f))) * .96f);
   float rimLight = fmaxf(0, x) * .22f;
   Tint light = route == 2 ? WHITE : t3_color_hex(route == 1 ? 0xffc388 : 0xffe5b0);
+  if (route == CATHEDRAL)
+    light = (Tint){1.6f, .58f, .26f};
+  if (route == ICEFALL)
+    light = tex == SOIL ? (Tint){1.25f, 2.3f, 4.5f} : (Tint){1.45f, 2.55f, 4.2f};
   light.r += rimLight + (route == 1 && tex == GRASS ? 1.2f : 0);
   float shadow = 1 - shade;
   light.r *= 1 - .8f * shadow;
@@ -231,7 +265,7 @@ static void flowers(int end) {
 static void forest(int end) {
   material(PINE);
   seed = 68115 + route;
-  for (float s = 48; s < end; s += 32 + 49 * rnd()) {
+  for (float s = 48; route < TIDEFALL && s < end; s += 32 + 49 * rnd()) {
     int side = rnd() < .5f ? 1 : -1;
     int count = 2 + (int)(rnd() * 5);
     for (int j = 0; j < count; j++) {
@@ -266,11 +300,12 @@ static void cliffVertex(float s, int column, int row) {
     p.z += .28f * (1 - u * u) * grain;
   }
   float light = (1.12f + .35f * grain + .32f * u) / (1 + .088f * depth);
-  vertex(p, lit(t3_color_hex(0xffeed5), light), p.x * .134f + s * .17f, p.y * .094f + grain * .043f);
+  unsigned face = route == CATHEDRAL ? 0xff813e : route == ICEFALL ? 0xbceaff : 0xffeed5;
+  vertex(p, lit(t3_color_hex(face), light), p.x * .134f + s * .17f, p.y * .094f + grain * .043f);
 }
 static void ridge(int length) {
   for (int j = 0; j < 3; j++) {
-    material(j == 2 ? ROCK : j ? GRASS : SOIL);
+    material(j == 2 ? ROCK : j ? (route >= CATHEDRAL ? ROCK : GRASS) : SOIL);
     for (int f = -9; f < length * 2; f++) {
       float a = f / 2.f, b = (f + 1) / 2.f;
       if (voidAt(route, (a + b) * .5f))
@@ -278,12 +313,12 @@ static void ridge(int length) {
       for (int i = -12; i < 12; i++) {
         if ((i < -6 || i >= 6 ? 2 : i >= -1 && i < 1 ? 0 : 1) != j)
           continue;
-        turf(a, i);
-        turf(a, i + 1);
-        turf(b, i);
-        turf(b, i);
-        turf(a, i + 1);
-        turf(b, i + 1);
+        turf(a, i, j);
+        turf(a, i + 1, j);
+        turf(b, i, j);
+        turf(b, i, j);
+        turf(a, i + 1, j);
+        turf(b, i + 1, j);
       }
     }
   }
@@ -647,6 +682,94 @@ static void bike(void) {
   }
   opacity = 1;
 }
+// Project isolated stacks up through the inversion layer at different heights.
+static void landmarks(int end) {
+  seed = 48327 + route;
+  material(ROCK);
+  for (float s = 32; s < end; s += 36 + 117 * rnd()) {
+    float side = rnd() < .5f ? -1 : 1;
+    float x = side * (80 + 150 * rnd()), y = elevation(route, s) - 60 * rnd();
+    unsigned stone = route == ICEFALL ? 0xb5ecff : route == TIDEFALL ? 0xa9c3b2 : 0xff8950;
+    for (int i = 0; i < 4; i++) {
+      P p = PT(x + side * 55 * rnd(), y - 93 * rnd(), -s - 56 * rnd());
+      float r = 9 + 21 * rnd();
+      float depth = 32 + 2.8f * r;
+      P a = add(p, PT(0, -depth, 0));
+      for (int j = 0; j < 6; j++) {
+        float t = 1 - j / 6.f;
+        P b = add(p, PT(6 * rnd(), -depth * (t - 1 / 6.f), 5 * rnd()));
+        float q = r * (.7f + .52f * rnd());
+        rod(a, b, j ? r : 0, q, j == 5 && route == ICEFALL ? 0xffffff : stone, 6 + i);
+        a = b;
+        r = q;
+      }
+      rod(a, add(p, PT(5, route == ICEFALL ? 61 * rnd() : 6, 2)), r, 0, route == TIDEFALL ? 0x9ac643 : stone,
+          8);
+    }
+  }
+  if (route == CATHEDRAL) {
+    for (float s = 104; s < end; s += 244 + 305 * rnd()) {
+      float radius = 35 + 28 * rnd(), skew = rnd() - .5f;
+      float side = rnd() < .5f ? -1 : 1;
+      P center = PT(path(route, s) + side * (radius + 36 + 40 * rnd()),
+                    elevation(route, s) - radius * .39f, -s);
+      P last = {0};
+      float r = 0;
+      for (int j = 0; j <= 24; j++) {
+        float theta = 3.141593f * j / 24, x = radius * cosf(theta);
+        P a = add(center, PT(x, radius * sinf(theta) + 1.4f * rnd(), skew * x));
+        float q = radius * (.09f + .07f * rnd() + .22f * powf(cosf(theta), 4));
+        if (j)
+          rod(last, a, r, q, 0xff9351, 11);
+        if (j == 0 || j == 24)
+          rod(add(a, PT(0, -radius, 0)), a, 0, q, 0xed7041, 10);
+        last = a;
+        r = q;
+      }
+    }
+  } else if (route == TIDEFALL) {
+    for (float s = 36; s < end; s += 320 + 236 * rnd()) {
+      P p = PT((rnd() < .5f ? -1 : 1) * (24 + rnd() * 13), elevation(route, s) - 12, -s);
+      material(ROCK);
+      P shelf = add(p, PT(0, -9, 0));
+      rod(add(shelf, PT(2, -28, -3)), shelf, 0, 12, 0x70917d, 11);
+      rod(shelf, p, 12, 8, 0xa2b8a1, 11);
+      material(PLAIN);
+      rod(p, add(p, PT(0, .65f, 0)), 8, 6, 0x76ad33, 13);
+      for (int i = 0; i < 5; i++)
+        rod(add(p, PT(0, i * 4, 0)), add(p, PT(0, i * 4 + 4, 0)), 3.4f - i * .3f, 3.1f - i * .3f,
+            i % 2 ? 0xff260d : 0xffffff, 20);
+      p.y += 20;
+      rod(p, add(p, PT(0, .7f, 0)), 2.3f, 3.2f, 0x16344b, 20);
+      rod(add(p, PT(0, .7f, 0)), add(p, PT(0, 4, 0)), 1.85f, 1.85f, 0xffe16b, 16);
+      rod(add(p, PT(0, 4, 0)), add(p, PT(0, 6, 0)), 2.55f, .12f, 0xb62013, 16);
+      for (int i = 0; i < 12; i++) {
+        P a = add(p, PT(1.88f * cosf(i * .5236f), 0, 1.88f * sinf(i * .5236f)));
+        rod(a, add(a, PT(0, 4, 0)), .09f, .09f, 0x172533, 6);
+      }
+    }
+  } else {
+    material(PLAIN);
+    for (float s = 35; s < end; s += 248 + 332 * rnd()) {
+      P mid = PT(0, elevation(route, s) + 17, -s);
+      float grade = .35f * rnd() - .175f;
+      P d = PT(1, grade, .26f);
+      for (int k = -1; k <= 1; k += 2) {
+        P a = add(mid, mul(d, k * 160));
+        rod(add(a, PT(0, -62, 0)), a, 3, 1, 0x183656, 8);
+        rod(mid, a, .11f, .11f, 0x162942, 6);
+        P p = add(mid, mul(d, k * (17 + 42 * rnd())));
+        rod(p, add(p, PT(0, -3, 0)), .14f, .14f, 0x142339, 6);
+        float radii[] = {2.35f, 2.95f, 2.85f, 2.5f, 2};
+        for (int j = 0; j < 4; j++) {
+          P b = add(p, PT(0, j - 7, 0));
+          rod(b, add(b, PT(0, 1, 0)), radii[j], radii[j + 1], j == 1 || j == 2 ? 0x203959 : 0xff2417, 8);
+        }
+      }
+    }
+  }
+  flush();
+}
 static void view(void) {
   int w, h;
   cw_drawable_size(&w, &h);
@@ -654,7 +777,8 @@ static void view(void) {
     render = cw_render3d_window_renderer(w, h);
     eye = t3_perspective_camera_new(77, 1920.f / 1080, .05f, 6000);
     const char *names[] = {"vista.png", "stone.png", "meadow.png", "soil.png",     "pine.png",
-                           "puff.png",  "dawn.png",  "ember.png",  "blossoms.png", "gneiss.png"};
+                           "puff.png",  "dawn.png",  "ember.png",  "blossoms.png", "gneiss.png",
+                           "tide.png",  "mesa.png",  "frost.png"};
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
       surface[i] = cw_res_load(names[i], CW_RES_TEXTURE);
@@ -664,10 +788,11 @@ static void view(void) {
     if (world)
       t3_release(world);
     world = t3_scene_new();
-    world->fog = t3_fog_linear(g.route == 0 ? 0xf1d6ae : g.route == 1 ? 0xffb593 : 0xadcfe1, 60, 2480);
+    world->fog = t3_fog_linear(
+        ((unsigned[]){0xf1d6ae, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
     parent = (t3_object *)world;
     route = g.route;
-    material(route == 0 ? DAWN : route == 1 ? EMBER : VISTA);
+    material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
     panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
           WHITE);
     sky = flush();
@@ -675,12 +800,16 @@ static void view(void) {
     int end = length(route) + 60;
     staticCourse = true;
     bandCount = 0;
-    terraces(end);
-    city(end);
-    flotilla(end);
+    if (route < TIDEFALL) {
+      terraces(end);
+      city(end);
+      flotilla(end);
+    } else
+      landmarks(end);
     ridge(end);
     forest(end);
-    flowers(end);
+    if (route <= TIDEFALL)
+      flowers(end);
     clouds(end);
     staticCourse = false;
     bike();

@@ -13,3 +13,6 @@ dawn.png
 blossoms.png
 gneiss.png
 ember.png
+tide.png
+mesa.png
+frost.png

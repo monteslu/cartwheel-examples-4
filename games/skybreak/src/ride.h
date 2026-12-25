@@ -1,5 +1,6 @@
 #pragma once
 #include <stdbool.h>
+enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, ROUTES };
 enum { SELECT, RACING, FIRST, SECOND, FALL };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;

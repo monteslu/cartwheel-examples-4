@@ -4,9 +4,9 @@
 #include <stdio.h>
 int main(int argc, char **argv) {
   int replay = argc > 2 ? argv[2][0] - '0' : 0;
-  for (int k = 0; k < 3; k++) {
+  for (int k = 0; k < ROUTES; k++) {
     Ride r;
-    const int drop[] = {2700, 5400, 10800};
+    const int drop[] = {2700, 5400, 10800, 3600, 5940, 9900};
     assert(lroundf(elevation(k, 0) - elevation(k, length(k))) == drop[k]);
     // A slow hop at the red line must run out of airtime inside the gap.
     reset(&r, k, true);
@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
       while (r.phase == RACING && r.tick < 12000) {
         float d = 45 * r.marker - r.s;
         float aim = gate(k, r.marker) * fmaxf(0, 1 - fmaxf(0, d - 3) / 16);
-        if (k == 2)
+        if (k % 3 == 2)
           aim *= .62f;
         float err = aim - r.x - .21f * r.slide;
         int steer = test == 0 ? 0 : test == 1 ? -1 : test == 2 ? 0 : (err > .09f) - (err < -.09f);
@@ -45,7 +45,7 @@ int main(int argc, char **argv) {
       if (test == 0 || test == 2)
         assert(r.missedGap && !r.cleared);
       if (test == 3)
-        assert(r.cleared == (k == 0 ? 8 : k == 1 ? 16 : 30));
+        assert(r.cleared == ((int[]){8, 16, 30, 11, 16, 25})[k]);
       if (test == 1)
         assert(r.phase == FALL);
       else if (test == 3)

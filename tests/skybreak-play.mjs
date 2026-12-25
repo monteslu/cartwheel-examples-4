@@ -6,7 +6,9 @@ mkdirSync(dir, { recursive: true });
 const gallery = process.argv.includes('--gallery');
 const backends = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const vertigo = process.argv.includes('--vertigo');
-if (gallery && vertigo) throw new Error('Choose either --vertigo or --gallery.');
+const maps = process.argv.includes('--maps');
+if ([gallery, vertigo, maps].filter(Boolean).length > 1)
+  throw new Error('Choose one of --vertigo, --gallery or --maps.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -26,8 +28,36 @@ for (const gpu of vertigo
   try {
     await play(15);
     assert.equal(await shot(vertigo ? 'vertigo-start' : 'launch'), 0);
+    if (maps) {
+      for (const [i, name] of ['frost', 'mesa', 'tide'].entries()) {
+        await play(3, { left: true });
+        await play(3);
+        assert.equal((await h.state())['game.route'], 5 - i);
+        assert.equal(await shot(name + '-select'), 0);
+        await play(24, { south: true });
+        assert.equal(await shot(name), 1);
+        await play(88, { south: true });
+        assert.equal(await shot(name + '-drop'), 1);
+        if (gpu === 'webgpu')
+          await call('frame', {
+            op: 'video', frames: 130,
+            steps: [{ frames: 130, input: { ports: [{ south: true }] } }],
+            path: dir + '/' + name + '.mp4',
+          }, h.session);
+        await play(95, { south: true });
+        assert.equal((await h.state())['game.phase'], 4);
+        await play(72);
+        await play(3, { south: true });
+        assert.equal((await h.state())['game.phase'], 1);
+        await play(3, { east: true });
+        await play(3);
+      }
+      continue;
+    }
     if (vertigo) {
-      await play(3, { left: true });
+      await play(3, { right: true });
+      await play(3);
+      await play(3, { right: true });
       await play(3);
       assert.equal((await h.state())['game.route'], 2);
     }
