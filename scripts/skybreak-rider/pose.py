@@ -1,0 +1,219 @@
+"""Fit the CC0 cyclist to the bike, then bake one full crank revolution."""
+import json
+import numpy as np
+from PIL import Image
+from numpy import array as A, cos, sin, pi
+from numpy.linalg import norm
+
+g = json.load(open("cyclist.json"))
+b = json.load(open("mtb.json"))
+m = g["meshes"][0]
+M = lambda v: A(v).reshape(4, 4).T
+B = M(g["joints"]["hips"]) @ M(g["ib"][0])
+sc = 1.095
+points = (A(m["POSITION"]) @ B[:3, :3].T + B[:3, 3]) * sc
+normals = A(m["NORMAL"])
+j = {n: M(v)[:3, 3] * sc for n, v in g["joints"].items()}
+
+tex = np.asarray(Image.open("cyclist.png").convert("RGB"))
+uv = A(m["TEXCOORD_0"])
+x, y, z = points.T
+col = tex[(uv[:, 1] * 2048).astype(int), (uv[:, 0] * 2048).astype(int)].astype(float)
+shirt = (
+    (y > 0.84)
+    & (y < 1.58)
+    & (np.abs(x) < 0.341)
+    & ((col[:, 2] > col[:, 0] * 1.35) | (col.min(1) > 134))
+)
+faces = A(m["idx"]).reshape(-1, 3)
+panel = shirt[faces].sum(1) >= 2
+# Extra space at the waist and shoulders for loose downhill kit.
+cloth = shirt[:, None] * np.clip((y[:, None] - 0.96) * 13, 0, 1)
+points += normals * cloth * (0.008 + 0.003 * np.cos(86 * y[:, None] + 13 * x[:, None]))
+# Build up the helmet shell.
+points += normals * np.clip((y[:, None] - 1.72) * 18, 0, 1) * 0.016
+
+
+def rx(a):
+    return A([[1, 0, 0], [0, cos(a), -sin(a)], [0, sin(a), cos(a)]])
+
+
+def unit(x):
+    return x / norm(x)
+
+
+def align(a, b):
+    a, b = unit(a), unit(b)
+    x, y, z = np.cross(a, b)
+    k = A([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + k + k @ k / (1 + a @ b)
+
+
+def bend(a, b, h, l1, l2):
+    v = b - a
+    d = norm(v)
+    v /= d
+    c = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+    return a + v * c + unit(h - v * (h @ v)) * np.sqrt(max(0, l1 * l1 - c * c))
+
+
+def pose(t):
+    T = {}
+
+    def put(name, loc, r):
+        T[name] = (r, loc - r @ j[name])
+
+    def at(n, q):
+        return T[n][0] @ j[q] + T[n][1]
+
+    put("hips", A([0.012 * sin(t), 1.137 + 0.008 * cos(2 * t), -0.144]), rx(0.38))
+    for n, p, a in [
+        ("spine", "hips", 0.84),
+        ("spine1", "spine", 1.04),
+        ("chest", "spine1", 1.08),
+        ("neck", "chest", 0.73),
+        ("head", "neck", 0.17),
+    ]:
+        put(n, at(p, n), rx(a))
+    for sign, side in [(1, "_L"), (-1, "_R")]:
+
+        def chain(names, a, b, h):
+            f, k, end = [n + side for n in names]
+            mid = bend(a, b, A(h), norm(j[k] - j[f]), norm(j[end] - j[k]))
+            put(f, a, align(j[k] - j[f], mid - a))
+            put(k, mid, align(j[end] - j[k], b - mid))
+
+        f = "foot" + side
+        # Pedal axle lies just behind the ball of the foot.
+        foot = A(
+            [0.159 * sign, 0.44 + sign * 0.17 * sin(t), -0.09 - sign * 0.17 * cos(t)]
+        )
+        chain(
+            ["thigh", "calf", "foot"],
+            at("hips", "thigh" + side),
+            foot,
+            [sign * 0.21, 0, 1],
+        )
+        put(f, foot, rx(0.12 * sin(t) * sign))
+        T["toe" + side] = T[f]
+        shoulder = "shoulder" + side
+        T[shoulder] = T["chest"]
+        wrist = A([sign * 0.349, 1.096, 0.396])
+        chain(
+            ["upperarm", "forearm", "hand"],
+            at(shoulder, "upperarm" + side),
+            wrist,
+            [sign * 0.92, -0.37, -0.48],
+        )
+        hand = "hand" + side
+        put(
+            hand,
+            wrist,
+            align(j["middle_01" + side] - j[hand], A([sign * 0.014, -0.034, 0.078])),
+        )
+        for finger in ["index", "middle", "ring", "pinky", "thumb"]:
+            p = hand
+            for knuckle in range(1, 4):
+                n = finger + "_0" + str(knuckle) + side
+                put(
+                    n,
+                    at(p, n),
+                    rx(0.65 * knuckle if finger != "thumb" else 0.18) @ T[hand][0],
+                )
+                p = n
+    mat, off = map(A, zip(*(T.get(n, T["head"]) for n in g["bones"])))
+    rot = mat[A(m["JOINTS_0"])]
+    w = A(m["WEIGHTS_0"])
+    R = np.einsum("nk,nkij->nij", w, rot)
+    P = np.einsum("nij,nj->ni", R, points) + np.einsum(
+        "nk,nkj->nj", w, off[A(m["JOINTS_0"])]
+    )
+    N = np.einsum("nij,nj->ni", R, normals)
+    return P, N
+
+
+out = open("ride.bin", "wb")
+
+
+def save(P, N, uv, idx, base):
+    def write(q, t):
+        out.write(A(q, dtype=t).tobytes())
+
+    assert len(uv) <= 75000 and np.max(idx) < len(uv) and len(idx) % 3 == 0
+    assert np.max(np.abs(P)) < 3.2767 and np.all(np.isfinite(N))
+    assert base.shape == (len(uv), 3)
+    write([len(uv), len(idx), len(P)], "<u4")
+    write(idx, "<u4")
+    write(uv, "<f4")
+    for p, n in zip(P, N, strict=True):
+        sun = np.clip(n @ [-0.78, 0.59, -0.2], 0, 1)
+        col = base * (0.32 + 0.93 * sun[:, None] + 0.12 * np.maximum(n[:, 1:2], 0))
+        write(np.round(p * [10000, 10000, -10000]), "<i2")
+        write(np.clip(col * 156, 0, 255), "u1")
+        out.write(bytes(-out.tell() % 4))
+
+
+P, N = zip(*(pose(t * pi / 12) for t in range(24)))
+print(np.min(P, axis=(0, 1)), np.max(P, axis=(0, 1)))
+
+
+def subset(mask, coords, light):
+    keys, indices = np.unique(faces[mask].flatten(), return_inverse=True)
+    save(A(P)[:, keys], A(N)[:, keys], coords[keys], indices, light[keys])
+
+
+kit = np.full(points.shape, 1.12)
+# Light from the sky, lower fill on the inside of each thigh.
+kit[(y < 0.94) & (y > 0.25)] *= 0.84
+helmet = (y > 1.691) & (col.min(1) > 98)
+kit[abs(x) > .544] *= A([.065,.13,.17])
+kit[(abs(x) > .49) & (abs(x) < .514)] *= A([.14,.19,.25])
+kit[helmet] *= A([0.12, 0.19, 0.245])
+kit[helmet & (abs(x) < 0.023)] *= A([13, 3, 0.5])
+subset(~panel, uv, kit)
+# Project the rear and side panels onto the torso before articulation.
+u = np.clip(0.5 + x / 0.385, 0.012, 0.988)
+v = np.clip((1.586 - y) / 0.68, 0.012, 0.988)
+u = np.where(abs(x) > 0.18, 0.05 + 0.36 * (abs(x) - 0.18), u)
+v = np.where(abs(x) > 0.18, 0.8 - (y - 1.32) * 0.65, v)
+v = np.where(z > 0.035, 0.82 + 0.14 * np.clip((y - 1) / 0.45, 0, 1), v)
+v = np.where((y > 1.51) | (abs(x) > 0.18), np.clip(v, 0.02, 0.94), v)
+subset(panel, np.stack([u, v], 1), np.full(points.shape, 1.43))
+for group in ["body", "wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]:
+    for mapped in [True, False]:
+        ps = []
+        ns = []
+        uv = []
+        indices = []
+        cols = []
+        for mesh in b["meshes"]:
+            name = mesh["name"]
+            if (
+                next(
+                    (
+                        n
+                        for n in ["wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]
+                        if name.startswith(n)
+                    ),
+                    "body",
+                )
+                != group
+                or mapped != mesh["map"]
+            ):
+                continue
+            mat = M(b["joints"][name])
+            p = A(mesh["POSITION"]) @ mat[:3, :3].T + mat[:3, 3]
+            n = A(mesh["NORMAL"]) @ np.linalg.inv(mat[:3, :3])
+            n /= np.maximum(0.0001, norm(n, axis=1)[:, None])
+            if group != "body":
+                p -= M(b["joints"][group])[:3, 3]
+            indices.extend(A(mesh["idx"]) + len(uv))
+            uv.extend(mesh.get("TEXCOORD_0", np.zeros((len(p), 2))))
+            ps.extend(p)
+            ns.extend(n)
+            cols.extend([mesh["col"][:3]] * len(p))
+        if len(ps):
+            save([A(ps)], [A(ns)], uv, indices, A(cols))
+        print(group, mapped, len(ps))
+
+out.close()

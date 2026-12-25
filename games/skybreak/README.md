@@ -5,7 +5,7 @@
 Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
 
-| Route | Horizontal distance | Vertical drop | Gates | Required jumps |
+| Route | Course distance | Vertical drop | Gates | Required jumps |
 | --- | ---: | ---: | ---: | ---: |
 | Cloudspire | 1,080 m | 2,700 m | 23 | 8 |
 | The Narrows | 1,800 m | 5,400 m | 39 | 16 |
@@ -15,10 +15,10 @@ The first bend comes quickly. Try a few short taps to steer, then let go as the 
 | Icefall | 2,160 m | 9,900 m | 47 | 25 |
 
 The top right counter measures the vertical drop still ahead. The gap to your rival and the
-progress bar track horizontal distance. The speedometer includes vertical travel, so expect
+progress bar track distance between course markers. The speedometer includes vertical travel, so expect
 arcade speeds of hundreds of kilometres per hour on the steepest pitches.
 
-Cloudspire starts at sunrise above a glacial river. The Narrows follows an autumn lake
+Cloudspire looks down on a glacial river and a second ridge across the ravine. The Narrows follows an autumn lake
 at sunset. Saint Vertigo looks down through cloud banks onto a river town.
 Tidefall sweeps around a tropical bay. Red Cathedral threads
 short turns through red sandstone. Icefall plunges into a glacial valley.
@@ -39,7 +39,9 @@ Press the right shoulder button to cycle through Helmet, Shoulder and Chase.
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
+![Shoulder view on Cloudspire](art/shoulder.jpg)
 
+![The first crest in Chase view](art/chase-wide.jpg)
 
 ## Riding
 
@@ -61,6 +63,7 @@ rising. Hold left for a left spin. Clear the far edge and land within 87 cm of
 the trail centre for an extra burst of speed. In Helmet view the bars swing
 while your view stays on the landing. Use Chase to see the whole rotation.
 
+![A 360 over the first washout](art/spin.jpg)
 
 Pass between the orange flags to chain speed boosts. Hop about six metres before a gate to
 cross it in the air for a bigger boost. Steering has less effect while airborne. A missed gate
@@ -102,6 +105,10 @@ granite material. Broad shoulders rise on either side of the trail and give way 
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
 
-The cockpit, landscape and textures were generated with OpenAI image generation.
+The rider and bike use the [Cyclist](https://tevy.dev/models/cyclist) and
+[Mountain bicycle](https://tevy.dev/models/mountain-bicycle) models from tevy (CC0 1.0).
+[The rider tools](../../scripts/skybreak-rider/README.md) fit the cyclist to the bike
+and bake the pedal animation. The cockpit, valley views, jersey and ground textures
+were generated with OpenAI image generation.
 The dust uses the soft particle from Trash Kingdoms. The tire and wind loop was generated with Sound.
 Lato Black Italic ships under the [SIL Open Font License](assets/fonts/LICENSE).

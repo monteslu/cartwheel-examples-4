@@ -5,7 +5,7 @@ enum { SELECT, RACING, FIRST, SECOND, FALL };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int spin, spinStart, tricks, landing;
-  float takeoff, s, speed, rival, x, slide, lean, height, lift;
+  float crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
 int length(int route);
 float path(int route, float s);

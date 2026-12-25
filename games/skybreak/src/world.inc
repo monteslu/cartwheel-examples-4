@@ -36,6 +36,9 @@ enum {
   REEF,
   MESA,
   FROST,
+  SUIT,
+  BIKE,
+  JERSEY,
   PLAIN,
   MAXV = 75000
 };
@@ -143,20 +146,31 @@ static float width(float s) {
   return .43f + .047f * sinf(s * 1.18f) + .025f * cosf(s * 3.6f) + .11f * cosf(.38f * s);
 }
 static float margin(float s, int side) {
-  float cut = .08f * sinf(2.17f * s + side) + .065f * cosf(6.33f * s - side)
-              + .051f * sinf(11.13f * s + side * 2.2f);
+  float cut =
+      .08f * sinf(2.17f * s + side) + .065f * cosf(6.33f * s - side) + .051f * sinf(11.13f * s + side * 2.2f);
   return fminf(edge(route, s) * .83f, fmaxf(.24f, width(s) + cut + side * .11f * sinf(.79f * s)));
 }
+// Course stations measure progress for gates and physics. Open out the steep
+// pitches in world space so the neighbouring slopes remain in view.
+static float run(float s) { return s - (route == CLOUDSPIRE ? .91f : .42f) * elevation(route, s); }
+static float spine(float s) {
+  float q = s + route * 119;
+  return path(route, s) + 23 * sinf(.015f * q) - 14 * sinf(.028f * q);
+}
+static float incline(float s) {
+  return atan2f(elevation(route, s - 1) - elevation(route, s + 1), run(s + 1) - run(s - 1));
+}
+static float bearing(float s) { return atan2f(spine(s + 2) - spine(s - 2), run(s + 2) - run(s - 2)); }
 static P ground(float s, float x) {
   float d = fmaxf(0, fabsf(x) - .8f);
   float cliff = fmaxf(0, fabsf(x) - edge(route, s));
   float line = x - .12f * sinf(.79f * s);
   float rut = .061f / (1 + 33 * line * line) + .029f / (1 + 230 * (line + .17f) * (line + .17f));
   float rough = fminf(.074f, fabsf(x) * .073f) * sinf(9 * x + 2.5f * s) * cosf(4 * x - 4.8f * s);
-  return PT(path(route, s) + x,
+  return PT(spine(s) + x,
             elevation(route, s) + rough - rut - 4.4f * cliff * cliff -
                 d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) - .013f * cosf(x * 8 + s * .3f),
-            -s);
+            -run(s));
 }
 // Grow uneven spurs below the rideable lip. The high flank changes sides
 // with the ridgeline, leaving the opposite edge exposed to the valley.
@@ -164,8 +178,7 @@ static P flank(float s, int side, int row) {
   float rim = edge(route, s);
   P p = ground(s, side * rim);
   float phase = s + 173 * route;
-  float swell = side * (.68f * cosf(.039f * phase) + .36f * sinf(.097f * phase)
-                         + .19f * cosf(.213f * phase));
+  float swell = side * (.68f * cosf(.039f * phase) + .36f * sinf(.097f * phase) + .19f * cosf(.213f * phase));
   float bank = fminf(1, fmaxf(0, .38f + swell));
   // Erosion narrows both ends of a washout before the exposed cut.
   int sector = (int)(s / 45 + .5f);
@@ -208,7 +221,7 @@ static void turf(float s, int i, int layer) {
            s * .11f + a.x * .071f + .06f * cosf(depth * .33f), depth * .117f + .12f * sinf(.28f * s));
     return;
   }
-  x = a.x - path(route, s);
+  x = a.x - spine(s);
   float sun =
       .84f + .19f * cosf(x * .92f + s * .47f) + .13f * sinf(s * 1.44f - x * 2.4f) + .12f * cosf(s * .167f);
   float shade = fminf(1, .42f + fabsf(sinf(s * .082f + x * .232f - 1.86f + .71f * cosf(s * .246f))) * .96f);
@@ -271,12 +284,12 @@ static void flowers(int end) {
     int type = bloom ? (int)(rnd() * 3) : 3;
     float h = (.13f + .25f * rnd()) * (bloom ? 1.55f : .87f);
     float w = h * (.27f + .41f * rnd());
-    float pitch = atanf(elevation(route, s - .5f) - elevation(route, s + .5f));
+    float pitch = incline(s);
     P normal = PT(0, cosf(pitch), -sinf(pitch));
     P base = ground(s, x);
     if (i % 2) {
       base = flank(roundf(s * 2) * .5f, side, 1 + (int)(5 * rnd()));
-      if (fabsf(base.x - path(route, s)) < 3)
+      if (fabsf(base.x - spine(s)) < 3)
         continue;
     }
     P foot = add(base, mul(normal, -.045f));
@@ -333,11 +346,14 @@ static void cliffVertex(float s, int column, int row) {
   float depth = center + u * u * (elevation(route, s) - side.y - center);
   float grain = sinf(13.3f * u + s + depth * .2f) * cosf(u * 4.12f - s * .37f);
   if (row) {
-    p.x = path(route, s) + fabsf(u) * (side.x - path(route, s));
+    p.x = spine(s) + fabsf(u) * (side.x - spine(s));
     p.y = elevation(route, s) - depth + .22f * (1 - u * u) * grain;
-    p.z += .28f * (1 - u * u) * grain;
+    // Fracture the face under the lip, leaving the rideable edge intact.
+    float fracture = sinf(9 * u + s) + .48f * cosf(18 * u - .7f * s);
+    p.z += (1 - u * u) * (.38f * grain + .56f * fracture);
+    p.x += (1 - u * u) * (.29f * grain + .074f * row * fracture);
   }
-  float light = (1.12f + .35f * grain + .32f * u) / (1 + .088f * depth);
+  float light = (.91f + .48f * grain + .26f * u) / (1 + .075f * depth);
   unsigned face = route == CATHEDRAL ? 0xff813e : route == ICEFALL ? 0xbceaff : 0xffeed5;
   vertex(p, lit(t3_color_hex(face), light), p.x * .134f + s * .17f, p.y * .094f + grain * .043f);
 }
@@ -349,7 +365,11 @@ static void ridge(int length) {
       if (voidAt(route, (a + b) * .5f))
         continue;
       for (int i = -16; i < 16; i++) {
-        if (j == 0 ? (i < -4 || i >= 4) : (i < -12 || i >= 12 ? 3 : i < -6 || i >= 6 ? 2 : i >= -1 && i < 1 ? 0 : 1) != j)
+        if (j == 0 ? (i < -4 || i >= 4)
+                   : (i < -12 || i >= 12 ? 3
+                      : i < -6 || i >= 6 ? 2
+                      : i >= -1 && i < 1 ? 0
+                                         : 1) != j)
           continue;
         turf(a, i, j);
         turf(a, i + 1, j);
@@ -404,7 +424,7 @@ static void ridge(int length) {
       P p = ground(lip, end ? side * 4 : span ? side * 1.45f : gate(route, i / 45) + side * 1.05f);
       if (end)
         p.y = elevation(route, i) - 6;
-      float pitch = atanf((elevation(route, i - 1) - elevation(route, i + 1)) * .5f);
+      float pitch = incline(i);
       P up = PT(0, cosf(pitch), -sinf(pitch));
       P a = add(p, end ? PT(0, 10, 0) : mul(up, 1.34f));
       rod(add(p, PT(0, -.4f, 0)), a, .035f, .027f, 0x182438, 6);
@@ -429,7 +449,7 @@ static void clouds(int end) {
   seed = 348821 + route;
   for (float s = 20; s < end + 160; s += 33 + rnd() * 79) {
     float side = rnd() < .5f ? 1 : -1;
-    P center = PT(side * (30 + 92 * rnd()), elevation(route, s) - 55 - 91 * rnd(), -s);
+    P center = PT(side * (30 + 92 * rnd()), elevation(route, s) - 55 - 91 * rnd(), -run(s));
     int count = 7 + (int)(rnd() * 12);
     for (int i = 0; i < count; i++) {
       float w = 27 + 48 * rnd(), h = w * (.21f + .29f * rnd());
@@ -444,120 +464,7 @@ static void clouds(int end) {
   opacity = 1;
 }
 static t3_object *dust[16];
-// Soft cross sections for clothing, pads and helmet. The light direction
-// matches the sun on the left side of the valley.
-static void shell(P a, P b, float width, float depth, unsigned color, float folds) {
-  P axis = unit(add(b, mul(a, -1)));
-  P front = unit(cross(PT(1, 0, 0), axis)), right = cross(axis, front);
-  float len = sqrtf((b.x-a.x)*(b.x-a.x)+(b.y-a.y)*(b.y-a.y)+(b.z-a.z)*(b.z-a.z));
-  P prev[33], row[33];
-  Tint old[33], shade[33];
-  for (int k = 0; k <= 20; k++) {
-    float lat = (k - 10) * .15707963f;
-    float u = sinf(lat), radius = powf(fmaxf(0, cosf(lat)), .64f);
-    P center = add(a, mul(axis, len * (.5f + .5f * u)));
-    for (int j = 0; j <= 32; j++) {
-      float theta = j * .19634954f;
-      P radial = add(mul(right, sinf(theta)), mul(front, cosf(theta)));
-      float wrinkle = folds * sinf(37 * u + 3 * cosf(theta) + sinf(5 * theta)) * cosf(2 * theta - u);
-      float r = radius * (1 + .033f * wrinkle);
-      row[j] = add(center, add(mul(right, width * r * sinf(theta)), mul(front, depth * r * cosf(theta))));
-      P normal = unit(add(mul(radial, radius), mul(axis, u * u * u + .29f * wrinkle)));
-      float sun = fmaxf(0, -.71f * normal.x + .68f * normal.y + .18f * normal.z);
-      float rim = powf(fmaxf(0, 1 - fabsf(normal.z)), 4);
-      float glint = powf(fmaxf(0, -.45f * normal.x + .58f * normal.y + .67f * normal.z), 18);
-      Tint c = lit(t3_color_hex(color), .29f + sun * .92f + .19f * rim);
-      float spec = .055f * rim + (.32f - .25f * folds) * glint;
-      shade[j] = (Tint){c.r + spec, c.g + spec, c.b + spec * 1.1f + .012f};
-      if (!k || !j) continue;
-      vertex(prev[j-1], old[j-1], 0, 0);
-      vertex(prev[j], old[j], 0, 0);
-      vertex(row[j], shade[j], 0, 0);
-      vertex(prev[j-1], old[j-1], 0, 0);
-      vertex(row[j], shade[j], 0, 0);
-      vertex(row[j-1], shade[j-1], 0, 0);
-    }
-    memcpy(prev, row, sizeof row);
-    memcpy(old, shade, sizeof shade);
-  }
-}
-static t3_object *playerShadow, *rivalShadow;
-static t3_object *bike(bool local) {
-  material(PLAIN);
-  t3_object *body = t3_object_new();
-  t3_object_add(parent, body);
-  t3_release(body);
-  parent = body;
-  unsigned jersey = local ? 0x00cddd : 0xff1423;
-  for (int i = -1; i <= 1; i += 2) {
-    P hub = PT(0, .35f, i * .62f), last = add(hub, PT(0, .35f, 0));
-    for (int k = 1; k <= 28; k++) {
-      float a = k * 6.2831853f / 28;
-      P next = add(hub, PT(0, .35f * cosf(a), .35f * sinf(a)));
-      rod(last, next, .046f, .046f, 0x161520, 7);
-      rod(hub, next, .004f, .004f, 0xbac4cb, 3);
-      last = next;
-    }
-    rod(hub, PT(0, .33f, 0), .031f, .031f, 0xff8613, 7);
-    rod(hub, PT(0, .91f, i > 0 ? .12f : -.49f), .038f, .028f, 0x53627a, 7);
-    P foot = PT(i * .145f, .34f, i * .17f), knee = PT(i * .21f, .73f, -.25f),
-      elbow = PT(i * .39f, 1.18f, -.08f);
-    shell(PT(i * .1f, 1.05f, .15f), knee, .113f, .117f, 0x253143, .94f);
-    shell(knee, foot, .073f, .081f, 0x192431, .42f);
-    shell(foot, add(foot, PT(0, -.025f, -.2f)), .068f, .06f, 0xe35715, .2f);
-    P shoulder = PT(i * .14f, 1.38f, -.18f);
-    P hand = PT(i * .33f, .95f, -.49f);
-    shell(shoulder, elbow, .098f, .093f, jersey, .86f);
-    shell(elbow, hand, .067f, .064f, 0x273042, .7f);
-    shell(add(elbow, PT(0, .037f, 0)), add(elbow, PT(0, -.08f, -.04f)), .078f, .08f, 0x11141a, .25f);
-    shell(hand, add(hand, PT(0, -.04f, -.085f)), .064f, .061f, 0x1b2027, .42f);
-    for (int j = 0; j < 3; j++) {
-      float u = .57f + .077f * j;
-      P m = add(mul(shoulder, 1-u), mul(elbow, u));
-      rod(m, add(m, mul(add(elbow, mul(shoulder,-1)), .038f)), .098f, .097f,
-          j == 1 ? 0xf7ebdf : 0x192b35, 24);
-    }
-  }
-  rod(PT(-.4f, .95f, -.49f), PT(.4f, .95f, -.49f), .026f, .026f, 0x121521, 8);
-  shell(PT(0, .83f, .13f), PT(0, 1.13f, .08f), .184f, .136f, 0x1d283b, .88f);
-  shell(PT(0, .976f, .16f), PT(0, 1.47f, -.255f), .217f, .143f, jersey, 1);
-  shell(PT(0, 1.34f, -.21f), PT(0, 1.57f, -.32f), .091f, .102f, 0x1b2429, .55f);
-  unsigned lid = local ? 0xffa51b : 0xff3216;
-  shell(PT(0, 1.414f, -.29f), PT(0, 1.74f, -.356f), .161f, .198f, 0x13171e, .04f);
-  shell(PT(0, 1.523f, -.31f), PT(0, 1.755f, -.353f), .17f, .209f, lid, .06f);
-  shell(PT(0, 1.596f, -.39f), PT(0, 1.613f, -.634f), .142f, .022f, 0x202326, .04f);
-  shell(PT(0, 1.05f, .232f), PT(0, 1.476f, -.116f), .137f, .096f, 0x192c3a, .73f);
-  shell(PT(0, 1.106f, .253f), PT(0, 1.392f, .011f), .111f, .078f, 0x354859, .82f);
-  for (int side = -1; side <= 1; side += 2) {
-    for (int j = 0; j < 3; j++) {
-      float x = side * (.041f + j * .043f), y = 1.745f - j*j*.009f;
-      shell(PT(x, y - .047f, -.186f), PT(x, y + .008f, -.398f), .014f, .015f, 0x090d10, .025f);
-    }
-    rod(PT(.104f * side, 1.095f, .223f), PT(.119f * side, 1.411f, -.023f), .01f, .008f, jersey, 9);
-    rod(PT(.072f * side, 1.146f, .275f), PT(.072f * side, 1.329f, .119f), .009f, .009f, 0xe0f3e4, 9);
-    for (int j = 0; j < 3; j++) {
-      float y = 1.19f + .046f * j;
-      rod(PT(.071f * side, y, .252f - .042f*j), PT(0, y-.041f, .298f-.042f*j), .007f, .007f, jersey, 7);
-    }
-    rod(PT(.07f * side, .35f, .62f), PT(.07f * side, .89f, .12f), .023f, .026f, 0xb9cad1, 6);
-    rod(PT(.052f * side, .35f, -.62f), PT(.052f * side, .84f, -.53f), .033f, .029f, 0xe79825, 8);
-  }
-  rod(PT(0, .33f, 0), PT(0, .84f, -.53f), .06f, .046f, jersey, 9);
-  rod(PT(0, .86f, .13f), PT(0, .84f, -.53f), .038f, .043f, jersey, 9);
-  flush();
-  opacity = .43f;
-  for (int j = 0; j < 16; j++) {
-    float a = j * .392699f, b = a + .392699f;
-    tri(PT(0, .066f, 0), PT(.38f * cosf(a), .066f, 1.06f * sinf(a)),
-        PT(.38f * cosf(b), .066f, 1.06f * sinf(b)), t3_color_hex(0x291828));
-  }
-  t3_object *shadow = flush();
-  if (local) playerShadow = shadow;
-  else rivalShadow = shadow;
-  parent = (t3_object *)world;
-  opacity = 1;
-  return body;
-}
+#include "cyclist.inc"
 static void spray(void) {
   material(PUFF);
   opacity = .075f;
@@ -598,16 +505,15 @@ static void patch(int id) {
     float rim = edge(route, s), border = margin(s, side);
     bool gravel = i % 8 == 0 || route >= CATHEDRAL;
     float r = rnd();
-    float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r))
-                             : border - .09f + (rim - border) * r * r);
+    float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r)) : border - .09f + (rim - border) * r * r);
     if (fabsf(x) > rim)
       continue;
-    float pitch = atanf(elevation(route, s - .5f) - elevation(route, s + .5f));
+    float pitch = incline(s);
     P normal = PT(0, cosf(pitch), -sinf(pitch));
     P forward = PT(0, sinf(pitch), cosf(pitch));
     P base = ground(s, x);
-    float clump = .48f * sinf(3.83f * s + x * 7) + .32f * cosf(s * 1.31f - x * 4.7f)
-                  + .2f * cosf(s * 8.2f + x * 2);
+    float clump =
+        .48f * sinf(3.83f * s + x * 7) + .32f * cosf(s * 1.31f - x * 4.7f) + .2f * cosf(s * 8.2f + x * 2);
     float light = (.65f + .29f * sinf(.47f * s + x)) * (.9f + .35f * rnd());
     if (gravel) {
       float size = .009f + .053f * r * rnd();
@@ -615,8 +521,10 @@ static void patch(int id) {
         continue;
       P peak = add(base, mul(normal, size * .83f));
       P last = add(base, PT(size, 0, 0));
-      Tint c = t3_color_hex(route == ICEFALL ? 0xbbdced : route == CATHEDRAL ? 0xc27249 :
-                           rnd() < .5f ? 0x88664d : 0xbca688);
+      Tint c = t3_color_hex(route == ICEFALL     ? 0xbbdced
+                            : route == CATHEDRAL ? 0xc27249
+                            : rnd() < .5f        ? 0x88664d
+                                                 : 0xbca688);
       for (int j = 1; j <= 5; j++) {
         float a = 1.256637f * j;
         P b = add(base, add(PT(size * cosf(a), 0, 0), mul(forward, size * sinf(a) * 1.3f)));
@@ -630,8 +538,10 @@ static void patch(int id) {
     float h = (.075f + .156f * rnd()) * (1 + .61f * clump);
     h *= fminf(1, .32f + 2.1f * (fabsf(x) - border + .09f));
     float sweep = .43f * sinf(s * 1.4f + x * 2) + .28f * clump;
-    Tint top = t3_color_hex(route == NARROWS ? 0xffbb48 : rnd() < .09f ? 0xf0d481 :
-                            clump > .1f ? 0xa5c256 : 0x8eaf46);
+    Tint top = t3_color_hex(route == NARROWS ? 0xffbb48
+                            : rnd() < .09f   ? 0xf0d481
+                            : clump > .1f    ? 0xa5c256
+                                             : 0x8eaf46);
     Tint root = t3_color_hex(route == NARROWS ? 0x603314 : 0x273b10);
     base = add(base, mul(normal, -.028f));
     for (int j = 0; j < 6; j++) {
@@ -671,15 +581,75 @@ static void patch(int id) {
   col->version++;
   n = 0;
 }
+// The next spur lies across the ravine. Its crest, folded rock walls and
+// stands of firs share the same surface so they move together in parallax.
+static P spur(float s, float u) {
+  float z = run(s);
+  float crest = 252 + 64 * cosf(.007f * z) + 35 * sinf(.017f * z) + 11 * sinf(.034f * z);
+  float breadth = 35 + 13 * cosf(.029f * z) + 8 * sinf(.079f * z);
+  float fluting = sinf(.18f * z + u) + .45f * sinf(.49f * z - 3 * u) + .24f * cosf(1.5f * z);
+  float v = fmaxf(0, fabsf(u) - 1);
+  float x = crest + breadth * fmaxf(-1, fminf(1, u)) + 4 * fluting + u * v * 1.5f;
+  float rise = 29 * sinf(.022f * z + u * .3f) - 17 * cosf(.051f * z + .72f * u);
+  float y = elevation(route, s) - 230 + rise + fluting - 13 * u * u - 94 * v * v;
+  return PT(x, y, -z - 184);
+}
+static void spurPoint(float s, int j) {
+  float u = j / 10.f;
+  P a = spur(s, u);
+  P along = add(spur(s + .25f, u), mul(spur(s - .25f, u), -1));
+  P across = add(spur(s, u + .05f), mul(spur(s, u - .05f), -1));
+  P normal = unit(cross(across, along));
+  float sun = fmaxf(0, -.74f * normal.x + .64f * normal.y + .21f * normal.z);
+  float shadow = .79f + .16f * cosf(a.z * .035f + 3 * u) + .11f * sinf(a.x * .088f + a.z * .014f);
+  Tint c = lit(tex == GRASS ? (Tint){1.18f, 1.19f, .68f} : (Tint){.72f, .85f, .97f}, (.22f + sun) * shadow);
+  c.b += .055f;
+  if (tex == ROCK) {
+    float ledge = .64f + .18f * cosf(.17f * a.y + .09f * a.z) + .17f * sinf(.32f * a.x + u);
+    c = lit(c, ledge);
+    c.g += .052f;
+    c.b += .12f;
+    vertex(a, c, a.z * .043f + .012f * a.x, a.y * .034f - a.z * .008f);
+  } else
+    vertex(a, c, a.x * .043f - a.z * .009f, a.z * .042f + a.y * .011f);
+}
+static void ravine(int end) {
+  for (int k = 0; k < 2; k++) {
+    material(k ? ROCK : GRASS);
+    for (int s = -100; s < end; s += 2)
+      for (int j = -34; j < 34; j++) {
+        if ((j < -10 || j >= 10) != k)
+          continue;
+        spurPoint(s, j);
+        spurPoint(s, j + 1);
+        spurPoint(s + 2, j);
+        spurPoint(s + 2, j);
+        spurPoint(s, j + 1);
+        spurPoint(s + 2, j + 1);
+      }
+  }
+  material(PINE);
+  seed = 2403921;
+  for (int s = -86; s < end; s += 12 + (int)(42 * rnd())) {
+    float u = rnd() * 1.3f - .65f;
+    float size = 5 + rnd() * 10;
+    int count = 13 + (int)(88 * rnd());
+    for (int j = 0; j < count; j++) {
+      P p = spur(s + rnd() * 16, u + .55f * (rnd() - .5f));
+      pine(add(p, PT(0, -1.4f, 0)), size * (.47f + .75f * rnd()));
+    }
+  }
+}
 static void view(void) {
   int w, h;
   cw_drawable_size(&w, &h);
   if (!render) {
     render = cw_render3d_window_renderer(w, h);
     eye = t3_perspective_camera_new(69, 1920.f / 1080, .05f, 6000);
-    const char *names[] = {"vista.png", "meadow.png", "soil.png",     "pine.png",
-                           "puff.png",  "dawn.png",  "ember.png",  "blossoms.png", "gneiss.png",
-                           "tide.png",  "mesa.png",  "frost.png"};
+    const char *names[] = {"vista.png", "meadow.png", "soil.png",     "pine.png",   "puff.png",
+                           "dawn.png",  "ember.png",  "blossoms.png", "gneiss.png", "tide.png",
+                           "mesa.png",  "frost.png",  "cyclist.png",  "mtb.png",    "jersey.png"};
+    kit = cw_res_load("ride.bin", CW_RES_BINARY);
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
       surface[i] = cw_res_load(names[i], CW_RES_TEXTURE);
@@ -690,7 +660,7 @@ static void view(void) {
       t3_release(world);
     world = t3_scene_new();
     world->fog = t3_fog_linear(
-        ((unsigned[]){0xf1d6ae, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
+        ((unsigned[]){0xabc8df, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
     parent = (t3_object *)world;
     route = g.route;
     material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
@@ -703,6 +673,8 @@ static void view(void) {
     bandCount = 0;
     ridge(end);
     forest(end);
+    if (route == CLOUDSPIRE)
+      ravine(end);
     if (route <= TIDEFALL)
       flowers(end);
     clouds(end);
@@ -718,14 +690,13 @@ static void view(void) {
   P p = ground(s, g.x), a = ground(t, .45f * sinf(t * .21f) + (1.18f * fmaxf(0, 1 - fabsf(t - s) / 5)));
   int sector = (int)(t / 45 + .5f);
   float arc = gap(route, sector) ? fmaxf(0, 1 - powf((t - 45 * sector) / 5.5f, 2)) : 0;
-  float leanAngle = atanf((elevation(route, t - 1) - elevation(route, t + 1)) * .5f);
+  float leanAngle = incline(t);
   t3_object_set_position(racer, a.x, a.y + arc * 1.25f * cosf(leanAngle),
                          a.z - arc * 1.25f * sinf(leanAngle));
   rivalShadow->visible = arc == 0;
   playerShadow->visible = g.height == 0 && !g.fallTicks;
   float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
-  pose(racer, leanAngle - .18f * arc, (path(route, t - 1) - path(route, t + 1)) * .5f,
-       rotation, -.12f * cosf(t * .14f) + .32f * arc);
+  pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -.12f * cosf(t * .14f) + .32f * arc);
   for (int j = 0; j < 16; j++) {
     float u = fmodf(g.tick * .033f + j * .0625f, 1);
     float scale = g.phase == SELECT || arc > 0 ? 0 : (.14f + .75f * u) * fminf(1, 5 * (1 - u));
@@ -734,11 +705,11 @@ static void view(void) {
     t3_object_set_scale(dust[j], scale, scale, scale);
   }
   float f = g.fallTicks / 60.f;
-  float grade = (elevation(route, s) - elevation(route, s + 12)) / 12;
+  float grade = (elevation(route, s) - elevation(route, s + 12)) / (run(s + 12) - run(s));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
   // Keep the rider above the normal to the slope. On a miss, momentum
   // carries the view over the lip as the bike drops away.
-  float facing = (path(route, s + 9) - path(route, s)) * .086f + .035f * g.lean;
+  float facing = (spine(s + 9) - spine(s)) / (run(s + 9) - run(s)) + .035f * g.lean;
   float x = p.x + copysignf(9 * f, g.x), z = p.z - .84f * sinf(pitch) - f * g.speed * .73f;
   float y = p.y + 1.62f + .43f * grade + g.height - f * g.speed * .73f * grade - 6 * f * f;
   if (g.missedGap) {
@@ -751,9 +722,11 @@ static void view(void) {
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
   facing *= 1 - dive;
   player->visible = cameraMode != HELMET;
+  pedal(&rigs[0], .133f * g.tick, run(t));
   if (player->visible) {
-    float slope = atanf((elevation(route, s - 1) - elevation(route, s + 1)) * .5f);
-    float angle = atanf((path(route, s + 1) - path(route, s - 1)) * .5f);
+    pedal(&rigs[1], g.crank, run(s));
+    float slope = incline(s);
+    float angle = bearing(s);
     float jump = g.height * 1.65f;
     float spin = g.spin * turnProgress((g.tick - g.spinStart) / 21.f);
     float px = p.x + (g.missedGap ? 0 : copysignf(7 * f, g.x));
@@ -763,8 +736,8 @@ static void view(void) {
     pose(player, slope - .16f * jump + .65f * f, -angle - .08f * g.slide, spin,
          -.32f * g.lean + .4f * sinf(spin * 3.141593f) + f * 2);
     bool close = cameraMode == SHOULDER;
-    float back = close ? 2.36f : 5.1f, above = close ? 1.96f : 2.94f;
-    float offset = close ? .93f : 0;
+    float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
+    float offset = close ? .84f : 0;
     x = px + offset - back * cosf(slope) * sinf(angle);
     y = py + back * sinf(slope) + above * cosf(slope);
     z = pz + back * cosf(slope) - above * sinf(slope);
@@ -779,12 +752,22 @@ static void view(void) {
   }
   float descent = fminf(1, elevation(route, s) / elevation(route, length(route)));
   float zoom = (route == 2 ? 1 : .945f) + .43f * descent * descent;
+  if (route == CLOUDSPIRE)
+    zoom = .72f + .21f * descent;
   t3_object_set_scale(sky, zoom, zoom, 1);
   t3_object_set_position(sky, x - .17f * s, y, p.z);
   float horizontal = player->visible ? facing : facing * cosf(pitch);
   t3_object_look_at(eye, x + horizontal, y - sinf(pitch), z - cosf(pitch));
   t3_object_set_quaternion(
       sky, t3_quat_slerp(t3_quat_from_axis_angle(PT(1, 0, 0), -1.04f), eye->base.quaternion, .75f));
+  if (route == CLOUDSPIRE) {
+    // Keep the skyline at the top of the vista at the summit, then
+    // reveal the floor of the valley as the camera tips over the lip.
+    t3_object_set_quaternion(sky, eye->base.quaternion);
+    float pan = fminf(1, pitch * 1.2f);
+    float v = (2640 * zoom - 1390) * (pan * 2 - 1);
+    t3_object_set_position(sky, x - 420 * horizontal, y + v * cosf(pitch), z - v * sinf(pitch));
+  }
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);
@@ -799,6 +782,7 @@ static void shutdownGame(void *u) {
   if (render) {
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
+    cw_res_release(kit);
     t3_renderer_destroy(render);
   }
 }

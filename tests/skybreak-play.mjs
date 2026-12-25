@@ -59,6 +59,22 @@ for (const gpu of vertigo
       await play(3);
       assert.equal((await h.state())['game.camera'], 2);
       await camera(0, false);
+      if (gpu === 'webgpu') {
+        await camera(1, false);
+        await call('frame', {
+          op: 'video', frames: 220, steps: [
+            { frames: 100, input: { ports: [{ south: true }] } },
+            { frames: 3, input: { ports: [{ south: true, r: true }] } },
+            { frames: 23, input: { ports: [{ south: true }] } },
+            { frames: 11, input: { ports: [{ south: true, left: true }] } },
+            { frames: 26, input: { ports: [{ south: true }] } },
+            { frames: 3, input: { ports: [{ south: true, west: true }] } },
+            { frames: 6, input: { ports: [{ south: true }] } },
+            { frames: 3, input: { ports: [{ south: true, west: true }] } },
+            { frames: 45, input: { ports: [{ south: true }] } },
+          ], path: dir + '/cameras.mp4',
+        }, h.session);
+      }
       continue;
     }
     if (maps) {

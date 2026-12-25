@@ -3,6 +3,18 @@
 #include <math.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
+  // Feet stop driving the cranks when coasting, braking or jumping.
+  Ride bike;
+  reset(&bike, CLOUDSPIRE, true);
+  advance(&bike, 0, true, false, false);
+  float phase = bike.crank;
+  assert(phase > 0);
+  advance(&bike, 0, false, false, false);
+  advance(&bike, 0, true, true, false);
+  advance(&bike, 0, true, false, true);
+  assert(bike.crank == phase && bike.height > 0);
+  reset(&bike, ICEFALL, true);
+  assert(bike.crank == 0);
   // Ride the same gap four ways. Only an early second tap followed by
   // a centred landing should earn the extra burst.
   for (int mode = 0; mode < 4; mode++) {

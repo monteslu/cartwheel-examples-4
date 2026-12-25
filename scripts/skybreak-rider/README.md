@@ -1,0 +1,29 @@
+# Skybreak rider assets
+
+The cart includes the baked meshes. No extra tools are needed to build the game.
+The [Cyclist](https://tevy.dev/models/cyclist) and
+[Mountain bicycle](https://tevy.dev/models/mountain-bicycle) are by tevy,
+both released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+To change the pose, use a scratch directory with a copy of `unpack.mjs` and
+`pose.py`. Download the version 1 LOD0 files from the model pages above as
+`cyclist.glb` and `mtb.glb`. Install NumPy and Pillow for Python 3.10 or newer.
+These are the Node packages used to decode the meshes and KTX2 maps.
+
+```sh
+npm install @gltf-transform/core@4.5.1 @gltf-transform/extensions@4.5.1 meshoptimizer@1.3.0 basisu@1.16.3
+node unpack.mjs
+for name in cyclist mtb; do
+  node_modules/.bin/basisu -unpack -file "$name.ktx2" -no_ktx
+  cp "${name}_unpacked_rgb_BC7_RGBA_0_0_0000.png" "$name.png"
+done
+python3 pose.py
+```
+
+Copy `ride.bin`, `cyclist.png` and `mtb.png` to `games/skybreak/assets/`.
+The custom jersey uses a separate texture. The bake splits its triangles
+from the rest of the body and assigns UVs before posing. The hips, feet
+and grips constrain the skeleton. Two-link inverse kinematics positions
+the elbows and knees. The renderer interpolates 24 samples per revolution
+and animates the pedals and wheels independently. Keep the order of the
+parts in sync with `games/skybreak/src/cyclist.inc`.

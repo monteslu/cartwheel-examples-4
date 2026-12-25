@@ -63,14 +63,16 @@ static void draw(void *u, double dt) {
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
   if (cameraMode == HELMET) {
     float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
-    sprite(bars, 960 + 28 * g.lean + 115 * whip, 887 - 34 * g.height + g.fallTicks * 6,
-           2130, 1030, .075f * g.lean + .29f * whip, CW_WHITE);
+    sprite(bars, 960 + 28 * g.lean + 115 * whip, 887 - 34 * g.height + g.fallTicks * 6, 2130, 1030,
+           .075f * g.lean + .29f * whip, CW_WHITE);
   }
   char str[96];
   int k = g.route;
   if (g.phase == SELECT) {
     box(1660, 178, 410, 72, INK);
-    prompt(cameraMode == HELMET ? "{camera}  Helmet" : cameraMode == SHOULDER ? "{camera}  Shoulder" : "{camera}  Chase",
+    prompt(cameraMode == HELMET     ? "{camera}  Helmet"
+           : cameraMode == SHOULDER ? "{camera}  Shoulder"
+                                    : "{camera}  Chase",
            1660, 160, 31);
     box(367, 201, 628, 305, INK);
     box(60, 201, 14, 305, ORANGE);
@@ -87,8 +89,8 @@ static void draw(void *u, double dt) {
       label(heavy, str, 367, 390, 32, 1, CW_WHITE);
     }
     box(960, 1017, 1200, 72, INK);
-    prompt("{pedal}  Hold to pedal       {brake}  Brake       {jump}  Jump     /     Tap again to spin",
-           960, 1017, 30);
+    prompt("{pedal}  Hold to pedal       {brake}  Brake       {jump}  Jump     /     Tap again to spin", 960,
+           1017, 30);
   } else if (g.phase == RACING) {
     box(173, 99, 244, 108, INK);
     snprintf(str, sizeof str, "%02d", (int)(roadSpeed() * 3.6f));

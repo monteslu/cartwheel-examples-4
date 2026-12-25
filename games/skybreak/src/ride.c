@@ -97,6 +97,8 @@ void advance(Ride *r, int steer, bool pedal, bool brake, bool jump) {
     r->lift = 5;
   }
   bool air = r->lift > 0 || r->height > 0;
+  if (pedal && !brake && !air)
+    r->crank += fminf(.174f, .0085f * r->speed);
   // The bike follows the tangent. Banking cancels only part of centrifugal drift.
   float force = steer * 19 - curve * r->speed * r->speed * .57f;
   r->slide += ((air ? .38f : 1) * force - r->slide * (air ? 1.6f : brake ? 6 : 3.6f)) / 60;

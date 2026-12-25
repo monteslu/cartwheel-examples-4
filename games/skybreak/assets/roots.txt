@@ -15,3 +15,7 @@ ember.png
 tide.png
 mesa.png
 frost.png
+ride.bin
+cyclist.png
+mtb.png
+jersey.png
