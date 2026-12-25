@@ -14,3 +14,4 @@ input.jump = pad:west
 input.pause = pad:start
 input.back = pad:east
 input.brake = pad:north
+input.camera = pad:rshoulder

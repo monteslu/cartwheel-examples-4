@@ -20,6 +20,9 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 Race a mountain bike down a knife-edge ridge above mountain valleys, coral reefs and glaciers. Steer into the
 bends, jump the washouts at red flags and chain orange gates for speed. Beat the rider
 in red on six descents with vertical drops ranging from 2.7 to 10.8 kilometres.
+Switch between three camera views and land a 360 for a speed boost.
+
+![Skybreak in chase view](games/skybreak/art/chase-wide.jpg)
 
 [Controls, routes and build instructions](games/skybreak/README.md)
 

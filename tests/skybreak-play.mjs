@@ -7,8 +7,9 @@ const gallery = process.argv.includes('--gallery');
 const backends = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const vertigo = process.argv.includes('--vertigo');
 const maps = process.argv.includes('--maps');
-if ([gallery, vertigo, maps].filter(Boolean).length > 1)
-  throw new Error('Choose one of --vertigo, --gallery or --maps.');
+const views = process.argv.includes('--views');
+if ([gallery, vertigo, maps, views].filter(Boolean).length > 1)
+  throw new Error('Choose one of --vertigo, --gallery, --views or --maps.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -28,6 +29,38 @@ for (const gpu of vertigo
   try {
     await play(15);
     assert.equal(await shot(vertigo ? 'vertigo-start' : 'launch'), 0);
+    if (views) {
+      const camera = async (mode, riding = true) => {
+        await play(3, { r: true, south: riding });
+        await play(3, { south: riding });
+        assert.equal((await h.state())['game.camera'], mode);
+      };
+      await camera(1, false);
+      await play(25, { south: true });
+      await shot('shoulder');
+      await camera(2);
+      await shot('chase-wide');
+      await camera(0);
+      await camera(1);
+      await camera(2);
+      await play(77, { south: true });
+      await play(11, { south: true, left: true });
+      await play(26, { south: true });
+      await shot('takeoff');
+      await play(3, { south: true, west: true });
+      await play(6, { south: true });
+      await play(10, { south: true, west: true });
+      await shot('spin');
+      assert.equal((await h.state())['game.spin'], 1);
+      await play(32, { south: true });
+      await shot('land');
+      assert.equal((await h.state())['game.tricks'], 1);
+      await play(3, { east: true });
+      await play(3);
+      assert.equal((await h.state())['game.camera'], 2);
+      await camera(0, false);
+      continue;
+    }
     if (maps) {
       for (const [i, name] of ['frost', 'mesa', 'tide'].entries()) {
         await play(3, { left: true });

@@ -3,6 +3,21 @@
 #include <math.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
+  // Ride the same gap four ways. Only an early second tap followed by
+  // a centred landing should earn the extra burst.
+  for (int mode = 0; mode < 4; mode++) {
+    Ride rider;
+    reset(&rider, CLOUDSPIRE, true);
+    for (int tick = 0; tick < 213; tick++) {
+      bool spin = mode == 1 || mode == 2;
+      bool jump = tick == 162 || (spin && tick == 171) || (mode == 3 && tick == 190);
+      int steer = mode != 2 && tick >= 125 && tick < 136 ? -1 : 0;
+      advance(&rider, steer, true, false, jump);
+    }
+    assert(rider.phase == RACING && rider.cleared == 1);
+    assert(rider.tricks == (mode == 1) && !!rider.landing == (mode == 1));
+    assert(!rider.spin);
+  }
   int replay = argc > 2 ? argv[2][0] - '0' : 0;
   for (int k = 0; k < ROUTES; k++) {
     Ride r;
@@ -38,7 +53,7 @@ int main(int argc, char **argv) {
         int steer = test == 0 ? 0 : test == 1 ? -1 : test == 2 ? 0 : (err > .09f) - (err < -.09f);
         if (argc > 1 && k == replay && test == 3)
           putchar("L.Rl_r"[steer + 1 + 3 * (d < 6 && d > 5)]);
-        advance(&r, steer, test != 2, false, test == 3 && d < 6 && d > 5);
+        advance(&r, steer, test != 2, false, test == 3 && d < 6 && d > 5 && r.height == 0);
       }
       if (argc > 1 && k == replay && test == 3)
         putchar(10);

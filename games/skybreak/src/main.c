@@ -17,11 +17,13 @@
 #define V cw_v2
 #include <stdlib.h>
 static Ride g;
+enum { HELMET, SHOULDER, CHASE, VIEWS };
+static int cameraMode;
 #include "world.inc"
 static cw_voice trail;
 static cw_texture bars;
 static cw_font heavy, sans;
-static cw_action button[6];
+static cw_action button[7];
 static int *best;
 static const char *name[] = {"Cloudspire", "The Narrows",   "Saint Vertigo",
                              "Tidefall",   "Red Cathedral", "Icefall"};
@@ -59,11 +61,17 @@ static void draw(void *u, double dt) {
   (void)dt;
   view();
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
-  sprite(bars, 960 + 28 * g.lean, 887 - 34 * g.height + g.fallTicks * 6, 2130, 1030, .075f * g.lean,
-         CW_WHITE);
+  if (cameraMode == HELMET) {
+    float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
+    sprite(bars, 960 + 28 * g.lean + 115 * whip, 887 - 34 * g.height + g.fallTicks * 6,
+           2130, 1030, .075f * g.lean + .29f * whip, CW_WHITE);
+  }
   char str[96];
   int k = g.route;
   if (g.phase == SELECT) {
+    box(1660, 178, 410, 72, INK);
+    prompt(cameraMode == HELMET ? "{camera}  Helmet" : cameraMode == SHOULDER ? "{camera}  Shoulder" : "{camera}  Chase",
+           1660, 160, 31);
     box(367, 201, 628, 305, INK);
     box(60, 201, 14, 305, ORANGE);
     label(heavy, "SKYBREAK", 367, 120, 105, -4, CW_WHITE);
@@ -79,8 +87,7 @@ static void draw(void *u, double dt) {
       label(heavy, str, 367, 390, 32, 1, CW_WHITE);
     }
     box(960, 1017, 1200, 72, INK);
-    prompt("{pedal}  Hold to pedal       {brake}  Brake       {jump}  Jump red gaps     /     Chain orange "
-           "gates",
+    prompt("{pedal}  Hold to pedal       {brake}  Brake       {jump}  Jump     /     Tap again to spin",
            960, 1017, 30);
   } else if (g.phase == RACING) {
     box(173, 99, 244, 108, INK);
@@ -113,6 +120,11 @@ static void draw(void *u, double dt) {
         snprintf(str, sizeof str, "GAP IN   %.1f s", (distance - half) / g.speed);
         label(heavy, str, 960, 157, 36, 1, C(0xffbc58ff));
       }
+    } else if (g.landing) {
+      box(960, 157, 422, 80, INK);
+      label(heavy, "360   /   BOOST", 960, 157, 39, 1, C(0x94ffceff));
+    } else if (g.spin) {
+      label(heavy, "360", 960, 157, 45, 1, CW_WHITE);
     } else if (g.notice) {
       snprintf(str, sizeof str, "%s    x%d",
                g.result == 2 ? "AIR BOOST"
@@ -158,11 +170,13 @@ static void fixed(void *u, double dt) {
     return;
   if (g.phase == FALL && g.fallTicks < 72)
     g.fallTicks++;
-  bool tap[6], held[6];
-  for (int i = 0; i < 6; i++) {
+  bool tap[7], held[7];
+  for (int i = 0; i < 7; i++) {
     tap[i] = cw_action_just_pressed(0, button[i]);
     held[i] = cw_action_pressed(0, button[i]);
   }
+  if (tap[6])
+    cameraMode = (cameraMode + 1) % VIEWS;
   if (tap[5])
     reset(&g, g.route, false);
   else if (g.phase != RACING) {
@@ -171,7 +185,10 @@ static void fixed(void *u, double dt) {
     if (tap[2])
       reset(&g, g.route, true);
   } else {
+    float height = g.height;
     advance(&g, held[1] - held[0], held[2], held[3], tap[4]);
+    if (height > 0 && !g.height && g.phase == RACING)
+      cw_input_rumble(0, g.landing ? .48f : .25f, .18f, 95);
     if (g.phase == FIRST && (!best[g.route] || g.tick < best[g.route])) {
       best[g.route] = g.tick;
       cw_shell_save_commit();
@@ -182,8 +199,8 @@ static void init(void *u) {
   cw_project_load_input();
   cw_quality_full_resolution(true);
   (void)u;
-  const char *keys[] = {"left", "right", "pedal", "brake", "jump", "back"};
-  for (int i = 0; i < 6; i++)
+  const char *keys[] = {"left", "right", "pedal", "brake", "jump", "back", "camera"};
+  for (int i = 0; i < 7; i++)
     button[i] = cw_action_find(keys[i]);
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
@@ -201,6 +218,9 @@ static void init(void *u) {
   trail = cw_audio_play(cw_sound_load("trail.wav", NULL), &(cw_play_desc){.loop = true, .volume = .001f});
   best = cw_shell_game_save();
   bars = cw_texture_load("bars.png", NULL);
+  cw_debug_i32("game.camera", &cameraMode);
+  cw_debug_i32("game.tricks", &g.tricks);
+  cw_debug_i32("game.spin", &g.spin);
   cw_debug_i32("game.phase", &g.phase);
   cw_debug_i32("game.tick", &g.tick);
   cw_debug_i32("game.route", &g.route);

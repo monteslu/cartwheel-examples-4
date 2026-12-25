@@ -86,8 +86,16 @@ void advance(Ride *r, int steer, bool pedal, bool brake, bool jump) {
   float curve = (path(k, s + 4) + path(k, s - 4) - 2 * path(k, s)) / 16;
   float grade = (elevation(k, s - 2) - elevation(k, s + 2)) * .25f;
   r->lean += (steer - r->lean) * .12f;
-  if (jump && r->height == 0)
+  if (r->landing)
+    r->landing--;
+  if (jump && !r->spin && r->height > 0 && r->lift > 0) {
+    r->spin = steer < 0 ? -1 : 1;
+    r->spinStart = r->tick;
+  }
+  if (jump && r->height == 0) {
+    r->takeoff = r->s;
     r->lift = 5;
+  }
   bool air = r->lift > 0 || r->height > 0;
   // The bike follows the tangent. Banking cancels only part of centrifugal drift.
   float force = steer * 19 - curve * r->speed * r->speed * .57f;
@@ -130,6 +138,14 @@ void advance(Ride *r, int steer, bool pedal, bool brake, bool jump) {
   float span = gap(k, i);
   if (span && s < 45 * i + span && r->s >= 45 * i + span)
     r->cleared++;
+  if (r->spin && !r->height) {
+    if (span && r->s >= 45 * i + span && r->takeoff <= 45 * i - span && fabsf(r->x) < .87f) {
+      r->speed = fminf(29, r->speed + 4);
+      r->tricks++;
+      r->landing = 45;
+    }
+    r->spin = 0;
+  }
   if (fabsf(r->x) > edge(k, r->s))
     r->phase = FALL;
   else if (r->s >= length(k))

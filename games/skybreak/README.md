@@ -25,9 +25,23 @@ short turns through red sandstone. Icefall plunges into a glacial valley.
 
 ![The Narrows in autumn](art/ember.jpg)
 
-![Looking down the ridge](art/orbit.jpg)
+![Tidefall above the reef](art/tide.jpg)
+
+![Red Cathedral above the canyon](art/mesa.jpg)
+
+![Icefall at sunrise](art/frost.jpg)
 
 Adding the three new routes preserves your times on the first three.
+
+## Camera views
+
+Press the right shoulder button to cycle through Helmet, Shoulder and Chase.
+You can change views on the route screen or in a race. The view stays selected
+when you retry or switch routes.
+
+![Over the rider’s shoulder](art/shoulder.jpg)
+
+![Chase view at the crest](art/chase-wide.jpg)
 
 ## Riding
 
@@ -44,7 +58,12 @@ a longer jump.
 
 ![The takeoff cue at the first washout](art/approach.jpg)
 
-![Crossing the first gap](art/gate.jpg)
+**Land a 360.** Jump before the red line, release Jump, then tap it again while
+rising. Hold left for a left spin. Clear the far edge and land within 87 cm of
+the trail centre for an extra burst of speed. In Helmet view the bars swing
+while your view stays on the landing. Use Chase to see the whole rotation.
+
+![A spin above the first gap](art/spin.jpg)
 
 Pass between the orange flags to chain speed boosts. Hop about six metres before a gate to
 cross it in the air for a bigger boost. Steering has less effect while airborne. A missed gate
@@ -66,11 +85,13 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
+Use `node tests/skybreak-play.mjs --views` to check the camera cycle, spin and landing boost.
+Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
 input fixtures come from `tests/skybreak-rules.sh --inputs` and
 `tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery
-with `scripts/skybreak-make-art.sh` after capturing the WebGPU run. For art iteration,
+with `scripts/skybreak-make-art.sh` after capturing WebGPU runs with the gallery, maps and views options. For art iteration,
 `node tests/skybreak-play.mjs webgpu --gallery` skips the full race replay.
 
 ## How it works
@@ -81,6 +102,8 @@ The handlebars are a responsive foreground illustration. Each valley uses its ow
 backdrop beneath banks of clouds placed in 3D. Crossed foliage planes give the pines depth,
 and the wildflowers follow the slope. The cliff faces and broken trail ends share the same
 granite material. Broad shoulders rise on either side of the trail and give way to exposed drops. The renderer groups static geometry by height so distant stretches can be skipped.
+A moving belt of fourteen three-metre sections keeps individual grass blades and
+loose gravel near the rider. Each section uses its course position as a seed.
 
 The cockpit, landscape and textures were generated with OpenAI image generation.
 The dust uses the soft particle from Trash Kingdoms. The tire and wind loop was generated with Sound.

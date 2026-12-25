@@ -7,9 +7,9 @@
   "screenshots": [
     { "path": "approach.jpg", "label": "Time your jump at the red flags" },
     { "path": "ember.jpg", "label": "Race above the autumn lake in The Narrows" },
-    { "path": "city.jpg", "label": "Follow the rider over the crest" },
-    { "path": "gate.jpg", "label": "Jump the first washout" },
-    { "path": "descent.jpg", "label": "Drop into the valley" },
-    { "path": "orbit.jpg", "label": "Keep to the ridge above the river" }
+    { "path": "chase-wide.jpg", "label": "Watch the ridge from Chase view" },
+    { "path": "spin.jpg", "label": "Land a 360 across a washout" },
+    { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
+    { "path": "frost.jpg", "label": "Race the glacier at Icefall" }
   ]
 }

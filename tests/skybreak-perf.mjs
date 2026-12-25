@@ -1,0 +1,29 @@
+// Time the actual approach while grass and stone patches stream past.
+import { call, openCart } from './lib/romdev.mjs';
+import assert from 'node:assert/strict';
+
+for (const gpu of ['webgpu', 'gl']) {
+  const h = await openCart('skybreak', {
+    gpu, tag: 'skybreak', load: gpu === 'webgpu' ? { gpuTiming: true } : {},
+  });
+  try {
+    await h.step(15);
+    await call('input', { op: 'set', ports: [{ r: true }] }, h.session);
+    await h.step(3);
+    await call('input', { op: 'set', ports: [{ south: true }] }, h.session);
+    await h.step(16);
+    const result = await h.timing({ frames: 130, warmup: 25, series: true });
+    const state = await h.state();
+    assert.equal(state['game.phase'], 1);
+    assert.equal(state['game.camera'], 1);
+    assert.ok(state['game.tick'] >= 125);
+    for (const [key, values] of Object.entries(result.series)) {
+      const samples = values.filter(Number.isFinite).sort((a, b) => a - b);
+      if (!samples.length) continue;
+      const mean = samples.reduce((a, b) => a + b) / samples.length;
+      console.log(gpu, key, 'mean', mean.toFixed(2), 'p95', samples[Math.floor(.95 * samples.length)].toFixed(2));
+    }
+  } finally {
+    await h.close();
+  }
+}
