@@ -39,9 +39,7 @@ Press the right shoulder button to cycle through Helmet, Shoulder and Chase.
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
-![Over the rider’s shoulder](art/shoulder.jpg)
 
-![Chase view at the crest](art/chase-wide.jpg)
 
 ## Riding
 
@@ -63,7 +61,6 @@ rising. Hold left for a left spin. Clear the far edge and land within 87 cm of
 the trail centre for an extra burst of speed. In Helmet view the bars swing
 while your view stays on the landing. Use Chase to see the whole rotation.
 
-![A spin above the first gap](art/spin.jpg)
 
 Pass between the orange flags to chain speed boosts. Hop about six metres before a gate to
 cross it in the air for a bigger boost. Steering has less effect while airborne. A missed gate
