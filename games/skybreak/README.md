@@ -108,8 +108,10 @@ The 60 Hz simulation and the 3D terrain share the same heading and elevation fun
 Each ridge follows a winding centreline. The trail banks into turns and the helmet camera
 looks six course metres ahead to show the exit.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
-The handlebars are a responsive foreground illustration. Each valley uses its own aerial
-backdrop beneath banks of clouds placed in 3D. Seven horizontal slices sample a
+The bars and brake cables frame the rotating 3D front wheel in Helmet view.
+Dirt clings to the recesses between tread blocks as the fork compresses and rebounds.
+Each valley uses its own aerial backdrop beneath banks of clouds placed in 3D.
+Seven horizontal slices sample a
 turbulent density field for each cloud bank. The game traces sunlight through
 the slices at route load so thin wisps catch light above the denser folds.
 Crossed foliage planes give the pines depth,
@@ -117,6 +119,8 @@ and the wildflowers follow the slope. The cliff faces and broken trail ends shar
 granite material. Broad shoulders rise on either side of the trail and give way to exposed drops. The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
+Grass follows the surrounding slopes down to the rock faces. Both rear tires kick up
+dust and grit at the point of contact. Braking, sliding and landing increase the spray.
 Grass roots and stones sit on the rendered trail triangles. A local shadow map
 darkens the soil beneath them and extends their shadows away from the sun.
 

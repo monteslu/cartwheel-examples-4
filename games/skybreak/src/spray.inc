@@ -1,0 +1,100 @@
+// Keep contact samples in course coordinates so the trail persists in the
+// world after a turn or takeoff. Record at simulation rate, even on slow frames.
+enum { TRAIL_TICKS = 30 };
+typedef struct {
+  float s, x, force, drift;
+} ContactSample;
+static ContactSample track[2][TRAIL_TICKS];
+static t3_mesh *dust[2][TRAIL_TICKS], *chips;
+static float rivalLine(float t, float s) {
+  return .45f * sinf(t * .21f) + 1.18f * fmaxf(0, 1 - fabsf(t - s) / 5);
+}
+static void recordTrail(bool braking, bool landed) {
+  int j = g.tick % TRAIL_TICKS;
+  float slip = fminf(1, fabsf(g.slide) * .27f);
+  float weight = .38f + slip * .56f + .63f * braking + 1.7f * landed;
+  float force = g.height || g.phase == FALL ? 0 : weight * fminf(1, g.speed * .084f);
+  track[1][j] = (ContactSample){g.s, g.x, force, -.47f * g.slide};
+  int sector = (int)(g.rival / 45 + .5f);
+  bool flying = gap(g.route, sector) && fabsf(g.rival - 45 * sector) < 5.5f;
+  track[0][j] = (ContactSample){g.rival, rivalLine(g.rival, g.s), flying ? 0 : .56f, 0};
+}
+static void spray(void) {
+  material(PUFF);
+  opacity = .08f;
+  Tint tint = t3_color_hex(((unsigned[]){0xe5ba90, 0xedac79, 0xd8b895, 0xe7ccb1, 0xf4905e, 0xe2eeff})[route]);
+  for (int i = 0; i < 2; i++)
+    for (int j = 0; j < TRAIL_TICKS; j++) {
+      panel(PT(-.52f, .48f, 0), PT(.52f, .48f, 0), PT(.52f, -.48f, 0), PT(-.52f, -.48f, 0), tint);
+      dust[i][j] = (t3_mesh *)flush();
+    }
+  opacity = 1;
+  material(PLAIN);
+  for (int j = 0; j < 2 * TRAIL_TICKS * 4; j++)
+    tri(PT(0, 0, 0), PT(0, 0, 0), PT(0, 0, 0), WHITE);
+  chips = (t3_mesh *)flush();
+  chips->geometry->attributes[T3_ATTR_POSITION]->usage = T3_DYNAMIC_DRAW;
+  chips->geometry->attributes[T3_ATTR_COLOR]->usage = T3_DYNAMIC_DRAW;
+}
+static void scatter(P right, P up) {
+  unsigned saved = seed;
+  t3_attribute *pos = chips->geometry->attributes[T3_ATTR_POSITION],
+               *colors = chips->geometry->attributes[T3_ATTR_COLOR];
+  P *v = pos->array;
+  Tint *c = colors->array;
+  int count = 0;
+  for (int i = 0; i < 2; i++)
+    for (int age = 0; age < TRAIL_TICKS; age++) {
+      int tick = g.tick + g.fallTicks - age;
+      t3_mesh *m = dust[i][age];
+      m->base.visible = false;
+      if (tick <= 0 || tick > g.tick || (i && cameraMode == HELMET))
+        continue;
+      ContactSample a = track[i][tick % TRAIL_TICKS];
+      if (!a.force || fabsf(a.s - g.s) > 60)
+        continue;
+      seed = 0x76231u ^ (unsigned)tick * 2654435761u ^ (unsigned)i * 0xaf128fbu;
+      float time = age / 60.f, fade = 1 - age / (float)TRAIL_TICKS;
+      float angle = bearing(a.s), slope = incline(a.s);
+      P normal = uphillNormal(a.s, slope);
+      P start =
+          add(ground(a.s, a.x), add(along(angle, -.46f * cosf(slope)), PT(0, .04f + .46f * sinf(slope), 0)));
+      float light = cloudCover(start);
+      float spread = time * (.8f + a.force);
+      P center = add(start, add(lateral(angle, time * a.drift + spread * (rnd() - .5f)),
+                                mul(normal, .055f + spread * (.48f + .6f * rnd()))));
+      float size = (.16f + spread * (1.7f + rnd())) * (.83f + .44f * a.force);
+      m->base.visible = true;
+      m->materials[0]->opacity =
+          fminf(.29f, .21f * a.force * fade * fade * (.6f + .6f * rnd()) * (.54f + .46f * light));
+      t3_object_set_position((t3_object *)m, center.x, center.y, center.z);
+      t3_object_set_quaternion(
+          (t3_object *)m,
+          t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), rnd() * 6.28f + time)));
+      t3_object_set_scale((t3_object *)m, size, size * .78f, size);
+      for (int k = 0; k < 4; k++) {
+        float lift = time * ((.55f + 1.55f * rnd()) * (.76f + .6f * a.force) - 4.905f * time);
+        float side = time * (a.drift + (rnd() - .5f) * (1.7f + 2 * a.force));
+        float radius = (.003f + .012f * rnd()) * fade * (.62f + .54f * a.force);
+        float spin = 6.28f * rnd() + time * (15 + 25 * rnd());
+        float shade = .48f + rnd();
+        if (lift < 0)
+          continue;
+        P p = add(start, add(lateral(angle, side), mul(normal, lift)));
+        P dx = mul(add(mul(right, cosf(spin)), mul(up, sinf(spin))), radius);
+        P dy = mul(add(mul(up, cosf(spin)), mul(right, -sinf(spin))), radius * .74f);
+        Tint tint = lit(daylight(t3_color_hex(route == ICEFALL ? 0xd7e6f3 : 0x805436), normal, light), shade);
+        v[count] = add(p, dx);
+        c[count++] = tint;
+        v[count] = add(p, dy);
+        c[count++] = lit(tint, 1.4f);
+        v[count] = add(p, mul(add(dx, dy), -.78f));
+        c[count++] = lit(tint, .34f);
+      }
+    }
+  chips->geometry->draw_count = count;
+  chips->base.visible = count > 0;
+  pos->version++;
+  colors->version++;
+  seed = saved;
+}

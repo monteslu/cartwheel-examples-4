@@ -489,19 +489,9 @@ static void ridge(int length) {
   }
 }
 #include "mist.inc"
-static t3_object *dust[16];
+#include "spray.inc"
 #include "shadows.inc"
 #include "cyclist.inc"
-static void spray(void) {
-  material(PUFF);
-  opacity = .075f;
-  for (int j = 0; j < 16; j++) {
-    panel(PT(-.52f, .48f, 0), PT(.52f, .48f, 0), PT(.52f, -.48f, 0), PT(-.52f, -.48f, 0),
-          t3_color_hex(0xffda98));
-    dust[j] = flush();
-  }
-  opacity = 1;
-}
 static float turnProgress(float t) {
   t = fmaxf(0, fminf(1, t));
   return t * t * (3 - 2 * t);
@@ -516,6 +506,7 @@ static void pose(t3_object *body, float slope, float heading, float spin, float 
 // every tussock in the same place on retries and camera switches.
 enum { PATCHES = 14, METRES = 3 };
 #include "contact.inc"
+#include "bank.inc"
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
 static Tint original[PATCHES][MAXV];
@@ -623,6 +614,7 @@ static void patch(int id) {
   col->version++;
   n = 0;
   finishStrip(id, slot);
+  growBank(id, slot);
 }
 // Sample the same projected silhouette on the grass and loose gravel.
 // Restore a patch once when it leaves the shadow, including on retries.
@@ -767,12 +759,13 @@ static void view(void) {
     player = bike(true);
     spray();
     memset(detail, 0, sizeof detail);
+    memset(meadow, 0, sizeof meadow);
     memset(contact, 0, sizeof contact);
   }
   for (int j = -2; j < PATCHES - 2; j++)
     patch((int)(g.s / METRES) + j);
   float s = g.s, t = g.rival;
-  P p = ground(s, g.x), a = ground(t, .45f * sinf(t * .21f) + (1.18f * fmaxf(0, 1 - fabsf(t - s) / 5)));
+  P p = ground(s, g.x), a = ground(t, rivalLine(t, s));
   int sector = (int)(t / 45 + .5f);
   float arc = gap(route, sector) ? fmaxf(0, 1 - powf((t - 45 * sector) / 5.5f, 2)) : 0;
   float leanAngle = incline(t);
@@ -780,13 +773,6 @@ static void view(void) {
   t3_object_set_position(racer, a.x, a.y, a.z);
   float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
   pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -1.6f * bankAngle(t) + .32f * arc);
-  for (int j = 0; j < 16; j++) {
-    float u = fmodf(g.tick * .033f + j * .0625f, 1);
-    float scale = g.phase == SELECT || arc > 0 ? 0 : (.14f + .75f * u) * fminf(1, 5 * (1 - u));
-    P d = ground(t - .88f - u * 3.4f, .45f * sinf(t * .21f) + u * cosf(j * 19.67f));
-    t3_object_set_position(dust[j], d.x, d.y + .17f + u * .52f, d.z);
-    t3_object_set_scale(dust[j], scale, scale, scale);
-  }
   float f = g.fallTicks / 60.f;
   float grade = (elevation(route, s) - elevation(route, s + 12)) / (run(s + 12) - run(s));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
@@ -860,9 +846,21 @@ static void view(void) {
   t3_object_set_scale(sky, zoom, zoom, 1);
   P forward = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
   t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
+  helmetWheel->visible = cameraMode == HELMET;
+  if (helmetWheel->visible) {
+    float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
+    float steer = .105f * g.lean + .27f * whip;
+    P hub = PT(.018f * g.lean + .064f * whip,
+               -.315f + .021f * g.height + .155f * g.compression - .004f * g.fallTicks, -.385f);
+    hub = add(PT(x, y, z), t3_vec3_apply_quat(hub, eye->base.quaternion));
+    t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
+    t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 1, 0), -steer));
+    t3_object_set_quaternion(helmetWheel, t3_quat_multiply(q, rigs[1].front->quaternion));
+  }
   t3_object_set_quaternion(sky, eye->base.quaternion);
   P right = lateral(facing, 1);
   P up = cross(right, forward);
+  scatter(right, up);
   float v = 0;
   float panX = -900 * facing;
   if (route == CLOUDSPIRE) {

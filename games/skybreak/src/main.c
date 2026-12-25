@@ -194,6 +194,7 @@ static void fixed(void *u, double dt) {
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
     advance(&g, steer, held[2], held[3], tap[4]);
+    recordTrail(held[3], height > 0 && !g.height);
     if (height > 0 && !g.height && g.phase == RACING)
       cw_input_rumble(0, g.landing ? .48f : .25f, .18f, 95);
     if (g.phase == FIRST && (!best[g.route] || g.tick < best[g.route])) {

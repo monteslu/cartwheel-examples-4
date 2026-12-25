@@ -13,6 +13,7 @@ typedef struct {
   t3_object *front, *rear, *crank, *left, *right;
 } Rig;
 static Rig rigs[2];
+static t3_object *helmetWheel;
 static cw_res kit;
 
 static t3_object *mount(t3_object *root, float x, float y, float z) {
@@ -65,6 +66,46 @@ static void fittings(Rig *rig, const uint8_t **cursor, t3_object *node) {
   partMesh(rig, cursor, BIKE);
   partMesh(rig, cursor, PLAIN);
 }
+// The close lens resolves grit on individual lugs. Unwrap the tyre around
+// its axle and split triangles at the seam. The hub keeps its original finish.
+static t3_mesh *tread;
+static unsigned treadSource[MAXV];
+static float dustWear[MAXV];
+static void closeTyre(t3_geometry *geo) {
+  if (geo->index->count > MAXV)
+    CW_FATAL("Skybreak front tyre exceeds foreground vertex capacity");
+  P *v = geo->attributes[T3_ATTR_POSITION]->array;
+  const uint32_t *idx = geo->index->array;
+  material(SOIL);
+  for (int i = 0; i < geo->index->count; i += 3) {
+    float start = atan2f(v[idx[i]].z, v[idx[i]].y);
+    for (int k = 0; k < 3; k++) {
+      P p = v[idx[i + k]];
+      float angle = atan2f(p.z, p.y);
+      if (angle - start > 3.14159f)
+        angle -= 6.2831853f;
+      if (angle - start < -3.14159f)
+        angle += 6.2831853f;
+      float radius = hypotf(p.z, p.y);
+      float deposit = .74f + .18f * sinf(19 * angle + 92 * p.x) + .08f * cosf(73 * angle - 171 * p.x);
+      treadSource[n] = idx[i + k];
+      dustWear[n] = deposit * (radius > .372f ? .72f : radius > .347f ? 1.08f : .38f);
+      vertex(p, WHITE, .51f + p.x * 2.65f, angle * .318309886f + .81f * (radius - .37f));
+    }
+  }
+  tread = (t3_mesh *)flush();
+  tread->geometry->attributes[T3_ATTR_COLOR]->usage = T3_DYNAMIC_DRAW;
+}
+static void wheelLight(const Tint *source) {
+  t3_attribute *colors = tread->geometry->attributes[T3_ATTR_COLOR];
+  Tint *c = colors->array;
+  for (int i = 0; i < colors->count; i++) {
+    Tint value = source[treadSource[i]];
+    float w = dustWear[i];
+    c[i] = (Tint){(.055f + .42f * value.r) * w, (.104f + .69f * value.g) * w, (.16f + 1.02f * value.b) * w};
+  }
+  colors->version++;
+}
 static t3_object *bike(bool local) {
   Rig *rig = &rigs[local];
   if (!cw_res_blob(kit))
@@ -77,8 +118,20 @@ static t3_object *bike(bool local) {
   partMesh(rig, &cursor, local ? JERSEY : PLAIN);
   fittings(rig, &cursor, body);
   rig->front = mount(body, 0, .372f, -.799f);
-  rig->rear = mount(body, 0, .372f, .433f);
   fittings(rig, &cursor, rig->front);
+  // Both views share the actual front tyre, rotor and spokes. Keep a second
+  // transform for the wide-angle helmet lens and its foreground artwork.
+  if (local) {
+    helmetWheel = mount((t3_object *)world, 0, 0, 0);
+    parent = helmetWheel;
+    closeTyre(rig->parts[4].mesh->geometry);
+    t3_mesh *m = rig->parts[5].mesh;
+    t3_mesh *copy = t3_mesh_new(m->geometry, m->materials[0]);
+    t3_object_add(helmetWheel, copy);
+    t3_release(copy);
+    t3_object_set_scale(helmetWheel, .77f, .59f, .59f);
+  }
+  rig->rear = mount(body, 0, .372f, .433f);
   fittings(rig, &cursor, rig->rear);
   rig->crank = mount(body, 0, .342f, 0);
   parent = rig->crank;
@@ -101,17 +154,18 @@ static void pedal(Rig *rig, float phase, float distance) {
 static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   P origin = rig->body->position;
   rig->shadow->base.visible = false;
-  if (!visible || fabsf(s - g.s) > 100)
+  if (fabsf(s - g.s) > 100)
     return;
   float transmission = cloudCover(origin);
-  bool cast = fabsf(s - g.s) < 28 && transmission > .15f;
-  if (!cast && !rig->body->visible)
-    return;
+  bool cast = visible && fabsf(s - g.s) < 28 && transmission > .15f;
   if (cast)
     beginShadow();
   P viewDir = unit(t3_vec3_sub(eyePos, origin));
   P halfDir = unit(add(day.direction, viewDir));
   for (int part = 0; part < rig->count; part++) {
+    bool drawPart = rig->body->visible || part == 4 || part == 5;
+    if (!cast && !drawPart)
+      continue;
     Motion *m = &rig->parts[part];
     t3_geometry *geo = m->mesh->geometry;
     t3_attribute *pos = geo->attributes[T3_ATTR_POSITION], *col = geo->attributes[T3_ATTR_COLOR];
@@ -146,7 +200,7 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
         v[i] = mul(PT(a[0] + w * (b[0] - a[0]), a[1] + w * (b[1] - a[1]), a[2] + w * (b[2] - a[2])), .0001f);
       if (cast)
         uv[i] = (t3_vec2){center.x + dot(v[i], sx), center.y + dot(v[i], sy)};
-      if (!rig->body->visible)
+      if (!drawPart)
         continue;
       P normal =
           mul(PT(na[0] + w * (nb[0] - na[0]), na[1] + w * (nb[1] - na[1]), na[2] + w * (nb[2] - na[2])),
@@ -167,6 +221,8 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
       spec *= transmission;
       colors[i] = (Tint){c.r + spec, c.g + spec * .94f, c.b + spec * .86f};
     }
+    if (part == 4 && rig == &rigs[1] && !rig->body->visible)
+      wheelLight(colors);
     if (cast)
       castPart(geo->index);
     if (m->poseCount > 1)
