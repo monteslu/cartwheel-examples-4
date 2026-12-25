@@ -1,6 +1,33 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openCart, ROOT, call } from './lib/romdev.mjs';
+import { readPng } from './lib/png.mjs';
+
+// The HUD still renders when the 3D pass fails. Check the unobstructed
+// middle of the view for actual terrain detail on both backends.
+function checkTerrain(file) {
+  const { w, h, rgb } = readPng(file);
+  if (file.includes('/launch-')) {
+    // Cloudspire starts with blue sky above a warm dirt trail.
+    let sky = 0;
+    const y = Math.floor(h * .15);
+    for (let x = Math.floor(w * .36); x < w * .66; x++) {
+      const i = (y * w + x) * 3;
+      sky += rgb[i + 2] - rgb[i];
+    }
+    assert.ok(sky > w * 5, `Missing sky above the start in ${file}`);
+  }
+  let samples = 0, edges = 0;
+  for (let y = Math.floor(h * .42); y < h * .63; y += 5) {
+    for (let x = Math.floor(w * .2); x < w * .8; x += 5) {
+      const i = (y * w + x) * 3;
+      if (Math.abs(rgb[i + 1] - rgb[i + 16]) > 5) edges++;
+      samples++;
+    }
+  }
+  assert.ok(edges > samples * .05, `Missing terrain detail in ${file}`);
+}
+
 const dir = ROOT + '/out/gate/skybreak';
 mkdirSync(dir, { recursive: true });
 const gallery = process.argv.includes('--gallery');
@@ -17,7 +44,9 @@ for (const gpu of vertigo
     : ['webgpu', 'gl']) {
   const h = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak' });
   const shot = async (name) => {
-    await h.shot(dir + '/' + name + '-' + gpu + '.png');
+    const file = dir + '/' + name + '-' + gpu + '.png';
+    await h.shot(file);
+    if (['launch', 'shoulder', 'chase-wide', 'gate'].includes(name)) checkTerrain(file);
     const s = await h.state();
     console.log(name, s['game.phase'], s['game.tick'], s['game.route']);
     return s['game.phase'];

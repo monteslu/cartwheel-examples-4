@@ -20,7 +20,9 @@ static float rnd(void) {
   return (seed >> 8) / 16777216.f;
 }
 static t3_renderer *render;
-static t3_camera *eye;
+static t3_camera *eye, *screen;
+static t3_scene *resolve;
+static t3_render_target *film;
 static t3_scene *world;
 static t3_object *parent, *racer, *player, *sky;
 enum {
@@ -718,6 +720,19 @@ static void view(void) {
   cw_drawable_size(&w, &h);
   if (!render) {
     render = cw_render3d_window_renderer(w, h);
+    // Average subpixel blade and spoke coverage in linear colour before
+    // conversion to the display. The cockpit and HUD draw at native resolution.
+    t3_render_target_options options = t3_render_target_options_default();
+    options.samples = 4;
+    options.type = T3_HALF_FLOAT_TYPE;
+    film = t3_render_target_new(w, h, &options);
+    // Align the render target with the background texture coordinates.
+    film->texture->offset.y = 1;
+    film->texture->repeat.y = -1;
+    resolve = t3_scene_new();
+    screen = t3_orthographic_camera_new(-1, 1, 1, -1, 0, 2);
+    t3_object_set_position((t3_object *)screen, 0, 0, 1);
+    t3_scene_set_background_texture(resolve, film->texture);
     eye = t3_perspective_camera_new(69, 1920.f / 1080, .05f, 6000);
     const char *names[] = {"vista.png", "meadow.png", "soil.png",     "pine.png",   "puff.png",
                            "dawn.png",  "ember.png",  "blossoms.png", "gneiss.png", "tide.png",
@@ -876,7 +891,13 @@ static void view(void) {
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);
+  t3_render_target_set_size(film, w, h);
+  t3_renderer_set_render_target(render, film);
   t3_renderer_render(render, world, eye);
+  t3_renderer_set_render_target(render, NULL);
+  t3_renderer_reset_bindings(render);
+  cw_render3d_window_target(render);
+  t3_renderer_render(render, resolve, screen);
 }
 static void shutdownGame(void *u) {
   (void)u;
@@ -887,6 +908,9 @@ static void shutdownGame(void *u) {
   if (render) {
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
+    t3_release(resolve);
+    t3_release(screen);
+    t3_release(film);
     cw_res_release(kit);
     t3_renderer_destroy(render);
   }

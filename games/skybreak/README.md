@@ -108,6 +108,7 @@ The 60 Hz simulation and the 3D terrain share the same heading and elevation fun
 Each ridge follows a winding centreline. The trail banks into turns and the helmet camera
 looks six course metres ahead to show the exit.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
+The 3D pass uses four samples per pixel and resolves in linear colour before the HUD is drawn.
 The bars and brake cables frame the rotating 3D front wheel in Helmet view.
 Dirt clings to the recesses between tread blocks as the fork compresses and rebounds.
 Each valley uses its own aerial backdrop beneath banks of clouds placed in 3D.
