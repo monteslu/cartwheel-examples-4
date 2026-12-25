@@ -1,5 +1,6 @@
 // The two riders share bind data. Each gets a separate set of moving
 // joints, with the pedal, crank and leg samples driven by one phase.
+enum { PEDAL_SAMPLES = 24 };
 typedef struct {
   t3_mesh *mesh;
   const uint8_t *poses, *base;
@@ -33,7 +34,7 @@ static void partMesh(Rig *rig, const uint8_t **cursor, int map) {
   const uint32_t *header = (const uint32_t *)*cursor;
   unsigned vertices = header[0], indices = header[1], frames = header[2];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 ||
-      frames != (rig->count <= 2 ? 24u : 1u) ||
+      frames != (rig->count <= 2 ? 2u * PEDAL_SAMPLES : 1u) ||
       12 + indices * 4 + vertices * 8 + ((vertices * 3 + 3) & ~3u) + frames * ((vertices * 9 + 3) & ~3u) >
           remaining)
     CW_FATAL("Invalid Skybreak mesh size");
@@ -151,12 +152,26 @@ static void pedal(Rig *rig, float phase, float distance) {
   t3_object_set_rotation(rig->left, phase, 0, 0);
   t3_object_set_rotation(rig->right, phase, 0, 0);
 }
+// Interpolate the same crank angle in the seated and braced cycles. Both
+// cycles constrain the wrists to the grips and ankles to the pedal axles.
+static P poseBlend(P a, P b, P c, P d, float w, float weight) {
+  P low = add(a, mul(t3_vec3_sub(b, a), w));
+  P high = add(c, mul(t3_vec3_sub(d, c), w));
+  return add(low, mul(t3_vec3_sub(high, low), weight));
+}
+static P packedPoint(const int16_t *a) { return PT(a[0], a[1], a[2]); }
+static P packedNormal(const int8_t *a) { return PT(a[0], a[1], a[2]); }
 static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   P origin = rig->body->position;
   rig->shadow->base.visible = false;
   if (fabsf(s - g.s) > 100)
     return;
   float transmission = cloudCover(origin);
+  float gradient = fmaxf(0, incline(s));
+  float brace = .72f * gradient;
+  if (rig == &rigs[1])
+    brace += 4.6f * g.compression + .35f * g.height + .13f * fabsf(g.lean);
+  brace = fmaxf(0, fminf(1, brace));
   bool cast = visible && fabsf(s - g.s) < 28 && transmission > .15f;
   if (cast)
     beginShadow();
@@ -171,11 +186,13 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
     t3_attribute *pos = geo->attributes[T3_ATTR_POSITION], *col = geo->attributes[T3_ATTR_COLOR];
     P *v = pos->array;
     Tint *colors = col->array;
-    float t = phase * (m->poseCount / 6.2831853f);
-    unsigned frame = (unsigned)t % m->poseCount;
+    unsigned cycle = m->poseCount > 1 ? PEDAL_SAMPLES : 1;
+    int stride = cycle > 1 ? cycle * m->stride : 0;
+    float t = phase * (cycle / 6.2831853f);
+    unsigned frame = (unsigned)t % cycle;
     float w = t - floorf(t);
     const int16_t *a = (const int16_t *)(m->poses + frame * m->stride);
-    const int16_t *b = (const int16_t *)(m->poses + (frame + 1) % m->poseCount * m->stride);
+    const int16_t *b = (const int16_t *)(m->poses + (frame + 1) % cycle * m->stride);
     const int8_t *na = (const int8_t *)(a + 3 * pos->count);
     const int8_t *nb = (const int8_t *)(b + 3 * pos->count);
     t3_quat rotation = rig->body->quaternion;
@@ -196,15 +213,20 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
     P sy = mul(t3_vec3_apply_quat(shadowY, inv), .22f);
     t3_vec2 center = shadowUV(offset);
     for (int i = 0; i < pos->count; ++i, a += 3, b += 3, na += 3, nb += 3) {
-      if (m->poseCount > 1)
-        v[i] = mul(PT(a[0] + w * (b[0] - a[0]), a[1] + w * (b[1] - a[1]), a[2] + w * (b[2] - a[2])), .0001f);
+      if (stride) {
+        int step = stride / sizeof *a;
+        v[i] = mul(
+            poseBlend(packedPoint(a), packedPoint(b), packedPoint(a + step), packedPoint(b + step), w, brace),
+            .0001f);
+      }
       if (cast)
         uv[i] = (t3_vec2){center.x + dot(v[i], sx), center.y + dot(v[i], sy)};
       if (!drawPart)
         continue;
-      P normal =
-          mul(PT(na[0] + w * (nb[0] - na[0]), na[1] + w * (nb[1] - na[1]), na[2] + w * (nb[2] - na[2])),
-              1 / 127.f);
+      P normal = stride ? poseBlend(packedNormal(na), packedNormal(nb), packedNormal(na + stride),
+                                    packedNormal(nb + stride), w, brace)
+                        : packedNormal(na);
+      normal = mul(normal, 1 / 127.f);
       const uint8_t *base = m->base + i * 3;
       Tint c = {base[0] / 156.f, base[1] / 156.f, base[2] / 156.f};
       if (part == 1 && rig == rigs) {

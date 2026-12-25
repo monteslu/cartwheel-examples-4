@@ -50,8 +50,11 @@ Select a route with the directional pad or left stick. Follow the controller gly
 Hold Ride to pedal. Nudge the left stick for small corrections, push it further for
 a sharper turn, or tap the directional pad for full steering. Brake before a tight bend.
 The fork compresses under braking and rebounds after landing.
+The rider shifts back and lowers their chest on steep pitches and under braking.
 The banking shows which way the ridge turns. Aim inside the bend to counter the outward
 drift, then ease off the steering as the trail unwinds.
+
+![Braking before the drop on Cloudspire](art/braking.jpg)
 
 ![The left bend on Cloudspire](art/jump.jpg)
 

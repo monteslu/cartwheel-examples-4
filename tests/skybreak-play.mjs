@@ -106,8 +106,14 @@ for (const gpu of vertigo
       await play(3);
       assert.equal((await h.state())['game.camera'], 2);
       await camera(0, false);
+      await camera(1, false);
+      await play(85, { south: true });
+      await play(8, { north: true });
+      assert.equal(await shot('braking'), 1);
+      assert.ok((await h.state())['game.fork'] > .04);
+      await play(3, { east: true });
+      await play(3);
       if (gpu === 'webgpu') {
-        await camera(1, false);
         await call('frame', {
           op: 'video', frames: 220, steps: [
             { frames: 100, input: { ports: [{ south: true }] } },

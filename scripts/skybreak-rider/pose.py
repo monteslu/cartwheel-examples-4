@@ -52,12 +52,13 @@ def align(a, b):
 def bend(a, b, h, l1, l2):
     v = b - a
     d = norm(v)
+    assert abs(l1 - l2) <= d <= l1 + l2, "Grip or pedal beyond joint reach"
     v /= d
     c = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
     return a + v * c + unit(h - v * (h @ v)) * np.sqrt(max(0, l1 * l1 - c * c))
 
 
-def pose(t):
+def pose(t, brace):
     T = {}
 
     def put(name, loc, r):
@@ -66,13 +67,13 @@ def pose(t):
     def at(n, q):
         return T[n][0] @ j[q] + T[n][1]
 
-    put("hips", A([0.012 * sin(t), 1.137 + 0.008 * cos(2 * t), -0.144]), rx(0.38))
+    put("hips", A([0.012 * sin(t), 1.137 + 0.008 * cos(2 * t) - 0.073 * brace, -0.144 - 0.108 * brace]), rx(0.38))
     for n, p, a in [
-        ("spine", "hips", 0.84),
-        ("spine1", "spine", 1.04),
-        ("chest", "spine1", 1.08),
+        ("spine", "hips", 0.84 + 0.12 * brace),
+        ("spine1", "spine", 1.04 + 0.1 * brace),
+        ("chest", "spine1", 1.08 + 0.09 * brace),
         ("neck", "chest", 0.73),
-        ("head", "neck", 0.17),
+        ("head", "neck", 0.17 - 0.14 * brace),
     ]:
         put(n, at(p, n), rx(a))
     for sign, side in [(1, "_L"), (-1, "_R")]:
@@ -103,7 +104,7 @@ def pose(t):
             ["upperarm", "forearm", "hand"],
             at(shoulder, "upperarm" + side),
             wrist,
-            [sign * 0.92, -0.37, -0.48],
+            [sign * (0.92 + 0.16 * brace), -0.37 + 0.35 * brace, -0.48],
         )
         hand = "hand" + side
         put(
@@ -155,7 +156,7 @@ def save(P, N, uv, idx, base):
         out.write(bytes(-out.tell() % 4))
 
 
-P, N = zip(*(pose(t * pi / 12) for t in range(24)))
+P, N = zip(*(pose(t * pi / 12, brace) for brace in (0, 1) for t in range(24)))
 print(np.min(P, axis=(0, 1)), np.max(P, axis=(0, 1)))
 
 

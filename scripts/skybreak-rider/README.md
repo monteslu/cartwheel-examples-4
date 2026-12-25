@@ -24,8 +24,10 @@ Copy `ride.bin`, `cyclist.png` and `mtb.png` to `games/skybreak/assets/`.
 The custom jersey uses a separate texture. The bake splits its triangles
 from the rest of the body and assigns UVs before posing. The hips, feet
 and grips constrain the skeleton. Two-link inverse kinematics positions
-the elbows and knees. The renderer interpolates 24 samples per revolution
-and animates the pedals and wheels independently. Keep the order of the
+the elbows and knees. The bake has two 24-sample crank revolutions, one for
+normal pedalling and one with the hips lowered and moved back. Slope, lean,
+flight and fork compression blend between them at a shared crank angle.
+The pedals and wheels animate independently. Keep the order of the
 parts in sync with `games/skybreak/src/cyclist.inc`.
 
 Each part stores a shared RGB albedo after the UVs. Each pose contains signed
