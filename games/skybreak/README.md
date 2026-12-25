@@ -18,7 +18,7 @@ The top right counter measures the vertical drop still ahead. The gap to your ri
 progress bar track distance between course markers. The speedometer includes vertical travel, so expect
 arcade speeds of hundreds of kilometres per hour on the steepest pitches.
 
-Cloudspire looks down on a glacial river and a second ridge across the ravine. The Narrows follows an autumn lake
+A daylight moon and a faint orbital ring hang over Cloudspire. The first drop reveals a glacial river and a second ridge across the ravine. The Narrows follows an autumn lake
 at sunset. Saint Vertigo looks down through cloud banks onto a river town.
 Tidefall sweeps around a tropical bay. Red Cathedral threads
 short turns through red sandstone. Icefall plunges into a glacial valley.

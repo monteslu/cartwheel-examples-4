@@ -69,24 +69,24 @@ static void draw(void *u, double dt) {
   char str[96];
   int k = g.route;
   if (g.phase == SELECT) {
-    box(1660, 178, 410, 72, INK);
+    box(1660, 396, 410, 72, INK);
     prompt(cameraMode == HELMET     ? "{camera}  Helmet"
            : cameraMode == SHOULDER ? "{camera}  Shoulder"
                                     : "{camera}  Chase",
-           1660, 160, 31);
-    box(367, 201, 628, 305, INK);
-    box(60, 201, 14, 305, ORANGE);
-    label(heavy, "SKYBREAK", 367, 120, 105, -4, CW_WHITE);
-    label(heavy, "DOWNHILL    /    MTB", 367, 202, 26, 6, C(0xff8f3aff));
+           1660, 378, 31);
+    box(367, 419, 628, 305, INK);
+    box(60, 419, 14, 305, ORANGE);
+    label(heavy, "SKYBREAK", 367, 338, 105, -4, CW_WHITE);
+    label(heavy, "DOWNHILL    /    MTB", 367, 420, 26, 6, C(0xff8f3aff));
     snprintf(str, sizeof str, "%d / %d    %s    %d m", k + 1, ROUTES, name[k], length(k));
-    label(heavy, str, 367, 263, 37, 0, CW_WHITE);
-    prompt("{left} {right}  Route      {pedal}  Ride", 367, 315, 31);
+    label(heavy, str, 367, 481, 37, 0, CW_WHITE);
+    prompt("{left} {right}  Route      {pedal}  Ride", 367, 533, 31);
     snprintf(str, sizeof str, "%d m  VERTICAL DROP", (int)roundf(elevation(k, 0) - elevation(k, length(k))));
-    box(1660, 88, 410, 78, INK);
-    label(heavy, str, 1660, 88, 32, 1, CW_WHITE);
+    box(1660, 306, 410, 78, INK);
+    label(heavy, str, 1660, 306, 32, 1, CW_WHITE);
     if (best[k]) {
       snprintf(str, sizeof str, "BEST    %.2f s", best[k] / 60.f);
-      label(heavy, str, 367, 390, 32, 1, CW_WHITE);
+      label(heavy, str, 367, 608, 32, 1, CW_WHITE);
     }
     box(960, 1017, 1200, 72, INK);
     prompt("{pedal}  Hold to pedal       {brake}  Brake       {jump}  Jump     /     Tap again to spin", 960,

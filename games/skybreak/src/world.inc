@@ -753,7 +753,7 @@ static void view(void) {
   float descent = fminf(1, elevation(route, s) / elevation(route, length(route)));
   float zoom = (route == 2 ? 1 : .945f) + .43f * descent * descent;
   if (route == CLOUDSPIRE)
-    zoom = .72f + .21f * descent;
+    zoom = .65f + .25f * descent;
   t3_object_set_scale(sky, zoom, zoom, 1);
   t3_object_set_position(sky, x - .17f * s, y, p.z);
   float horizontal = player->visible ? facing : facing * cosf(pitch);
@@ -764,9 +764,15 @@ static void view(void) {
     // Keep the skyline at the top of the vista at the summit, then
     // reveal the floor of the valley as the camera tips over the lip.
     t3_object_set_quaternion(sky, eye->base.quaternion);
-    float pan = fminf(1, pitch * 1.2f);
+    float pan = turnProgress((pitch - .20f) / .57f);
     float v = (2640 * zoom - 1390) * (pan * 2 - 1);
-    t3_object_set_position(sky, x - 420 * horizontal, y + v * cosf(pitch), z - v * sinf(pitch));
+    P forward = unit(PT(horizontal, -sinf(pitch), -cosf(pitch)));
+    P right = unit(cross(forward, PT(0, 1, 0)));
+    P up = cross(right, forward);
+    float margin = 4680 * zoom - 2460;
+    float lateral = fmaxf(-margin, fminf(margin, -380 - 420 * horizontal));
+    P shift = add(mul(right, lateral), mul(up, v));
+    t3_object_set_position(sky, x + shift.x, y + shift.y, z + shift.z);
   }
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
