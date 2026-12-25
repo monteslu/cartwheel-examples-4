@@ -536,6 +536,7 @@ static void pose(t3_object *body, float slope, float heading, float spin, float 
 // Recycle a moving belt of grass and loose rock. World-space seeds keep
 // every tussock in the same place on retries and camera switches.
 enum { PATCHES = 14, METRES = 3 };
+#include "contact.inc"
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
 static Tint original[PATCHES][MAXV];
@@ -545,6 +546,7 @@ static void patch(int id) {
   if (detail[slot] && patchId[slot] == id)
     return;
   patchId[slot] = id;
+  beginStrip(id);
   seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
   material(PLAIN);
   for (int i = 0; i < 1150 && n < MAXV - 60; i++) {
@@ -558,28 +560,29 @@ static void patch(int id) {
     float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r)) : border - .09f + (rim - border) * r * r);
     if (fabsf(x) > rim)
       continue;
-    float pitch = incline(s);
-    P normal = uphillNormal(s, pitch);
-    P forward = add(along(bearing(s), -cosf(pitch)), PT(0, sinf(pitch), 0));
-    P base = ground(s, x);
+    float alongStrip = s - id * METRES;
+    Footing foot = footing(alongStrip, x);
+    P normal = foot.normal, forward = foot.uphill, base = foot.base;
     float clump =
         .48f * sinf(3.83f * s + x * 7) + .32f * cosf(s * 1.31f - x * 4.7f) + .2f * cosf(s * 8.2f + x * 2);
     float light = .72f + .39f * rnd();
     float transmission = cloudCover(base);
-    normal = unit(add(normal, lateral(bearing(s), bankAngle(s))));
+
     if (gravel) {
       float size = .009f + .053f * r * rnd();
       if (route >= CATHEDRAL && rnd() < .7f)
         continue;
+      imprint(alongStrip, x, foot, size * 1.85f, size * .83f, transmission);
       P peak = add(base, mul(normal, size * .83f));
-      P last = add(base, PT(size, 0, 0));
+      base = add(base, mul(normal, -size * .13f));
+      P last = add(base, mul(foot.across, size));
       Tint c = t3_color_hex(route == ICEFALL     ? 0xbbdced
                             : route == CATHEDRAL ? 0xc27249
                             : rnd() < .5f        ? 0x88664d
                                                  : 0xbca688);
       for (int j = 1; j <= 5; j++) {
         float a = 1.256637f * j;
-        P b = add(base, add(PT(size * cosf(a), 0, 0), mul(forward, size * sinf(a) * 1.3f)));
+        P b = add(base, add(mul(foot.across, size * cosf(a)), mul(forward, size * sinf(a) * 1.3f)));
         tri(last, peak, b,
             daylight(lit(c, light), unit(cross(t3_vec3_sub(peak, last), t3_vec3_sub(b, last))),
                      transmission));
@@ -597,13 +600,15 @@ static void patch(int id) {
                             : clump > .1f    ? 0xa5c256
                                              : 0x8eaf46);
     Tint root = t3_color_hex(route == NARROWS ? 0x603314 : 0x273b10);
-    base = add(base, mul(normal, -.028f));
+    imprint(alongStrip, x, foot, .043f + .19f * h, h * .64f, transmission);
+    base = add(base, mul(normal, -.018f));
     for (int j = 0; j < 6; j++) {
       float l = h * (.54f + .85f * rnd()), dx = rnd() - .5f;
-      P p = add(base, add(PT(dx * .085f, 0, 0), mul(forward, .09f * (rnd() - .5f))));
-      P tip = add(p, add(mul(normal, l), add(PT(l * (dx + sweep), 0, 0), mul(forward, l * (rnd() - .5f)))));
+      P p = add(base, add(mul(foot.across, dx * .085f), mul(forward, .09f * (rnd() - .5f))));
+      P tip = add(
+          p, add(mul(normal, l), add(mul(foot.across, l * (dx + sweep)), mul(forward, l * (rnd() - .5f)))));
       P mid = add(mul(add(p, tip), .5f), mul(normal, .19f * l));
-      P w = PT(.005f + .007f * rnd(), 0, 0);
+      P w = mul(foot.across, .005f + .007f * rnd());
       P thin = mul(w, .64f);
       P blade = unit(add(normal, lateral(bearing(s), .65f * (dx + sweep))));
       Tint sun = daylight(lit(top, light * (.76f + .6f * rnd())), blade, transmission);
@@ -638,6 +643,7 @@ static void patch(int id) {
   pos->version++;
   col->version++;
   n = 0;
+  finishStrip(id, slot);
 }
 // Sample the same projected silhouette on the grass and loose gravel.
 // Restore a patch once when it leaves the shadow, including on retries.
@@ -782,6 +788,7 @@ static void view(void) {
     player = bike(true);
     spray();
     memset(detail, 0, sizeof detail);
+    memset(contact, 0, sizeof contact);
   }
   for (int j = -2; j < PATCHES - 2; j++)
     patch((int)(g.s / METRES) + j);

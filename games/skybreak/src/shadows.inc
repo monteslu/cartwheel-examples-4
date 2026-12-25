@@ -3,7 +3,7 @@
 enum { RES = 192, ROWS = 24, COLS = 18, SHADOW_VERTS = ROWS * COLS * 6 };
 static uint8_t mask[RES][RES], pixels[RES][RES][4];
 static P shadowX, shadowY;
-static t3_mesh *newShadow(void) {
+static t3_mesh *newShadow(int resolution, const uint8_t *data) {
   material(PUFF);
   opacity = .6f;
   memset(xyz, 0, SHADOW_VERTS * sizeof(*xyz));
@@ -13,7 +13,7 @@ static t3_mesh *newShadow(void) {
   n = SHADOW_VERTS;
   t3_mesh *mesh = (t3_mesh *)flush();
   mesh->base.frustum_culled = false;
-  t3_texture *map = t3_data_texture_new(RES, RES, &pixels[0][0][0]);
+  t3_texture *map = t3_data_texture_new(resolution, resolution, data);
   map->min_filter = map->mag_filter = T3_LINEAR;
   map->wrap_s = map->wrap_t = T3_REPEAT;
   t3_material_set_map(mesh->materials[0], map);
@@ -66,6 +66,13 @@ static void castPart(t3_attribute *index) {
       }
   }
 }
+static float trailColumn(float t, int i) {
+  int k = i - COLS / 2;
+  int side = k < 0 ? -1 : 1;
+  float width = margin(t, side);
+  float x = abs(k) <= 4 ? k * width * .25f : side * (width + (edge(route, t) - width) * (abs(k) - 4) * .2f);
+  return x;
+}
 static void receiveShadow(t3_mesh *mesh, P origin, float s, float transmission) {
   t3_material *mat = mesh->materials[0];
   t3_texture *map = mat->map;
@@ -90,11 +97,7 @@ static void receiveShadow(t3_mesh *mesh, P origin, float s, float transmission) 
     float t = .25f * (floorf(s * 4) + j - ROWS / 2);
     P *now = row[j % 2], *prev = row[1 - j % 2];
     for (int i = 0; i <= COLS; i++) {
-      int k = i - COLS / 2;
-      int side = k < 0 ? -1 : 1;
-      float width = margin(t, side);
-      float x =
-          abs(k) <= 4 ? k * width * .25f : side * (width + (edge(route, t) - width) * (abs(k) - 4) * .2f);
+      float x = trailColumn(t, i);
       now[i] = ground(t, x);
       now[i].y += .009f;
     }

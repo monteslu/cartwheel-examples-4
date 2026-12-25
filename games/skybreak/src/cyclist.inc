@@ -88,7 +88,7 @@ static t3_object *bike(bool local) {
   fittings(rig, &cursor, rig->left);
   fittings(rig, &cursor, rig->right);
   parent = (t3_object *)world;
-  rig->shadow = newShadow();
+  rig->shadow = newShadow(RES, &pixels[0][0][0]);
   return body;
 }
 static void pedal(Rig *rig, float phase, float distance) {

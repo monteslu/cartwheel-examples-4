@@ -112,6 +112,8 @@ and the wildflowers follow the slope. The cliff faces and broken trail ends shar
 granite material. Broad shoulders rise on either side of the trail and give way to exposed drops. The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
+Grass roots and stones sit on the rendered trail triangles. A local shadow map
+darkens the soil beneath them and extends their shadows away from the sun.
 
 Each route has its own sunlight direction, sky colour and cloud cover. The terrain
 uses the slope of its triangles to calculate direct light. Both riders cast shadows
