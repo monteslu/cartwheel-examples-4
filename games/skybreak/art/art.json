@@ -7,9 +7,9 @@
   "screenshots": [
     { "path": "approach.jpg", "label": "Time your jump at the red flags" },
     { "path": "ember.jpg", "label": "Race above the autumn lake in The Narrows" },
-    { "path": "city.jpg", "label": "Chase the leader through the spires" },
+    { "path": "city.jpg", "label": "Follow the rider over the crest" },
     { "path": "gate.jpg", "label": "Jump the first washout" },
-    { "path": "descent.jpg", "label": "Pass through the first suspended district" },
-    { "path": "orbit.jpg", "label": "Look through the terraces to the river below" }
+    { "path": "descent.jpg", "label": "Drop into the valley" },
+    { "path": "orbit.jpg", "label": "Keep to the ridge above the river" }
   ]
 }

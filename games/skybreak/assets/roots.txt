@@ -3,7 +3,6 @@ scenes/main.cwscene
 bars.png
 meadow.png
 soil.png
-stone.png
 vista.png
 fonts/Lato-BlackItalic.ttf
 pine.png

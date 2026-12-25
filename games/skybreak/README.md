@@ -1,6 +1,6 @@
 # Skybreak
 
-![Ride beneath the first arch](art/chase.jpg)
+![Chase the red rider along the crest](art/chase.jpg)
 
 Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
@@ -20,12 +20,12 @@ arcade speeds of hundreds of kilometres per hour on the steepest pitches.
 
 Cloudspire starts at sunrise above a glacial river. The Narrows follows an autumn lake
 at sunset. Saint Vertigo looks down through cloud banks onto a river town.
-Tidefall sweeps around a tropical bay dotted with lighthouses. Red Cathedral threads
-short turns past sandstone arches. Icefall drops beneath a cable car line into a glacial valley.
+Tidefall sweeps around a tropical bay. Red Cathedral threads
+short turns through red sandstone. Icefall plunges into a glacial valley.
 
 ![The Narrows in autumn](art/ember.jpg)
 
-![Dropping through the suspended districts](art/orbit.jpg)
+![Looking down the ridge](art/orbit.jpg)
 
 Adding the three new routes preserves your times on the first three.
 
@@ -76,11 +76,11 @@ with `scripts/skybreak-make-art.sh` after capturing the WebGPU run. For art iter
 ## How it works
 
 The 60 Hz simulation and the 3D terrain share the same curve and elevation functions.
-Cartwheel Engine and three.c draw the ridge, gates, viaducts, towers, balloons and rival in real time.
+Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The handlebars are a responsive foreground illustration. Each valley uses its own aerial
 backdrop beneath banks of clouds placed in 3D. Crossed foliage planes give the pines depth,
 and the wildflowers follow the slope. The cliff faces and broken trail ends share the same
-granite material. Tilted terraced cities surround the ridge. The renderer groups static geometry by height so distant stretches can be skipped.
+granite material. Broad shoulders rise on either side of the trail and give way to exposed drops. The renderer groups static geometry by height so distant stretches can be skipped.
 
 The cockpit, landscape and textures were generated with OpenAI image generation.
 The dust uses the soft particle from Trash Kingdoms. The tire and wind loop was generated with Sound.
