@@ -805,6 +805,8 @@ static void view(void) {
     z = eyePos.z;
     y = p.y + 1.62f + .43f * grade - f * g.speed * grade * .45f - 13 * f * f;
   }
+  pitch += .39f * g.compression;
+  y -= .43f * g.compression;
   float dive = fminf(1, f);
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
   facing += (angle - facing) * dive;
@@ -814,7 +816,11 @@ static void view(void) {
   {
     pedal(&rigs[1], g.crank, run(s));
     float slope = incline(s);
-    float jump = g.height * 1.65f;
+    // Pitch the sprung frame around the rear contact patch. Counter the
+    // rotation at the front hub to keep its tyre on the trail.
+    float diveAngle = atanf(g.compression / 1.232f);
+    float jump = g.height * 1.65f - .433f * sinf(diveAngle);
+    t3_object_set_position(rigs[1].front, 0, .372f + g.compression, -.799f);
     float spin = g.spin * turnProgress((g.tick - g.spinStart) / 21.f);
     P bikePos = add(p, along(angle, jump * sinf(slope) + f * 1.9f));
     if (!g.missedGap)
@@ -823,7 +829,7 @@ static void view(void) {
     float py = p.y + jump * cosf(slope) - 12 * f * f;
     float pz = bikePos.z;
     t3_object_set_position(player, px, py, pz);
-    pose(player, slope - .16f * jump + .65f * f, -angle - .08f * g.slide, spin,
+    pose(player, slope + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide, spin,
          -.25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
     if (player->visible) {
       bool close = cameraMode == SHOULDER;

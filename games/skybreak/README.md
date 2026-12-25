@@ -47,7 +47,9 @@ when you retry or switch routes.
 ## Riding
 
 Select a route with the directional pad or left stick. Follow the controller glyphs on the route screen.
-Hold Ride to pedal and steer left or right to stay on the dirt. Brake before a tight bend.
+Hold Ride to pedal. Nudge the left stick for small corrections, push it further for
+a sharper turn, or tap the directional pad for full steering. Brake before a tight bend.
+The fork compresses under braking and rebounds after landing.
 The banking shows which way the ridge turns. Aim inside the bend to counter the outward
 drift, then ease off the steering as the trail unwinds.
 
@@ -91,7 +93,7 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
-Use `node tests/skybreak-play.mjs --views` to check the camera cycle, spin and landing boost.
+Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two

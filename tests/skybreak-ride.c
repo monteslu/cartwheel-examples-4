@@ -3,6 +3,26 @@
 #include <math.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
+  // Proportional input and suspension recovery are deterministic at 60 Hz.
+  Ride soft, hard;
+  reset(&soft, CLOUDSPIRE, true);
+  reset(&hard, CLOUDSPIRE, true);
+  for (int i = 0; i < 8; ++i) {
+    advance(&soft, .25f, true, false, false);
+    advance(&hard, 1, true, false, false);
+  }
+  assert(soft.x < hard.x && fabsf(4 * soft.lean - hard.lean) < .001f);
+  advance(&soft, 0, false, true, false);
+  assert(soft.compression > 0);
+  for (int i = 0; i < 25; ++i)
+    advance(&soft, 0, false, false, i == 0);
+  assert(soft.height > 0 && soft.compression < 0);
+  while (soft.height > 0 && soft.phase == RACING)
+    advance(&soft, 0, false, false, false);
+  assert(soft.compression > 0);
+  for (int i = 0; i < 32; ++i)
+    advance(&soft, 0, false, false, false);
+  assert(soft.phase == RACING && fabsf(soft.compression) < .002f);
   // Feet stop driving the cranks when coasting, braking or jumping.
   Ride bike;
   reset(&bike, CLOUDSPIRE, true);

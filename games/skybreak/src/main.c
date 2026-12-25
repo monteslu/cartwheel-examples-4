@@ -64,7 +64,7 @@ static void draw(void *u, double dt) {
     float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
     float beam = cloudCover(player->position);
     cw_color tint = cw_rgba(.48f + .52f * beam, .57f + .43f * beam, .73f + .27f * beam, 1);
-    sprite(bars, 960 + 28 * g.lean + 115 * whip, 887 - 34 * g.height + g.fallTicks * 6, 2130, 1030,
+    sprite(bars, 960 + 28 * g.lean + 115 * whip, 887 - 34 * g.height + g.fallTicks * 6 + 340 * g.compression, 2130, 1030,
            .075f * g.lean + .29f * whip, tint);
   }
   char str[96];
@@ -189,7 +189,11 @@ static void fixed(void *u, double dt) {
       reset(&g, g.route, true);
   } else {
     float height = g.height;
-    advance(&g, held[1] - held[0], held[2], held[3], tap[4]);
+    float axis = cw_action_raw_strength(0, button[1]) - cw_action_raw_strength(0, button[0]);
+    // Ease into corrections near centre. Digital input still gives full lock.
+    float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
+    float steer = copysignf(travel * (.56f + .44f * travel), axis);
+    advance(&g, steer, held[2], held[3], tap[4]);
     if (height > 0 && !g.height && g.phase == RACING)
       cw_input_rumble(0, g.landing ? .48f : .25f, .18f, 95);
     if (g.phase == FIRST && (!best[g.route] || g.tick < best[g.route])) {
@@ -221,6 +225,8 @@ static void init(void *u) {
   trail = cw_audio_play(cw_sound_load("trail.wav", NULL), &(cw_play_desc){.loop = true, .volume = .001f});
   best = cw_shell_game_save();
   bars = cw_texture_load("bars.png", NULL);
+  cw_debug_f32("game.lean", &g.lean);
+  cw_debug_f32("game.fork", &g.compression);
   cw_debug_i32("game.camera", &cameraMode);
   cw_debug_i32("game.tricks", &g.tricks);
   cw_debug_i32("game.spin", &g.spin);

@@ -30,6 +30,23 @@ for (const gpu of vertigo
     await play(15);
     assert.equal(await shot(vertigo ? 'vertigo-start' : 'launch'), 0);
     if (views) {
+      // Compare identical launches at three stick deflections and full pad input.
+      const sampleLean = async (input) => {
+        await play(4, { south: true });
+        await play(8, { south: true, ...input });
+        const lean = (await h.state())['game.lean'];
+        await play(3, { north: true });
+        assert.ok((await h.state())['game.fork'] > 0);
+        await play(3, { east: true });
+        await play(3);
+        return lean;
+      };
+      const centre = await sampleLean({ axes: { lx: .08 } });
+      const slight = await sampleLean({ axes: { lx: .33 } });
+      const firm = await sampleLean({ axes: { lx: .8 } });
+      const full = await sampleLean({ right: true });
+      console.log('lean', centre, slight, firm, full);
+      assert.ok(centre === 0 && slight > 0 && slight < firm && firm < full);
       const camera = async (mode, riding = true) => {
         await play(3, { r: true, south: riding });
         await play(3, { south: riding });
@@ -54,6 +71,7 @@ for (const gpu of vertigo
       assert.equal((await h.state())['game.spin'], 1);
       await play(32, { south: true });
       await shot('land');
+      assert.ok((await h.state())['game.fork'] > 0);
       assert.equal((await h.state())['game.tricks'], 1);
       await play(3, { east: true });
       await play(3);

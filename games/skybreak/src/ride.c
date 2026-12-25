@@ -85,11 +85,12 @@ float gate(int route, int i) {
 void reset(Ride *r, int route, bool racing) {
   *r = (Ride){.route = route, .phase = racing ? RACING : SELECT, .rival = 6.5f, .speed = 8, .marker = 1};
 }
-void advance(Ride *r, int steer, bool pedal, bool brake, bool jump) {
+void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
   r->tick++;
   float s = r->s;
+  steer = fminf(1, fmaxf(-1, steer));
   int k = r->route;
   float curve = (path(k, s + 4) + path(k, s - 4) - 2 * path(k, s)) / 16;
   // After the introductory gap the wider sweeps also pull the bike outward.
@@ -118,13 +119,20 @@ void advance(Ride *r, int steer, bool pedal, bool brake, bool jump) {
   if (air) {
     r->lift -= 14.f / 60;
     r->height += r->lift / 60;
-    if (r->height < 0)
+    if (r->height < 0) {
+      r->forkVelocity -= .46f * r->lift;
       r->height = r->lift = 0;
+    }
   } else {
     float rough = fminf(1, fmaxf(0, (fabsf(r->x) - .87f) * 1.15f));
     float target = 9.05f + fminf(6, grade * 1.3f) + (pedal ? 6 : 0) - rough * 9;
     r->speed = fmaxf(3, r->speed + (brake ? -17 : (target - r->speed) * .97f) / 60);
   }
+  // Damped fork travel in metres. Brake load follows speed, the spring
+  // extends in flight, and the landing impulse comes from vertical velocity.
+  float load = r->height > 0 ? -.025f : brake ? .061f * fminf(1, r->speed / 8) : 0;
+  r->forkVelocity += (420 * (load - r->compression) - 19 * r->forkVelocity) / 60;
+  r->compression = fminf(.105f, fmaxf(-.03f, r->compression + r->forkVelocity / 60));
   r->s += r->speed / 60;
   r->rival += (15.3f + 1.2f * (k % 3) + 1.5f * sinf(r->tick * .011f)) / 60;
   if (voidAt(k, r->s) && r->height <= 0) {
