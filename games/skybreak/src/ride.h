@@ -8,6 +8,7 @@ typedef struct {
   float crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
 int length(int route);
+float courseHeading(int route, float s);
 float path(int route, float s);
 float elevation(int route, float s);
 float edge(int route, float s);

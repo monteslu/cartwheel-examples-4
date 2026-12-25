@@ -53,8 +53,7 @@ static float roadSpeed(void) {
   // Simulation progress is horizontal. Include the vertical descent in
   // the speedometer and air rush, smoothing over the length of the bike.
   float grade = (elevation(g.route, g.s - 1) - elevation(g.route, g.s + 1)) * .5f;
-  float turn = (path(g.route, g.s + 1) - path(g.route, g.s - 1)) * .5f;
-  return g.speed * sqrtf(1 + grade * grade + turn * turn);
+  return hypotf(g.speed * sqrtf(1 + grade * grade), g.slide);
 }
 static void draw(void *u, double dt) {
   (void)u;

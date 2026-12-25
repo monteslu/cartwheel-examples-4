@@ -153,30 +153,59 @@ static float margin(float s, int side) {
 // Course stations measure progress for gates and physics. Open out the steep
 // pitches in world space so the neighbouring slopes remain in view.
 static float run(float s) { return s - (route == CLOUDSPIRE ? .91f : .42f) * elevation(route, s); }
-static float spine(float s) {
-  float q = s + route * 119;
-  return path(route, s) + 23 * sinf(.015f * q) - 14 * sinf(.028f * q);
+// Integrate horizontal distance along the heading, keeping the width of
+// every cross section perpendicular to the winding centreline.
+enum { LEAD_IN = 120, MAX_STATIONS = 3200 };
+static P linePoints[MAX_STATIONS];
+static float headings[MAX_STATIONS * 4];
+static void traceCourse(void) {
+  for (int i = 0; i < MAX_STATIONS * 4; i++)
+    headings[i] = courseHeading(route, .25f * i - LEAD_IN);
+  linePoints[LEAD_IN] = PT(0, 0, 0);
+  for (int dir = -1; dir <= 1; dir += 2) {
+    for (int i = LEAD_IN + dir; i >= 0 && i < MAX_STATIONS; i += dir) {
+      float s = i - LEAD_IN;
+      float a = courseHeading(route, s - .5f * dir);
+      float d = run(s) - run(s - dir);
+      linePoints[i] = add(linePoints[i - dir], PT(d * sinf(a), 0, -d * cosf(a)));
+    }
+  }
+}
+static P centerline(float s) {
+  float t = fmaxf(0, fminf(MAX_STATIONS - 2, LEAD_IN + s));
+  int i = (int)t;
+  return add(mul(linePoints[i], 1 - (t - i)), mul(linePoints[i + 1], t - i));
+}
+static float bearing(float s) {
+  float t = fmaxf(0, fminf(MAX_STATIONS * 4 - 2, 4 * (LEAD_IN + s)));
+  int i = (int)t;
+  return headings[i] + (t - i) * (headings[i + 1] - headings[i]);
+}
+static P along(float a, float d) { return PT(d * sinf(a), 0, -d * cosf(a)); }
+static P lateral(float a, float d) { return PT(d * cosf(a), 0, d * sinf(a)); }
+static P uphillNormal(float s, float pitch) {
+  return add(along(bearing(s), sinf(pitch)), PT(0, cosf(pitch), 0));
+}
+static float bankAngle(float s) {
+  return .24f * sinf(2 * (bearing(s + 4) - bearing(s - 4)));
 }
 static float incline(float s) {
   return atan2f(elevation(route, s - 1) - elevation(route, s + 1), run(s + 1) - run(s - 1));
 }
-static float bearing(float s) { return atan2f(spine(s + 2) - spine(s - 2), run(s + 2) - run(s - 2)); }
 static P ground(float s, float x) {
   float d = fmaxf(0, fabsf(x) - .8f);
   float cliff = fmaxf(0, fabsf(x) - edge(route, s));
   float line = x - .12f * sinf(.79f * s);
   float rut = .061f / (1 + 33 * line * line) + .029f / (1 + 230 * (line + .17f) * (line + .17f));
   float rough = fminf(.074f, fabsf(x) * .073f) * sinf(9 * x + 2.5f * s) * cosf(4 * x - 4.8f * s);
-  return PT(spine(s) + x,
-            elevation(route, s) + rough - rut - 4.4f * cliff * cliff -
-                d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) - .013f * cosf(x * 8 + s * .3f),
-            -run(s));
+  P p = add(centerline(s), lateral(bearing(s), x));
+  p.y = elevation(route, s) - bankAngle(s) * x + rough - rut - 4.4f * cliff * cliff -
+        d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) - .013f * cosf(x * 8 + s * .3f);
+  return p;
 }
 // Grow uneven spurs below the rideable lip. The high flank changes sides
 // with the ridgeline, leaving the opposite edge exposed to the valley.
-static P flank(float s, int side, int row) {
-  float rim = edge(route, s);
-  P p = ground(s, side * rim);
+static float shoulderWidth(float s, int side) {
   float phase = s + 173 * route;
   float swell = side * (.68f * cosf(.039f * phase) + .36f * sinf(.097f * phase) + .19f * cosf(.213f * phase));
   float bank = fminf(1, fmaxf(0, .38f + swell));
@@ -187,15 +216,25 @@ static P flank(float s, int side, int row) {
     float t = fminf(1, fmaxf(0, (fabsf(s - 45 * sector) - half) / 12));
     bank *= t * t * (3 - 2 * t);
   }
+  // Taper the inner shoulder before neighbouring sections intersect.
+  float bend = side * (bearing(s + 2) - bearing(s - 2));
+  bank /= 1 + 12 * fmaxf(0, bend) / (run(s + 2) - run(s - 2));
+  return bank;
+}
+static P flank(float s, int side, int row) {
+  P p = ground(s, side * edge(route, s));
+  float bank = shoulderWidth(s, side);
   float u = fminf(1, row / 6.f);
   float fold = .54f * sinf(.37f * s + side * 2 + 3 * u) + .46f * cosf(.164f * s - 5 * u);
-  float span = 2 + bank * (13 + 4 * fold);
-  p.x += side * (1.6f * u + span * u * u);
+  float seam = .62f * sinf(.82f * s + 2 * u) + .26f * cosf(2.37f * s - 5 * u) +
+               .12f * sinf(5.61f * s + 3 * u);
+  float span = 3 + bank * (12 + 4 * fold) + (1 - bank) * (1.8f * fold + 1.6f * seam);
+  p = add(p, lateral(bearing(s), side * (1.6f * u + span * u * u)));
   p.y -= u * (7 - bank * 4 + fold) + u * u * (18 - bank * (19 + 5 * fold));
   p.y -= 5 * u * u * u * u * u * u;
   if (row > 6) {
     float v = (row - 6) / 4.f;
-    p.x += side * v * (7 + 3 * fold);
+    p = add(p, lateral(bearing(s), side * v * (7 + 3 * fold)));
     p.y -= 145 * v * v;
   }
   return p;
@@ -212,16 +251,18 @@ static void turf(float s, int i, int layer) {
   // stay small even where the cross section drops nearly vertically.
   if (layer == 3) {
     float depth = elevation(route, s) - a.y;
-    float wear = .86f + .18f * sinf(2.1f * s + .64f * depth) + .12f * cosf(depth * .39f + s * .78f);
+    float wear = .76f + .21f * sinf(2.1f * s + .64f * depth) + .16f * cosf(depth * .39f + s * .78f);
+    wear += .18f * sinf(.82f * s + depth * .067f) + .09f * cosf(4.1f * s - depth * .29f);
     vertex(a,
            lit(t3_color_hex(route == CATHEDRAL ? 0xff7840
                             : route == ICEFALL ? 0x93eaff
                                                : 0xabc4e4),
                wear),
-           s * .11f + a.x * .071f + .06f * cosf(depth * .33f), depth * .117f + .12f * sinf(.28f * s));
+           run(s) * .117f + .23f * sinf(s * .27f) + .06f * cosf(depth * .33f), depth * .117f + .12f * sinf(.28f * s));
     return;
   }
-  x = a.x - spine(s);
+  if (layer >= 2)
+    x = side * hypotf(a.x - centerline(s).x, a.z - centerline(s).z);
   float sun =
       .84f + .19f * cosf(x * .92f + s * .47f) + .13f * sinf(s * 1.44f - x * 2.4f) + .12f * cosf(s * .167f);
   float shade = fminf(1, .42f + fabsf(sinf(s * .082f + x * .232f - 1.86f + .71f * cosf(s * .246f))) * .96f);
@@ -246,8 +287,12 @@ static void turf(float s, int i, int layer) {
     return;
   } else
     sun *= fmaxf(.42f, 1 - .018f * x * x);
-  vertex(a, lit(light, sun * shade * 1.19f), a.x * .235f + .09f * s + .16f * cosf(s * .48f),
-         (s - a.y * .57f) * .22f - .114f * x + .12f * sinf(x * .58f + s * .68f));
+  // Unwrap along the ridge and down its sides even when the trail turns
+  // across the valley or the outer wall drops almost vertically.
+  float drop = layer == 2 ? ground(s, side * rim).y - a.y : 0;
+  float across = x + side * .85f * drop;
+  vertex(a, lit(light, sun * shade * 1.19f), across * .26f + .14f * sinf(.31f * s),
+         (s - elevation(route, s) * .57f) * .22f - .072f * across + .12f * sinf(x * .58f + s * .68f));
 }
 // Crossing foliage planes keep their depth as the rider passes.
 static void pine(P base, float size) {
@@ -285,11 +330,11 @@ static void flowers(int end) {
     float h = (.13f + .25f * rnd()) * (bloom ? 1.55f : .87f);
     float w = h * (.27f + .41f * rnd());
     float pitch = incline(s);
-    P normal = PT(0, cosf(pitch), -sinf(pitch));
+    P normal = uphillNormal(s, pitch);
     P base = ground(s, x);
     if (i % 2) {
       base = flank(roundf(s * 2) * .5f, side, 1 + (int)(5 * rnd()));
-      if (fabsf(base.x - spine(s)) < 3)
+      if (hypotf(base.x - centerline(s).x, base.z - centerline(s).z) < 3)
         continue;
     }
     P foot = add(base, mul(normal, -.045f));
@@ -346,7 +391,7 @@ static void cliffVertex(float s, int column, int row) {
   float depth = center + u * u * (elevation(route, s) - side.y - center);
   float grain = sinf(13.3f * u + s + depth * .2f) * cosf(u * 4.12f - s * .37f);
   if (row) {
-    p.x = spine(s) + fabsf(u) * (side.x - spine(s));
+    p = add(mul(centerline(s), 1 - fabsf(u)), mul(side, fabsf(u)));
     p.y = elevation(route, s) - depth + .22f * (1 - u * u) * grain;
     // Fracture the face under the lip, leaving the rideable edge intact.
     float fracture = sinf(9 * u + s) + .48f * cosf(18 * u - .7f * s);
@@ -364,9 +409,12 @@ static void ridge(int length) {
       float a = f / 4.f, b = (f + 1) / 4.f;
       if (voidAt(route, (a + b) * .5f))
         continue;
+      // Only the flatter shelves hold turf. Follow each shoulder independently.
+      int left = 6 + (int)(5.9f * shoulderWidth(a, -1));
+      int right = 6 + (int)(5.9f * shoulderWidth(a, 1));
       for (int i = -16; i < 16; i++) {
         if (j == 0 ? (i < -4 || i >= 4)
-                   : (i < -12 || i >= 12 ? 3
+                   : (i < -left || i >= right ? 3
                       : i < -6 || i >= 6 ? 2
                       : i >= -1 && i < 1 ? 0
                                          : 1) != j)
@@ -425,17 +473,18 @@ static void ridge(int length) {
       if (end)
         p.y = elevation(route, i) - 6;
       float pitch = incline(i);
-      P up = PT(0, cosf(pitch), -sinf(pitch));
+      P up = uphillNormal(lip, pitch);
       P a = add(p, end ? PT(0, 10, 0) : mul(up, 1.34f));
       rod(add(p, PT(0, -.4f, 0)), a, .035f, .027f, 0x182438, 6);
-      panel(a, add(a, add(PT(side * .36f, 0, .05f), mul(up, -.12f))),
-            add(a, add(PT(side * .26f, 0, .05f), mul(up, -.66f))), add(a, mul(up, -.61f)),
+      panel(a, add(a, add(lateral(bearing(lip), side * .36f), mul(up, -.12f))),
+            add(a, add(lateral(bearing(lip), side * .26f), mul(up, -.66f))), add(a, mul(up, -.61f)),
             t3_color_hex(span ? 0xff1327 : 0xff6407));
       if (end && side == 1)
         for (int j = 0; j < 16; j++)
           for (int k = 0; k < 2; k++) {
-            P o = add(a, PT(-j * .5f, -k * .5f, 0));
-            panel(o, add(o, PT(-.5f, 0, 0)), add(o, PT(-.5f, -.5f, 0)), add(o, PT(0, -.5f, 0)),
+            P o = add(a, add(lateral(bearing(lip), -j * .5f), PT(0, -k * .5f, 0)));
+            P left = add(o, lateral(bearing(lip), -.5f));
+            panel(o, left, add(left, PT(0, -.5f, 0)), add(o, PT(0, -.5f, 0)),
                   t3_color_hex((k + j) % 2 ? 0xffffff : 0x111827));
           }
     }
@@ -449,7 +498,7 @@ static void clouds(int end) {
   seed = 348821 + route;
   for (float s = 20; s < end + 160; s += 33 + rnd() * 79) {
     float side = rnd() < .5f ? 1 : -1;
-    P center = PT(side * (30 + 92 * rnd()), elevation(route, s) - 55 - 91 * rnd(), -run(s));
+    P center = add(centerline(s), PT(side * (30 + 92 * rnd()), elevation(route, s) - 55 - 91 * rnd(), 0));
     int count = 7 + (int)(rnd() * 12);
     for (int i = 0; i < count; i++) {
       float w = 27 + 48 * rnd(), h = w * (.21f + .29f * rnd());
@@ -509,8 +558,8 @@ static void patch(int id) {
     if (fabsf(x) > rim)
       continue;
     float pitch = incline(s);
-    P normal = PT(0, cosf(pitch), -sinf(pitch));
-    P forward = PT(0, sinf(pitch), cosf(pitch));
+    P normal = uphillNormal(s, pitch);
+    P forward = add(along(bearing(s), -cosf(pitch)), PT(0, sinf(pitch), 0));
     P base = ground(s, x);
     float clump =
         .48f * sinf(3.83f * s + x * 7) + .32f * cosf(s * 1.31f - x * 4.7f) + .2f * cosf(s * 8.2f + x * 2);
@@ -592,7 +641,7 @@ static P spur(float s, float u) {
   float x = crest + breadth * fmaxf(-1, fminf(1, u)) + 4 * fluting + u * v * 1.5f;
   float rise = 29 * sinf(.022f * z + u * .3f) - 17 * cosf(.051f * z + .72f * u);
   float y = elevation(route, s) - 230 + rise + fluting - 13 * u * u - 94 * v * v;
-  return PT(x, y, -z - 184);
+  return PT(x, y, centerline(s).z - 184);
 }
 static void spurPoint(float s, int j) {
   float u = j / 10.f;
@@ -671,6 +720,7 @@ static void view(void) {
     int end = length(route) + 60;
     staticCourse = true;
     bandCount = 0;
+    traceCourse();
     ridge(end);
     forest(end);
     if (route == CLOUDSPIRE)
@@ -691,12 +741,12 @@ static void view(void) {
   int sector = (int)(t / 45 + .5f);
   float arc = gap(route, sector) ? fmaxf(0, 1 - powf((t - 45 * sector) / 5.5f, 2)) : 0;
   float leanAngle = incline(t);
-  t3_object_set_position(racer, a.x, a.y + arc * 1.25f * cosf(leanAngle),
-                         a.z - arc * 1.25f * sinf(leanAngle));
+  a = add(a, mul(uphillNormal(t, leanAngle), arc * 1.25f));
+  t3_object_set_position(racer, a.x, a.y, a.z);
   rivalShadow->visible = arc == 0;
   playerShadow->visible = g.height == 0 && !g.fallTicks;
   float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
-  pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -.12f * cosf(t * .14f) + .32f * arc);
+  pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -1.6f * bankAngle(t) + .32f * arc);
   for (int j = 0; j < 16; j++) {
     float u = fmodf(g.tick * .033f + j * .0625f, 1);
     float scale = g.phase == SELECT || arc > 0 ? 0 : (.14f + .75f * u) * fminf(1, 5 * (1 - u));
@@ -709,40 +759,48 @@ static void view(void) {
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
   // Keep the rider above the normal to the slope. On a miss, momentum
   // carries the view over the lip as the bike drops away.
-  float facing = (spine(s + 9) - spine(s)) / (run(s + 9) - run(s)) + .035f * g.lean;
-  float x = p.x + copysignf(9 * f, g.x), z = p.z - .84f * sinf(pitch) - f * g.speed * .73f;
+  float angle = bearing(s);
+  float facing = .35f * angle + .65f * bearing(s + 6) + .035f * g.lean;
+  P eyePos = add(p, along(angle, .84f * sinf(pitch) + f * g.speed * .73f));
+  eyePos = add(eyePos, lateral(angle, copysignf(9 * f, g.x)));
+  float x = eyePos.x, z = eyePos.z;
   float y = p.y + 1.62f + .43f * grade + g.height - f * g.speed * .73f * grade - 6 * f * f;
   if (g.missedGap) {
     // Carry the view into the break without crossing the far wall.
-    z = p.z - .6f - f * .85f;
-    x = p.x + g.slide * f * .36f;
+    eyePos = add(add(p, along(angle, .6f + f * .85f)), lateral(angle, g.slide * f * .36f));
+    x = eyePos.x;
+    z = eyePos.z;
     y = p.y + 1.62f + .43f * grade - f * g.speed * grade * .45f - 13 * f * f;
   }
   float dive = fminf(1, f);
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
-  facing *= 1 - dive;
+  facing += (angle - facing) * dive;
   player->visible = cameraMode != HELMET;
   pedal(&rigs[0], .133f * g.tick, run(t));
   if (player->visible) {
     pedal(&rigs[1], g.crank, run(s));
     float slope = incline(s);
-    float angle = bearing(s);
     float jump = g.height * 1.65f;
     float spin = g.spin * turnProgress((g.tick - g.spinStart) / 21.f);
-    float px = p.x + (g.missedGap ? 0 : copysignf(7 * f, g.x));
+    P bikePos = add(p, along(angle, jump * sinf(slope) + f * 1.9f));
+    if (!g.missedGap)
+      bikePos = add(bikePos, lateral(angle, copysignf(7 * f, g.x)));
+    float px = bikePos.x;
     float py = p.y + jump * cosf(slope) - 12 * f * f;
-    float pz = p.z - jump * sinf(slope) - f * 1.9f;
+    float pz = bikePos.z;
     t3_object_set_position(player, px, py, pz);
     pose(player, slope - .16f * jump + .65f * f, -angle - .08f * g.slide, spin,
-         -.32f * g.lean + .4f * sinf(spin * 3.141593f) + f * 2);
+         -.25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
     bool close = cameraMode == SHOULDER;
     float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
     float offset = close ? .84f : 0;
-    x = px + offset - back * cosf(slope) * sinf(angle);
+    eyePos = add(bikePos, lateral(angle, offset));
+    eyePos = add(eyePos, along(angle, above * sinf(slope) - back * cosf(slope)));
+    x = eyePos.x;
+    z = eyePos.z;
     y = py + back * sinf(slope) + above * cosf(slope);
-    z = pz + back * cosf(slope) - above * sinf(slope);
     float sight = slope + (close ? .055f : .119f);
-    facing = .6f * sinf(angle) * cosf(slope) - offset * .16f;
+    facing = angle + .16f * (bearing(s + 6) - angle) - offset * .16f;
     pitch = sight;
   }
   t3_object_set_position(eye, x, y, z);
@@ -755,25 +813,23 @@ static void view(void) {
   if (route == CLOUDSPIRE)
     zoom = .65f + .25f * descent;
   t3_object_set_scale(sky, zoom, zoom, 1);
-  t3_object_set_position(sky, x - .17f * s, y, p.z);
-  float horizontal = player->visible ? facing : facing * cosf(pitch);
-  t3_object_look_at(eye, x + horizontal, y - sinf(pitch), z - cosf(pitch));
-  t3_object_set_quaternion(
-      sky, t3_quat_slerp(t3_quat_from_axis_angle(PT(1, 0, 0), -1.04f), eye->base.quaternion, .75f));
+  P forward = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
+  t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
+  t3_object_set_quaternion(sky, eye->base.quaternion);
+  P right = lateral(facing, 1);
+  P up = cross(right, forward);
+  float v = 0;
+  float panX = -900 * facing;
   if (route == CLOUDSPIRE) {
     // Keep the skyline at the top of the vista at the summit, then
     // reveal the floor of the valley as the camera tips over the lip.
-    t3_object_set_quaternion(sky, eye->base.quaternion);
     float pan = turnProgress((pitch - .20f) / .57f);
-    float v = (2640 * zoom - 1390) * (pan * 2 - 1);
-    P forward = unit(PT(horizontal, -sinf(pitch), -cosf(pitch)));
-    P right = unit(cross(forward, PT(0, 1, 0)));
-    P up = cross(right, forward);
-    float margin = 4680 * zoom - 2460;
-    float lateral = fmaxf(-margin, fminf(margin, -380 - 420 * horizontal));
-    P shift = add(mul(right, lateral), mul(up, v));
-    t3_object_set_position(sky, x + shift.x, y + shift.y, z + shift.z);
+    v = (2640 * zoom - 1390) * (pan * 2 - 1);
+    panX = -190 - 370 * facing;
   }
+  float margin = 4680 * zoom - 2460;
+  P shift = add(mul(right, fmaxf(-margin, fminf(margin, panX))), mul(up, v));
+  t3_object_set_position(sky, x + shift.x, y + shift.y, z + shift.z);
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);

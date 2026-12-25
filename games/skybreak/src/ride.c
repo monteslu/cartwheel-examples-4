@@ -14,6 +14,14 @@ float path(int route, float s) {
   float t = s * (1 + .13f * route) + route * 89;
   return 5 * sinf(t * .037f) + 1.65f * sinf(t * .083f) + .59f * sinf(t * .164f);
 }
+// Blend long traverses with tighter bends. The varying phase keeps the
+// reversals out of sync with the regular downhill gate spacing.
+float courseHeading(int route, float s) {
+  float q = s + 57 * route;
+  float tangent = (path(route, s + 3) - path(route, s - 3)) / 6;
+  float sweep = .55f * sinf(.081f * q + .81f * sinf(.039f * q) + 2.37f);
+  return 1.22f * atanf(1.86f * tangent + sweep + .33f * sinf(.031f * q - 1.1f));
+}
 float elevation(int route, float s) {
   // Integrate long pitches with different wavelengths and a rounded summit.
   // Subtract the linear endpoint error to anchor the finish exactly.
@@ -84,6 +92,10 @@ void advance(Ride *r, int steer, bool pedal, bool brake, bool jump) {
   float s = r->s;
   int k = r->route;
   float curve = (path(k, s + 4) + path(k, s - 4) - 2 * path(k, s)) / 16;
+  // After the introductory gap the wider sweeps also pull the bike outward.
+  float bend = (courseHeading(k, s + 3) - courseHeading(k, s - 3)) / 6;
+  float blend = fminf(1, fmaxf(0, (s - 53) / 15));
+  curve += blend * (.18f * bend - .36f * curve);
   float grade = (elevation(k, s - 2) - elevation(k, s + 2)) * .25f;
   r->lean += (steer - r->lean) * .12f;
   if (r->landing)

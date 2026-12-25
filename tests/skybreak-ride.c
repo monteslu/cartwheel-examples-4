@@ -46,10 +46,18 @@ int main(int argc, char **argv) {
     reset(&r, k, true);
     assert(!r.missedGap && !r.fallTicks && r.phase == RACING);
     assert(!voidAt(k, 43) && voidAt(k, 43.1f) && !voidAt(k, 47));
-    float steepest = 0;
+    float steepest = 0, turns = 0;
     for (int i = 0; i < length(k); i++) {
       float grade = elevation(k, i) - elevation(k, i + 1);
       steepest = fmaxf(steepest, grade);
+      float bend = fabsf(courseHeading(k, i + 1) - courseHeading(k, i));
+      // Preserve room at the inner edge and keep the line winding even on steep pitches.
+      assert(1 + (k == CLOUDSPIRE ? .91f : .42f) * grade > edge(k, i) * bend);
+      turns += bend;
+      if (i % 90 == 89) {
+        assert(turns > 1.5f);
+        turns = 0;
+      }
       assert(edge(k, i) > fabsf(gate(k, i / 45)) || i % 45 != 0);
     }
     assert(steepest > 4.2f);

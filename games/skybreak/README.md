@@ -18,7 +18,8 @@ The top right counter measures the vertical drop still ahead. The gap to your ri
 progress bar track distance between course markers. The speedometer includes vertical travel, so expect
 arcade speeds of hundreds of kilometres per hour on the steepest pitches.
 
-A daylight moon and a faint orbital ring hang over Cloudspire. The first drop reveals a glacial river and a second ridge across the ravine. The Narrows follows an autumn lake
+A daylight moon and a faint orbital ring hang over Cloudspire. The first drop reveals a glacial
+river and a second ridge across the ravine. The Narrows follows an autumn lake
 at sunset. Saint Vertigo looks down through cloud banks onto a river town.
 Tidefall sweeps around a tropical bay. Red Cathedral threads
 short turns through red sandstone. Icefall plunges into a glacial valley.
@@ -47,6 +48,11 @@ when you retry or switch routes.
 
 Select a route with the directional pad or left stick. Follow the controller glyphs on the route screen.
 Hold Ride to pedal and steer left or right to stay on the dirt. Brake before a tight bend.
+The banking shows which way the ridge turns. Aim inside the bend to counter the outward
+drift, then ease off the steering as the trail unwinds.
+
+![The left bend on Cloudspire](art/jump.jpg)
+
 Watch the flags beyond the crest and line up early. Some stretches on Saint Vertigo
 narrow to just 1.16 metres across.
 Grass eats speed. Ride too far over the edge and the camera follows you into the drop. You can retry immediately.
@@ -96,7 +102,9 @@ with `scripts/skybreak-make-art.sh` after capturing WebGPU runs with the gallery
 
 ## How it works
 
-The 60 Hz simulation and the 3D terrain share the same curve and elevation functions.
+The 60 Hz simulation and the 3D terrain share the same heading and elevation functions.
+Each ridge follows a winding centreline. The trail banks into turns and the helmet camera
+looks six course metres ahead to show the exit.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The handlebars are a responsive foreground illustration. Each valley uses its own aerial
 backdrop beneath banks of clouds placed in 3D. Crossed foliage planes give the pines depth,
