@@ -488,28 +488,7 @@ static void ridge(int length) {
     }
   }
 }
-// Cloud banks sit in world space below the ridge. The rider passes
-// over and between them while the valley remains far in the distance.
-static void clouds(int end) {
-  material(PUFF);
-  opacity = .154f;
-  seed = 348821 + route;
-  for (float s = 20; s < end + 160; s += 33 + rnd() * 79) {
-    float side = rnd() < .5f ? 1 : -1;
-    P center = add(centerline(s), PT(side * (30 + 92 * rnd()), elevation(route, s) - 55 - 91 * rnd(), 0));
-    int count = 7 + (int)(rnd() * 12);
-    for (int i = 0; i < count; i++) {
-      float w = 27 + 48 * rnd(), h = w * (.21f + .29f * rnd());
-      P p = add(center, PT(88 * rnd() - 44, 8 * rnd() - 4, 32 * rnd() - 16));
-      P l = PT(w, 0, 0), up = PT(0, h, -h);
-      panel(add(add(p, l), up), add(add(p, mul(l, -1)), up), add(add(p, mul(l, -1)), mul(up, -1)),
-            add(add(p, l), mul(up, -1)),
-            lit(t3_color_hex(route == 2 ? 0xeafaff : 0xffecd9), .82f + .34f * rnd()));
-    }
-  }
-  flush();
-  opacity = 1;
-}
+#include "mist.inc"
 static t3_object *dust[16];
 #include "shadows.inc"
 #include "cyclist.inc"

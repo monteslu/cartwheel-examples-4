@@ -107,7 +107,10 @@ Each ridge follows a winding centreline. The trail banks into turns and the helm
 looks six course metres ahead to show the exit.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The handlebars are a responsive foreground illustration. Each valley uses its own aerial
-backdrop beneath banks of clouds placed in 3D. Crossed foliage planes give the pines depth,
+backdrop beneath banks of clouds placed in 3D. Seven horizontal slices sample a
+turbulent density field for each cloud bank. The game traces sunlight through
+the slices at route load so thin wisps catch light above the denser folds.
+Crossed foliage planes give the pines depth,
 and the wildflowers follow the slope. The cliff faces and broken trail ends share the same
 granite material. Broad shoulders rise on either side of the trail and give way to exposed drops. The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
