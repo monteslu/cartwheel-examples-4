@@ -953,6 +953,14 @@ static void view(void) {
   if (route == CLOUDSPIRE) {
     float lip = turnProgress((s - 30) / 7) * turnProgress((47 - s) / 7);
     pitch -= lip * .14f;
+    // Let the head lag the fork over the first crest. Follow the broad
+    // slope through the transition, keeping the landing in sight.
+    if (s > 32 && s < 54) {
+      float weight = turnProgress((s - 32) / 8) * turnProgress((54 - s) / 9);
+      float broad = (elevation(route, s - 4) - elevation(route, s + look + 2)) /
+                    (run(s + look + 2) - run(s - 4));
+      pitch += weight * (.56f * (atanf(.85f * broad) - atanf(.85f * grade)) - .061f);
+    }
   }
   // Keep the rider above the normal to the slope. On a miss, momentum
   // carries the view over the lip as the bike drops away.
