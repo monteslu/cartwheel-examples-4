@@ -68,8 +68,9 @@ const vertigo = process.argv.includes('--vertigo');
 const maps = process.argv.includes('--maps');
 const views = process.argv.includes('--views');
 const attract = process.argv.includes('--attract');
-if ([attract, gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
-  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet, --maps, --clean, --attract or --full.');
+const recovery = process.argv.includes('--recovery');
+if ([recovery, attract, gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
+  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet, --maps, --clean, --attract, --recovery or --full.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -141,6 +142,22 @@ for (const gpu of vertigo
       continue;
     }
     assert.equal(await shot(vertigo ? 'vertigo-start' : 'launch'), 0);
+    if (recovery) {
+      // Miss the first jump, take the checkpoint, wait, then clear it.
+      const steps = [
+        [200, { south: true }], [120, {}], [3, { west: true }], [70, {}],
+        [69, { south: true }], [11, { south: true, left: true }], [27, { south: true }],
+        [3, { west: true, south: true }], [82, { south: true }],
+      ].map(([frames, buttons]) => ({ frames, input: { ports: [buttons] } }));
+      const frames = steps.reduce((sum, step) => sum + step.frames, 0);
+      await call('frame', { op: 'video', frames, steps, path: dir + '/recovery-' + gpu + '.mp4' }, h.session);
+      const result = await h.state();
+      assert.equal(result['game.practice'], 1);
+      assert.equal(result['game.gates'], 1);
+      assert.equal(result['game.cleared'], 1);
+      assert.equal(result['game.phase'], 1);
+      continue;
+    }
     if (views) {
       // Compare identical launches at three stick deflections and full pad input.
       const sampleLean = async (input) => {
@@ -350,10 +367,26 @@ for (const gpu of vertigo
     assert.equal((await h.state())['game.missed'], 1);
     await play(64);
     await shot('missed');
+    const checkpoint = (await h.state())['game.checkpoint'];
+    assert.ok(checkpoint > 0 && checkpoint < 130);
+    await play(3, { west: true });
+    await play(35);
+    assert.equal(await shot('checkpoint'), 1);
+    const paused = await h.state();
+    assert.equal(paused['game.tick'], checkpoint);
+    assert.equal(paused['game.practice'], 1);
+    assert.equal(paused['game.waiting'], 1);
+    await play(164 - checkpoint, { south: true });
+    await play(3, { south: true, west: true });
+    await play(50, { south: true });
+    assert.equal(await shot('recovered'), 1);
+    assert.equal((await h.state())['game.cleared'], 1);
     await play(3, { east: true });
     await play(3);
     await play(24, { south: true });
     assert.equal(await shot('chase'), 1);
+    assert.equal((await h.state())['game.practice'], 0);
+    assert.equal((await h.state())['game.checkpoint'], 0);
     await play(29, { south: true, west: true });
     await shot('jump');
     await play(59, { south: true });

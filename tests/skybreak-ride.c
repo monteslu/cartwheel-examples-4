@@ -120,6 +120,8 @@ int main(int argc, char **argv) {
 
     for (int test = 0; test < 4; test++) {
       reset(&r, k, true);
+      Ride saved = {0};
+      int checkpoints = 0;
       while (r.phase == RACING && r.tick < 12000) {
         float d = 45 * r.marker - r.s;
         float aim = gate(k, r.marker) * fmaxf(0, 1 - fmaxf(0, d - 3) / 16);
@@ -131,6 +133,20 @@ int main(int argc, char **argv) {
           putchar("L.Rl_r"[steer + 1 + 3 * (d < 6 && d > 5)]);
         float before = r.rival;
         advance(&r, steer, test != 2, false, test == 3 && d < 6 && d > 5 && r.height == 0);
+        int last = saved.tick;
+        saveCheckpoint(&saved, &r);
+        if (saved.tick != last) {
+          checkpoints++;
+          assert(saved.tick == r.tick && saved.practice && !r.practice);
+          assert(!saved.height && !voidAt(k, saved.s) && saved.phase == RACING);
+          assert(saved.rival == r.rival && saved.cleared == r.cleared);
+          // The restored bike must stay upright with the stick centred
+          // while the player gets their bearings.
+          Ride coast = saved;
+          for (int t = 0; t < 20; t++)
+            advance(&coast, 0, true, false, false);
+          assert(coast.phase == RACING);
+        }
         assert(r.rival > before && r.rival - before < .5f);
         if (test == 3 && k == CLOUDSPIRE) {
           // A clean run chases through the meadow and takes the lead
@@ -143,6 +159,8 @@ int main(int argc, char **argv) {
       }
       if (argc > 1 && k == replay && test == 3)
         putchar(10);
+      if (test == 3)
+        assert(checkpoints >= length(k) / 45 - 1);
       if (test == 0 || test == 2)
         assert(r.missedGap && !r.cleared);
       if (test == 3)

@@ -16,7 +16,8 @@
 #define C cw_hex
 #define V cw_v2
 #include <stdlib.h>
-static Ride g;
+static Ride g, checkpoint;
+static int waitingToRide;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
 static int titleTicks, demo;
@@ -109,7 +110,13 @@ static void draw(void *u, double dt) {
     box(960, 1017, 1200, 72, INK);
     prompt("{pedal}  Hold to pedal       {brake}  Brake       {jump}  Jump     /     Tap again to spin", 960,
            1017, 30);
+  } else if (waitingToRide) {
+    box(960, 901, 642, 116, INK);
+    label(heavy, "CHECKPOINT    /    PRACTICE", 960, 876, 29, 2, C(0xffaf57ff));
+    prompt("{pedal}  Resume       {back}  Routes", 960, 927, 35);
   } else if (g.phase == RACING && !hideDisplay) {
+    if (g.practice)
+      label(heavy, "PRACTICE", 960, 98, 24, 3, CW_WHITE);
     box(173, 99, 244, 108, INK);
     snprintf(str, sizeof str, "%02d", (int)(roadSpeed() * 3.6f));
     label(heavy, str, 127, 96, roadSpeed() > 27.77f ? 61 : 81, -2, CW_WHITE);
@@ -149,15 +156,15 @@ static void draw(void *u, double dt) {
     } else if (g.spin) {
       label(heavy, "360", 960, 157, 45, 1, CW_WHITE);
     } else if (g.notice) {
-      snprintf(str, sizeof str, "%s    x%d",
-               g.result == 2 ? "AIR BOOST"
-               : g.result    ? "BOOST"
-                             : "MISSED",
-               g.chain);
+      if (g.result)
+        snprintf(str, sizeof str, "%s    x%d", g.result == 2 ? "AIR BOOST" : "BOOST", g.chain);
+      else
+        snprintf(str, sizeof str, "GATE MISSED");
       label(heavy, str, 960, 162, 45, 1, CW_WHITE);
     }
   } else if (g.phase == FIRST || g.phase == SECOND || (g.phase == FALL && g.fallTicks >= 64)) {
-    box(960, 471, 780, 302, INK);
+    bool resume = g.phase == FALL && checkpoint.tick;
+    box(960, 471, resume ? 1000 : 780, 302, INK);
     label(heavy,
           g.phase == FIRST  ? "FIRST PLACE"
           : g.phase == FALL ? (g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE")
@@ -165,7 +172,12 @@ static void draw(void *u, double dt) {
           960, 395, 78, -2, CW_WHITE);
     snprintf(str, sizeof str, "%s    /    %.2f s    /    %d gates", name[k], g.tick / 60.f, g.gates);
     label(heavy, str, 960, 484, 36, 0, C(0xffaf57ff));
-    prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
+    if (resume)
+      prompt("{jump}  Checkpoint        {pedal}  Restart        {back}  Routes", 960, 560, 35);
+    else
+      prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
+    if (g.practice)
+      label(heavy, "PRACTICE   /   NO RECORD", 960, 336, 24, 2, C(0xffaf57ff));
   }
   cw_r2d_end();
   if (title) {
@@ -178,7 +190,7 @@ static void draw(void *u, double dt) {
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
-  titleTicks = demo = 0;
+  titleTicks = demo = waitingToRide = 0;
   cw_voice_set_volume(trail, 0);
   reset(&g, CLOUDSPIRE, false);
 }
@@ -202,8 +214,7 @@ static void menu(cw_shell_screen s, void *u) {
   // Leave acceptance to the shell so the controller that started the
   // game retains its normal menu and pause behaviour.
   for (int i = 0; i < 4; i++) {
-    if (cw_action_pressed(i, cw_action_find("ui_up")) ||
-        cw_action_pressed(i, cw_action_find("ui_down")) ||
+    if (cw_action_pressed(i, cw_action_find("ui_up")) || cw_action_pressed(i, cw_action_find("ui_down")) ||
         cw_action_just_pressed(i, cw_action_find("ui_accept")) ||
         cw_action_just_pressed(i, cw_action_find("ui_start")) ||
         cw_action_just_pressed(i, cw_action_find("ui_back"))) {
@@ -237,9 +248,12 @@ static void fixed(void *u, double dt) {
   (void)u;
   (void)dt;
   bool active = cw_shell_update();
+  if (!active && demo)
+    return; // The attract ride sets its own audio envelope.
   float rush = fminf(1, roadSpeed() / 43);
   cw_voice_set_pitch(trail, .64f + rush * .77f);
-  cw_voice_set_volume(trail, active && g.phase == RACING ? (.21f + rush * .72f) * (1 - g.height * .61f)
+  cw_voice_set_volume(trail, active && !waitingToRide && g.phase == RACING
+                                 ? (.21f + rush * .72f) * (1 - g.height * .61f)
                              : active && g.phase == FALL ? .6f * (1 - g.fallTicks / 72.f)
                                                          : 0);
   if (!active)
@@ -257,13 +271,26 @@ static void fixed(void *u, double dt) {
     cameraMode = (cameraMode + 1) % VIEWS;
   if (tap[5] && g.phase == SELECT)
     cw_shell_to_title();
-  else if (tap[5])
+  else if (tap[5]) {
+    waitingToRide = 0;
     reset(&g, g.route, false);
-  else if (g.phase != RACING) {
+  } else if (waitingToRide) {
+    if (held[2])
+      waitingToRide = 0;
+  } else if (g.phase == FALL && g.fallTicks >= 64 && checkpoint.tick && tap[4]) {
+    g = checkpoint;
+    waitingToRide = 1;
+    // Discard airborne debris from the failed attempt. Seed the next
+    // wheel sample at the restored rival instead of the start line.
+    memset(track, 0, sizeof track);
+    track[0][g.tick % TRAIL_TICKS].s = g.rival;
+    track[0][g.tick % TRAIL_TICKS].x = rivalLine(g.rival, g.s);
+  } else if (g.phase != RACING) {
     // Steering on the launch frame must not switch courses.
-    if (tap[2])
+    if (tap[2]) {
+      checkpoint = (Ride){0};
       reset(&g, g.route, true);
-    else if (g.phase == SELECT && (tap[0] || tap[1]))
+    } else if (g.phase == SELECT && (tap[0] || tap[1]))
       reset(&g, (g.route + ROUTES + tap[1] - tap[0]) % ROUTES, false);
   } else {
     float height = g.height;
@@ -272,12 +299,13 @@ static void fixed(void *u, double dt) {
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
     advance(&g, steer, held[2], held[3], tap[4]);
+    saveCheckpoint(&checkpoint, &g);
     if (g.scrape == 30)
       cw_input_rumble(0, .27f, .19f, 90);
     recordTrail(held[3] || g.scrape > 22, height > 0 && !g.height);
     if (height > 0 && !g.height && g.phase == RACING)
       cw_input_rumble(0, g.landing ? .48f : .25f, .18f, 95);
-    if (g.phase == FIRST && (!best[g.route] || g.tick < best[g.route])) {
+    if (g.phase == FIRST && !g.practice && (!best[g.route] || g.tick < best[g.route])) {
       best[g.route] = g.tick;
       cw_shell_save_commit();
     }
@@ -312,6 +340,9 @@ static void init(void *u) {
   cw_debug_f32("game.x", &g.x);
   cw_debug_f32("game.lean", &g.lean);
   cw_debug_f32("game.fork", &g.compression);
+  cw_debug_i32("game.checkpoint", &checkpoint.tick);
+  cw_debug_i32("game.waiting", &waitingToRide);
+  cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
   cw_debug_i32("game.scrape", &g.scrape);
   cw_debug_i32("game.hidden", &hideDisplay);
