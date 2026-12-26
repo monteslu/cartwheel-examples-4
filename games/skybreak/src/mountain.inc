@@ -1,6 +1,15 @@
 // The bench follows a contour on one mountain face. Keep the high side
 // consistent through the bends. The valley stays open on the opposite side.
 static bool bankCrash(void) { return g.phase == FALL && !g.missedGap && g.x * mountainSide() > 0; }
+// The first landing spreads onto a rolling hanging meadow. Its outer
+// shoulder runs out sooner than the pasture against the mountain.
+static float pasture(float s, int side) {
+  if (route != CLOUDSPIRE)
+    return 0;
+  float t = fminf((s - 43) / 14, (side > 0 ? 121 - s : 91 - s) / 22);
+  t = fmaxf(0, fminf(1, t));
+  return t * t * (3 - 2 * t);
+}
 // Broad lobes of sod spill across the exposed side and pinch out at rock ribs.
 static float meadowCover(float s, int side) {
   if (route >= CATHEDRAL)
@@ -9,6 +18,7 @@ static float meadowCover(float s, int side) {
   float band = .48f + .37f * cosf(.091f * t + .74f * sinf(.16f * t)) + .2f * sinf(.25f * t);
   if (route == CLOUDSPIRE) {
     float u = (s - 31) / 17;
+    band = fmaxf(band, pasture(s, side));
     band += 1.2f * fmaxf(0, 1 - u * u);
   }
   return fminf(1, fmaxf(0, band));
@@ -66,6 +76,22 @@ static P outcrop(float s, int side, float distance) {
     float rib = .53f * sinf(.13f * z + .036f * x) + .32f * cosf(.27f * z - .028f * x) + .15f * fold;
     reach = 12 + depth * (.055f + (1 + .49f * rib) / (1 + .067f * depth));
     relief -= .72f * depth;
+  }
+  float field = pasture(s, side);
+  if (field > 0) {
+    float shoulder = side > 0 ? 37 + 6 * spur : 13 + 3 * fold;
+    float span = fminf(x, shoulder);
+    // The world-X section runs partly along the trail. Remove the
+    // corresponding grade so the turf follows the local fall line.
+    float grade = tanf(incline(s)) * sinf(bearing(s)) * side;
+    float angle = side > 0 ? .08f : -.24f;
+    float roll = span * (angle + .14f * spur + .18f * fold) + .34f * strata;
+    roll -= grade * 15 * tanhf(span / 15);
+    float beyond = fmaxf(0, x - shoulder);
+    float weight = field * fminf(1, fmaxf(0, 1 - beyond / (side > 0 ? 90 : 26)));
+    relief += weight * (roll + beyond * (side > 0 ? .73f : -2.3f) - relief);
+    if (side < 0)
+      reach += weight * (span + .21f * beyond - reach);
   }
   p.x += side * (reach + .68f * strata);
   p.y = elevation(route, s) + relief + (strata * .84f + fold * 2.65f) * (1 - .81f * meadow);

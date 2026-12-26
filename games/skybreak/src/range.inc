@@ -78,37 +78,56 @@ static void mountainRange(int end) {
         }
       }
   }
-  material(ROCK);
-  for (int side = -1; side <= 1; side += 2) {
-    P rows[2][N];
-    for (int s = -20; s <= end; s++) {
-      P *a = rows[(s + 21) % 2], *b = rows[(s + 20) % 2];
-      b[0] = seam[side > 0][s + LEAD_IN];
-      for (int j = 1; j < N; j++)
-        b[j] = outcrop(s, side, rangeSpan[j]);
-      if (s == -20)
-        continue;
-      for (int j = 0; j < N - 1; j++) {
-        int l = j + (side < 0), r = j + (side > 0);
-        P face = t3_vec3_normalize(cross(t3_vec3_sub(a[r], a[l]), t3_vec3_sub(b[l], a[l])));
-        float moss =
-            route >= CATHEDRAL ? 0 : fminf(1, fmaxf(0, (face.y - .45f) * 1.85f + .24f * cosf(.17f * a[l].z)));
-        rangeVertex(a[l]);
-        rangeVertex(a[r]);
-        rangeVertex(b[l]);
-        rangeVertex(b[l]);
-        rangeVertex(a[r]);
-        rangeVertex(b[r]);
-        rockUV();
-        shadePatch(PT(-mountainSide() * .68f, .54f, -.48f), .77f);
-        for (int k = n - 6; k < n; k++) {
-          rgb[k].r *= 1 - .29f * moss;
-          rgb[k].g *= 1 + .12f * moss;
-          rgb[k].b *= 1 - .58f * moss;
-          float haze = .32f * rangeSpan[j] / (rangeSpan[j] + 165.f);
-          rgb[k].r += .39f * haze;
-          rgb[k].g += .51f * haze;
-          rgb[k].b += .75f * haze;
+  // Batch pasture separately while sharing the cliff mesh positions.
+  for (int pass = 0; pass <= (route == CLOUDSPIRE); ++pass) {
+    material(pass ? GRASS : ROCK);
+    for (int side = -1; side <= 1; side += 2) {
+      P rows[2][N];
+      for (int s = pass ? 43 : -20; s <= (pass ? 121 : end); s++) {
+        P *a = rows[(s + 21) % 2], *b = rows[(s + 20) % 2];
+        b[0] = seam[side > 0][s + LEAD_IN];
+        for (int j = 1; j < N; j++)
+          b[j] = outcrop(s, side, rangeSpan[j]);
+        if (s == (pass ? 43 : -20))
+          continue;
+        float field = pasture(s - .5f, side);
+        for (int j = 0; j < N - 1; j++) {
+          if (pass != (field > .68f && rangeSpan[j + 1] <= field * (side > 0 ? 35 : 14)))
+            continue;
+          int l = j + (side < 0), r = j + (side > 0);
+          P face = t3_vec3_normalize(cross(t3_vec3_sub(a[r], a[l]), t3_vec3_sub(b[l], a[l])));
+          float moss = route >= CATHEDRAL
+                           ? 0
+                           : fminf(1, fmaxf(0, (face.y - .45f) * 1.85f + .24f * cosf(.17f * a[l].z)));
+          rangeVertex(a[l]);
+          rangeVertex(a[r]);
+          rangeVertex(b[l]);
+          rangeVertex(b[l]);
+          rangeVertex(a[r]);
+          rangeVertex(b[r]);
+          if (pass) {
+            rockUV();
+            for (int k = n - 6; k < n; k++) {
+              P p = xyz[k];
+              float wet = sinf(.18f * p.x + .29f * p.z + .8f * cosf(.27f * p.y));
+              rgb[k] = lit(t3_color_hex(0xddeab8), .99f + .21f * wet + .13f * sinf(.49f * p.y - .27f * p.x));
+              uv[k].x *= 1.87f;
+              uv[k].y *= 1.87f;
+            }
+            shadePatch(PT(0, 1, 0), .84f);
+            continue;
+          }
+          rockUV();
+          shadePatch(PT(-mountainSide() * .68f, .54f, -.48f), .77f);
+          for (int k = n - 6; k < n; k++) {
+            rgb[k].r *= 1 - .29f * moss;
+            rgb[k].g *= 1 + .12f * moss;
+            rgb[k].b *= 1 - .58f * moss;
+            float haze = .32f * rangeSpan[j] / (rangeSpan[j] + 165.f);
+            rgb[k].r += .39f * haze;
+            rgb[k].g += .51f * haze;
+            rgb[k].b += .75f * haze;
+          }
         }
       }
     }

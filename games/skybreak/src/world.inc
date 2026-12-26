@@ -41,6 +41,7 @@ enum {
   SUIT,
   BIKE,
   JERSEY,
+  RIVAL_KIT,
   PLAIN,
   MAXV = 75000
 };
@@ -790,9 +791,9 @@ static void view(void) {
     t3_scene_set_background_texture(resolve, film->texture);
     setupExposure();
     eye = t3_perspective_camera_new(69, 1920.f / 1080, .05f, 6000);
-    const char *names[] = {"vista.png", "meadow.png", "soil.png",     "pine.png",   "puff.png",
-                           "dawn.png",  "ember.png",  "blossoms.png", "gneiss.png", "tide.png",
-                           "mesa.png",  "frost.png",  "cyclist.png",  "mtb.png",    "jersey.png"};
+    const char *names[] = {"vista.png",   "meadow.png",   "soil.png",   "pine.png", "puff.png", "dawn.png",
+                           "ember.png",   "blossoms.png", "gneiss.png", "tide.png", "mesa.png", "frost.png",
+                           "cyclist.png", "mtb.png",      "jersey.png", "rival.png"};
     kit = cw_res_load("ride.bin", CW_RES_BINARY);
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
