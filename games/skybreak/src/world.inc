@@ -723,19 +723,26 @@ static void shadeGrass(void) {
       t3_material *mat = rig->shadow->materials[0];
       const uint8_t *alpha = (const uint8_t *)mat->map->pixels + 3;
       P origin = rig->body->position;
+      bool touched = false;
       for (int i = 0; i < geo->draw_count; i++) {
         P d = PT(v[i].x - origin.x, v[i].y - origin.y, v[i].z - origin.z);
         int x = (int)((.5f + dot(d, shadowX) * .22f) * RES);
         int y = (int)((.5f + dot(d, shadowY) * .22f) * RES);
         if ((unsigned)x >= RES || (unsigned)y >= RES)
           continue;
-        float shadow = mat->opacity * alpha[4 * (y * RES + x)] / 255.f;
+        uint8_t coverage = alpha[4 * (y * RES + x)];
+        if (!coverage)
+          continue;
+        touched = true;
+        float shadow = mat->opacity * coverage / 255.f;
         c[i].r *= 1 - shadow;
         c[i].g *= 1 - .94f * shadow;
         c[i].b *= 1 - .63f * shadow;
       }
-      col->version++;
-      shaded[slot] = true;
+      if (touched) {
+        col->version++;
+        shaded[slot] = true;
+      }
     }
   }
 }
