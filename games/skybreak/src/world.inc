@@ -862,9 +862,13 @@ static void view(void) {
     day = weather[route];
     day.direction = unit(day.direction);
     material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
-    panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
-          WHITE);
+    if (route == CLOUDSPIRE)
+      valleyMesh();
+    else
+      panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
+            WHITE);
     sky = flush();
+    sky->matrix_auto_update = route != CLOUDSPIRE;
     t3_object_set_rotation(sky, -1.04f, 0, 0);
     int end = length(route) + 60;
     staticCourse = true;
@@ -998,7 +1002,8 @@ static void view(void) {
   float descent = fminf(1, elevation(route, s) / elevation(route, length(route)));
   P forward = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
   t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
-  t3_object_set_quaternion(sky, eye->base.quaternion);
+  if (route != CLOUDSPIRE)
+    t3_object_set_quaternion(sky, eye->base.quaternion);
   P level = lateral(facing, 1);
   vista(PT(x, y, z), level, cross(level, forward), pitch, facing, bank, descent);
   t3_object_set_quaternion(

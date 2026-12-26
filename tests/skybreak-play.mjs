@@ -32,6 +32,20 @@ function checkTerrain(file) {
 // A missing ridge shadow or a permanently shaded climb loses this contrast.
 function trailLight(file) {
   const { w, h, rgb } = readPng(file);
+  // At takeoff the rider should clear the peaks. The sky between
+  // the prompt and the rider becomes rock if the renderer recomposes
+  // the valley matrix and drops its off-axis projection.
+  if (file.includes('/crest-')) {
+    let sky = 0, area = 0;
+    for (let y = Math.floor(.21 * h); y < .29 * h; y += 3) {
+      for (let x = Math.floor(.30 * w); x < .425 * w; x += 3) {
+        const i = (y * w + x) * 3;
+        if (rgb[i + 2] > 211 && rgb[i + 2] - rgb[i] > 64) sky++;
+        area++;
+      }
+    }
+    assert.ok(sky > area * .6, `Skyline too high at takeoff in ${file}`);
+  }
   let sum = 0, samples = 0;
   for (let y = Math.floor(.54 * h); y < .73 * h; y += 4) {
     for (let x = Math.floor(.29 * w); x < .71 * w; x += 4) {

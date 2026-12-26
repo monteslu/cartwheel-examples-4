@@ -152,8 +152,9 @@ fades toward the centre of the trail and beyond the downhill edge.
 The bars and brake cables frame the rotating 3D front wheel in Helmet view.
 Dirt clings to the recesses between tread blocks as the fork compresses and rebounds.
 Each valley uses its own aerial backdrop beneath banks of clouds placed in 3D.
-Seven horizontal slices sample a
-turbulent density field for each cloud bank. The game traces sunlight through
+On Cloudspire the panorama wraps a 3D mesh. The river, foothills and snow line
+sit at different depths, so the near slopes pass more quickly in a turn.
+Seven horizontal slices sample a turbulent density field for each cloud bank. The game traces sunlight through
 the slices at route load so thin wisps catch light above the denser folds.
 Crossed foliage planes give the pines depth,
 and the wildflowers follow the slope. The riding line cuts across a continuous mountainside.
