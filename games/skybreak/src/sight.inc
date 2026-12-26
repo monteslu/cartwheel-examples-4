@@ -19,7 +19,10 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   if (g.phase != RACING && g.phase != FALL)
     barTurn = barRoll = barLift = 0;
   float fall = bankCrash() ? 0 : g.fallTicks / 60.f;
-  P hub = PT(.23f * barTurn, -.315f + .00046f * barLift - .24f * fall, -.385f);
+  // The fork drops away under the rider on steep ground. Looking up
+  // over the lip reveals the tread again before the fork unloads.
+  float dip = -.049f + .034f * g.height + .027f * tanhf(2 * (pitch - slope));
+  P hub = PT(.23f * barTurn, -.315f + dip + .00046f * barLift - .24f * fall, -.385f);
   hub = add(eye->base.position, t3_vec3_apply_quat(hub, eye->base.quaternion));
   t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
   t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), -barRoll));

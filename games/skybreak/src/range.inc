@@ -83,12 +83,12 @@ static void mountainRange(int end) {
     material(pass ? GRASS : ROCK);
     for (int side = -1; side <= 1; side += 2) {
       P rows[2][N];
-      for (int s = pass ? 43 : -20; s <= (pass ? 121 : end); s++) {
+      for (int s = -20; s <= (pass ? 288 : end); s++) {
         P *a = rows[(s + 21) % 2], *b = rows[(s + 20) % 2];
         b[0] = seam[side > 0][s + LEAD_IN];
         for (int j = 1; j < N; j++)
           b[j] = outcrop(s, side, rangeSpan[j]);
-        if (s == (pass ? 43 : -20))
+        if (s == -20)
           continue;
         float field = pasture(s - .5f, side);
         for (int j = 0; j < N - 1; j++) {

@@ -58,7 +58,7 @@ static void draw(void *u, double dt) {
   if (cameraMode == HELMET) {
     float beam = cloudCover(player->position);
     cw_color tint = cw_rgba(.48f + .52f * beam, .57f + .43f * beam, .73f + .27f * beam, 1);
-    sprite(bars, 960 + 390 * barTurn, 887 - barLift + (bankCrash() ? 0 : g.fallTicks * 6), 2130, 1030,
+    sprite(bars, 960 + 390 * barTurn, 925 - barLift + (bankCrash() ? 0 : g.fallTicks * 6), 2130, 1030,
            barRoll, tint);
   }
   char str[96];

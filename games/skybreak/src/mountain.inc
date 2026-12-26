@@ -1,13 +1,15 @@
 // The bench follows a contour on one mountain face. Keep the high side
 // consistent through the bends. The valley stays open on the opposite side.
 static bool bankCrash(void) { return g.phase == FALL && !g.missedGap && g.x * mountainSide() > 0; }
-// The first landing spreads onto a rolling hanging meadow. Its outer
-// shoulder runs out sooner than the pasture against the mountain.
+// Rolling shelves open up at the start and below the two first jumps.
+// Their outer shoulders give way to rock before the uphill side does.
 static float pasture(float s, int side) {
   if (route != CLOUDSPIRE)
     return 0;
   float t = fminf((s - 43) / 14, (side > 0 ? 121 - s : 91 - s) / 22);
-  t = fmaxf(0, fminf(1, t));
+  float summit = fminf((s + 18) / 15, (side > 0 ? 24 - s : 14 - s) / 14);
+  float saddle = fminf((s - 193) / 26, (side > 0 ? 288 - s : 242 - s) / 21);
+  t = fmaxf(0, fminf(1, fmaxf(t, fmaxf(summit, saddle))));
   return t * t * (3 - 2 * t);
 }
 // Broad lobes of sod spill across the exposed side and pinch out at rock ribs.
