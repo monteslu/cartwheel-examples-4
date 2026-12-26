@@ -767,6 +767,7 @@ static void ravine(int end) {
   }
 }
 #include "exposure.inc"
+#include "sight.inc"
 static void view(void) {
   int w, h;
   cw_drawable_size(&w, &h);
@@ -850,10 +851,10 @@ static void view(void) {
   t3_object_set_position(rigs[0].front, 0, .372f + fork, -.799f);
   // Roll the bike sideways at the apex, then unwind before contact.
   // Rotate around the combined mass of the rider and frame.
-  float bank = -1.6f * bankAngle(t);
+  float rivalBank = -1.6f * bankAngle(t);
   float roll = arc * (.37f + .52f * sinf(3.141593f * rotation));
   float pitchR = slopeR + diveR + arc * (.27f * air - .13f);
-  pose(racer, pitchR, -bearing(t), rotation, bank + roll);
+  pose(racer, pitchR, -bearing(t), rotation, rivalBank + roll);
   if (arc > 0) {
     P pivot = PT(0, .94f, -.14f);
     P raised = mul(uphillNormal(t, slopeR), .94f);
@@ -876,6 +877,9 @@ static void view(void) {
   float facing = .35f * angle + .65f * bearing(s + 6) + .035f * g.lean;
   P eyePos = add(p, along(angle, .84f * sinf(pitch) + f * g.speed * .73f));
   eyePos = add(eyePos, lateral(angle, copysignf(9 * f, g.x)));
+  float bank = headBank(s) * (cameraMode == HELMET ? 1 : .42f);
+  if (cameraMode == HELMET)
+    eyePos = add(eyePos, lateral(angle, -.94f * bank));
   float x = eyePos.x, z = eyePos.z;
   float y = p.y + 1.62f + .43f * grade + g.height - f * g.speed * .73f * grade - 6 * f * f;
   if (g.missedGap) {
@@ -934,41 +938,19 @@ static void view(void) {
     band->mesh->visible = band->highest > y - 2450 && band->lowest < y + 380;
   }
   float descent = fminf(1, elevation(route, s) / elevation(route, length(route)));
-  float zoom = (route == 2 ? 1 : .945f) + .43f * descent * descent;
-  if (route == CLOUDSPIRE)
-    zoom = .65f + .25f * descent;
   P forward = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
   t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
-  helmetWheel->visible = cameraMode == HELMET;
-  if (helmetWheel->visible) {
-    float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
-    float steer = .105f * g.lean + .27f * whip;
-    P hub = PT(.018f * g.lean + .064f * whip, -.315f + .021f * g.height + .155f * g.compression - .24f * f,
-               -.385f);
-    hub = add(PT(x, y, z), t3_vec3_apply_quat(hub, eye->base.quaternion));
-    t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
-    t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 1, 0), -steer));
-    t3_object_set_quaternion(helmetWheel, t3_quat_multiply(q, rigs[1].front->quaternion));
-  }
   t3_object_set_quaternion(sky, eye->base.quaternion);
-  P right = lateral(facing, 1);
+  P level = lateral(facing, 1);
+  vista(PT(x, y, z), level, cross(level, forward), pitch, facing, bank, descent);
+  t3_object_set_quaternion(
+      eye, t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), bank)));
+  helmetWheel->visible = cameraMode == HELMET;
+  if (helmetWheel->visible)
+    cockpit(angle, facing, pitch, incline(s));
+  P right = t3_vec3_apply_quat(PT(1, 0, 0), eye->base.quaternion);
   P up = cross(right, forward);
   scatter(right, up);
-  float v = 0;
-  float panX = -900 * facing;
-  if (route == CLOUDSPIRE) {
-    // Keep the skyline at the top of the vista at the summit, then
-    // reveal the floor of the valley as the camera tips over the lip.
-    // Give the summit sky more room as the sight line lifts over a crest.
-    zoom += .105f * turnProgress((.11f - pitch) / .38f);
-    float pan = turnProgress((pitch - .13f) / .67f);
-    v = (2640 * zoom - 1390) * (pan * 2 - 1);
-    panX = -190 - 370 * facing;
-  }
-  t3_object_set_scale(sky, zoom, zoom, 1);
-  float margin = 4680 * zoom - 2460;
-  P shift = add(mul(right, fmaxf(-margin, fminf(margin, panX))), mul(up, v));
-  t3_object_set_position(sky, x + shift.x, y + shift.y, z + shift.z);
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);

@@ -56,12 +56,10 @@ static void draw(void *u, double dt) {
   view();
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
   if (cameraMode == HELMET) {
-    float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
     float beam = cloudCover(player->position);
     cw_color tint = cw_rgba(.48f + .52f * beam, .57f + .43f * beam, .73f + .27f * beam, 1);
-    sprite(bars, 960 + 28 * g.lean + 115 * whip,
-           887 - 34 * g.height + (bankCrash() ? 0 : g.fallTicks * 6) + 340 * g.compression, 2130, 1030,
-           .075f * g.lean + .29f * whip, tint);
+    sprite(bars, 960 + 390 * barTurn, 887 - barLift + (bankCrash() ? 0 : g.fallTicks * 6), 2130, 1030,
+           barRoll, tint);
   }
   char str[96];
   int k = g.route;

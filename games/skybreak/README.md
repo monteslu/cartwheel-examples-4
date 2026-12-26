@@ -124,7 +124,9 @@ The 60 Hz simulation and the 3D terrain share the same route and heading.
 On Cloudspire the first descent dips into a hollow and rises to a grassy lip.
 The speedometer and wind follow the sustained grade through this short climb.
 Each ridge follows a winding centreline. The trail banks into turns and the helmet camera
-looks six course metres ahead to show the exit.
+looks six course metres ahead to show the exit. The camera leans into a bend
+with speed and eases upright in flight. The handlebars and front wheel move
+together as the fork compresses and the rider looks through the turn.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The 3D pass uses four samples per pixel and resolves in linear colour before the HUD is drawn.
 At speed, twelve extra samples of the rendered frame soften the passing grass.
