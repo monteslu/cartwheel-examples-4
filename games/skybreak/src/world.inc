@@ -451,11 +451,11 @@ static void ridge(int length) {
 #include "mist.inc"
 #include "spray.inc"
 #include "shadows.inc"
-#include "cyclist.inc"
 static float turnProgress(float t) {
   t = fmaxf(0, fminf(1, t));
   return t * t * (3 - 2 * t);
 }
+#include "cyclist.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean) {
   t3_quat q = t3_quat_from_axis_angle(PT(0, 1, 0), heading);
   q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(1, 0, 0), -slope));
@@ -713,17 +713,29 @@ static void shadeGrass(void) {
 // stands of firs share the same surface so they move together in parallax.
 static P spur(float s, float u) {
   float z = run(s);
-  float crest = 252 + 64 * cosf(.007f * z) + 35 * sinf(.017f * z) + 11 * sinf(.034f * z);
+  float crest = -207 + 64 * cosf(.007f * z) + 35 * sinf(.017f * z) + 11 * sinf(.034f * z);
   float breadth = 35 + 13 * cosf(.029f * z) + 8 * sinf(.079f * z);
   float fluting = sinf(.18f * z + u) + .45f * sinf(.49f * z - 3 * u) + .24f * cosf(1.5f * z);
   float v = fmaxf(0, fabsf(u) - 1);
   float x = crest + breadth * fmaxf(-1, fminf(1, u)) + 4 * fluting + u * v * 1.5f;
   float rise = 29 * sinf(.022f * z + u * .3f) - 17 * cosf(.051f * z + .72f * u);
-  float y = elevation(route, s) - 230 + rise + fluting - 13 * u * u - 94 * v * v;
+  float y = elevation(route, s) - 294 + rise + fluting - 13 * u * u - 94 * v * v;
   return PT(x, y, centerline(s).z - 184);
+}
+// Map the middle column onto a footpath along the watershed. Squeeze
+// the neighbouring grass columns to meet its edges without an overlay.
+static float traverse(float s) {
+  float z = run(s);
+  return .28f + .24f * sinf(z * .047f + .67f * cosf(z * .093f)) + .13f * cosf(z * .101f);
 }
 static void spurPoint(float s, int j) {
   float u = j / 10.f;
+  if (abs(j) < 10) {
+    float offset = traverse(s), half = .036f + .006f * sinf(s * .63f);
+    u = j < 0   ? offset - half + (j + 1) * (1 + offset - half) / 9
+        : j > 0 ? offset + half + (j - 1) * (1 - offset - half) / 9
+                : offset;
+  }
   P a = spur(s, u);
   P along = add(spur(s + .25f, u), mul(spur(s - .25f, u), -1));
   P across = add(spur(s, u + .05f), mul(spur(s, u - .05f), -1));
@@ -732,6 +744,12 @@ static void spurPoint(float s, int j) {
   float shadow = .79f + .16f * cosf(a.z * .035f + 3 * u) + .11f * sinf(a.x * .088f + a.z * .014f);
   Tint c = lit(tex == GRASS ? (Tint){1.18f, 1.19f, .68f} : (Tint){.72f, .85f, .97f}, shadow);
   c = daylight(c, normal, sun);
+  if (tex == SOIL) {
+    float dust = j == 0 ? 1.65f : 1.f;
+    vertex(a, daylight((Tint){1.7f * dust, 1.59f * dust, 1.24f * dust}, normal, sun), .5f + j * .37f,
+           run(s) * .08f);
+    return;
+  }
   c.b += .055f;
   if (tex == ROCK) {
     float ledge = .64f + .18f * cosf(.17f * a.y + .09f * a.z) + .17f * sinf(.32f * a.x + u);
@@ -743,11 +761,11 @@ static void spurPoint(float s, int j) {
     vertex(a, c, a.x * .043f - a.z * .009f, a.z * .042f + a.y * .011f);
 }
 static void ravine(int end) {
-  for (int k = 0; k < 2; k++) {
-    material(k ? ROCK : GRASS);
+  for (int k = 0; k < 3; k++) {
+    material(k == 2 ? SOIL : k ? ROCK : GRASS);
     for (int s = -100; s < end; s += 2)
       for (int j = -34; j < 34; j++) {
-        if ((j < -10 || j >= 10) != k)
+        if ((j < -10 || j >= 10 ? 1 : j == -1 || j == 0 ? 2 : 0) != k)
           continue;
         spurPoint(s, j);
         spurPoint(s, j + 1);
@@ -764,7 +782,10 @@ static void ravine(int end) {
     float size = 5 + rnd() * 10;
     int count = 13 + (int)(88 * rnd());
     for (int j = 0; j < count; j++) {
-      P p = spur(s + rnd() * 16, u + .55f * (rnd() - .5f));
+      float station = s + rnd() * 16, lateral = u + .55f * (rnd() - .5f);
+      if (fabsf(lateral - traverse(station)) < .11f)
+        continue;
+      P p = spur(station, lateral);
       pine(add(p, PT(0, -1.4f, 0)), size * (.47f + .75f * rnd()));
     }
   }

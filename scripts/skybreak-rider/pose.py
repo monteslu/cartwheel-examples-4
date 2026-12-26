@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image
 from numpy import array as A, cos, sin, pi
 from numpy.linalg import norm
+from shell import helmet as build_helmet
 
 g = json.load(open("cyclist.json"))
 b = json.load(open("mtb.json"))
@@ -56,6 +57,9 @@ def bend(a, b, h, l1, l2):
     v /= d
     c = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
     return a + v * c + unit(h - v * (h @ v)) * np.sqrt(max(0, l1 * l1 - c * c))
+
+
+head_poses = []
 
 
 def pose(t, brace):
@@ -130,6 +134,7 @@ def pose(t, brace):
         "nk,nkj->nj", w, off[A(m["JOINTS_0"])]
     )
     N = np.einsum("nij,nj->ni", R, normals)
+    head_poses.append(T["head"])
     return P, N
 
 
@@ -219,4 +224,12 @@ for group in ["body", "wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]:
             save([A(ps)], [A(ns)], uv, indices, A(cols))
         print(group, mapped, len(ps))
 
+shell, normal, idx, color = build_helmet()
+save(
+    [shell @ r.T + offset for r, offset in head_poses],
+    [normal @ r.T for r, _ in head_poses],
+    np.zeros((len(shell), 2)),
+    idx,
+    color,
+)
 out.close()

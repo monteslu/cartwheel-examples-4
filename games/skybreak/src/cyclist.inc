@@ -7,7 +7,7 @@ typedef struct {
   unsigned poseCount, stride;
 } Motion;
 typedef struct {
-  Motion parts[13];
+  Motion parts[14];
   int count;
   t3_object *body;
   t3_mesh *shadow;
@@ -34,7 +34,7 @@ static void partMesh(Rig *rig, const uint8_t **cursor, int map) {
   const uint32_t *header = (const uint32_t *)*cursor;
   unsigned vertices = header[0], indices = header[1], frames = header[2];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 ||
-      frames != (rig->count <= 2 ? 2u * PEDAL_SAMPLES : 1u) ||
+      frames != (rig->count <= 2 || rig->count == 14 ? 2u * PEDAL_SAMPLES : 1u) ||
       12 + indices * 4 + vertices * 8 + ((vertices * 3 + 3) & ~3u) + frames * ((vertices * 9 + 3) & ~3u) >
           remaining)
     CW_FATAL("Invalid Skybreak mesh size");
@@ -141,6 +141,8 @@ static t3_object *bike(bool local) {
   rig->right = mount(rig->crank, -.105f, 0, -.17f);
   fittings(rig, &cursor, rig->left);
   fittings(rig, &cursor, rig->right);
+  parent = body;
+  partMesh(rig, &cursor, PLAIN);
   parent = (t3_object *)world;
   rig->shadow = newShadow(RES, &pixels[0][0][0]);
   return body;
@@ -180,6 +182,14 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   bool cast = visible && fabsf(s - g.s) < 28 && transmission > .15f;
   if (cast)
     beginShadow();
+  // Spot the exit before the frame turns. Counterlean above the
+  // handlebar plane so the hands and pedal contacts stay fixed.
+  float turn = tanhf(1.45f * (bearing(s + 9) - bearing(s)));
+  float roll = rig == rigs ? -1.6f * bankAngle(s) : -.25f * g.lean - bankAngle(s);
+  t3_quat balance = t3_quat_from_axis_angle(PT(0, 0, 1), -.46f * roll);
+  t3_quat look = t3_quat_from_axis_angle(PT(0, 1, 0), -.43f * turn);
+  P neck = PT(.012f * sinf(phase), 1.55f - .10f * brace, -.36f + .10f * brace);
+  P chest = PT(0, 1.10f, 0);
   P viewDir = unit(t3_vec3_sub(eyePos, origin));
   P halfDir = unit(add(day.direction, viewDir));
   for (int part = 0; part < rig->count; part++) {
@@ -224,6 +234,17 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
             poseBlend(packedPoint(a), packedPoint(b), packedPoint(a + step), packedPoint(b + step), w, brace),
             .0001f);
       }
+      float torso = 0, head = 0;
+      if (stride) {
+        torso = turnProgress((v[i].y - 1.13f) / .27f);
+        head = part == 13 ? 1
+                          : turnProgress((v[i].y - neck.y + .07f) / .10f) *
+                                turnProgress((neck.z + .22f - v[i].z) / .12f);
+        P localHead = t3_vec3_sub(v[i], neck);
+        v[i] = add(v[i], mul(t3_vec3_sub(t3_vec3_apply_quat(localHead, look), localHead), head));
+        P localBody = t3_vec3_sub(v[i], chest);
+        v[i] = add(v[i], mul(t3_vec3_sub(t3_vec3_apply_quat(localBody, balance), localBody), torso));
+      }
       if (cast)
         uv[i] = (t3_vec2){center.x + dot(v[i], sx), center.y + dot(v[i], sy)};
       if (!drawPart)
@@ -231,6 +252,10 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
       P normal = stride ? poseBlend(packedNormal(na), packedNormal(nb), packedNormal(na + stride),
                                     packedNormal(nb + stride), w, brace)
                         : packedNormal(na);
+      if (stride) {
+        normal = add(normal, mul(t3_vec3_sub(t3_vec3_apply_quat(normal, look), normal), head));
+        normal = add(normal, mul(t3_vec3_sub(t3_vec3_apply_quat(normal, balance), normal), torso));
+      }
       normal = mul(normal, 1 / 127.f);
       const uint8_t *base = m->base + i * 3;
       Tint c = {base[0] / 156.f, base[1] / 156.f, base[2] / 156.f};

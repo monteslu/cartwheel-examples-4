@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 ffmpeg -nostdin -loglevel error -y -i out/gate/skybreak/clean.mp4 -an \
   -vf 'fps=24,scale=736:414:flags=lanczos' -c:v libwebp_anim -loop 0 \
   -quality 66 -compression_level 4 games/skybreak/art/cloudspire.webp
-for frame in 175 225 300; do
+for frame in 175 225 300 333; do
   ffmpeg -nostdin -loglevel error -y -i out/gate/skybreak/clean.mp4 \
     -vf "select='eq(n,$frame)'" -frames:v 1 -q:v 2 "games/skybreak/art/helmet-$frame.jpg"
 done

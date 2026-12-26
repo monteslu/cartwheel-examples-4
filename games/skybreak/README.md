@@ -45,6 +45,7 @@ Press it again to bring the display back. The route menu and race results stay v
 ![Cloudspire from the helmet with the display hidden](art/helmet-175.jpg)
 ![Passing rider eight on the landing](art/helmet-225.jpg)
 ![The bend above the valley](art/helmet-300.jpg)
+![A trail on the far side of the ravine appears beneath the mist](art/helmet-333.jpg)
 
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
@@ -140,6 +141,8 @@ Each ridge follows a winding centreline. The trail banks into turns and the helm
 looks six course metres ahead to show the exit. The camera leans into a bend
 with speed and eases upright in flight. The handlebars and front wheel move
 together as the fork compresses and the rider looks through the turn.
+Both riders turn their heads toward the exit and shift their weight above the grips.
+The visor, goggles and chin guard follow the head through the turn.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The 3D pass uses four samples per pixel and resolves in linear colour before the HUD is drawn.
 At speed, twelve extra samples of the rendered frame soften the passing grass.
@@ -154,6 +157,8 @@ the slices at route load so thin wisps catch light above the denser folds.
 Crossed foliage planes give the pines depth,
 and the wildflowers follow the slope. The riding line cuts across a continuous mountainside.
 The uphill bank rises into rock and the downhill verge falls away into the valley.
+Across the ravine on Cloudspire, a footpath follows the opposite ridge. Trees,
+rock and turf share its contours and pass behind the mist as you descend.
 At each washout the surface folds down into a gully between the takeoff and landing.
 The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
