@@ -26,7 +26,9 @@ static void growBank(int id, int slot) {
         P dx = t3_vec3_sub(b, a), ds = t3_vec3_sub(c, a);
         P normal = unit(add(unit(cross(dx, ds)), uphillNormal(s, incline(s))));
         P across = unit(dx);
-        int tufts = 44 - 6 * j;
+        // Budget for both sides at the widest turf section. Even before
+        // thinning, 24 rows x 150 tufts x 6 blades fit in the strip.
+        int tufts = 35 - 4 * j;
         for (int i = 0; i < tufts && n <= MAXV - 30; i++) {
           float u = rnd(), v = rnd();
           P base = u + v < 1 ? add(a, add(mul(dx, u), mul(ds, v)))
@@ -35,13 +37,13 @@ static void growBank(int id, int slot) {
                         .31f * cosf(5.7f * base.x - .85f * base.z) + .17f * sinf(8 * base.y + base.x);
           if (patch < -.28f && rnd() < .54f)
             continue;
-          float height = (.08f + .21f * rnd()) * (1 + .53f * patch) * (1 + .18f * j);
+          float height = (.072f + .175f * rnd()) * (1 + .53f * patch) * (1 + .18f * j);
           float wind = .47f * sinf(1.4f * s + base.x) + .38f * patch;
-          Tint top = t3_color_hex(route == NARROWS ? 0xf5af47 : patch > .22f ? 0xb8c85e : 0x89aa43);
+          Tint top = t3_color_hex(route == NARROWS ? 0xf5af47 : patch > .22f ? 0xb0b759 : 0x739442);
           Tint sun = daylight(lit(top, .71f + .48f * rnd()), normal, cloudCover(base));
           Tint root = lit(sun, .093f);
           base = add(base, mul(normal, -.021f));
-          for (int k = 0; k < 9; k++) {
+          for (int k = 0; k < 6; k++) {
             float lean = rnd() - .5f;
             P foot = add(base, mul(across, lean * (.15f + .055f * j)));
             P tip = add(foot, mul(add(normal, add(mul(across, lean + wind), along(bearing(s), rnd() - .5f))),

@@ -18,12 +18,12 @@
 #include <stdlib.h>
 static Ride g;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
-static int cameraMode;
+static int cameraMode, hideDisplay;
 #include "world.inc"
 static cw_voice trail;
 static cw_texture bars;
 static cw_font heavy, sans;
-static cw_action button[7];
+static cw_action button[8];
 static int *best;
 static const char *name[] = {"Cloudspire", "The Narrows",   "Saint Vertigo",
                              "Tidefall",   "Red Cathedral", "Icefall"};
@@ -69,6 +69,8 @@ static void draw(void *u, double dt) {
            : cameraMode == SHOULDER ? "{camera}  Shoulder"
                                     : "{camera}  Chase",
            1660, 378, 31);
+    box(1660, 480, 410, 72, INK);
+    prompt(hideDisplay ? "{display}  HUD off" : "{display}  HUD on", 1660, 462, 31);
     box(367, 419, 628, 305, INK);
     box(60, 419, 14, 305, ORANGE);
     label(heavy, "SKYBREAK", 367, 338, 105, -4, CW_WHITE);
@@ -86,7 +88,7 @@ static void draw(void *u, double dt) {
     box(960, 1017, 1200, 72, INK);
     prompt("{pedal}  Hold to pedal       {brake}  Brake       {jump}  Jump     /     Tap again to spin", 960,
            1017, 30);
-  } else if (g.phase == RACING) {
+  } else if (g.phase == RACING && !hideDisplay) {
     box(173, 99, 244, 108, INK);
     snprintf(str, sizeof str, "%02d", (int)(roadSpeed() * 3.6f));
     label(heavy, str, 127, 96, roadSpeed() > 27.77f ? 61 : 81, -2, CW_WHITE);
@@ -131,7 +133,8 @@ static void draw(void *u, double dt) {
                g.chain);
       label(heavy, str, 960, 162, 45, 1, CW_WHITE);
     }
-  } else if (g.phase != FALL || bankCrash() || g.fallTicks >= 64) {
+  } else if (g.phase == FIRST || g.phase == SECOND ||
+             (g.phase == FALL && (bankCrash() || g.fallTicks >= 64))) {
     box(960, 471, 780, 302, INK);
     label(heavy,
           g.phase == FIRST  ? "FIRST PLACE"
@@ -170,11 +173,13 @@ static void fixed(void *u, double dt) {
     return;
   if (g.phase == FALL && g.fallTicks < 72)
     g.fallTicks++;
-  bool tap[7], held[7];
-  for (int i = 0; i < 7; i++) {
+  bool tap[8], held[8];
+  for (int i = 0; i < 8; i++) {
     tap[i] = cw_action_just_pressed(0, button[i]);
     held[i] = cw_action_pressed(0, button[i]);
   }
+  if (tap[7])
+    hideDisplay = !hideDisplay;
   if (tap[6])
     cameraMode = (cameraMode + 1) % VIEWS;
   if (tap[5])
@@ -204,8 +209,8 @@ static void init(void *u) {
   cw_project_load_input();
   cw_quality_full_resolution(true);
   (void)u;
-  const char *keys[] = {"left", "right", "pedal", "brake", "jump", "back", "camera"};
-  for (int i = 0; i < 7; i++)
+  const char *keys[] = {"left", "right", "pedal", "brake", "jump", "back", "camera", "display"};
+  for (int i = 0; i < 8; i++)
     button[i] = cw_action_find(keys[i]);
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
@@ -226,6 +231,7 @@ static void init(void *u) {
   cw_debug_f32("game.x", &g.x);
   cw_debug_f32("game.lean", &g.lean);
   cw_debug_f32("game.fork", &g.compression);
+  cw_debug_i32("game.hidden", &hideDisplay);
   cw_debug_i32("game.camera", &cameraMode);
   cw_debug_i32("game.tricks", &g.tricks);
   cw_debug_i32("game.spin", &g.spin);

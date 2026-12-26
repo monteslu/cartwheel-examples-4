@@ -358,6 +358,7 @@ static void flowers(int end) {
     vertex(add(foot, mul(across, -1)), root, r, .995f);
   }
 }
+#include "talus.inc"
 static void forest(int end) {
   material(PINE);
   seed = 68115 + route;
@@ -373,15 +374,7 @@ static void forest(int end) {
       pine(add(root, PT(0, -.9f, 0)), 3 + rnd() * 5);
     }
   }
-  material(ROCK);
-  for (int i = 0; i < end * 2; i++) {
-    float s = (i + rnd()) * .5f, x = (1.21f + rnd() * 3.5f) * (rnd() < .5f ? -1 : 1);
-    float r = .04f + .16f * rnd() * (fabsf(x) - 1);
-    if (voidAt(route, s) || fabsf(x) > edge(route, s))
-      continue;
-    P base = ground(s, x);
-    rod(add(base, PT(0, -r, 0)), add(base, PT(.14f * r, r * rnd(), 0)), 1.16f * r, .51f * r, 0xffedc5, 7);
-  }
+  scree(end);
 }
 #include "range.inc"
 #include "course.inc"
@@ -488,15 +481,17 @@ static void patch(int id) {
   beginStrip(id);
   seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
   material(PLAIN);
-  for (int i = 0; i < 1150 && n < MAXV - 60; i++) {
+  int samples = route >= CATHEDRAL ? 1150 : 2020;
+  for (int i = 0; i < samples && n < MAXV - 60; i++) {
     float s = (id + rnd()) * METRES;
     if (voidAt(route, s))
       continue;
     int side = rnd() < .5f ? -1 : 1;
     float rim = edge(route, s), border = margin(s, side);
-    bool gravel = i % 8 == 0 || route >= CATHEDRAL;
+    bool gravel = i % 14 == 0 || route >= CATHEDRAL;
     float r = rnd();
-    float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r)) : border - .12f + (rim - border) * r * r);
+    float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r))
+                             : border - .09f + (rim - border) * r * (.55f + .45f * r));
     if (fabsf(x) > rim)
       continue;
     float alongStrip = s - id * METRES;
@@ -542,19 +537,19 @@ static void patch(int id) {
     }
     if (clump < -.4f && rnd() < .67f)
       continue;
-    float h = (.052f + .135f * rnd()) * (1 + .61f * clump);
+    float h = (.061f + .148f * rnd()) * (1 + .52f * clump);
     h *= fminf(1, .32f + 2.1f * (fabsf(x) - border + .09f));
     float sweep = .43f * sinf(s * 1.4f + x * 2) + .28f * clump;
     Tint top = t3_color_hex(route == NARROWS ? 0xffbb48
                             : rnd() < .09f   ? 0xf0d481
-                            : clump > .1f    ? 0xa5c256
-                                             : 0x8eaf46);
+                            : clump > .1f    ? 0xa5b34f
+                                             : 0x789848);
     Tint root = t3_color_hex(route == NARROWS ? 0x603314 : 0x273b10);
     imprint(alongStrip, x, foot, .043f + .19f * h, h * .64f, transmission);
     base = add(base, mul(normal, -.018f));
     for (int j = 0; j < 6; j++) {
       float l = h * (.54f + .85f * rnd()), dx = rnd() - .5f;
-      P p = add(base, add(mul(foot.across, dx * .085f), mul(forward, .09f * (rnd() - .5f))));
+      P p = add(base, add(mul(foot.across, dx * .13f), mul(forward, .09f * (rnd() - .5f))));
       P tip = add(
           p, add(mul(normal, l), add(mul(foot.across, l * (dx + sweep)), mul(forward, l * (rnd() - .5f)))));
       P mid = add(mul(add(p, tip), .5f), mul(normal, .19f * l));
@@ -562,7 +557,14 @@ static void patch(int id) {
       P thin = mul(w, .64f);
       P blade = unit(add(normal, lateral(bearing(s), .65f * (dx + sweep))));
       Tint sun = daylight(lit(top, light * (.76f + .6f * rnd())), blade, transmission);
-      sun.g += .075f * transmission;
+      sun.g += .034f * transmission;
+      // The longer outer leaves arch over short single-triangle blades.
+      if (j >= 2) {
+        vertex(add(p, w), root, 0, 0);
+        vertex(t3_vec3_sub(p, w), root, 0, 0);
+        vertex(tip, sun, 0, 0);
+        continue;
+      }
       Tint half = lit(sun, .65f);
       vertex(add(p, w), root, 0, 0);
       vertex(add(p, mul(w, -1)), root, 0, 0);
