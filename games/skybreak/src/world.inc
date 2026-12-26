@@ -151,11 +151,14 @@ static float width(float s) {
 static float margin(float s, int side) {
   float cut =
       .08f * sinf(2.17f * s + side) + .065f * cosf(6.33f * s - side) + .051f * sinf(11.13f * s + side * 2.2f);
-  return fminf(edge(route, s) * .83f, fmaxf(.24f, width(s) + cut + side * .11f * sinf(.79f * s)));
+  float tread = width(s);
+  if (route <= TIDEFALL)
+    tread *= .68f + .28f * sinf(.29f * s + route + .9f * sinf(.12f * s)) + .15f * cosf(.87f * s);
+  return fminf(edge(route, s) * .83f, fmaxf(.105f, tread + cut + side * .11f * sinf(.79f * s)));
 }
 // Course stations measure progress for gates and physics. Open out the steep
 // pitches in world space so the neighbouring slopes remain in view.
-static float run(float s) { return s - (route == CLOUDSPIRE ? .91f : .42f) * elevation(route, s); }
+static float run(float s) { return courseRun(route, s); }
 // Integrate horizontal distance along the heading, keeping the width of
 // every cross section perpendicular to the winding centreline.
 enum { LEAD_IN = 120, MAX_STATIONS = 3200 };
@@ -475,7 +478,7 @@ static void patch(int id) {
     float rim = edge(route, s), border = margin(s, side);
     bool gravel = i % 8 == 0 || route >= CATHEDRAL;
     float r = rnd();
-    float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r)) : border - .09f + (rim - border) * r * r);
+    float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r)) : border - .12f + (rim - border) * r * r);
     if (fabsf(x) > rim)
       continue;
     float alongStrip = s - id * METRES;
@@ -521,7 +524,7 @@ static void patch(int id) {
     }
     if (clump < -.4f && rnd() < .67f)
       continue;
-    float h = (.075f + .156f * rnd()) * (1 + .61f * clump);
+    float h = (.052f + .135f * rnd()) * (1 + .61f * clump);
     h *= fminf(1, .32f + 2.1f * (fabsf(x) - border + .09f));
     float sweep = .43f * sinf(s * 1.4f + x * 2) + .28f * clump;
     Tint top = t3_color_hex(route == NARROWS ? 0xffbb48
@@ -782,13 +785,18 @@ static void view(void) {
   int sector = (int)(t / 45 + .5f);
   float arc = gap(route, sector) ? fmaxf(0, 1 - powf((t - 45 * sector) / 5.5f, 2)) : 0;
   float leanAngle = incline(t);
-  a = add(a, mul(uphillNormal(t, leanAngle), arc * 1.25f));
+  a = add(a, mul(uphillNormal(t, leanAngle), arc * (route == CLOUDSPIRE ? 3.45f : 1.25f)));
   t3_object_set_position(racer, a.x, a.y, a.z);
   float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
   pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -1.6f * bankAngle(t) + .32f * arc);
   float f = bankCrash() ? 0 : g.fallTicks / 60.f;
-  float grade = (elevation(route, s) - elevation(route, s + 12)) / (run(s + 12) - run(s));
+  float look = route == CLOUDSPIRE ? 5 + 4 * turnProgress((s-43)/5) : 12;
+  float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
+  if (route == CLOUDSPIRE) {
+    float lip = turnProgress((s - 30) / 7) * turnProgress((47 - s) / 7);
+    pitch -= lip * .14f;
+  }
   // Keep the rider above the normal to the slope. On a miss, momentum
   // carries the view over the lip as the bike drops away.
   float angle = bearing(s);

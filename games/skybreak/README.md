@@ -70,6 +70,10 @@ the cue appears. Clear the mint landing line, then straighten up before the next
 Jump too early and you can land in the gap. If you see MORE SPEED, pedalling gives you
 a longer jump.
 
+![Climbing out of the hollow](art/hollow.jpg)
+
+![The lead rider clears the crest](art/crest.jpg)
+
 ![The takeoff cue at the first washout](art/approach.jpg)
 
 **Land a 360.** Jump before the red line, release Jump, then tap it again while

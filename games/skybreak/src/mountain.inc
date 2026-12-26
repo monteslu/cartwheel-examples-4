@@ -1,12 +1,26 @@
 // The bench follows a contour on one mountain face. Keep the high side
 // consistent through the bends. The valley stays open on the opposite side.
 static bool bankCrash(void) { return g.phase == FALL && !g.missedGap && g.x * mountainSide() > 0; }
+// Broad lobes of sod spill across the exposed side and pinch out at rock ribs.
+static float meadowCover(float s, int side) {
+  if (route >= CATHEDRAL)
+    return 0;
+  float t = s + route * 39 + side * 5;
+  float band = .48f + .37f * cosf(.091f * t + .74f * sinf(.16f * t)) + .2f * sinf(.25f * t);
+  if (route == CLOUDSPIRE) {
+    float u = (s - 28) / 14;
+    band += 1.2f * fmaxf(0, 1 - u * u);
+  }
+  return fminf(1, fmaxf(0, band));
+}
 static float shelf(float s, int side) {
   float t = s + route * 54;
   float rock = .49f + .32f * sinf(.115f * t) + .23f * cosf(.37f * t) + .12f * sinf(.69f * t);
   return fmaxf(0, fminf(1, side == mountainSide() ? .21f + .64f * rock : .07f + .36f * rock));
 }
-static int turfRows(float s, int side) { return (int)(5.9f * shelf(s, side)); }
+static int turfRows(float s, int side) {
+  return (int)fmaxf(5.9f * shelf(s, side), 6.85f * meadowCover(s, side));
+}
 
 // Beyond the trail, take cross sections along a fixed world axis. A fan
 // built perpendicular to the steering direction would fold over in bends.
@@ -33,6 +47,9 @@ static P outcrop(float s, int side, float distance) {
     float drop = tanf(incline(s)) * sinf(bearing(s)) * side;
     relief += fmaxf(0, -drop) * fminf(13, x) + (route == CLOUDSPIRE ? 0 : .2f * broad);
   }
+  float meadow = meadowCover(s, side);
+  float apron = fminf(x, 20 + 6 * spur);
+  relief += meadow * apron * (side == mountainSide() ? -.39f : 1.22f);
   float crest = 102 + 31 * sinf(z * .011f) + 12 * cosf(z * .027f);
   if (side == mountainSide())
     relief -= 1.82f * fmaxf(0, x - crest);
@@ -46,7 +63,7 @@ static P outcrop(float s, int side, float distance) {
     relief -= .72f * depth;
   }
   p.x += side * (reach + .68f * strata);
-  p.y = elevation(route, s) + relief + strata * .84f + fold * 2.65f;
+  p.y = elevation(route, s) + relief + (strata * .84f + fold * 2.65f) * (1 - .81f * meadow);
   return p;
 }
 // The near terrain, trees and streaming grass all use this same seam.
@@ -70,13 +87,13 @@ static P flank(float s, int side, int row) {
     return outer;
   float u = row / 6.f;
   float v = u * (.38f + .62f * u);
-  float cut = shelf(s, side);
+  float cut = fmaxf(shelf(s, side), meadowCover(s, side));
   float slope = side == mountainSide() ? 1 : -1;
   float grain =
       .41f * sinf(1.91f * s + side + 6 * u) + .26f * sinf(4.44f * s - 7 * u) + .12f * cosf(12.71f * s + u);
   P q = add(mul(p, 1 - v), mul(outer, v));
   q.y = p.y + (outer.y - p.y) * v * (1 - .85f * cut * (1 - u)) +
-        4 * v * (1 - v) * (grain + .65f * slope * cosf(.41f * s + u));
+        4 * v * (1 - v) * ((1 - .62f * cut) * grain + .52f * slope * cosf(.41f * s + u));
   q.x += side * v * (1 - v) * grain;
   return q;
 }

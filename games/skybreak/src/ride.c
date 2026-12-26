@@ -22,7 +22,7 @@ float courseHeading(int route, float s) {
   float sweep = .55f * sinf(.081f * q + .81f * sinf(.039f * q) + 2.37f);
   return 1.22f * atanf(1.86f * tangent + sweep + .33f * sinf(.031f * q - 1.1f));
 }
-float elevation(int route, float s) {
+static float profile(int route, float s) {
   // Integrate long pitches with different wavelengths and a rounded summit.
   // Subtract the linear endpoint error to anchor the finish exactly.
   const float drop[] = {2700, 5400, 10800, 3600, 5940, 9900};
@@ -43,6 +43,23 @@ float elevation(int route, float s) {
   float waves = .47f * sinf(f * s) / f + .27f * sinf(h * s) / h + .22f * sinf(.018f * s) / .018f;
   float tail = .47f * sinf(f * end) / f + .27f * sinf(h * end) / h + .22f * sinf(.018f * end) / .018f;
   return grade * (waves - s * (1 + tail / end));
+}
+// Horizontal spacing follows the underlying grade. A local rise must
+// never reverse travel or squeeze the inside of a switchback.
+float courseRun(int route, float s) { return s - (route == CLOUDSPIRE ? .91f : .42f) * profile(route, s); }
+static float ease(float s, float a, float b) {
+  float t = fmaxf(0, fminf(1, (s - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+float elevation(int route, float s) {
+  float y = profile(route, s);
+  if (route != CLOUDSPIRE)
+    return y;
+  // Dive into a grassy cirque, climb its far rim and fall away
+  // beyond the lip. Blend back into the original grade before gate two.
+  if (s > 6 && s < 78)
+    y += -14 * ease(s, 6, 32) + 33 * ease(s, 32, 47) - 19 * ease(s, 47, 78);
+  return y;
 }
 // Half-span in forward coordinates, aligned to the half-metre mesh rows.
 float gap(int route, int index) {
@@ -97,7 +114,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   float bend = (courseHeading(k, s + 3) - courseHeading(k, s - 3)) / 6;
   float blend = fminf(1, fmaxf(0, (s - 53) / 15));
   curve += blend * (.18f * bend - .36f * curve);
-  float grade = (elevation(k, s - 2) - elevation(k, s + 2)) * .25f;
+  // Pace follows the sustained grade, carrying momentum through short rollers.
+  float grade = (profile(k, s - 2) - profile(k, s + 2)) * .25f;
   r->lean += (steer - r->lean) * .12f;
   if (r->landing)
     r->landing--;
@@ -135,6 +153,9 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->compression = fminf(.105f, fmaxf(-.03f, r->compression + r->forkVelocity / 60));
   r->s += r->speed / 60;
   r->rival += (15.3f + 1.2f * (k % 3) + 1.5f * sinf(r->tick * .011f)) / 60;
+  // The leader checks speed on the climb and regains it on the descent.
+  if (k == CLOUDSPIRE && r->tick <= 300)
+    r->rival += r->tick <= 150 ? -.039f : .039f;
   if (voidAt(k, r->s) && r->height <= 0) {
     r->missedGap = 1;
     r->phase = FALL;

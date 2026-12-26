@@ -201,7 +201,11 @@ for (const gpu of vertigo
     await replay(189, 362, 'descent');
     await replay(362, 507, 'orbit');
     await play(3, { east: true });
-    await play(165, { south: true });
+    await play(146, { south: true });
+    await shot('hollow');
+    await play(13, { south: true });
+    await shot('crest');
+    await play(6, { south: true });
     await shot('approach');
     await play(35, { south: true });
     assert.equal(await shot('washout'), 4);
