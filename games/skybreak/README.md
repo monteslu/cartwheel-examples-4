@@ -1,6 +1,6 @@
 # Skybreak
 
-![Chase the red rider along the crest](art/chase.jpg)
+![A first-person ride through the hollow and over the first jump](art/cloudspire.webp)
 
 Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
@@ -108,6 +108,7 @@ Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
+Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the animation above.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.

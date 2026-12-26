@@ -384,6 +384,7 @@ static void forest(int end) {
   }
 }
 #include "range.inc"
+#include "course.inc"
 static void ridge(int length) {
   for (int j = 0; j < 4; j++) {
     material(j == 0 ? SOIL : j == 3 || route >= CATHEDRAL ? ROCK : GRASS);
@@ -425,10 +426,7 @@ static void ridge(int length) {
       for (int side = -1; side <= 1; side += 2) {
         for (int arrow = 0; arrow < 3; arrow++) {
           float s = lip - 1.1f - arrow * 1.4f;
-          P off = PT(0, .055f, -.025f);
-          panel(add(ground(s, .02f * side), off), add(ground(s - .35f, .47f * side), off),
-                add(ground(s - .53f, .47f * side), off), add(ground(s - .18f, .02f * side), off),
-                t3_color_hex(arrow ? 0xffed78 : 0xff311b));
+          chevron(s, side, arrow == 0);
         }
         P tip = ground(lip, side * 1.45f);
         rod(ground(lip, 0), tip, .055f, .055f, 0xff2c1b, 5);
@@ -440,13 +438,11 @@ static void ridge(int length) {
       P p = ground(lip, end ? side * 4 : span ? side * 1.45f : gate(route, i / 45) + side * 1.05f);
       if (end)
         p.y = elevation(route, i) - 6;
-      float pitch = incline(i);
+      float pitch = incline(lip);
       P up = uphillNormal(lip, pitch);
       P a = add(p, end ? PT(0, 10, 0) : mul(up, 1.34f));
       rod(add(p, PT(0, -.4f, 0)), a, .035f, .027f, 0x182438, 6);
-      panel(a, add(a, add(lateral(bearing(lip), side * .36f), mul(up, -.12f))),
-            add(a, add(lateral(bearing(lip), side * .26f), mul(up, -.66f))), add(a, mul(up, -.61f)),
-            t3_color_hex(span ? 0xff1327 : 0xff6407));
+      pennant(a, up, lip, side, span > 0);
       if (end && side == 1)
         for (int j = 0; j < 16; j++)
           for (int k = 0; k < 2; k++) {
