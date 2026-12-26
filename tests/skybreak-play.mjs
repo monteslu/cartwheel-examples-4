@@ -231,11 +231,11 @@ for (const gpu of vertigo
     await play(3, { east: true });
     await play(146, { south: true });
     await shot('hollow');
-    await play(13, { south: true });
-    await shot('crest');
-    await play(6, { south: true });
+    await play(19, { south: true });
     await shot('approach');
-    await play(35, { south: true });
+    await play(12, { south: true });
+    await shot('crest');
+    await play(23, { south: true });
     assert.equal(await shot('washout'), 4);
     assert.equal((await h.state())['game.missed'], 1);
     await play(64);

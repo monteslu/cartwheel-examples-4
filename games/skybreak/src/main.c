@@ -49,9 +49,7 @@ static void prompt(const char *s, float x, float y, float sz) {
 static void box(float x, float y, float w, float h, cw_color color) {
   cw_r2d_round_rect(cw_rect_make(x - w / 2, y - h / 2, w, h), 4, 6, color);
 }
-static float roadSpeed(void) {
-  return hypotf(g.speed * paceScale(g.route, g.s), g.slide);
-}
+static float roadSpeed(void) { return hypotf(g.speed * paceScale(g.route, g.s), g.slide); }
 static void draw(void *u, double dt) {
   (void)u;
   (void)dt;
@@ -100,7 +98,8 @@ static void draw(void *u, double dt) {
              (int)ceilf(elevation(k, g.s) - elevation(k, length(k))));
     label(heavy, str, 1700, 75, 29, 0, CW_WHITE);
     label(heavy, "DROP REMAINING", 1700, 174, 22, 2, CW_WHITE);
-    snprintf(str, sizeof str, "%s   %.1f m", g.s > g.rival ? "LEAD" : "CHASE", fabsf(g.s - g.rival));
+    snprintf(str, sizeof str, "%s   %.1f m", g.s > g.rival ? "LEAD" : "CHASE",
+             fabsf(wheelDistance(g.s) - wheelDistance(g.rival)));
     label(heavy, str, 1700, 121, 29, 1, C(0xffbf64ff));
     box(960, 60, 490, 9, INK);
     float progress = 490 * g.s / length(k);
@@ -112,14 +111,14 @@ static void draw(void *u, double dt) {
       // The hop lasts 42 ticks. Signal only when it can reach the far lip.
       bool clear = distance + half < g.speed * .66f;
       bool slow = g.speed * .66f < half * 2 + .7f;
-      box(960, 157, 422, 80, clear ? C(0xc22614ef) : INK);
+      box(283, 218, 422, 80, clear ? C(0xc22614ef) : INK);
       if (clear)
-        prompt("{jump}  JUMP NOW", 960, 138, 38);
+        prompt("{jump}  JUMP NOW", 283, 199, 38);
       else if (slow)
-        prompt("{pedal}  MORE SPEED", 960, 140, 34);
+        prompt("{pedal}  MORE SPEED", 283, 201, 34);
       else {
         snprintf(str, sizeof str, "GAP IN   %.1f s", (distance - half) / g.speed);
-        label(heavy, str, 960, 157, 36, 1, C(0xffbc58ff));
+        label(heavy, str, 283, 218, 36, 1, C(0xffbc58ff));
       }
     } else if (g.landing) {
       box(960, 157, 422, 80, INK);

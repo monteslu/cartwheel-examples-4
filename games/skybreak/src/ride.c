@@ -160,8 +160,11 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->s += r->speed / 60;
   r->rival += (15.3f + 1.2f * (k % 3) + 1.5f * sinf(r->tick * .011f)) / 60;
   // The leader checks speed on the climb and regains it on the descent.
-  if (k == CLOUDSPIRE && r->tick <= 300)
-    r->rival += r->tick <= 150 ? -.039f : .039f;
+  if (k == CLOUDSPIRE && r->tick <= 410) {
+    float t = r->tick;
+    r->rival -= 11.8f * (ease(t, 0, 135) - ease(t - 1, 0, 135));
+    r->rival += 11.8f * (ease(t, 210, 410) - ease(t - 1, 210, 410));
+  }
   if (voidAt(k, r->s) && r->height <= 0) {
     r->missedGap = 1;
     r->phase = FALL;

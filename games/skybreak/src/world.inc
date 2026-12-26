@@ -720,6 +720,7 @@ static void ravine(int end) {
     }
   }
 }
+#include "exposure.inc"
 static void view(void) {
   int w, h;
   cw_drawable_size(&w, &h);
@@ -738,6 +739,7 @@ static void view(void) {
     screen = t3_orthographic_camera_new(-1, 1, 1, -1, 0, 2);
     t3_object_set_position((t3_object *)screen, 0, 0, 1);
     t3_scene_set_background_texture(resolve, film->texture);
+    setupExposure();
     eye = t3_perspective_camera_new(69, 1920.f / 1080, .05f, 6000);
     const char *names[] = {"vista.png", "meadow.png", "soil.png",     "pine.png",   "puff.png",
                            "dawn.png",  "ember.png",  "blossoms.png", "gneiss.png", "tide.png",
@@ -791,7 +793,7 @@ static void view(void) {
   int sector = (int)(t / 45 + .5f);
   float arc = gap(route, sector) ? fmaxf(0, 1 - powf((t - 45 * sector) / 5.5f, 2)) : 0;
   float leanAngle = incline(t);
-  a = add(a, mul(uphillNormal(t, leanAngle), arc * (route == CLOUDSPIRE ? 4.9f : 1.25f)));
+  a = add(a, mul(uphillNormal(t, leanAngle), arc * (route == CLOUDSPIRE ? 3.55f : 1.25f)));
   t3_object_set_position(racer, a.x, a.y, a.z);
   float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
   pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -1.6f * bankAngle(t) + .32f * arc);
@@ -911,6 +913,7 @@ static void view(void) {
   t3_renderer_set_render_target(render, NULL);
   t3_renderer_reset_bindings(render);
   cw_render3d_window_target(render);
+  exposeTrail(PT(x, y, z), forward, right, up, angle, facing, pitch);
   t3_renderer_render(render, resolve, screen);
 }
 static void shutdownGame(void *u) {

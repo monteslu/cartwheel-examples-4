@@ -45,6 +45,11 @@ int main(int argc, char **argv) {
       bool jump = tick == 162 || (spin && tick == 171) || (mode == 3 && tick == 190);
       int steer = mode != 2 && tick >= 125 && tick < 136 ? -1 : 0;
       advance(&rider, steer, true, false, jump);
+      if (tick == 175) {
+        // Keep the rival airborne just ahead of a pedalling rider at the lip.
+        float lead = courseRun(CLOUDSPIRE, rider.rival) - courseRun(CLOUDSPIRE, rider.s);
+        assert(lead > 5 && lead < 12 && fabsf(rider.rival - 45) < 3);
+      }
     }
     assert(rider.phase == RACING && rider.cleared == 1);
     assert(rider.tricks == (mode == 1) && !!rider.landing == (mode == 1));

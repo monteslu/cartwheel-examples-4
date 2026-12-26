@@ -14,8 +14,8 @@ The first bend comes quickly. Try a few short taps to steer, then let go as the 
 | Red Cathedral | 1,620 m | 5,940 m | 35 | 16 |
 | Icefall | 2,160 m | 9,900 m | 47 | 25 |
 
-The top right counter measures the vertical drop still ahead. The gap to your rival and the
-progress bar track distance between course markers. The speedometer includes vertical travel, so expect
+The top right counter measures the vertical drop still ahead. The gap to your rival follows
+the trail surface through climbs and dives. The progress bar tracks the course markers. The speedometer includes vertical travel, so expect
 arcade speeds of hundreds of kilometres per hour on the steepest pitches.
 
 A daylight moon and a faint orbital ring hang over Cloudspire. The first drop reveals a glacial
@@ -66,7 +66,7 @@ Grass eats speed. Run wide uphill and you hit the bank. Cross the downhill edge
 and the camera follows you into the drop. You can retry immediately.
 
 **Red flags mark a washout.** Keep pedalling. Follow the yellow arrows and jump when
-the cue appears. Clear the mint landing line, then straighten up before the next ledge.
+the cue appears below the speedometer. Clear the mint landing line, then straighten up before the next ledge.
 Jump too early and you can land in the gap. If you see MORE SPEED, pedalling gives you
 a longer jump.
 
@@ -82,6 +82,8 @@ the trail centre for an extra burst of speed. In Helmet view the bars swing
 while your view stays on the landing. Use Chase to see the whole rotation.
 
 ![A 360 over the first washout](art/spin.jpg)
+
+![Following the red rider into the landing](art/land.jpg)
 
 Pass between the orange flags to chain speed boosts. Hop about six metres before a gate to
 cross it in the air for a bigger boost. Steering has less effect while airborne. A missed gate
@@ -122,6 +124,9 @@ Each ridge follows a winding centreline. The trail banks into turns and the helm
 looks six course metres ahead to show the exit.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The 3D pass uses four samples per pixel and resolves in linear colour before the HUD is drawn.
+At speed, twelve extra samples of the rendered frame soften the passing grass.
+The camera estimates where each viewing ray meets the local slope. The effect
+fades toward the centre of the trail and beyond the downhill edge.
 The bars and brake cables frame the rotating 3D front wheel in Helmet view.
 Dirt clings to the recesses between tread blocks as the fork compresses and rebounds.
 Each valley uses its own aerial backdrop beneath banks of clouds placed in 3D.
