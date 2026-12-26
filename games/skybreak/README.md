@@ -3,6 +3,7 @@
 ![A first-person ride through the hollow and past rider eight at the second jump](art/cloudspire.webp)
 
 [Watch 15 seconds of helmet gameplay with sound at 1080p60](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/cloudspire.mp4)
+[Watch the complete v0.15.0 race in all three views](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-cloudspire-0.15.0.mp4)
 
 Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
@@ -57,6 +58,10 @@ when you retry or switch routes.
 ![Shoulder view on Cloudspire](art/shoulder.jpg)
 
 ![The first crest in Chase view](art/chase-wide.jpg)
+
+![Shoulder view entering the left turn above the mist](art/shoulder-turn.jpg)
+
+![Chase view on the lower mountain](art/chase-lower.jpg)
 
 ## Riding
 
@@ -125,6 +130,11 @@ Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, c
 Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record three jumps in 15 seconds.
 Set `CW_GPU_FETCH_NEW_MAX_MB=150` on the remote runner to retrieve the full recording.
 Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the 1080p60 recording, animation and helmet stills.
+To capture an entire race, use `node tests/skybreak-play.mjs webgpu --full` with
+`CW_GPU_FETCH_NEW_MAX_MB=550`. The run changes cameras at 15, 27.67 and 40 seconds
+and checks all 23 gates, eight jumps and first place. Run `scripts/skybreak-full.sh webgpu`
+to join the four segments with audio at `out/gate/skybreak/cloudspire-webgpu.mp4`.
+Use `gl` in both commands for OpenGL.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.

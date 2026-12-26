@@ -59,7 +59,8 @@ function trailLight(file) {
 
 const dir = ROOT + '/out/gate/skybreak';
 mkdirSync(dir, { recursive: true });
-const clean = process.argv.includes('--clean');
+const full = process.argv.includes('--full');
+const clean = full || process.argv.includes('--clean');
 const helmet = clean || process.argv.includes('--helmet');
 const gallery = process.argv.includes('--gallery');
 const backends = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
@@ -67,7 +68,7 @@ const vertigo = process.argv.includes('--vertigo');
 const maps = process.argv.includes('--maps');
 const views = process.argv.includes('--views');
 if ([gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
-  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet or --maps.');
+  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet --maps or --full.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -210,11 +211,42 @@ for (const gpu of vertigo
         await play(3);
         assert.equal((await h.state())['game.hidden'], 1);
       }
+      const recordSteps = (input, cycle = false, hud = false) => {
+        let offset = 0;
+        const steps = [];
+        for (const [run] of input.matchAll(/(.)\1*/g)) {
+          const buttons = { south: true, left: /[lL]/.test(run), right: /[rR]/.test(run), west: /[lr_]/.test(run) };
+          // A camera change can fall inside a long steering input.
+          const held = cycle ? Math.min(run.length, Math.max(0, 3 - offset)) : 0;
+          if (held) steps.push({ frames: held, input: { ports: [{ ...buttons, r: true, l: hud }] } });
+          if (held < run.length) steps.push({ frames: run.length - held, input: { ports: [buttons] } });
+          offset += run.length;
+        }
+        return steps;
+      };
+      if (full) {
+        // Preserve one race across the four captures, including the finish screen.
+        const race = inputs + '.'.repeat(100);
+        const splits = [0, 900, 1660, 2400, race.length];
+        for (let i = 0; i < splits.length - 1; i++) {
+          const segment = race.slice(splits[i], splits[i + 1]);
+          await call('frame', {
+            op: 'video', frames: segment.length, steps: recordSteps(segment, i > 0, i === 3),
+            path: dir + '/run-' + gpu + '-' + i + '.mp4',
+          }, h.session);
+          const state = await h.state();
+          assert.equal(state['game.camera'], i % 3);
+          assert.equal(state['game.hidden'], i === 3 ? 0 : 1);
+          assert.equal(state['game.phase'], i === 3 ? 2 : 1);
+          if (i === 3) {
+            assert.equal(state['game.gates'], 23);
+            assert.equal(state['game.cleared'], 8);
+          }
+        }
+        continue;
+      }
       const frames = clean ? 900 : 330;
-      const steps = Array.from(inputs.slice(0, frames).matchAll(/(.)\1*/g), ([run]) => ({
-        frames: run.length,
-        input: { ports: [{ south: true, left: /[lL]/.test(run), right: /[rR]/.test(run), west: /[lr_]/.test(run) }] },
-      }));
+      const steps = recordSteps(inputs.slice(0, frames));
       await call('frame', { op: 'video', frames, steps, path: dir + (clean ? '/clean.mp4' : '/helmet.mp4') }, h.session);
       const state = await h.state();
       assert.equal(state['game.phase'], 1);
