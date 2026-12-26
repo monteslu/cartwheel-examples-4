@@ -19,6 +19,8 @@
 static Ride g;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
+static int titleTicks, demo;
+
 #include "world.inc"
 static cw_voice trail;
 static cw_texture bars;
@@ -53,17 +55,36 @@ static float roadSpeed(void) { return hypotf(g.speed * paceScale(g.route, g.s), 
 static void draw(void *u, double dt) {
   (void)u;
   (void)dt;
+  int raceCamera = cameraMode, raceHidden = hideDisplay;
+  bool title = cw_shell_screen_now() == CW_SHELL_TITLE;
+  bool playing = cw_shell_hud_shown();
+  if (title) {
+    cameraMode = !demo ? SHOULDER : g.tick < 245 ? CHASE : g.tick < 650 ? HELMET : SHOULDER;
+    hideDisplay = 1;
+    // Let the shell process its presentation and audio before painting
+    // over the menu during the hands-off part of the demonstration.
+    if (demo)
+      cw_shell_draw();
+  }
   view();
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
   if (cameraMode == HELMET) {
     float beam = cloudCover(player->position);
     cw_color tint = cw_rgba(.48f + .52f * beam, .57f + .43f * beam, .73f + .27f * beam, 1);
-    sprite(bars, 960 + 390 * barTurn, 925 - barLift + (bankCrash() ? 0 : g.fallTicks * 6), 2130, 1030,
-           barRoll, tint);
+    sprite(bars, 960 + 390 * barTurn, 925 - barLift + g.fallTicks * 6, 2130, 1030, barRoll, tint);
   }
   char str[96];
   int k = g.route;
-  if (g.phase == SELECT) {
+  if (title && demo) {
+    box(215, 963, 310, 82, INK);
+    box(66, 963, 12, 82, ORANGE);
+    label(heavy, "SKYBREAK", 213, 963, 48, -1, CW_WHITE);
+    label(heavy, "DEMO", 144, 895, 28, 5, CW_WHITE);
+    box(1640, 963, 430, 82, INK);
+    prompt("{ui_accept}  Play", 1640, 941, 40);
+  } else if (!playing) {
+    // Shell menus own the foreground.
+  } else if (g.phase == SELECT) {
     box(1660, 396, 410, 72, INK);
     prompt(cameraMode == HELMET     ? "{camera}  Helmet"
            : cameraMode == SHOULDER ? "{camera}  Shoulder"
@@ -120,6 +141,8 @@ static void draw(void *u, double dt) {
         snprintf(str, sizeof str, "GAP IN   %.1f s", (distance - half) / g.speed);
         label(heavy, str, 283, 218, 36, 1, C(0xffbc58ff));
       }
+    } else if (g.scrape) {
+      label(heavy, "BANK SCRAPE", 960, 160, 37, 2, C(0xffaf57ff));
     } else if (g.landing) {
       box(960, 157, 422, 80, INK);
       label(heavy, "360   /   BOOST", 960, 157, 39, 1, C(0x94ffceff));
@@ -133,14 +156,11 @@ static void draw(void *u, double dt) {
                g.chain);
       label(heavy, str, 960, 162, 45, 1, CW_WHITE);
     }
-  } else if (g.phase == FIRST || g.phase == SECOND ||
-             (g.phase == FALL && (bankCrash() || g.fallTicks >= 64))) {
+  } else if (g.phase == FIRST || g.phase == SECOND || (g.phase == FALL && g.fallTicks >= 64)) {
     box(960, 471, 780, 302, INK);
     label(heavy,
           g.phase == FIRST  ? "FIRST PLACE"
-          : g.phase == FALL ? (g.missedGap   ? "MISSED THE GAP"
-                               : bankCrash() ? "HIT THE BANK"
-                                             : "OFF THE RIDGE")
+          : g.phase == FALL ? (g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE")
                             : "RIVAL WINS",
           960, 395, 78, -2, CW_WHITE);
     snprintf(str, sizeof str, "%s    /    %.2f s    /    %d gates", name[k], g.tick / 60.f, g.gates);
@@ -148,17 +168,70 @@ static void draw(void *u, double dt) {
     prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
   }
   cw_r2d_end();
-  cw_shell_draw();
+  if (title) {
+    cameraMode = raceCamera;
+    hideDisplay = raceHidden;
+  }
+  if (!title || !demo)
+    cw_shell_draw();
 }
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
-  reset(&g, g.route, false);
+  titleTicks = demo = 0;
+  cw_voice_set_volume(trail, 0);
+  reset(&g, CLOUDSPIRE, false);
+}
+static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
+  (void)u;
+  if (screen == CW_SHELL_TITLE) {
+    box(size.x * .5f, 354, 380, 7, ORANGE);
+  } else {
+    box(size.x * .5f, size.y * .5f, size.x, size.y, C(0x07142190));
+  }
 }
 static void menu(cw_shell_screen s, void *u) {
   (void)u;
-  if (s == CW_SHELL_TITLE)
-    cw_shell_start(1);
+  if (s != CW_SHELL_TITLE) {
+    cw_voice_set_volume(trail, 0);
+    return;
+  }
+  if (!titleTicks)
+    reset(&g, CLOUDSPIRE, false);
+  // Navigation cancels the demonstration and starts a fresh idle timer.
+  // Leave acceptance to the shell so the controller that started the
+  // game retains its normal menu and pause behaviour.
+  for (int i = 0; i < 4; i++) {
+    if (cw_action_pressed(i, cw_action_find("ui_up")) ||
+        cw_action_pressed(i, cw_action_find("ui_down")) ||
+        cw_action_just_pressed(i, cw_action_find("ui_accept")) ||
+        cw_action_just_pressed(i, cw_action_find("ui_start")) ||
+        cw_action_just_pressed(i, cw_action_find("ui_back"))) {
+      if (demo)
+        reset(&g, CLOUDSPIRE, false);
+      titleTicks = demo = 0;
+      cw_voice_set_volume(trail, 0);
+      return;
+    }
+  }
+  if (++titleTicks == 300) {
+    // The prompt always enters Play, even if Settings was highlighted.
+    cw_shell_to_title();
+    reset(&g, CLOUDSPIRE, true);
+    demo = 1;
+  }
+  if (!demo)
+    return;
+  float height = g.height;
+  demoStep(&g);
+  recordTrail(false, height > 0 && !g.height);
+  cw_voice_set_pitch(trail, .64f + .77f * fminf(1, roadSpeed() / 43));
+  cw_voice_set_volume(trail, .3f * fminf(1, fminf(g.tick, 1080 - g.tick) / 45.f));
+  if (g.tick >= 1080 || g.phase != RACING) {
+    demo = titleTicks = 0;
+    reset(&g, CLOUDSPIRE, false);
+    cw_voice_set_volume(trail, 0);
+  }
 }
 static void fixed(void *u, double dt) {
   (void)u;
@@ -182,13 +255,16 @@ static void fixed(void *u, double dt) {
     hideDisplay = !hideDisplay;
   if (tap[6])
     cameraMode = (cameraMode + 1) % VIEWS;
-  if (tap[5])
+  if (tap[5] && g.phase == SELECT)
+    cw_shell_to_title();
+  else if (tap[5])
     reset(&g, g.route, false);
   else if (g.phase != RACING) {
-    if (g.phase == SELECT && (tap[0] || tap[1]))
-      reset(&g, (g.route + ROUTES + tap[1] - tap[0]) % ROUTES, false);
+    // Steering on the launch frame must not switch courses.
     if (tap[2])
       reset(&g, g.route, true);
+    else if (g.phase == SELECT && (tap[0] || tap[1]))
+      reset(&g, (g.route + ROUTES + tap[1] - tap[0]) % ROUTES, false);
   } else {
     float height = g.height;
     float axis = cw_action_raw_strength(0, button[1]) - cw_action_raw_strength(0, button[0]);
@@ -196,7 +272,9 @@ static void fixed(void *u, double dt) {
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
     advance(&g, steer, held[2], held[3], tap[4]);
-    recordTrail(held[3], height > 0 && !g.height);
+    if (g.scrape == 30)
+      cw_input_rumble(0, .27f, .19f, 90);
+    recordTrail(held[3] || g.scrape > 22, height > 0 && !g.height);
     if (height > 0 && !g.height && g.phase == RACING)
       cw_input_rumble(0, g.landing ? .48f : .25f, .18f, 95);
     if (g.phase == FIRST && (!best[g.route] || g.tick < best[g.route])) {
@@ -215,7 +293,10 @@ static void init(void *u) {
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
   cw_prompt_set_font(sans);
-  cw_shell_init(&(cw_shell_desc){.title = "Skybreak",
+  cw_shell_init(&(cw_shell_desc){.title = "SKYBREAK",
+                                 .subtitle = "DOWNHILL    /    MTB",
+                                 .selection = CW_SHELL_SELECT_INVERSE,
+                                 .draw_background = background,
                                  .max_players = 1,
                                  .shared_screen = true,
                                  .prompts_setting = true,
@@ -231,6 +312,8 @@ static void init(void *u) {
   cw_debug_f32("game.x", &g.x);
   cw_debug_f32("game.lean", &g.lean);
   cw_debug_f32("game.fork", &g.compression);
+  cw_debug_i32("game.demo", &demo);
+  cw_debug_i32("game.scrape", &g.scrape);
   cw_debug_i32("game.hidden", &hideDisplay);
   cw_debug_i32("game.camera", &cameraMode);
   cw_debug_i32("game.tricks", &g.tricks);

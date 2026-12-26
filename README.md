@@ -25,7 +25,7 @@ Switch between three camera views and land a 360 for a speed boost.
 
 ![Following the ridge in Chase view](games/skybreak/art/chase-wide.jpg)
 
-[Watch the camera switch and first jump](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/cameras.mp4)
+[Watch the title and idle demo](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/attract.mp4) · [Watch the camera switch and first jump](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/cameras.mp4)
 
 ![Overtaking rider eight above the second washout](games/skybreak/art/helmet-568.jpg)
 

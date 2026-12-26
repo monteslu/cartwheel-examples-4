@@ -216,7 +216,7 @@ static float bankAngle(float s) { return .24f * sinf(2 * (bearing(s + 4) - beari
 static float incline(float s) {
   return atan2f(elevation(route, s - 1) - elevation(route, s + 1), run(s + 1) - run(s - 1));
 }
-static int mountainSide(void) { return route == NARROWS || route == ICEFALL ? -1 : 1; }
+static int mountainSide(void) { return bankSide(route); }
 static P ground(float s, float x) {
   float d = fmaxf(0, fabsf(x) - .8f);
   float cliff = fmaxf(0, fabsf(x) - edge(route, s));
@@ -998,7 +998,7 @@ static void view(void) {
     a = add(a, mul(bias, arc));
   }
   t3_object_set_position(racer, a.x, a.y, a.z);
-  float f = bankCrash() ? 0 : g.fallTicks / 60.f;
+  float f = g.fallTicks / 60.f;
   float look = route == CLOUDSPIRE ? 5 + 4 * turnProgress((s - 43) / 5) : 12;
   float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
@@ -1009,8 +1009,8 @@ static void view(void) {
     // slope through the transition, keeping the landing in sight.
     if (s > 32 && s < 54) {
       float weight = turnProgress((s - 32) / 8) * turnProgress((54 - s) / 9);
-      float broad = (elevation(route, s - 4) - elevation(route, s + look + 2)) /
-                    (run(s + look + 2) - run(s - 4));
+      float broad =
+          (elevation(route, s - 4) - elevation(route, s + look + 2)) / (run(s + look + 2) - run(s - 4));
       pitch += weight * (.56f * (atanf(.85f * broad) - atanf(.85f * grade)) - .061f);
     }
   }
@@ -1062,6 +1062,14 @@ static void view(void) {
       bool close = cameraMode == SHOULDER;
       float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
       float offset = close ? -.84f * mountainSide() : 0;
+      bool intro = cw_shell_screen_now() == CW_SHELL_TITLE && !demo;
+      if (intro) {
+        // Slide in from the valley, leaving the menu clear of the bike.
+        float ease = turnProgress(titleTicks / 300.f);
+        back = 3.24f - .94f * ease;
+        above = 2.04f - .46f * ease;
+        offset = -2.33f + .63f * ease;
+      }
       eyePos = add(bikePos, lateral(angle, offset));
       eyePos = add(eyePos, along(angle, above * sinf(slope) - back * cosf(slope)));
       x = eyePos.x;
@@ -1069,12 +1077,14 @@ static void view(void) {
       y = py + back * sinf(slope) + above * cosf(slope);
       float sight = slope + (close ? .055f : .119f);
       facing = angle + .16f * (bearing(s + 6) - angle) - offset * .16f;
+      if (intro)
+        facing = angle + .075f;
       pitch = sight;
     }
   }
   t3_object_set_position(eye, x, y, z);
   relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
-  relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks || bankCrash());
+  relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks);
   shadeGrass();
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];

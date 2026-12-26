@@ -95,6 +95,7 @@ bool voidAt(int route, float s) {
   int index = (int)floorf(s / 45 + .5f);
   return fabsf(s - 45 * index) < gap(route, index);
 }
+int bankSide(int route) { return route == NARROWS || route == ICEFALL ? -1 : 1; }
 float edge(int route, float s) {
   int end = length(route);
   route %= 3;
@@ -118,6 +119,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
   r->tick++;
+  if (r->scrape)
+    r->scrape--;
   float s = r->s;
   steer = fminf(1, fmaxf(-1, steer));
   int k = r->route;
@@ -220,10 +223,34 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     }
     r->spin = 0;
   }
-  if (fabsf(r->x) > edge(k, r->s))
+  // A cliff is a one-sided boundary. On the uphill side the tyre
+  // scrubs speed, rebounds toward the tread and keeps rolling.
+  int uphill = bankSide(k);
+  float rim = edge(k, r->s);
+  float bank = fminf(rim, 1.84f);
+  if (uphill * r->x > bank) {
+    float impact = fmaxf(0, uphill * r->slide);
+    r->x = uphill * (bank - .08f);
+    r->slide = -uphill * fminf(3.2f, 1.4f + .37f * impact);
+    if (!r->scrape) {
+      r->speed = fmaxf(3, r->speed * (1 - fminf(.25f, .07f + .032f * impact)));
+      r->forkVelocity += .64f;
+      r->scrape = 30;
+    }
+  }
+  if (uphill * r->x < -rim)
     r->phase = FALL;
   else if (r->s >= length(k))
     r->phase = r->s > r->rival ? FIRST : SECOND;
   else if (r->rival >= length(k))
     r->phase = SECOND;
+}
+
+// The title demonstration rides the course using the same controls as
+// the player. It never touches the player's best time or input state.
+void demoStep(Ride *r) {
+  float d = 45 * r->marker - r->s;
+  float aim = gate(r->route, r->marker) * fmaxf(0, 1 - fmaxf(0, d - 3) / 16);
+  float err = aim - r->x - .21f * r->slide;
+  advance(r, (err > .09f) - (err < -.09f), true, false, d < 6 && d > 5 && r->height == 0);
 }

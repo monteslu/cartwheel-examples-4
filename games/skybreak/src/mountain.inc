@@ -1,6 +1,5 @@
 // The bench follows a contour on one mountain face. Keep the high side
 // consistent through the bends. The valley stays open on the opposite side.
-static bool bankCrash(void) { return g.phase == FALL && !g.missedGap && g.x * mountainSide() > 0; }
 // Rolling shelves open up at the start and below the two first jumps.
 // Their outer shoulders give way to rock before the uphill side does.
 static float pasture(float s, int side) {

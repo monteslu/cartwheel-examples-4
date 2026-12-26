@@ -4,7 +4,7 @@ enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, ROUTES };
 enum { SELECT, RACING, FIRST, SECOND, FALL };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
-  int spin, spinStart, tricks, landing;
+  int scrape, spin, spinStart, tricks, landing;
   float compression, forkVelocity;
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
@@ -14,6 +14,8 @@ float path(int route, float s);
 float paceScale(int route, float s);
 float courseRun(int route, float s);
 float elevation(int route, float s);
+int bankSide(int route);
+void demoStep(Ride *r);
 float edge(int route, float s);
 float rivalAir(int route, float s);
 float gap(int route, int index);

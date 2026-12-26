@@ -8,6 +8,10 @@ for (const gpu of ['webgpu', 'gl']) {
   });
   try {
     await h.step(15);
+    await call('input', { op: 'set', ports: [{ south: true }] }, h.session);
+    await h.step(4);
+    await call('input', { op: 'set', ports: [{}] }, h.session);
+    await h.step(5);
     await call('input', { op: 'set', ports: [{ r: true }] }, h.session);
     await h.step(3);
     await call('input', { op: 'set', ports: [{ south: true }] }, h.session);
