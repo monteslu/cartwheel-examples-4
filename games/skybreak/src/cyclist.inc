@@ -116,7 +116,7 @@ static t3_object *bike(bool local) {
   rig->count = 0;
   parent = rig->body = body;
   partMesh(rig, &cursor, SUIT);
-  partMesh(rig, &cursor, local ? JERSEY : PLAIN);
+  partMesh(rig, &cursor, local ? JERSEY : RIVAL_KIT);
   fittings(rig, &cursor, body);
   rig->front = mount(body, 0, .372f, -.799f);
   fittings(rig, &cursor, rig->front);
@@ -234,10 +234,8 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
       normal = mul(normal, 1 / 127.f);
       const uint8_t *base = m->base + i * 3;
       Tint c = {base[0] / 156.f, base[1] / 156.f, base[2] / 156.f};
-      if (part == 1 && rig == rigs) {
-        c.g *= .024f;
-        c.b *= .013f;
-      }
+      if (part == 1 && rig == rigs)
+        c = lit(c, .77f);
       c = irradiance(c, transmission * fmaxf(0, dot(normal, lightDir)), dot(normal, up));
       float spec = fmaxf(0, dot(normal, highlight));
       spec *= spec;

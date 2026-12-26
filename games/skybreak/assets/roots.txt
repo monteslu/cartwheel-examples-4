@@ -19,3 +19,4 @@ ride.bin
 cyclist.png
 mtb.png
 jersey.png
+rival.png

@@ -43,6 +43,7 @@ Press the left shoulder button to hide the race display, including jump prompts.
 Press it again to bring the display back. The route menu and race results stay visible.
 
 ![Cloudspire from the helmet with the display hidden](art/helmet-175.jpg)
+![Passing rider eight on the landing](art/helmet-225.jpg)
 ![The bend above the valley](art/helmet-300.jpg)
 
 You can change views on the route screen or in a race. The view stays selected
@@ -118,7 +119,7 @@ both backends, a missed jump, a fall, a retry, route selection and a short WebGP
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
 Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record the nine-second ride.
 Set `CW_GPU_FETCH_NEW_MAX_MB=128` on the remote runner to retrieve the full recording.
-Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the animation and helmet stills above.
+Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the 1080p60 recording, animation and helmet stills.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
@@ -132,6 +133,8 @@ with `scripts/skybreak-make-art.sh` after capturing WebGPU runs with the gallery
 
 The 60 Hz simulation and the 3D terrain share the same route and heading.
 On Cloudspire the first descent dips into a hollow and rises to a grassy lip.
+Beyond the jump, a rolling meadow opens out on the uphill side. The outer edge
+falls away sooner, exposing the cliff through the next bend.
 The speedometer and wind follow the sustained grade through this short climb.
 Each ridge follows a winding centreline. The trail banks into turns and the helmet camera
 looks six course metres ahead to show the exit. The camera leans into a bend
@@ -176,7 +179,7 @@ lighting in the backdrop.
 The rider and bike use the [Cyclist](https://tevy.dev/models/cyclist) and
 [Mountain bicycle](https://tevy.dev/models/mountain-bicycle) models from tevy (CC0 1.0).
 [The rider tools](../../scripts/skybreak-rider/README.md) fit the cyclist to the bike
-and bake the pedal animation. The cockpit, valley views, jersey and ground textures
+and bake the pedal animation. The cockpit, valley views, jerseys and ground textures
 were generated with OpenAI image generation.
 The dust uses the soft particle from Trash Kingdoms. The tire and wind loop was generated with Sound.
 Lato Black Italic ships under the [SIL Open Font License](assets/fonts/LICENSE).
