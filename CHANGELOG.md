@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.14.0
+
+**Skybreak** joins the collection. Race a mountain bike down six winding ridges,
+from Cloudspire to Icefall. Jump at the red flags, chain gates for speed and
+land a 360 to pull ahead. Press the right shoulder button to switch between
+Helmet, Shoulder and Chase, even during a run.
+
+Look for the rival’s tread in loose soil. The track breaks at jumps, and
+braking scatters grit behind the rear wheel. The rider shifts back on steep
+descents and the fork compresses on landing. Sunlight, cloud shadows and
+four samples per pixel bring out the grass, spokes and cliff edges.
+
+**Foreshore** adds a solo longboard race down a coastal road. Tuck on the
+straights, slide through bends and dodge traffic to beat the blue rider.
+
+**Trash Kingdoms** restores illustrated scenery across all six districts
+and adds detail to close-up fights.
+
+All six carts run on GL and WebGPU. Skybreak checks cover the six course
+simulations, steering, camera changes, jumps, braking, falls and retries.
+
 ## 0.13.0
 
 **Trash Kingdoms** now renders all six tactical districts in real time with

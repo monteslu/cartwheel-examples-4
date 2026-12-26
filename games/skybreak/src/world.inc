@@ -160,6 +160,12 @@ static float run(float s) { return s - (route == CLOUDSPIRE ? .91f : .42f) * ele
 // every cross section perpendicular to the winding centreline.
 enum { LEAD_IN = 120, MAX_STATIONS = 3200 };
 static P linePoints[MAX_STATIONS];
+static float odometer[MAX_STATIONS];
+static float wheelDistance(float s) {
+  float q = fminf(MAX_STATIONS - 2, fmaxf(0, s + LEAD_IN));
+  int i = (int)q;
+  return odometer[i] + (q - i) * (odometer[i + 1] - odometer[i]);
+}
 static float headings[MAX_STATIONS * 4];
 static void traceCourse(void) {
   for (int i = 0; i < MAX_STATIONS * 4; i++)
@@ -170,6 +176,8 @@ static void traceCourse(void) {
       float s = i - LEAD_IN;
       float a = courseHeading(route, s - .5f * dir);
       float d = run(s) - run(s - dir);
+      float drop = elevation(route, s) - elevation(route, s - dir);
+      odometer[i] = odometer[i - dir] + dir * hypotf(d, drop);
       linePoints[i] = add(linePoints[i - dir], PT(d * sinf(a), 0, -d * cosf(a)));
     }
   }
@@ -515,8 +523,11 @@ static Tint original[PATCHES][MAXV];
 static bool shaded[PATCHES];
 static void patch(int id) {
   int slot = (id + PATCHES) % PATCHES;
-  if (detail[slot] && patchId[slot] == id)
+  if (detail[slot] && patchId[slot] == id &&
+      (!stamped[slot] || stamped[slot] <= (g.rival - id * METRES) * CONTACT / METRES)) {
+    tyrePrint(id, slot);
     return;
+  }
   patchId[slot] = id;
   beginStrip(id);
   seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
@@ -544,21 +555,32 @@ static void patch(int id) {
       float size = .009f + .053f * r * rnd();
       if (route >= CATHEDRAL && rnd() < .7f)
         continue;
-      imprint(alongStrip, x, foot, size * 1.85f, size * .83f, transmission);
-      P peak = add(base, mul(normal, size * .83f));
-      base = add(base, mul(normal, -size * .13f));
-      P last = add(base, mul(foot.across, size));
+      // Loose chips have tilted facets, a fractured cap and an irregular
+      // footprint. Expose more of the coarse aggregate at the trail edges.
+      float height = size * (.34f + .58f * rnd());
+      imprint(alongStrip, x, foot, size * 1.57f, height, transmission);
+      float angle = 6.283185f * rnd(), aspect = .46f + .75f * rnd();
+      P axis = add(mul(foot.across, cosf(angle)), mul(forward, sinf(angle)));
+      P minor = cross(normal, axis);
       Tint c = t3_color_hex(route == ICEFALL     ? 0xbbdced
                             : route == CATHEDRAL ? 0xc27249
-                            : rnd() < .5f        ? 0x88664d
-                                                 : 0xbca688);
-      for (int j = 1; j <= 5; j++) {
-        float a = 1.256637f * j;
-        P b = add(base, add(mul(foot.across, size * cosf(a)), mul(forward, size * sinf(a) * 1.3f)));
-        tri(last, peak, b,
-            daylight(lit(c, light), unit(cross(t3_vec3_sub(peak, last), t3_vec3_sub(b, last))),
-                     transmission));
-        last = b;
+                            : rnd() < .48f       ? 0x785841
+                                                 : 0xc3a689);
+      P peak = add(add(base, mul(normal, height)), mul(axis, size * (rnd() - .5f)));
+      P ring[6];
+      int count = 4 + (int)(rnd() * 3);
+      for (int j = 0; j < count; j++) {
+        float a = 6.283185f * (j + .32f * rnd()) / count;
+        P radial = add(mul(axis, cosf(a)), mul(minor, aspect * sinf(a)));
+        ring[j] = add(add(base, mul(normal, -size * .12f)), mul(radial, size * (.72f + .48f * rnd())));
+      }
+      for (int j = 0; j < count; j++) {
+        P a = ring[j], b = ring[(j + 1) % count];
+        P face = unit(cross(t3_vec3_sub(b, a), t3_vec3_sub(peak, a)));
+        Tint sun = daylight(lit(c, light), face, transmission);
+        vertex(a, lit(sun, .49f), 0, 0);
+        vertex(b, lit(sun, .55f), 0, 0);
+        vertex(peak, lit(sun, 1.25f), 0, 0);
       }
       continue;
     }
@@ -597,6 +619,45 @@ static void patch(int id) {
       vertex(tip, sun, 0, 0);
     }
   }
+  // Rain washes fine stone out of the rut into little fans along its edges.
+  // The smallest fragments sit in the soil with darker, partially buried bases.
+  int fans = 7 + (int)(rnd() * 14);
+  for (int i = 0; i < fans; i++) {
+    float t0 = rnd() * METRES;
+    int side = rnd() < .5f ? -1 : 1;
+    float fraction = .32f + .72f * rnd(), extent = .035f + .19f * rnd();
+    float scale = .009f + .023f * rnd();
+    Tint c = t3_color_hex(route == ICEFALL     ? 0xc9dceb
+                          : route == CATHEDRAL ? 0xe09a76
+                          : rnd() < .5f        ? 0xa88467
+                                               : 0x715749);
+    int fragments = 5 + (int)(rnd() * 26);
+    for (int j = 0; j < fragments && n <= MAXV - 12; j++) {
+      float t = t0 + extent * (rnd() + rnd() - 1);
+      float s = id * METRES + t;
+      if (t < 0 || t >= METRES || voidAt(route, s))
+        continue;
+      float x = side * margin(s, side) * fraction + .092f * (rnd() + rnd() - 1);
+      if (fabsf(x) > edge(route, s))
+        continue;
+      Footing foot = footing(t, x);
+      float r = scale * (.15f + .85f * rnd() * rnd());
+      float light = cloudCover(foot.base);
+      imprint(t, x, foot, r * 1.35f, r * .63f, light);
+      float angle = 6.283185f * rnd();
+      P axis = add(mul(foot.across, cosf(angle)), mul(foot.uphill, sinf(angle)));
+      P u = mul(axis, r), v = mul(cross(foot.normal, axis), r * (.28f + .62f * rnd()));
+      P a = add(foot.base, u), b = add(foot.base, v), d = t3_vec3_sub(foot.base, u),
+        e = t3_vec3_sub(foot.base, v);
+      P peak = add(foot.base, mul(foot.normal, r * (.28f + .63f * rnd())));
+      Tint tone = daylight(lit(c, .66f + .81f * rnd()), foot.normal, light);
+      float sun = dot(day.direction, axis) * light * .42f;
+      tri(a, b, peak, lit(tone, 1 + sun));
+      tri(b, d, peak, lit(tone, .88f - sun));
+      tri(d, e, peak, lit(tone, .71f - sun));
+      tri(e, a, peak, lit(tone, .78f + sun));
+    }
+  }
   int count = n;
   if (!detail[slot]) {
     n = MAXV;
@@ -616,6 +677,7 @@ static void patch(int id) {
   col->version++;
   n = 0;
   finishStrip(id, slot);
+  tyrePrint(id, slot);
   growBank(id, slot);
 }
 // Sample the same projected silhouette on the grass and loose gravel.
@@ -812,10 +874,10 @@ static void view(void) {
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
   facing += (angle - facing) * dive;
   player->visible = cameraMode != HELMET;
-  pedal(&rigs[0], .133f * g.tick, run(t));
+  pedal(&rigs[0], .133f * g.tick, wheelDistance(t));
   // Keep casting the bike shadow in helmet view, even with the mesh hidden.
   {
-    pedal(&rigs[1], g.crank, run(s));
+    pedal(&rigs[1], g.crank, wheelDistance(s));
     float slope = incline(s);
     // Pitch the sprung frame around the rear contact patch. Counter the
     // rotation at the front hub to keep its tyre on the trail.

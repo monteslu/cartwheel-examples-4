@@ -9,8 +9,17 @@ static t3_mesh *dust[2][TRAIL_TICKS], *chips;
 static float rivalLine(float t, float s) {
   return .45f * sinf(t * .21f) + 1.18f * fmaxf(0, 1 - fabsf(t - s) / 5);
 }
+// Retain the line actually taken while passing, including the swerve around
+// the player. Quarter-metre samples also cover strips streamed in much later.
+static float wheelLine[MAX_STATIONS * 4];
 static void recordTrail(bool braking, bool landed) {
   int j = g.tick % TRAIL_TICKS;
+  ContactSample last = track[0][(j + TRAIL_TICKS - 1) % TRAIL_TICKS];
+  if (g.tick == 1)
+    last = (ContactSample){6.5f, rivalLine(6.5f, 0), 0, 0};
+  float line = rivalLine(g.rival, g.s);
+  for (int i = (int)(4 * last.s) + 1; i <= 4 * g.rival && i < MAX_STATIONS * 4; i++)
+    wheelLine[i] = last.x + (line - last.x) * (.25f * i - last.s) / (g.rival - last.s);
   float slip = fminf(1, fabsf(g.slide) * .27f);
   float weight = .38f + slip * .56f + .63f * braking + 1.7f * landed;
   float force = g.height || g.phase == FALL ? 0 : weight * fminf(1, g.speed * .084f);

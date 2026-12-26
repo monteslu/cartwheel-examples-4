@@ -74,12 +74,61 @@ static void imprint(float s, float x, Footing foot, float radius, float height, 
     }
   }
 }
+// Stamp only new rows of the rival's track into the contact texture. Mud
+// takes a deeper impression than hardpack. Break the edges up with grit.
+static int stamped[PATCHES];
+static void tyrePrint(int id, int slot) {
+  int end = (int)((g.rival - id * METRES) * CONTACT / METRES);
+  if (end > CONTACT)
+    end = CONTACT;
+  if (end <= stamped[slot] || id < 0)
+    return;
+  t3_texture *map = contact[slot]->materials[0]->map;
+  uint8_t *data = map->pixels;
+  unsigned saved = seed;
+  for (int y = stamped[slot]; y < end; y++) {
+    float s = id * METRES + (y + .5f) * METRES / CONTACT;
+    int sector = (int)(s / 45 + .5f);
+    if (gap(route, sector) && fabsf(s - 45 * sector) < 5.5f)
+      continue;
+    float q = 4 * s;
+    int k = (int)q;
+    float x;
+    if (s <= 6.75f)
+      x = .45f * sinf(s * .21f);
+    else {
+      float next = k + 1 <= 4 * g.rival ? wheelLine[k + 1] : rivalLine(g.rival, g.s);
+      x = wheelLine[k] + (next - wheelLine[k]) * (q - k);
+    }
+    float dirt = fminf(1, 12 * (margin(s, x < 0 ? -1 : 1) - fabsf(x)));
+    if (dirt <= 0)
+      continue;
+    seed = 0xa319c8d7u ^ (unsigned)(id * CONTACT + y) * 0x9e3779b9u;
+    float u = CONTACT * (.5f + x / 7.f);
+    float soft = .56f + .23f * sinf(s * 2.2f) + .14f * cosf(6.7f * s) + .09f * sinf(17 * s);
+    float roll = wheelDistance(s) * 12.7f;
+    for (int i = (int)u - 4; i <= (int)u + 4; i++) {
+      float offset = (i + .5f - u) * (7.f / CONTACT);
+      float edge = fabsf(offset) + .015f * (rnd() - .5f);
+      float lug = roll + edge * 6 + (offset < 0 ? .42f : 0);
+      float tooth = fabsf(lug - floorf(lug) - .5f) < .22f ? .53f : 0;
+      float shade = soft * dirt * fmaxf(0, 1 - edge * 16) * (.55f + tooth + .38f * rnd());
+      uint8_t *a = data + 4 * (y * CONTACT + i) + 3;
+      if (shade * 255 > *a)
+        *a = (uint8_t)(255 * fminf(1, shade));
+    }
+  }
+  seed = saved;
+  stamped[slot] = end;
+  map->version++;
+}
 static void finishStrip(int id, int slot) {
   if (!contact[slot]) {
     contact[slot] = newShadow(CONTACT, &contactMap[0][0][0]);
   }
   t3_mesh *mesh = contact[slot];
   t3_texture *map = mesh->materials[0]->map;
+  stamped[slot] = 0;
   memcpy(map->pixels, contactMap, sizeof contactMap);
   map->version++;
   mesh->materials[0]->opacity = .92f;

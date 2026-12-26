@@ -5,8 +5,8 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 | Game | Players | Download |
 |---|---|---|
-| [Skybreak](#skybreak) | 1 | [Build from source](games/skybreak/README.md) |
-| [Foreshore](#foreshore) | 1 | [Build from source](games/foreshore/README.md) |
+| [Skybreak](#skybreak) | 1 | [skybreak.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/skybreak.wasc) |
+| [Foreshore](#foreshore) | 1 | [foreshore.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/foreshore.wasc) |
 | [Trash Kingdoms](#trash-kingdoms) | 1 | [trashkingdoms.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/trashkingdoms.wasc) |
 | [Crownfall](#crownfall) | 1–4 local | [crownfall.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/crownfall.wasc) |
 | [Groundswell](#groundswell) | 1 | [groundswell.wasc](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/groundswell.wasc) |
@@ -381,8 +381,8 @@ Run `tests/crownfall-rules.sh` for match, shot and difficulty checks.
 Run `node tests/crownfall-hold.mjs` to check both [release warnings](games/crownfall/README.md#check-the-release-warnings) on every pad.
 Run `node tests/crownfall-pad.mjs` against romdev to compare four-player input on GL and WebGPU.
 
-CI builds all four carts and checks prompts, input bindings, artwork, versions and game rules.
-A release tag publishes all four files to GitHub Releases.
+CI builds all six carts and checks prompts, input bindings, artwork, versions and game rules.
+A release tag publishes all six files to GitHub Releases.
 
 ## Credits and licences
 
@@ -395,6 +395,6 @@ The game code uses the [MIT licence](LICENSE).
   [games/groundswell/assets-src/CREDITS.md](games/groundswell/assets-src/CREDITS.md) lists each. The buildings,
   people and trees are the game's own.
 - **rainfield**: sound and music are synthesised by the game at load.
-- Skybreak uses Lato Black Italic. The other four games use Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
+- Skybreak and Foreshore use Lato Black Italic. The other four games use Cinzel (SIL Open Font Licence; `games/<game>/assets/fonts/`).
 
 Groundswell and Rainfield changes before their move here are in `games/<game>/CHANGELOG.md`.

@@ -125,6 +125,8 @@ A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
 Grass follows the surrounding slopes down to the rock faces. Both rear tires kick up
 dust and grit at the point of contact. Braking, sliding and landing increase the spray.
+The wheels turn with the distance travelled along the slope. The rival leaves
+broken tread marks on loose soil, with gaps where the bike leaves the ground.
 Grass roots and stones sit on the rendered trail triangles. A local shadow map
 darkens the soil beneath them and extends their shadows away from the sun.
 
