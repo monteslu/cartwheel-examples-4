@@ -55,6 +55,9 @@ Press it again to bring them back. You can still see the finish banner and race 
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
+![Riding through the lower turns in Shoulder view](art/shoulder.webp)
+[Watch the shoulder camera descent with sound at 1080p60](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/shoulder.mp4)
+
 ![Shoulder view on Cloudspire](art/shoulder.jpg)
 
 ![The first crest in Chase view](art/chase-wide.jpg)
@@ -134,7 +137,8 @@ To capture an entire race, use `node tests/skybreak-play.mjs webgpu --full` with
 `CW_GPU_FETCH_NEW_MAX_MB=550`. The run changes cameras at 15, 27.67 and 40 seconds
 and checks all 23 gates, eight jumps and first place. Run `scripts/skybreak-full.sh webgpu`
 to join the four segments with audio at `out/gate/skybreak/cloudspire-webgpu.mp4`.
-Use `gl` in both commands for OpenGL.
+Use `gl` in both commands for OpenGL. Run `scripts/skybreak-shoulder.sh` after
+the WebGPU capture to refresh the Shoulder loop and lower mountain stills.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
