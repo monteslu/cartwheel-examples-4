@@ -295,18 +295,40 @@ static void turf(float s, int i, int layer) {
   vertex(a, lit(light, sun * 1.19f), u, v);
 }
 // Crossing foliage planes keep their depth as the rider passes.
+static bool castingForest;
 static void pine(P base, float size) {
   int tree = (int)(3 * rnd());
   float l = tree / 3.f + .003f, r = l + .327f;
   float angle = rnd() * .8f - .4f;
   float spread = size * (.17f + .10f * rnd());
   float light = .77f + .54f * rnd();
-  if (route == CLOUDSPIRE)
-    light *= .47f + .63f * cloudCover(base);
+  if (route == CLOUDSPIRE) {
+    light *= .32f + .84f * cloudCover(add(base, PT(0, .72f * size, 0)));
+    if (castingForest)
+      intercept(base, spread, size);
+  }
   for (int j = 0; j < 2; j++, angle += 1.57f) {
     P v = PT(cosf(angle) * spread, 0, sinf(angle) * spread);
     P a = add(base, v), b = add(base, mul(v, -1)), h = PT(size * (rnd() - .5f) * .1f, size, 0);
     Tint c = lit(WHITE, light), d = lit(t3_color_hex(0xb7ceaf), light * .56f);
+    if (castingForest && route == CLOUDSPIRE) {
+      // Split the canopy at the trunk. The side facing away from
+      // the sun stays cooler, even when viewed from the valley.
+      float facing = dot(v, day.direction) / spread;
+      Tint shade = lit(d, .58f);
+      for (int side = -1; side <= 1; side += 2) {
+        P edge = side < 0 ? a : b;
+        float u = side < 0 ? l : r;
+        Tint needles = lit(c, 1 + side * .53f * facing);
+        vertex(base, shade, (l + r) * .5f, .998f);
+        vertex(edge, d, u, .998f);
+        vertex(add(edge, h), needles, u, .002f);
+        vertex(add(edge, h), needles, u, .002f);
+        vertex(add(base, h), c, (l + r) * .5f, .002f);
+        vertex(base, shade, (l + r) * .5f, .998f);
+      }
+      continue;
+    }
     vertex(a, d, l, .998f);
     vertex(b, d, r, .998f);
     vertex(add(a, h), c, l, .002f);
@@ -373,6 +395,15 @@ static void forest(int end) {
         continue;
       P root = flank(t, side, row);
       pine(add(root, PT(0, -.9f, 0)), 3 + rnd() * 5);
+    }
+  }
+  // A small stand above the lip catches the sun at the edge of the
+  // bowl. The opening between trunks frames the jump from below.
+  if (route == CLOUDSPIRE) {
+    const float station[] = {3.5f, 8.25f, 9, 11.75f, 36.25f, 37.5f, 57.75f, 61, 62.25f, 76, 78.5f, 79.25f};
+    for (unsigned j = 0; j < sizeof station / sizeof station[0]; j++) {
+      P base = flank(station[j], 1, 3 + (int)(rnd() * 3));
+      pine(add(base, PT(0, -.6f, 0)), 5.4f + rnd() * 4.1f);
     }
   }
   scree(end);
@@ -498,8 +529,7 @@ static void patch(int id) {
     float alongStrip = s - id * METRES;
     Footing foot = footing(alongStrip, x);
     P normal = foot.normal, forward = foot.uphill, base = foot.base;
-    float clump =
-        .48f * sinf(3.83f * s + x * 7) + .32f * cosf(s * 1.31f - x * 4.7f) + .2f * cosf(s * 8.2f + x * 2);
+    float clump = .83f * tuftField(2.1f * x, 1.45f * s) + .46f * tuftField(x * 4.13f + s * .61f, s * 3.28f);
     float light = .72f + .39f * rnd();
     float transmission = cloudCover(base);
 
@@ -557,7 +587,7 @@ static void patch(int id) {
       P w = mul(foot.across, .005f + .007f * rnd());
       P thin = mul(w, .64f);
       P blade = unit(add(normal, lateral(bearing(s), .65f * (dx + sweep))));
-      Tint sun = daylight(lit(top, light * (.76f + .6f * rnd())), blade, transmission);
+      Tint sun = leafLight(lit(top, light * (.76f + .6f * rnd())), blade, transmission);
       sun.g += .034f * transmission;
       // The longer outer leaves arch over short single-triangle blades.
       if (j >= 2) {
@@ -842,8 +872,12 @@ static void view(void) {
     traceCourse();
     traceMountain();
     castRidge(end);
-    ridge(end);
+    links = 0;
+    memset(covers, 0, sizeof covers);
+    castingForest = true;
     forest(end);
+    castingForest = false;
+    ridge(end);
     if (route == CLOUDSPIRE)
       ravine(end);
     if (route <= TIDEFALL)

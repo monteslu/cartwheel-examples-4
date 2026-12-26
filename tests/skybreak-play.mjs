@@ -196,7 +196,7 @@ for (const gpu of vertigo
         await play(3);
         assert.equal((await h.state())['game.hidden'], 1);
       }
-      const frames = clean ? 540 : 330;
+      const frames = clean ? 900 : 330;
       const steps = Array.from(inputs.slice(0, frames).matchAll(/(.)\1*/g), ([run]) => ({
         frames: run.length,
         input: { ports: [{ south: true, left: /[lL]/.test(run), right: /[rR]/.test(run), west: /[lr_]/.test(run) }] },
@@ -204,7 +204,7 @@ for (const gpu of vertigo
       await call('frame', { op: 'video', frames, steps, path: dir + (clean ? '/clean.mp4' : '/helmet.mp4') }, h.session);
       const state = await h.state();
       assert.equal(state['game.phase'], 1);
-      assert.equal(state['game.cleared'], 1);
+      assert.equal(state['game.cleared'], clean ? 3 : 1);
       if (clean) {
         assert.equal(state['game.hidden'], 1);
         await play(2, { l: true, south: true });
