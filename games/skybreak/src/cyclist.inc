@@ -154,12 +154,29 @@ static void pedal(Rig *rig, float phase, float distance) {
   t3_object_set_rotation(rig->left, phase, 0, 0);
   t3_object_set_rotation(rig->right, phase, 0, 0);
 }
+// Keep the per-vertex arithmetic in registers in the wasm build. Passing
+// whole vectors to the external math library spills them to linear memory.
+static inline P difference(P a, P b) { return PT(a.x - b.x, a.y - b.y, a.z - b.z); }
+static inline P yawDelta(P v, t3_quat q, float weight) {
+  if (weight == 0)
+    return PT(0, 0, 0);
+  float x = q.w * v.x + q.y * v.z, z = q.w * v.z - q.y * v.x;
+  P rotated = PT(x * q.w + z * q.y, (q.w * v.y) * q.w + (q.y * v.y) * q.y, z * q.w - x * q.y);
+  return mul(difference(rotated, v), weight);
+}
+static inline P rollDelta(P v, t3_quat q, float weight) {
+  if (weight == 0)
+    return PT(0, 0, 0);
+  float x = q.w * v.x - q.z * v.y, y = q.w * v.y + q.z * v.x;
+  P rotated = PT(x * q.w - y * q.z, y * q.w + x * q.z, (q.w * v.z) * q.w + (q.z * v.z) * q.z);
+  return mul(difference(rotated, v), weight);
+}
 // Interpolate the same crank angle in the seated and braced cycles. Both
 // cycles constrain the wrists to the grips and ankles to the pedal axles.
 static P poseBlend(P a, P b, P c, P d, float w, float weight) {
-  P low = add(a, mul(t3_vec3_sub(b, a), w));
-  P high = add(c, mul(t3_vec3_sub(d, c), w));
-  return add(low, mul(t3_vec3_sub(high, low), weight));
+  P low = add(a, mul(difference(b, a), w));
+  P high = add(c, mul(difference(d, c), w));
+  return add(low, mul(difference(high, low), weight));
 }
 static P packedPoint(const int16_t *a) { return PT(a[0], a[1], a[2]); }
 static P packedNormal(const int8_t *a) { return PT(a[0], a[1], a[2]); }
@@ -235,15 +252,19 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
             .0001f);
       }
       float torso = 0, head = 0;
-      if (stride) {
+      if (stride && v[i].y > 1.13f) {
         torso = turnProgress((v[i].y - 1.13f) / .27f);
         head = part == 13 ? 1
                           : turnProgress((v[i].y - neck.y + .07f) / .10f) *
                                 turnProgress((neck.z + .22f - v[i].z) / .12f);
-        P localHead = t3_vec3_sub(v[i], neck);
-        v[i] = add(v[i], mul(t3_vec3_sub(t3_vec3_apply_quat(localHead, look), localHead), head));
-        P localBody = t3_vec3_sub(v[i], chest);
-        v[i] = add(v[i], mul(t3_vec3_sub(t3_vec3_apply_quat(localBody, balance), localBody), torso));
+        if (head > 0) {
+          P localHead = difference(v[i], neck);
+          v[i] = add(v[i], yawDelta(localHead, look, head));
+        }
+        if (torso > 0) {
+          P localBody = difference(v[i], chest);
+          v[i] = add(v[i], rollDelta(localBody, balance, torso));
+        }
       }
       if (cast)
         uv[i] = (t3_vec2){center.x + dot(v[i], sx), center.y + dot(v[i], sy)};
@@ -253,8 +274,8 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
                                     packedNormal(nb + stride), w, brace)
                         : packedNormal(na);
       if (stride) {
-        normal = add(normal, mul(t3_vec3_sub(t3_vec3_apply_quat(normal, look), normal), head));
-        normal = add(normal, mul(t3_vec3_sub(t3_vec3_apply_quat(normal, balance), normal), torso));
+        normal = add(normal, yawDelta(normal, look, head));
+        normal = add(normal, rollDelta(normal, balance, torso));
       }
       normal = mul(normal, 1 / 127.f);
       const uint8_t *base = m->base + i * 3;
