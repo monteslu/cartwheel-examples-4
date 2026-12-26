@@ -58,9 +58,12 @@ drift, then ease off the steering as the trail unwinds.
 
 ![The left bend on Cloudspire](art/jump.jpg)
 
+![The trail wraps around the rock face above the valley](art/orbit.jpg)
+
 Watch the flags beyond the crest and line up early. Some stretches on Saint Vertigo
 narrow to just 1.16 metres across.
-Grass eats speed. Ride too far over the edge and the camera follows you into the drop. You can retry immediately.
+Grass eats speed. Run wide uphill and you hit the bank. Cross the downhill edge
+and the camera follows you into the drop. You can retry immediately.
 
 **Red flags mark a washout.** Keep pedalling. Follow the yellow arrows and jump when
 the cue appears. Clear the mint landing line, then straighten up before the next ledge.
@@ -119,8 +122,10 @@ Seven horizontal slices sample a
 turbulent density field for each cloud bank. The game traces sunlight through
 the slices at route load so thin wisps catch light above the denser folds.
 Crossed foliage planes give the pines depth,
-and the wildflowers follow the slope. The cliff faces and broken trail ends share the same
-granite material. Broad shoulders rise on either side of the trail and give way to exposed drops. The renderer groups static geometry by height so distant stretches can be skipped.
+and the wildflowers follow the slope. The riding line cuts across a continuous mountainside.
+The uphill bank rises into rock and the downhill verge falls away into the valley.
+At each washout the surface folds down into a gully between the takeoff and landing.
+The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
 Grass follows the surrounding slopes down to the rock faces. Both rear tires kick up

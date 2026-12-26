@@ -64,7 +64,8 @@ static void draw(void *u, double dt) {
     float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
     float beam = cloudCover(player->position);
     cw_color tint = cw_rgba(.48f + .52f * beam, .57f + .43f * beam, .73f + .27f * beam, 1);
-    sprite(bars, 960 + 28 * g.lean + 115 * whip, 887 - 34 * g.height + g.fallTicks * 6 + 340 * g.compression, 2130, 1030,
+    sprite(bars, 960 + 28 * g.lean + 115 * whip,
+           887 - 34 * g.height + (bankCrash() ? 0 : g.fallTicks * 6) + 340 * g.compression, 2130, 1030,
            .075f * g.lean + .29f * whip, tint);
   }
   char str[96];
@@ -136,11 +137,13 @@ static void draw(void *u, double dt) {
                g.chain);
       label(heavy, str, 960, 162, 45, 1, CW_WHITE);
     }
-  } else if (g.phase != FALL || g.fallTicks >= 64) {
+  } else if (g.phase != FALL || bankCrash() || g.fallTicks >= 64) {
     box(960, 471, 780, 302, INK);
     label(heavy,
           g.phase == FIRST  ? "FIRST PLACE"
-          : g.phase == FALL ? (g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE")
+          : g.phase == FALL ? (g.missedGap   ? "MISSED THE GAP"
+                               : bankCrash() ? "HIT THE BANK"
+                                             : "OFF THE RIDGE")
                             : "RIVAL WINS",
           960, 395, 78, -2, CW_WHITE);
     snprintf(str, sizeof str, "%s    /    %.2f s    /    %d gates", name[k], g.tick / 60.f, g.gates);
@@ -226,6 +229,7 @@ static void init(void *u) {
   trail = cw_audio_play(cw_sound_load("trail.wav", NULL), &(cw_play_desc){.loop = true, .volume = .001f});
   best = cw_shell_game_save();
   bars = cw_texture_load("bars.png", NULL);
+  cw_debug_f32("game.x", &g.x);
   cw_debug_f32("game.lean", &g.lean);
   cw_debug_f32("game.fork", &g.compression);
   cw_debug_i32("game.camera", &cameraMode);

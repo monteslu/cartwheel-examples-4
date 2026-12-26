@@ -203,6 +203,7 @@ static float bankAngle(float s) {
 static float incline(float s) {
   return atan2f(elevation(route, s - 1) - elevation(route, s + 1), run(s + 1) - run(s - 1));
 }
+static int mountainSide(void) { return route == NARROWS || route == ICEFALL ? -1 : 1; }
 static P ground(float s, float x) {
   float d = fmaxf(0, fabsf(x) - .8f);
   float cliff = fmaxf(0, fabsf(x) - edge(route, s));
@@ -212,44 +213,15 @@ static P ground(float s, float x) {
   P p = add(centerline(s), lateral(bearing(s), x));
   p.y = elevation(route, s) - bankAngle(s) * x + rough - rut - 4.4f * cliff * cliff -
         d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) - .013f * cosf(x * 8 + s * .3f);
-  return p;
-}
-// Grow uneven spurs below the rideable lip. The high flank changes sides
-// with the ridgeline, leaving the opposite edge exposed to the valley.
-static float shoulderWidth(float s, int side) {
-  float phase = s + 173 * route;
-  float swell = side * (.68f * cosf(.039f * phase) + .36f * sinf(.097f * phase) + .19f * cosf(.213f * phase));
-  float bank = fminf(1, fmaxf(0, .38f + swell));
-  // Erosion narrows both ends of a washout before the exposed cut.
-  int sector = (int)(s / 45 + .5f);
-  float half = gap(route, sector);
-  if (half) {
-    float t = fminf(1, fmaxf(0, (fabsf(s - 45 * sector) - half) / 12));
-    bank *= t * t * (3 - 2 * t);
-  }
-  // Taper the inner shoulder before neighbouring sections intersect.
-  float bend = side * (bearing(s + 2) - bearing(s - 2));
-  bank /= 1 + 12 * fmaxf(0, bend) / (run(s + 2) - run(s - 2));
-  return bank;
-}
-static P flank(float s, int side, int row) {
-  P p = ground(s, side * edge(route, s));
-  float bank = shoulderWidth(s, side);
-  float u = fminf(1, row / 6.f);
-  float fold = .54f * sinf(.37f * s + side * 2 + 3 * u) + .46f * cosf(.164f * s - 5 * u);
-  float seam = .62f * sinf(.82f * s + 2 * u) + .26f * cosf(2.37f * s - 5 * u) +
-               .12f * sinf(5.61f * s + 3 * u);
-  float span = 3 + bank * (12 + 4 * fold) + (1 - bank) * (1.8f * fold + 1.6f * seam);
-  p = add(p, lateral(bearing(s), side * (1.6f * u + span * u * u)));
-  p.y -= u * (7 - bank * 4 + fold) + u * u * (18 - bank * (19 + 5 * fold));
-  p.y -= 5 * u * u * u * u * u * u;
-  if (row > 6) {
-    float v = (row - 6) / 4.f;
-    p = add(p, lateral(bearing(s), side * v * (7 + 3 * fold)));
-    p.y -= 145 * v * v;
+  // Bench the compacted line into the hillside. The uphill verge rises
+  // into the cut, while the downhill shoulder rounds off into the drop.
+  if (x * mountainSide() > 0) {
+    float rise = fmaxf(0, fabsf(x) - .76f);
+    p.y += rise * rise * (.32f + .086f * sinf(.53f * s) + .064f * cosf(.94f * s));
   }
   return p;
 }
+#include "mountain.inc"
 static void turf(float s, int i, int layer) {
   float rim = edge(route, s);
   int side = i < 0 ? -1 : 1;
@@ -258,18 +230,17 @@ static void turf(float s, int i, int layer) {
   if (layer == 1)
     x = side * (track + (rim - track) * (abs(i) - 1) * .2f);
   P a = layer >= 2 ? flank(s, side, abs(i) - 6) : ground(s, x);
-  // Continue down the exposed rock face with height-based UVs, so texels
-  // stay small even where the cross section drops nearly vertically.
+  // Assign rock UVs after all six vertices are available.
   if (layer == 3) {
     float depth = elevation(route, s) - a.y;
-    float wear = .76f + .21f * sinf(2.1f * s + .64f * depth) + .16f * cosf(depth * .39f + s * .78f);
+    float wear = .91f + .21f * sinf(2.1f * s + .64f * depth) + .16f * cosf(depth * .39f + s * .78f);
     wear += .18f * sinf(.82f * s + depth * .067f) + .09f * cosf(4.1f * s - depth * .29f);
     vertex(a,
            lit(t3_color_hex(route == CATHEDRAL ? 0xff7840
                             : route == ICEFALL ? 0x93eaff
                                                : 0xabc4e4),
                wear),
-           run(s) * .117f + .23f * sinf(s * .27f) + .06f * cosf(depth * .33f), depth * .117f + .12f * sinf(.28f * s));
+           0, 0);
     return;
   }
   if (layer >= 2)
@@ -295,7 +266,7 @@ static void turf(float s, int i, int layer) {
   // Unwrap along the ridge and down its sides even when the trail turns
   // across the valley or the outer wall drops almost vertically.
   float drop = layer == 2 ? ground(s, side * rim).y - a.y : 0;
-  float across = x + side * .85f * drop;
+  float across = x + side * .62f * fabsf(drop);
   vertex(a, lit(light, sun * 1.19f), across * .26f + .14f * sinf(.31f * s),
          (s - elevation(route, s) * .57f) * .22f - .072f * across + .12f * sinf(x * .58f + s * .68f));
 }
@@ -387,27 +358,7 @@ static void forest(int end) {
     rod(add(base, PT(0, -r, 0)), add(base, PT(.14f * r, r * rnd(), 0)), 1.16f * r, .51f * r, 0xffedc5, 7);
   }
 }
-// Match both sides of the cut to the outside rows of the cliff mesh.
-static void cliffVertex(float s, int column, int row) {
-  float u = column / 8.f, rim = edge(route, s);
-  P p = ground(s, u * rim);
-  P side = flank(s, u < 0 ? -1 : 1, row);
-  float v = fmaxf(0, row - 6) / 4;
-  float center = 1.8f * row + 145 * v * v;
-  float depth = center + u * u * (elevation(route, s) - side.y - center);
-  float grain = sinf(13.3f * u + s + depth * .2f) * cosf(u * 4.12f - s * .37f);
-  if (row) {
-    p = add(mul(centerline(s), 1 - fabsf(u)), mul(side, fabsf(u)));
-    p.y = elevation(route, s) - depth + .22f * (1 - u * u) * grain;
-    // Fracture the face under the lip, leaving the rideable edge intact.
-    float fracture = sinf(9 * u + s) + .48f * cosf(18 * u - .7f * s);
-    p.z += (1 - u * u) * (.38f * grain + .56f * fracture);
-    p.x += (1 - u * u) * (.29f * grain + .074f * row * fracture);
-  }
-  float light = (.91f + .48f * grain + .26f * u) / (1 + .075f * depth);
-  unsigned face = route == CATHEDRAL ? 0xff813e : route == ICEFALL ? 0xbceaff : 0xffeed5;
-  vertex(p, lit(t3_color_hex(face), light), p.x * .134f + s * .17f, p.y * .094f + grain * .043f);
-}
+#include "range.inc"
 static void ridge(int length) {
   for (int j = 0; j < 4; j++) {
     material(j == 0 ? SOIL : j == 3 || route >= CATHEDRAL ? ROCK : GRASS);
@@ -416,10 +367,10 @@ static void ridge(int length) {
       if (voidAt(route, (a + b) * .5f))
         continue;
       // Only the flatter shelves hold turf. Follow each shoulder independently.
-      int left = 6 + (int)(5.9f * shoulderWidth(a, -1));
-      int right = 6 + (int)(5.9f * shoulderWidth(a, 1));
+      int left = 6 + turfRows(a, -1);
+      int right = 6 + turfRows(a, 1);
       P smooth = unit(add(uphillNormal(a, incline(a)), lateral(bearing(a), bankAngle(a))));
-      for (int i = -16; i < 16; i++) {
+      for (int i = -12; i < 12; i++) {
         if (j == 0 ? (i < -4 || i >= 4)
                    : (i < -left || i >= right ? 3
                       : i < -6 || i >= 6 ? 2
@@ -432,30 +383,14 @@ static void ridge(int length) {
         turf(b, i, j);
         turf(a, i + 1, j);
         turf(b, i + 1, j);
+        if (j == 3)
+          rockUV();
         shadePatch(smooth, j == 3 ? .94f : j == 2 ? .78f : j == 1 ? .53f : .38f);
       }
     }
   }
-  // Cap the exposed dirt at each lip so the ridge has a solid cross section.
-  material(ROCK);
-  for (int i = 45; i < length - 60; i += 45) {
-    float half = gap(route, i / 45);
-    if (!half)
-      continue;
-    for (int side = -1; side <= 1; side += 2) {
-      float s = i + side * half;
-      for (int j = -8; j < 8; j++) {
-        for (int row = 0; row < 10; row++) {
-          cliffVertex(s, j, row);
-          cliffVertex(s, j + 1, row);
-          cliffVertex(s, j + 1, row + 1);
-          cliffVertex(s, j, row);
-          cliffVertex(s, j + 1, row + 1);
-          cliffVertex(s, j, row + 1);
-        }
-      }
-    }
-  }
+  mountainRange(length);
+  gullies(length);
   material(PLAIN);
   for (int i = 45; i <= length - 60; i += 45) {
     bool end = i == length - 60;
@@ -824,6 +759,7 @@ static void view(void) {
     staticCourse = true;
     bandCount = 0;
     traceCourse();
+    traceMountain();
     ridge(end);
     forest(end);
     if (route == CLOUDSPIRE)
@@ -850,7 +786,7 @@ static void view(void) {
   t3_object_set_position(racer, a.x, a.y, a.z);
   float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
   pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -1.6f * bankAngle(t) + .32f * arc);
-  float f = g.fallTicks / 60.f;
+  float f = bankCrash() ? 0 : g.fallTicks / 60.f;
   float grade = (elevation(route, s) - elevation(route, s + 12)) / (run(s + 12) - run(s));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
   // Keep the rider above the normal to the slope. On a miss, momentum
@@ -897,7 +833,7 @@ static void view(void) {
     if (player->visible) {
       bool close = cameraMode == SHOULDER;
       float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
-      float offset = close ? .84f : 0;
+      float offset = close ? -.84f * mountainSide() : 0;
       eyePos = add(bikePos, lateral(angle, offset));
       eyePos = add(eyePos, along(angle, above * sinf(slope) - back * cosf(slope)));
       x = eyePos.x;
@@ -910,7 +846,7 @@ static void view(void) {
   }
   t3_object_set_position(eye, x, y, z);
   relight(&rigs[0], .133f * g.tick, t, PT(x,y,z), true);
-  relight(&rigs[1], g.crank, s, PT(x,y,z), !g.fallTicks);
+  relight(&rigs[1], g.crank, s, PT(x,y,z), !g.fallTicks || bankCrash());
   shadeGrass();
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];
@@ -928,7 +864,7 @@ static void view(void) {
     float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
     float steer = .105f * g.lean + .27f * whip;
     P hub = PT(.018f * g.lean + .064f * whip,
-               -.315f + .021f * g.height + .155f * g.compression - .004f * g.fallTicks, -.385f);
+               -.315f + .021f * g.height + .155f * g.compression - .24f * f, -.385f);
     hub = add(PT(x, y, z), t3_vec3_apply_quat(hub, eye->base.quaternion));
     t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
     t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 1, 0), -steer));

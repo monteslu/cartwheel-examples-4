@@ -18,7 +18,7 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Looking down the first plunge at Cloudspire](games/skybreak/art/chase.jpg)
 
-Race a mountain bike down a knife-edge ridge above mountain valleys, coral reefs and glaciers. Steer into the
+Race a mountain bike down narrow trails cut into mountainsides above valleys, coral reefs and glaciers. Steer into the
 bends, jump the washouts at red flags and chain orange gates for speed. Beat the rider
 in red on six descents with vertical drops ranging from 2.7 to 10.8 kilometres.
 Switch between three camera views and land a 360 for a speed boost.

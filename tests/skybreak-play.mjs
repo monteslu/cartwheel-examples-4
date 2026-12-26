@@ -8,10 +8,10 @@ import { readPng } from './lib/png.mjs';
 function checkTerrain(file) {
   const { w, h, rgb } = readPng(file);
   if (file.includes('/launch-')) {
-    // Cloudspire starts with blue sky above a warm dirt trail.
+    // Cloudspire opens onto the sky to the left of the uphill face.
     let sky = 0;
-    const y = Math.floor(h * .15);
-    for (let x = Math.floor(w * .36); x < w * .66; x++) {
+    const y = Math.floor(h * .12);
+    for (let x = Math.floor(w * .03); x < w * .27; x++) {
       const i = (y * w + x) * 3;
       sky += rgb[i + 2] - rgb[i];
     }
@@ -217,7 +217,13 @@ for (const gpu of vertigo
     await play(59, { south: true });
     await shot('city');
     await play(60, { right: true });
+    assert.equal(await shot('bank'), 4);
+    assert.ok((await h.state())['game.x'] > 0);
+    await play(3, { south: true });
+    assert.equal((await h.state())['game.phase'], 1);
+    await play(64, { left: true, south: true });
     assert.equal(await shot('edge'), 4);
+    assert.ok((await h.state())['game.x'] < 0);
     await play(22);
     await shot('fall');
     await play(52);
