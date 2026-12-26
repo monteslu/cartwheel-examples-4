@@ -5,7 +5,7 @@ src=out/gate/skybreak
 art=games/skybreak/art
 font=games/skybreak/assets/fonts/Lato-BlackItalic.ttf
 magick "$src/title-webgpu.png" -sampling-factor 4:4:4 -quality 95 "$art/launch.jpg"
-for frame in routes demo scrape checkpoint chase gate whip hollow crest approach ember city descent orbit jump shoulder chase-wide braking spin land tide mesa frost; do
+for frame in routes demo high-cloudspire high-narrows checkpoint chase gate whip hollow crest approach ember city descent orbit jump shoulder chase-wide braking spin land tide mesa frost; do
  magick "$src/$frame-webgpu.png" -sampling-factor 4:4:4 -quality 95 "$art/$frame.jpg"
 done
 magick -background none -font "$font" -pointsize 280 -fill white label:SKYBREAK -trim +repage -bordercolor none -border 16 -resize 1500x "$art/logo.png"

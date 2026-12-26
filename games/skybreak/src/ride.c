@@ -96,6 +96,11 @@ bool voidAt(int route, float s) {
   return fabsf(s - 45 * index) < gap(route, index);
 }
 int bankSide(int route) { return route == NARROWS || route == ICEFALL ? -1 : 1; }
+// Cross section shared by the tyres and the mesh. Offset is positive uphill.
+float bankRise(float s, float offset) {
+  float d = fmaxf(0, offset - .9f);
+  return d * d * (.34f + .034f * sinf(.24f * s) + .026f * cosf(.47f * s));
+}
 float edge(int route, float s) {
   int end = length(route);
   route %= 3;
@@ -120,7 +125,7 @@ void reset(Ride *r, int route, bool racing) {
 void saveCheckpoint(Ride *saved, const Ride *r) {
   float beyond = r->s - 45 * (r->marker - 1);
   if (r->phase != RACING || saved->marker == r->marker || beyond < 10 || beyond > 20 || r->height ||
-      r->scrape || fabsf(r->x) > .8f || fabsf(r->slide) > 2 ||
+      r->bankHeight > .1f || fabsf(r->x) > .8f || fabsf(r->slide) > 2 ||
       fabsf(r->x + .3f * r->slide) > edge(r->route, r->s) - .45f)
     return;
   // A bend can throw a centred bike straight over the edge. Test
@@ -128,7 +133,7 @@ void saveCheckpoint(Ride *saved, const Ride *r) {
   Ride coast = *r;
   for (int i = 0; i < 24; i++) {
     advance(&coast, 0, true, false, false);
-    if (coast.phase != RACING || coast.scrape)
+    if (coast.phase != RACING || coast.bankHeight > .24f)
       return;
   }
   *saved = *r;
@@ -138,8 +143,6 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
   r->tick++;
-  if (r->scrape)
-    r->scrape--;
   float s = r->s;
   steer = fminf(1, fmaxf(-1, steer));
   int k = r->route;
@@ -166,8 +169,25 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->crank += fminf(.174f, .0085f * r->speed);
   // The bike follows the tangent. Banking cancels only part of centrifugal drift.
   float force = steer * 19 - curve * r->speed * r->speed * .57f;
+  int uphill = bankSide(k);
+  float offset = uphill * r->x;
+  float rim = edge(k, s);
+  float slope = 10 * (bankRise(s, offset + .05f) - bankRise(s, offset - .05f));
+  // The bike can traverse the hillside under steering load. With the
+  // stick released gravity pulls it down the face. Ease into the upper
+  // lip instead of bouncing off a fixed lateral wall.
+  float high = fminf(1, fmaxf(0, (offset - 1.35f) * 2.5f));
+  if (!air) {
+    float lip = fmaxf(0, offset - fminf(2.14f, rim - .56f));
+    force -= uphill * (high * 9.81f * slope + 49 * lip);
+  }
   r->slide += ((air ? .38f : 1) * force - r->slide * (air ? 1.6f : brake ? 6 : 3.6f)) / 60;
   r->x += r->slide / 60;
+  float rise = bankRise(s, uphill * r->x);
+  if (!air && high > 0) {
+    float delta = rise - bankRise(s, offset);
+    r->speed = sqrtf(fmaxf(9, r->speed * r->speed - 19.62f * high * delta));
+  }
   if (air) {
     r->lift -= 14.f / 60;
     r->height += r->lift / 60;
@@ -177,7 +197,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     }
   } else {
     float rough = fminf(1, fmaxf(0, (fabsf(r->x) - .87f) * 1.15f));
-    float target = 9.05f + fminf(6, grade * 1.3f) + (pedal ? 6 : 0) - rough * 9;
+    float target = 9.05f + fminf(6, grade * 1.3f) + (pedal ? 6 : 0) - rough * (9 - 5 * high);
     r->speed = fmaxf(3, r->speed + (brake ? -17 : (target - r->speed) * .97f) / 60);
   }
   // Damped fork travel in metres. Brake load follows speed, the spring
@@ -242,21 +262,16 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     }
     r->spin = 0;
   }
-  // A cliff is a one-sided boundary. On the uphill side the tyre
-  // scrubs speed, rebounds toward the tread and keeps rolling.
-  int uphill = bankSide(k);
-  float rim = edge(k, r->s);
-  float bank = fminf(rim, 1.84f);
-  if (uphill * r->x > bank) {
-    float impact = fmaxf(0, uphill * r->slide);
-    r->x = uphill * (bank - .08f);
-    r->slide = -uphill * fminf(3.2f, 1.4f + .37f * impact);
-    if (!r->scrape) {
-      r->speed = fmaxf(3, r->speed * (1 - fminf(.25f, .07f + .032f * impact)));
-      r->forkVelocity += .64f;
-      r->scrape = 30;
-    }
+  rim = edge(k, r->s);
+  // The bench can narrow beneath the rider. Track its upper contour,
+  // retaining forward and downhill velocity even at the outermost vertex.
+  if (uphill * r->x > rim) {
+    r->x = uphill * rim;
+    r->slide = uphill * fminf(0, uphill * r->slide);
   }
+  r->bankHeight = bankRise(r->s, uphill * r->x);
+  float roll = air ? 0 : uphill * atanf(slope) * high;
+  r->bankRoll += .14f * (roll - r->bankRoll);
   if (uphill * r->x < -rim)
     r->phase = FALL;
   else if (r->s >= length(k))

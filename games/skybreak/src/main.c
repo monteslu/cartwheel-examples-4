@@ -148,8 +148,6 @@ static void draw(void *u, double dt) {
         snprintf(str, sizeof str, "GAP IN   %.1f s", (distance - half) / g.speed);
         label(heavy, str, 283, 218, 36, 1, C(0xffbc58ff));
       }
-    } else if (g.scrape) {
-      label(heavy, "BANK SCRAPE", 960, 160, 37, 2, C(0xffaf57ff));
     } else if (g.landing) {
       box(960, 157, 422, 80, INK);
       label(heavy, "360   /   BOOST", 960, 157, 39, 1, C(0x94ffceff));
@@ -300,9 +298,7 @@ static void fixed(void *u, double dt) {
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
     advance(&g, steer, held[2], held[3], tap[4]);
     saveCheckpoint(&checkpoint, &g);
-    if (g.scrape == 30)
-      cw_input_rumble(0, .27f, .19f, 90);
-    recordTrail(held[3] || g.scrape > 22, height > 0 && !g.height);
+    recordTrail(held[3], height > 0 && !g.height);
     if (height > 0 && !g.height && g.phase == RACING)
       cw_input_rumble(0, g.landing ? .48f : .25f, .18f, 95);
     if (g.phase == FIRST && !g.practice && (!best[g.route] || g.tick < best[g.route])) {
@@ -347,7 +343,8 @@ static void init(void *u) {
   cw_debug_i32("game.waiting", &waitingToRide);
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
-  cw_debug_i32("game.scrape", &g.scrape);
+  cw_debug_f32("game.bankHeight", &g.bankHeight);
+  cw_debug_f32("game.bankRoll", &g.bankRoll);
   cw_debug_i32("game.hidden", &hideDisplay);
   cw_debug_i32("game.camera", &cameraMode);
   cw_debug_i32("game.tricks", &g.tricks);
