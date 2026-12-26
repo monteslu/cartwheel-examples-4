@@ -270,8 +270,12 @@ static void turf(float s, int i, int layer) {
   // across the valley or the outer wall drops almost vertically.
   float drop = layer == 2 ? ground(s, side * rim).y - a.y : 0;
   float across = x + side * .62f * fabsf(drop);
-  vertex(a, lit(light, sun * 1.19f), across * .26f + .14f * sinf(.31f * s),
-         (s - elevation(route, s) * .57f) * .22f - .072f * across + .12f * sinf(x * .58f + s * .68f));
+  // Use surface distance for both axes. On a rising lip, elevation can
+  // cancel forward travel and collapse texture coordinates into a line.
+  float alongTrack = wheelDistance(s);
+  float u = across * .24f + .14f * sinf(.31f * s);
+  float v = alongTrack * .17f - .072f * across + .075f * sinf(x * .58f + s * .68f);
+  vertex(a, lit(light, sun * 1.19f), u, v);
 }
 // Crossing foliage planes keep their depth as the rider passes.
 static void pine(P base, float size) {
@@ -280,6 +284,7 @@ static void pine(P base, float size) {
   float angle = rnd() * .8f - .4f;
   float spread = size * (.17f + .10f * rnd());
   float light = .77f + .54f * rnd();
+  if (route == CLOUDSPIRE) light *= .47f + .63f * cloudCover(base);
   for (int j = 0; j < 2; j++, angle += 1.57f) {
     P v = PT(cosf(angle) * spread, 0, sinf(angle) * spread);
     P a = add(base, v), b = add(base, mul(v, -1)), h = PT(size * (rnd() - .5f) * .1f, size, 0);
@@ -763,6 +768,7 @@ static void view(void) {
     bandCount = 0;
     traceCourse();
     traceMountain();
+    castRidge(end);
     ridge(end);
     forest(end);
     if (route == CLOUDSPIRE)
@@ -785,7 +791,7 @@ static void view(void) {
   int sector = (int)(t / 45 + .5f);
   float arc = gap(route, sector) ? fmaxf(0, 1 - powf((t - 45 * sector) / 5.5f, 2)) : 0;
   float leanAngle = incline(t);
-  a = add(a, mul(uphillNormal(t, leanAngle), arc * (route == CLOUDSPIRE ? 3.45f : 1.25f)));
+  a = add(a, mul(uphillNormal(t, leanAngle), arc * (route == CLOUDSPIRE ? 4.9f : 1.25f)));
   t3_object_set_position(racer, a.x, a.y, a.z);
   float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
   pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -1.6f * bankAngle(t) + .32f * arc);
@@ -864,7 +870,6 @@ static void view(void) {
   float zoom = (route == 2 ? 1 : .945f) + .43f * descent * descent;
   if (route == CLOUDSPIRE)
     zoom = .65f + .25f * descent;
-  t3_object_set_scale(sky, zoom, zoom, 1);
   P forward = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
   t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
   helmetWheel->visible = cameraMode == HELMET;
@@ -887,10 +892,13 @@ static void view(void) {
   if (route == CLOUDSPIRE) {
     // Keep the skyline at the top of the vista at the summit, then
     // reveal the floor of the valley as the camera tips over the lip.
-    float pan = turnProgress((pitch - .20f) / .57f);
+    // Give the summit sky more room as the sight line lifts over a crest.
+    zoom += .105f * turnProgress((.11f - pitch) / .38f);
+    float pan = turnProgress((pitch - .13f) / .67f);
     v = (2640 * zoom - 1390) * (pan * 2 - 1);
     panX = -190 - 370 * facing;
   }
+  t3_object_set_scale(sky, zoom, zoom, 1);
   float margin = 4680 * zoom - 2460;
   P shift = add(mul(right, fmaxf(-margin, fminf(margin, panX))), mul(up, v));
   t3_object_set_position(sky, x + shift.x, y + shift.y, z + shift.z);

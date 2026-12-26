@@ -23,10 +23,35 @@ static void rockUV(void) {
     }
   }
 }
+static const float rangeSpan[] = {9,  10.3f, 12,  14,  16.5f, 20,  24,  29,  35,  43,  53,
+                                  66, 83,    104, 131, 164,   204, 256, 320, 410, 540, 720};
+// Rasterize the upper envelope of the same longitudinal edges that
+// form the mountain mesh. One lookup then shades every moving receiver.
+static void castRidge(int end) {
+  if (route != CLOUDSPIRE)
+    return;
+  for (int i = 0; i < SUN_SAMPLES; i++)
+    horizon[i] = (Skyline){-1e6f, 0};
+  for (unsigned j = 0; j < sizeof rangeSpan / sizeof rangeSpan[0] && rangeSpan[j] <= 164; j++) {
+    P a = outcrop(-20, 1, rangeSpan[j]);
+    for (int s = -19; s <= end; s++) {
+      P b = outcrop(s, 1, rangeSpan[j]);
+      float u = 2 * (32 - a.z), v = 2 * (32 - b.z);
+      for (int i = (int)ceilf(u); i <= v && i < SUN_SAMPLES; i++) {
+        if (i < 0)
+          continue;
+        float t = (i - u) / (v - u);
+        float x = a.x + (b.x - a.x) * t;
+        float h = a.y + (b.y - a.y) * t - x * day.direction.y / day.direction.x;
+        if (h > horizon[i].height)
+          horizon[i] = (Skyline){h, x};
+      }
+      a = b;
+    }
+  }
+}
 static void mountainRange(int end) {
-  const float span[] = {9,  10.3f, 12,  14,  16.5f, 20,  24,  29,  35,  43,  53,
-                        66, 83,    104, 131, 164,   204, 256, 320, 410, 540, 720};
-  enum { N = sizeof span / sizeof span[0] };
+  enum { N = sizeof rangeSpan / sizeof rangeSpan[0] };
   // On the wooded routes, let small stands take root on the less
   // exposed facets. Sample actual triangles to keep trunks on the slope.
   if (route < TIDEFALL) {
@@ -35,13 +60,14 @@ static void mountainRange(int end) {
     for (int side = -1; side <= 1; side += 2)
       for (int s = 0; s < end; s++) {
         for (int j = 1; j < 14; j++) {
-          float d = span[j];
+          float d = rangeSpan[j];
           float stand = .48f * sinf(.164f * s + .21f * d + side) + .34f * cosf(.076f * s - .15f * d) +
                         .18f * cosf(.48f * s + .72f * d);
           if (stand < .19f || rnd() > .14f + stand * .5f)
             continue;
           int l = j + (side < 0), r = j + (side > 0);
-          P a = outcrop(s, side, span[l]), b = outcrop(s, side, span[r]), c = outcrop(s + 1, side, span[l]);
+          P a = outcrop(s, side, rangeSpan[l]), b = outcrop(s, side, rangeSpan[r]),
+            c = outcrop(s + 1, side, rangeSpan[l]);
           P across = t3_vec3_sub(b, a), down = t3_vec3_sub(c, a);
           if (t3_vec3_normalize(cross(across, down)).y < .48f)
             continue;
@@ -59,7 +85,7 @@ static void mountainRange(int end) {
       P *a = rows[(s + 21) % 2], *b = rows[(s + 20) % 2];
       b[0] = seam[side > 0][s + LEAD_IN];
       for (int j = 1; j < N; j++)
-        b[j] = outcrop(s, side, span[j]);
+        b[j] = outcrop(s, side, rangeSpan[j]);
       if (s == -20)
         continue;
       for (int j = 0; j < N - 1; j++) {
@@ -79,7 +105,7 @@ static void mountainRange(int end) {
           rgb[k].r *= 1 - .29f * moss;
           rgb[k].g *= 1 + .12f * moss;
           rgb[k].b *= 1 - .58f * moss;
-          float haze = .32f * span[j] / (span[j] + 165.f);
+          float haze = .32f * rangeSpan[j] / (rangeSpan[j] + 165.f);
           rgb[k].r += .39f * haze;
           rgb[k].g += .51f * haze;
           rgb[k].b += .75f * haze;

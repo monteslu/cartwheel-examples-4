@@ -47,6 +47,12 @@ static float profile(int route, float s) {
 // Horizontal spacing follows the underlying grade. A local rise must
 // never reverse travel or squeeze the inside of a switchback.
 float courseRun(int route, float s) { return s - (route == CLOUDSPIRE ? .91f : .42f) * profile(route, s); }
+// Match the speedometer and wind to the same sustained descent as
+// advance(). Local rollers trade altitude for run without changing pace.
+float paceScale(int route, float s) {
+  float grade = .5f * (profile(route, s - 1) - profile(route, s + 1));
+  return hypotf(1, grade);
+}
 static float ease(float s, float a, float b) {
   float t = fmaxf(0, fminf(1, (s - a) / (b - a)));
   return t * t * (3 - 2 * t);

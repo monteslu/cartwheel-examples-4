@@ -11,6 +11,7 @@ typedef struct {
 int length(int route);
 float courseHeading(int route, float s);
 float path(int route, float s);
+float paceScale(int route, float s);
 float courseRun(int route, float s);
 float elevation(int route, float s);
 float edge(int route, float s);

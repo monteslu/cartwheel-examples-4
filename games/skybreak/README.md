@@ -103,6 +103,7 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
+Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
@@ -114,7 +115,9 @@ with `scripts/skybreak-make-art.sh` after capturing WebGPU runs with the gallery
 
 ## How it works
 
-The 60 Hz simulation and the 3D terrain share the same heading and elevation functions.
+The 60 Hz simulation and the 3D terrain share the same route and heading.
+On Cloudspire the first descent dips into a hollow and rises to a grassy lip.
+The speedometer and wind follow the sustained grade through this short climb.
 Each ridge follows a winding centreline. The trail banks into turns and the helmet camera
 looks six course metres ahead to show the exit.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
@@ -140,7 +143,9 @@ Grass roots and stones sit on the rendered trail triangles. A local shadow map
 darkens the soil beneath them and extends their shadows away from the sun.
 
 Each route has its own sunlight direction, sky colour and cloud cover. The terrain
-uses the slope of its triangles to calculate direct light. Both riders cast shadows
+uses the slope of its triangles to calculate direct light. On Cloudspire the game
+projects the uphill ridge along the sun direction at load time. The resulting
+shadow crosses the hollow and softens with distance from the ridge. Both riders cast shadows
 onto nearby trail surfaces, including individual grass blades. The shadows use the
 current pose of the bike and rider, even in Helmet view. Distant scenery uses the
 lighting in the backdrop.

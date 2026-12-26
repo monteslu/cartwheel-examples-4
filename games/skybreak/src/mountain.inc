@@ -8,7 +8,7 @@ static float meadowCover(float s, int side) {
   float t = s + route * 39 + side * 5;
   float band = .48f + .37f * cosf(.091f * t + .74f * sinf(.16f * t)) + .2f * sinf(.25f * t);
   if (route == CLOUDSPIRE) {
-    float u = (s - 28) / 14;
+    float u = (s - 31) / 17;
     band += 1.2f * fmaxf(0, 1 - u * u);
   }
   return fminf(1, fmaxf(0, band));
@@ -50,6 +50,11 @@ static P outcrop(float s, int side, float distance) {
   float meadow = meadowCover(s, side);
   float apron = fminf(x, 20 + 6 * spur);
   relief += meadow * apron * (side == mountainSide() ? -.39f : 1.22f);
+  if (route == CLOUDSPIRE && side > 0) {
+    // A high spur shades the bowl but recedes behind the launch.
+    float bowl = fmaxf(0, 1 - (s - 26) * (s - 26) / 195);
+    relief += bowl * bowl * fminf(43, .56f * x) * (1 + .19f * spur);
+  }
   float crest = 102 + 31 * sinf(z * .011f) + 12 * cosf(z * .027f);
   if (side == mountainSide())
     relief -= 1.82f * fmaxf(0, x - crest);

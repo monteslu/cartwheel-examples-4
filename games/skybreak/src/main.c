@@ -50,10 +50,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
   cw_r2d_round_rect(cw_rect_make(x - w / 2, y - h / 2, w, h), 4, 6, color);
 }
 static float roadSpeed(void) {
-  // Simulation progress is horizontal. Include the vertical descent in
-  // the speedometer and air rush, smoothing over the length of the bike.
-  float grade = (elevation(g.route, g.s - 1) - elevation(g.route, g.s + 1)) * .5f;
-  return hypotf(g.speed * sqrtf(1 + grade * grade), g.slide);
+  return hypotf(g.speed * paceScale(g.route, g.s), g.slide);
 }
 static void draw(void *u, double dt) {
   (void)u;

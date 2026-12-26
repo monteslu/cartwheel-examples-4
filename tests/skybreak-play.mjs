@@ -28,15 +28,31 @@ function checkTerrain(file) {
   assert.ok(edges > samples * .05, `Missing terrain detail in ${file}`);
 }
 
+// Check the riding surface below the skyline, clear of the cockpit and HUD.
+// A missing ridge shadow or a permanently shaded climb loses this contrast.
+function trailLight(file) {
+  const { w, h, rgb } = readPng(file);
+  let sum = 0, samples = 0;
+  for (let y = Math.floor(.54 * h); y < .73 * h; y += 4) {
+    for (let x = Math.floor(.29 * w); x < .71 * w; x += 4) {
+      const i = (y * w + x) * 3;
+      sum += .21 * rgb[i] + .72 * rgb[i + 1] + .07 * rgb[i + 2];
+      samples++;
+    }
+  }
+  return sum / samples;
+}
+
 const dir = ROOT + '/out/gate/skybreak';
 mkdirSync(dir, { recursive: true });
+const helmet = process.argv.includes('--helmet');
 const gallery = process.argv.includes('--gallery');
 const backends = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const vertigo = process.argv.includes('--vertigo');
 const maps = process.argv.includes('--maps');
 const views = process.argv.includes('--views');
-if ([gallery, vertigo, maps, views].filter(Boolean).length > 1)
-  throw new Error('Choose one of --vertigo, --gallery, --views or --maps.');
+if ([gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
+  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet or --maps.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -172,6 +188,18 @@ for (const gpu of vertigo
             : '/tests/skybreak.inputs'),
         'utf8',
       ).trim();
+    if (helmet) {
+      const frames = 330;
+      const steps = Array.from(inputs.slice(0, frames).matchAll(/(.)\1*/g), ([run]) => ({
+        frames: run.length,
+        input: { ports: [{ south: true, left: /[lL]/.test(run), right: /[rR]/.test(run), west: /[lr_]/.test(run) }] },
+      }));
+      await call('frame', { op: 'video', frames, steps, path: dir + '/helmet.mp4' }, h.session);
+      const state = await h.state();
+      assert.equal(state['game.phase'], 1);
+      assert.equal(state['game.cleared'], 1);
+      continue;
+    }
     const replay = async (from, to, name) => {
       let frame = h.frame + 1;
       const entries = [];
@@ -220,6 +248,9 @@ for (const gpu of vertigo
     await shot('jump');
     await play(59, { south: true });
     await shot('city');
+    const shadow = trailLight(dir + '/city-' + gpu + '.png');
+    const lit = trailLight(dir + '/crest-' + gpu + '.png');
+    assert.ok(lit > shadow * 1.3, `Expected sunlight above the hollow, got ${lit} vs ${shadow}`);
     await play(60, { right: true });
     assert.equal(await shot('bank'), 4);
     assert.ok((await h.state())['game.x'] > 0);
