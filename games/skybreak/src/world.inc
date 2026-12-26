@@ -469,10 +469,14 @@ static void ridge(int length) {
     for (int side = -1; side <= 1; side += 2) {
       P p = ground(lip, end ? side * 4 : span ? side * 1.45f : gate(route, i / 45) + side * 1.05f);
       if (end)
-        p.y = elevation(route, i) - 6;
+        p.y = elevation(route, i);
       float pitch = incline(lip);
       P up = uphillNormal(lip, pitch);
-      P a = add(p, end ? PT(0, 10, 0) : mul(up, 1.34f));
+      // Keep the finish arch clear of the helmet on steep descents.
+      // Its clearance is measured normal to the trail, like the fork.
+      P a = add(p, mul(up, end ? 5.25f : 1.34f));
+      if (end)
+        p.y -= 6;
       rod(add(p, PT(0, -.4f, 0)), a, .035f, .027f, 0x182438, 6);
       pennant(a, up, lip, side, span > 0);
       if (end && side == 1)
@@ -762,8 +766,13 @@ static P spur(float s, float u) {
   float fluting = sinf(.18f * z + u) + .45f * sinf(.49f * z - 3 * u) + .24f * cosf(1.5f * z);
   float v = fmaxf(0, fabsf(u) - 1);
   float x = crest + breadth * fmaxf(-1, fminf(1, u)) + 4 * fluting + u * v * 1.5f;
+  // On the valley side, spread the foot of the buttress into
+  // lower spurs instead of ending it on a vertical face.
+  float toe = fmaxf(0, -u - 1.32f);
+  x -= toe * toe * (62 + 26 * sinf(z * .012f + .8f * u) + 9 * cosf(z * .045f));
   float rise = 29 * sinf(.022f * z + u * .3f) - 17 * cosf(.051f * z + .72f * u);
   float y = elevation(route, s) - 294 + rise + fluting - 13 * u * u - 94 * v * v;
+  y += toe * toe * (72 + 14 * sinf(.032f * z + u) + 8 * cosf(.107f * z + u));
   return PT(x, y, centerline(s).z - 184);
 }
 // Map the middle column onto a footpath along the watershed. Squeeze
@@ -870,7 +879,7 @@ static void view(void) {
       t3_release(world);
     world = t3_scene_new();
     world->fog = t3_fog_linear(
-        ((unsigned[]){0xabc8df, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
+        ((unsigned[]){0x517484, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
     parent = (t3_object *)world;
     route = g.route;
     day = weather[route];
