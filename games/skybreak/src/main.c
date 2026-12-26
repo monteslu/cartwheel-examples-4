@@ -337,9 +337,12 @@ static void init(void *u) {
   trail = cw_audio_play(cw_sound_load("trail.wav", NULL), &(cw_play_desc){.loop = true, .volume = .001f});
   best = cw_shell_game_save();
   bars = cw_texture_load("bars.png", NULL);
+  cw_debug_f32("game.distance", &g.s);
+  cw_debug_f32("game.speed", &g.speed);
   cw_debug_f32("game.x", &g.x);
   cw_debug_f32("game.lean", &g.lean);
   cw_debug_f32("game.fork", &g.compression);
+  cw_debug_i32("game.cloudspireBest", &best[CLOUDSPIRE]);
   cw_debug_i32("game.checkpoint", &checkpoint.tick);
   cw_debug_i32("game.waiting", &waitingToRide);
   cw_debug_i32("game.practice", &g.practice);
