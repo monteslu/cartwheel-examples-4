@@ -56,7 +56,7 @@ You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
 ![Riding through the lower turns in Shoulder view](art/shoulder.webp)
-[Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-shoulder-74c3775e65.mp4)
+[Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-shoulder-1c22c4764b.mp4)
 
 ![Shoulder view on Cloudspire](art/shoulder.jpg)
 
@@ -194,7 +194,9 @@ The rival loads the fork before takeoff, holds the pedals still in the air
 and straightens the bike as the fork settles on landing.
 The wheels turn with the distance travelled along the slope. The rival leaves
 broken tread marks on loose soil, with gaps where the bike leaves the ground.
-Grass roots and stones sit on the rendered trail triangles. A local shadow map
+Grass roots and stones sit on the rendered trail triangles. Flowers follow the
+same surface, skipping bare rock and steep faces. On Cloudspire, the grass
+edge follows a continuous contour along the downhill bank. A local shadow map
 darkens the soil beneath them and extends their shadows away from the sun.
 
 Each route has its own sunlight direction, sky colour and cloud cover. The terrain

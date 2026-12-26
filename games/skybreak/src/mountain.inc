@@ -30,7 +30,16 @@ static float shelf(float s, int side) {
   float rock = .49f + .32f * sinf(.115f * t) + .23f * cosf(.37f * t) + .12f * sinf(.69f * t);
   return fmaxf(0, fminf(1, side == mountainSide() ? .21f + .64f * rock : .07f + .36f * rock));
 }
+// Keep the material boundary on a shared contour down the exposed
+// slope. Moving that contour continuously avoids one-row ledges when
+// a bank narrows. Leave enough room for both outer rock triangles.
+static float turfLimit(float s, int side) {
+  float cover = fmaxf(.92f * shelf(s, side), 1.04f * meadowCover(s, side));
+  return fminf(.97f, fmaxf(.17f, cover + .025f * sinf(1.73f * s + .68f * cosf(.71f * s))));
+}
 static int turfRows(float s, int side) {
+  if (route == CLOUDSPIRE && side < 0)
+    return turfLimit(s, side) > .96f ? 6 : 4;
   return (int)fmaxf(5.9f * shelf(s, side), 6.85f * meadowCover(s, side));
 }
 
@@ -63,6 +72,13 @@ static P outcrop(float s, int side, float distance) {
   float apron = fminf(x, 20 + 6 * spur);
   relief += meadow * apron * (side == mountainSide() ? -.39f : 1.22f);
   if (route == CLOUDSPIRE && side > 0) {
+    // Break the skyline into buttresses whose crests run diagonally
+    // across the slope. The face steepens above the shelf and rounds
+    // over to a lower saddle between the rock ribs.
+    float ridge = fminf(1, fmaxf(0, (x - 15) / 65));
+    float joint = .074f * z + .049f * x + .91f * sinf(.031f * z - .017f * x);
+    float rib = .56f * cosf(joint) + .27f * sinf(2.47f * joint + spur) + .17f * fold;
+    relief += ridge * (13 * rib + 8 * spur + 3 * strata);
     // A high spur shades the bowl but recedes behind the launch.
     float bowl = fmaxf(0, 1 - (s - 26) * (s - 26) / 195);
     relief += bowl * bowl * fminf(43, .56f * x) * (1 + .19f * spur);
@@ -119,6 +135,10 @@ static P flank(float s, int side, int row) {
   if (row == 6)
     return outer;
   float u = row / 6.f;
+  if (route == CLOUDSPIRE && side < 0) {
+    float limit = turfLimit(s, side);
+    u = row <= 4 ? limit * (row * .25f) : .5f * (1 + limit);
+  }
   float v = u * (.38f + .62f * u);
   float cut = fmaxf(shelf(s, side), meadowCover(s, side));
   float slope = side == mountainSide() ? 1 : -1;
