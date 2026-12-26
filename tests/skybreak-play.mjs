@@ -69,8 +69,9 @@ const maps = process.argv.includes('--maps');
 const views = process.argv.includes('--views');
 const attract = process.argv.includes('--attract');
 const recovery = process.argv.includes('--recovery');
-if ([recovery, attract, gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
-  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet, --maps, --clean, --attract, --recovery or --full.');
+const practice = process.argv.includes('--practice');
+if ([practice, recovery, attract, gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
+  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet, --maps, --clean, --attract, --recovery, --practice or --full.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -327,7 +328,9 @@ for (const gpu of vertigo
       continue;
     }
     const replay = async (from, to, name) => {
-      let frame = h.frame + 1;
+      // Timelines start at the current frame, with an exclusive end.
+      // Skipping one inserts a neutral input every time a replay is split.
+      let frame = h.frame;
       const entries = [];
       for (const [run] of inputs.slice(from, to).matchAll(/(.)\1*/g)) {
         const buttons = ['south'];
@@ -337,9 +340,45 @@ for (const gpu of vertigo
         entries.push({ frame, until: frame + run.length, buttons });
         frame += run.length;
       }
-      await h.timeline(entries, frame - 1);
+      await h.timeline(entries, frame);
       assert.equal(await shot(name), name.endsWith('finish') ? 2 : 1);
     };
+    if (practice) {
+      // Dive off the cliff several gates in. Restore twice to catch stale
+      // marker state, then finish using the original inputs from that tick.
+      const originalBest = (await h.state())['game.cloudspireBest'];
+      await replay(0, 520, 'practice-line');
+      const before = await h.state();
+      let tick;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await play(145, { south: true, left: true });
+        const crash = await h.state();
+        assert.equal(crash['game.phase'], 4);
+        assert.ok(crash['game.checkpoint'] > 200);
+        if (attempt) assert.equal(crash['game.checkpoint'], tick);
+        tick = crash['game.checkpoint'];
+        await play(70);
+        await play(3, { west: true });
+        await play(3);
+        const restore = await h.state();
+        assert.equal(restore['game.tick'], tick);
+        assert.equal(restore['game.waiting'], 1);
+        console.log('restored', tick, restore['game.x'], restore['game.gates']);
+        if (!attempt) await play(1, { south: true });
+      }
+      await replay(tick, 520, 'practice-repeat');
+      const after = await h.state();
+      for (const key of ['tick', 'x', 'distance', 'speed', 'lean', 'gates', 'cleared'])
+        assert.equal(after['game.' + key], before['game.' + key], key);
+      await replay(520, inputs.length, 'practice-finish');
+      const finish = await h.state();
+      assert.equal(finish['game.practice'], 1);
+      assert.equal(finish['game.tick'], inputs.length - 1);
+      assert.equal(finish['game.gates'], 23);
+      assert.equal(finish['game.cleared'], 8);
+      assert.equal(finish['game.cloudspireBest'], originalBest);
+      continue;
+    }
     if (!gallery) {
       await replay(0, inputs.length, vertigo ? 'summit-finish' : 'finish');
       const finish = await h.state();

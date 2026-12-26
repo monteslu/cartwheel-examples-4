@@ -158,6 +158,7 @@ Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.
 Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.
+Use `node tests/skybreak-play.mjs webgpu --practice` to restore twice, win the race and check that the saved best stays unchanged.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
 Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record three jumps in 15 seconds.
 Set `CW_GPU_FETCH_NEW_MAX_MB=150` on the remote runner to retrieve the full recording.
