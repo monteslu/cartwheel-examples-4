@@ -88,8 +88,7 @@ static void tyrePrint(int id, int slot) {
   unsigned saved = seed;
   for (int y = stamped[slot]; y < end; y++) {
     float s = id * METRES + (y + .5f) * METRES / CONTACT;
-    int sector = (int)(s / 45 + .5f);
-    if (gap(route, sector) && fabsf(s - 45 * sector) < 5.5f)
+    if (fabsf(rivalAir(route, s)) < 1)
       continue;
     float q = 4 * s;
     int k = (int)q;

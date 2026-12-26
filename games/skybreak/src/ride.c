@@ -85,6 +85,12 @@ float gap(int route, int index) {
   }
   return 0;
 }
+// Signed distance from the middle of a jump, normalized to the
+// airborne interval. Non-jump gates have no approach or landing phase.
+float rivalAir(int route, float s) {
+  int sector = (int)(s / 45 + .5f);
+  return gap(route, sector) ? (s - 45 * sector) / 5.5f : 4;
+}
 bool voidAt(int route, float s) {
   int index = (int)floorf(s / 45 + .5f);
   return fabsf(s - 45 * index) < gap(route, index);
@@ -165,6 +171,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->rival -= 11.8f * (ease(t, 0, 135) - ease(t - 1, 0, 135));
     r->rival += 11.8f * (ease(t, 210, 410) - ease(t - 1, 210, 410));
   }
+  float flight = fabsf(rivalAir(k, r->rival));
+  r->rivalCrank += .133f * ease(flight, 1, 1.55f);
   if (voidAt(k, r->s) && r->height <= 0) {
     r->missedGap = 1;
     r->phase = FALL;

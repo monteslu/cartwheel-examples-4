@@ -76,6 +76,8 @@ a longer jump.
 
 ![The takeoff cue at the first washout](art/approach.jpg)
 
+![The leader banks the bike midway through a 360](art/whip.jpg)
+
 **Land a 360.** Jump before the red line, release Jump, then tap it again while
 rising. Hold left for a left spin. Clear the far edge and land within 87 cm of
 the trail centre for an extra burst of speed. In Helmet view the bars swing
@@ -140,8 +142,11 @@ At each washout the surface folds down into a gully between the takeoff and land
 The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
-Grass follows the surrounding slopes down to the rock faces. Both rear tires kick up
+The trail narrows where patches of grass grow back. Short bent blades
+lean into the wheel rut, with taller grass on the slopes above the rock. Both rear tires kick up
 dust and grit at the point of contact. Braking, sliding and landing increase the spray.
+The rival loads the fork before takeoff, holds the pedals still in the air
+and straightens the bike as the fork settles on landing.
 The wheels turn with the distance travelled along the slope. The rival leaves
 broken tread marks on loose soil, with gaps where the bike leaves the ground.
 Grass roots and stones sit on the rendered trail triangles. A local shadow map

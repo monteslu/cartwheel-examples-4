@@ -225,7 +225,8 @@ for (const gpu of vertigo
       await play(3, { east: true });
       await play(3);
     }
-    await replay(0, 189, 'gate');
+    await replay(0, 185, 'whip');
+    await replay(185, 189, 'gate');
     await replay(189, 362, 'descent');
     await replay(362, 507, 'orbit');
     await play(3, { east: true });

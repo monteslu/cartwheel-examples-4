@@ -148,12 +148,23 @@ static void rod(P a, P b, float base, float top, unsigned col, int sides) {
 static float width(float s) {
   return .43f + .047f * sinf(s * 1.18f) + .025f * cosf(s * 3.6f) + .11f * cosf(.38f * s);
 }
+// Grass recovers unevenly along the worn margins. Correlated
+// patches drive the soil tint, tread width and flattened stems together.
+static float regrowth(float s, int side) {
+  if (route >= CATHEDRAL)
+    return 0;
+  float t = s + 91 * route;
+  float green = .44f + .31f * sinf(.37f * t + .9f * cosf(.71f * t)) + .21f * cosf(.16f * t + side) +
+                .15f * sinf(1.9f * t + side * 2);
+  return fminf(1, fmaxf(0, green));
+}
 static float margin(float s, int side) {
   float cut =
       .08f * sinf(2.17f * s + side) + .065f * cosf(6.33f * s - side) + .051f * sinf(11.13f * s + side * 2.2f);
   float tread = width(s);
   if (route <= TIDEFALL)
     tread *= .68f + .28f * sinf(.29f * s + route + .9f * sinf(.12f * s)) + .15f * cosf(.87f * s);
+  tread *= 1 - .29f * regrowth(s, side);
   return fminf(edge(route, s) * .83f, fmaxf(.105f, tread + cut + side * .11f * sinf(.79f * s)));
 }
 // Course stations measure progress for gates and physics. Open out the steep
@@ -200,9 +211,7 @@ static P lateral(float a, float d) { return PT(d * cosf(a), 0, d * sinf(a)); }
 static P uphillNormal(float s, float pitch) {
   return add(along(bearing(s), sinf(pitch)), PT(0, cosf(pitch), 0));
 }
-static float bankAngle(float s) {
-  return .24f * sinf(2 * (bearing(s + 4) - bearing(s - 4)));
-}
+static float bankAngle(float s) { return .24f * sinf(2 * (bearing(s + 4) - bearing(s - 4))); }
 static float incline(float s) {
   return atan2f(elevation(route, s - 1) - elevation(route, s + 1), run(s + 1) - run(s - 1));
 }
@@ -259,10 +268,17 @@ static void turf(float s, int i, int layer) {
   if (tex == SOIL) {
     float wear = fabsf(x - .12f * sinf(.79f * s));
     sun *= (.74f + .63f / (1 + 15 * wear * wear)) * (abs(i) == 4 ? .54f : 1);
-    if (route <= TIDEFALL)
-      light = (Tint){1.24f, 1.13f, 1.01f};
+    if (route <= TIDEFALL) {
+      float fringe = .0625f * i * i;
+      float green = regrowth(s, side);
+      float cover = fminf(1, fringe * (.54f + green) + .57f * green * green);
+      light = (Tint){1.13f - .64f * cover, 1.16f + .84f * cover, .98f - .47f * cover};
+      if (route == NARROWS)
+        light.r += .69f * cover;
+      sun *= 1 + .12f * sinf(1.7f * s + 4 * x) + .1f * cosf(.51f * s - x);
+    }
     vertex(a, lit(light, sun), .45f + x * .51f + .16f * sinf(.66f * s) + .024f * s,
-           (s - a.y * .66f) * .247f + .06f * cosf(2.07f * s + x));
+           wheelDistance(s) * .165f + .06f * cosf(2.07f * s + x));
     return;
   } else
     sun *= fmaxf(.42f, 1 - .018f * x * x);
@@ -284,7 +300,8 @@ static void pine(P base, float size) {
   float angle = rnd() * .8f - .4f;
   float spread = size * (.17f + .10f * rnd());
   float light = .77f + .54f * rnd();
-  if (route == CLOUDSPIRE) light *= .47f + .63f * cloudCover(base);
+  if (route == CLOUDSPIRE)
+    light *= .47f + .63f * cloudCover(base);
   for (int j = 0; j < 2; j++, angle += 1.57f) {
     P v = PT(cosf(angle) * spread, 0, sinf(angle) * spread);
     P a = add(base, v), b = add(base, mul(v, -1)), h = PT(size * (rnd() - .5f) * .1f, size, 0);
@@ -381,9 +398,9 @@ static void ridge(int length) {
       for (int i = -12; i < 12; i++) {
         if (j == 0 ? (i < -4 || i >= 4)
                    : (i < -left || i >= right ? 3
-                      : i < -6 || i >= 6 ? 2
-                      : i >= -1 && i < 1 ? 0
-                                         : 1) != j)
+                      : i < -6 || i >= 6      ? 2
+                      : i >= -1 && i < 1      ? 0
+                                              : 1) != j)
           continue;
         turf(a, i, j);
         turf(a, i + 1, j);
@@ -601,6 +618,39 @@ static void patch(int id) {
       tri(e, a, peak, lit(tone, .78f + sun));
     }
   }
+  // Bent stubble on the worn margins. Each tuft starts on the actual
+  // dirt triangle and lies progressively flatter towards the wheel rut.
+  if (route <= TIDEFALL) {
+    for (int i = 0; i < 390 && n <= MAXV - 18; ++i) {
+      float t = METRES * rnd(), s = id * METRES + t;
+      if (voidAt(route, s))
+        continue;
+      int side = rnd() < .5f ? -1 : 1;
+      float green = regrowth(s, side);
+      float fraction = 1.14f - (.37f + .68f * green) * rnd();
+      if (rnd() > green + .24f || fraction < .18f)
+        continue;
+      float x = side * margin(s, side) * fraction;
+      Footing foot = footing(t, x);
+      float light = cloudCover(foot.base);
+      float h = (.018f + .058f * rnd()) * fraction;
+      float sweep = .57f * cosf(2.2f * s + x) - .52f * side;
+      Tint straw = t3_color_hex(route == NARROWS ? 0xe2ae5d : rnd() < .25f ? 0xcbaf6a : 0x9ea447);
+      Tint top = daylight(lit(straw, .74f + .54f * rnd()), foot.normal, light);
+      imprint(t, x, foot, .021f, h * .65f, light);
+      for (int j = 0; j < 6; ++j) {
+        float spread = rnd() - .5f;
+        P base = add(foot.base, mul(foot.across, spread * .081f));
+        P tip = add(base, mul(add(foot.normal, add(mul(foot.across, spread + sweep),
+                                                   mul(foot.uphill, fraction - 1.13f - rnd()))),
+                              h * (.41f + .89f * rnd())));
+        P half = mul(foot.across, .003f + .006f * rnd());
+        vertex(add(base, half), lit(top, .24f), 0, 0);
+        vertex(t3_vec3_sub(base, half), lit(top, .32f), 0, 0);
+        vertex(tip, top, 0, 0);
+      }
+    }
+  }
   int count = n;
   if (!detail[slot]) {
     n = MAXV;
@@ -790,15 +840,34 @@ static void view(void) {
     patch((int)(g.s / METRES) + j);
   float s = g.s, t = g.rival;
   P p = ground(s, g.x), a = ground(t, rivalLine(t, s));
-  int sector = (int)(t / 45 + .5f);
-  float arc = gap(route, sector) ? fmaxf(0, 1 - powf((t - 45 * sector) / 5.5f, 2)) : 0;
-  float leanAngle = incline(t);
-  a = add(a, mul(uphillNormal(t, leanAngle), arc * (route == CLOUDSPIRE ? 3.55f : 1.25f)));
+  // Load the front suspension, extend through takeoff, then absorb
+  // the landing. Use one phase for the fork, legs, spin and dust.
+  float air = rivalAir(route, t);
+  float arc = fmaxf(0, 1 - air * air);
+  float rotation = turnProgress(.5f + .5f * air);
+  float preload = turnProgress(1 - fabsf(air + 1.27f) / .27f);
+  float impact = turnProgress((air - 1) * 8) * turnProgress((1.58f - air) * 2.25f);
+  float fork = .052f * preload + .09f * impact - .022f * arc;
+  float slopeR = incline(t), diveR = atanf(fork / 1.232f);
+  float lift = arc * (route == CLOUDSPIRE ? 3.55f : 1.25f);
+  a = add(a, mul(uphillNormal(t, slopeR), lift - .433f * sinf(diveR)));
+  t3_object_set_position(rigs[0].front, 0, .372f + fork, -.799f);
+  // Roll the bike sideways at the apex, then unwind before contact.
+  // Rotate around the combined mass of the rider and frame.
+  float bank = -1.6f * bankAngle(t);
+  float roll = arc * (.37f + .52f * sinf(3.141593f * rotation));
+  float pitchR = slopeR + diveR + arc * (.27f * air - .13f);
+  pose(racer, pitchR, -bearing(t), rotation, bank + roll);
+  if (arc > 0) {
+    P pivot = PT(0, .94f, -.14f);
+    P raised = mul(uphillNormal(t, slopeR), .94f);
+    P forward = add(along(bearing(t), .14f * cosf(slopeR)), PT(0, -.14f * sinf(slopeR), 0));
+    P bias = t3_vec3_sub(add(raised, forward), t3_vec3_apply_quat(pivot, racer->quaternion));
+    a = add(a, mul(bias, arc));
+  }
   t3_object_set_position(racer, a.x, a.y, a.z);
-  float rotation = arc > 0 ? turnProgress((t - 45 * sector + 5.5f) / 11) : 0;
-  pose(racer, leanAngle - .18f * arc, -bearing(t), rotation, -1.6f * bankAngle(t) + .32f * arc);
   float f = bankCrash() ? 0 : g.fallTicks / 60.f;
-  float look = route == CLOUDSPIRE ? 5 + 4 * turnProgress((s-43)/5) : 12;
+  float look = route == CLOUDSPIRE ? 5 + 4 * turnProgress((s - 43) / 5) : 12;
   float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
   if (route == CLOUDSPIRE) {
@@ -826,7 +895,7 @@ static void view(void) {
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
   facing += (angle - facing) * dive;
   player->visible = cameraMode != HELMET;
-  pedal(&rigs[0], .133f * g.tick, wheelDistance(t));
+  pedal(&rigs[0], g.rivalCrank, wheelDistance(t));
   // Keep casting the bike shadow in helmet view, even with the mesh hidden.
   {
     pedal(&rigs[1], g.crank, wheelDistance(s));
@@ -861,8 +930,8 @@ static void view(void) {
     }
   }
   t3_object_set_position(eye, x, y, z);
-  relight(&rigs[0], .133f * g.tick, t, PT(x,y,z), true);
-  relight(&rigs[1], g.crank, s, PT(x,y,z), !g.fallTicks || bankCrash());
+  relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
+  relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks || bankCrash());
   shadeGrass();
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];
@@ -878,8 +947,8 @@ static void view(void) {
   if (helmetWheel->visible) {
     float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
     float steer = .105f * g.lean + .27f * whip;
-    P hub = PT(.018f * g.lean + .064f * whip,
-               -.315f + .021f * g.height + .155f * g.compression - .24f * f, -.385f);
+    P hub = PT(.018f * g.lean + .064f * whip, -.315f + .021f * g.height + .155f * g.compression - .24f * f,
+               -.385f);
     hub = add(PT(x, y, z), t3_vec3_apply_quat(hub, eye->base.quaternion));
     t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
     t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 1, 0), -steer));

@@ -24,9 +24,10 @@ static void recordTrail(bool braking, bool landed) {
   float weight = .38f + slip * .56f + .63f * braking + 1.7f * landed;
   float force = g.height || g.phase == FALL ? 0 : weight * fminf(1, g.speed * .084f);
   track[1][j] = (ContactSample){g.s, g.x, force, -.47f * g.slide};
-  int sector = (int)(g.rival / 45 + .5f);
-  bool flying = gap(g.route, sector) && fabsf(g.rival - 45 * sector) < 5.5f;
-  track[0][j] = (ContactSample){g.rival, rivalLine(g.rival, g.s), flying ? 0 : .56f, 0};
+  float flight = rivalAir(g.route, g.rival);
+  bool flying = fabsf(flight) < 1;
+  float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
+  track[0][j] = (ContactSample){g.rival, rivalLine(g.rival, g.s), flying ? 0 : .56f + 1.58f * impact, 0};
 }
 static void spray(void) {
   material(PUFF);

@@ -171,6 +171,11 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   float brace = .72f * gradient;
   if (rig == &rigs[1])
     brace += 4.6f * g.compression + .35f * g.height + .13f * fabsf(g.lean);
+  else {
+    float air = rivalAir(route, s);
+    float load = fmaxf(0, rig->front->position.y - .372f);
+    brace += 7.6f * load + .78f * fmaxf(0, 1 - air * air);
+  }
   brace = fmaxf(0, fminf(1, brace));
   bool cast = visible && fabsf(s - g.s) < 28 && transmission > .15f;
   if (cast)

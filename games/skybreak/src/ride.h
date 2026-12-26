@@ -6,7 +6,7 @@ typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int spin, spinStart, tricks, landing;
   float compression, forkVelocity;
-  float crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
+  float rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
 int length(int route);
 float courseHeading(int route, float s);
@@ -15,6 +15,7 @@ float paceScale(int route, float s);
 float courseRun(int route, float s);
 float elevation(int route, float s);
 float edge(int route, float s);
+float rivalAir(int route, float s);
 float gap(int route, int index);
 bool voidAt(int route, float s);
 float gate(int route, int i);
