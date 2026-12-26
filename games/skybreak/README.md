@@ -97,15 +97,20 @@ drift, then ease off the steering as the trail unwinds.
 
 Watch the flags beyond the crest and line up early. Some stretches on Saint Vertigo
 narrow to just 1.16 metres across.
-Grass eats speed. Scraping the uphill bank slows the bike and nudges it back toward
-the trail. Ease off the stick and steer back onto the dirt. The bank is on the left on
-The Narrows and Icefall. Cross the downhill edge and the camera follows you into
-the drop. You can retry immediately.
 
-![Recovering from a bank scrape on Cloudspire](art/scrape.jpg)
+**Ride the uphill bank.** In the development build after v0.16.0, steer into
+the hillside to climb above the dirt. Keep pedalling and ease off the stick
+to roll back down. The opening bank gives you about a metre of height.
+The uphill side is on the left on The Narrows and Icefall. The exposed edge
+on the other side still leads to a fall.
 
-**Practice a section after a fall.** In the development build after v0.16.0,
-choose Checkpoint on the result screen. Both bikes return to the last stable
+[Watch both bank rides in Chase view](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/banks.mp4)
+
+![Climbing the right bank on Cloudspire](art/high-cloudspire.jpg)
+
+![Taking the left bank on The Narrows](art/high-narrows.jpg)
+
+**Practice a section after a fall.** Choose Checkpoint on the result screen. Both bikes return to the last stable
 stretch of trail. Hold Resume when you are ready to move. A practice run can
 still win the race, but only a run from the start can set a personal best.
 Choose Restart for a fresh attempt. Before the first checkpoint, use Retry.
@@ -156,6 +161,7 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
+Use `node tests/skybreak-play.mjs --banks` to check both sides and `scripts/skybreak-banks.sh` to join the two rides.
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.
 Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.
 Use `node tests/skybreak-play.mjs webgpu --practice` to restore twice, win the race and check that the saved best stays unchanged.
@@ -175,7 +181,7 @@ Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both 
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
 input fixtures come from `tests/skybreak-rules.sh --inputs` and
 `tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery
-with `scripts/skybreak-make-art.sh` after capturing WebGPU runs with the attract, gallery, maps and views options. For art iteration,
+with `scripts/skybreak-make-art.sh` after capturing WebGPU runs with the banks, attract, gallery, maps and views options. For art iteration,
 `node tests/skybreak-play.mjs webgpu --gallery` skips the full race replay.
 
 ## How it works

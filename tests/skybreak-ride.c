@@ -3,26 +3,31 @@
 #include <math.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
-  // The same contact is a recoverable scrape on the mountain side and
-  // a fall on the exposed side, including the reversed courses.
+  // Steer up the bank and let go. Check the exposed side separately
+  // on every route, including the two with a left-hand bank.
   for (int k = 0; k < ROUTES; k++) {
     int side = (k == NARROWS || k == ICEFALL) ? -1 : 1;
     Ride hit;
     reset(&hit, k, true);
-    hit.x = side * edge(k, 0);
-    hit.slide = side * 4;
-    advance(&hit, side, true, false, false);
-    assert(hit.phase == RACING && hit.scrape && hit.speed < 8);
-    assert(hit.slide * side < 0 && fabsf(hit.x) < edge(k, hit.s));
-    for (int n = 0; n < 60; n++) advance(&hit, side, true, false, false);
-    assert(hit.phase == RACING && hit.s > 4);
-    for (int n = 0; n < 22; n++) advance(&hit, -side, true, false, false);
-    assert(hit.phase == RACING && hit.x * side < 1.5f);
+    for (int n = 0; n < 70; n++) advance(&hit, side, true, false, false);
+    assert(hit.phase == RACING && hit.bankHeight > .4f && side * hit.x > 1.9f);
+    assert(hit.bankRoll * side > .35f);
+    float top = hit.bankHeight;
+    Ride turn = hit;
+    for (int n = 0; n < 20; n++) advance(&turn, -side, true, false, false);
+    assert(turn.phase == RACING && turn.bankHeight < top * .25f);
+    assert(turn.slide * side < 0 && turn.s > hit.s);
+    for (int n = 0; n < 60; n++) advance(&hit, 0, true, false, false);
+    assert(hit.phase == RACING && hit.bankHeight < top * .35f);
+    // Recover the line with the normal steering and clear the first ravine.
+    while (hit.phase == RACING && hit.tick < 360 && !hit.cleared)
+      demoStep(&hit);
+    assert(hit.phase == RACING && hit.cleared == 1);
     reset(&hit, k, true);
     hit.x = -side * edge(k, 0);
     hit.slide = -side * 4;
     advance(&hit, -side, true, false, false);
-    assert(hit.phase == FALL && !hit.scrape);
+    assert(hit.phase == FALL);
   }
   Ride demo;
   reset(&demo, CLOUDSPIRE, true);

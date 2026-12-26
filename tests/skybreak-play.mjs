@@ -70,8 +70,9 @@ const views = process.argv.includes('--views');
 const attract = process.argv.includes('--attract');
 const recovery = process.argv.includes('--recovery');
 const practice = process.argv.includes('--practice');
-if ([practice, recovery, attract, gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
-  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet, --maps, --clean, --attract, --recovery, --practice or --full.');
+const banks = process.argv.includes('--banks');
+if ([banks, practice, recovery, attract, gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
+  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet, --maps, --clean, --attract, --recovery, --practice, --banks or --full.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -129,13 +130,13 @@ for (const gpu of vertigo
       await shot('routes');
       await play(54, { south: true, right: true });
       assert.equal((await h.state())['game.route'], 0);
-      assert.equal(await shot('scrape'), 1);
-      const scrape = await h.state();
-      assert.ok(scrape['game.scrape'] > 0);
+      assert.equal(await shot('bank-helmet'), 1);
+      const high = await h.state();
+      assert.ok(high['game.bankHeight'] > .8);
       await play(22, { south: true, left: true });
       const recovered = await h.state();
       assert.equal(recovered['game.phase'], 1);
-      assert.ok(recovered['game.x'] < scrape['game.x']);
+      assert.ok(recovered['game.x'] < high['game.x']);
       await play(3, { east: true });
       await play(3);
       await play(4, { east: true });
@@ -143,6 +144,42 @@ for (const gpu of vertigo
       continue;
     }
     assert.equal(await shot(vertigo ? 'vertigo-start' : 'launch'), 0);
+    if (banks) {
+      for (let i = 0; i < 2; i++) {
+        await play(3, { r: true });
+        await play(3);
+      }
+      for (const side of [1, -1]) {
+        const name = side === 1 ? 'cloudspire' : 'narrows';
+        const steering = side === 1 ? { right: true } : { left: true };
+        if (side < 0) {
+          await play(3, { right: true });
+          await play(3);
+        }
+        await play(54, { south: true, ...steering });
+        assert.equal(await shot('high-' + name), 1);
+        const high = await h.state();
+        assert.equal(high['game.route'], side > 0 ? 0 : 1);
+        assert.ok(side * high['game.x'] > 2.35 && high['game.bankHeight'] > .8);
+        assert.ok(side * high['game.bankRoll'] > .4);
+        await play(48, { south: true });
+        assert.equal(await shot('return-' + name), 1);
+        const back = await h.state();
+        assert.ok(back['game.bankHeight'] < .18 && back['game.distance'] > high['game.distance'] + 5);
+        await play(3, { east: true });
+        await play(3);
+        if (gpu === 'webgpu') {
+          const steps = [[30, {}], [54, { south: true, ...steering }], [75, { south: true }]]
+            .map(([frames, buttons]) => ({ frames, input: { ports: [buttons] } }));
+          await call('frame', { op: 'video', frames: 159, steps,
+            path: dir + '/bank-' + name + '.mp4' }, h.session);
+          assert.equal((await h.state())['game.phase'], 1);
+          await play(3, { east: true });
+          await play(3);
+        }
+      }
+      continue;
+    }
     if (recovery) {
       // Miss the first jump, take the checkpoint, wait, then clear it.
       const steps = [
@@ -435,7 +472,7 @@ for (const gpu of vertigo
     assert.ok(lit > shadow * 1.3, `Expected sunlight above the hollow, got ${lit} vs ${shadow}`);
     await play(60, { right: true });
     assert.equal(await shot('bank'), 1);
-    assert.ok((await h.state())['game.scrape'] > 0);
+    assert.ok((await h.state())['game.bankHeight'] > .25);
     assert.ok((await h.state())['game.x'] > 0);
     await play(3, { east: true });
     await play(3);

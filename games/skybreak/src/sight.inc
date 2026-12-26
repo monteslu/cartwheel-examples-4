@@ -5,7 +5,7 @@ static float headBank(float s) {
   float sweep = bearing(s + 7) - bearing(s - 3);
   float speed = turnProgress((g.speed - 5) / 12);
   float tilt = -.185f * tanhf(1.33f * sweep) - .052f * g.lean;
-  return tilt * speed * (1 - .6f * g.height) * turnProgress(1 - g.fallTicks / 20.f);
+  return (.21f * g.bankRoll + tilt * speed) * (1 - .6f * g.height) * turnProgress(1 - g.fallTicks / 20.f);
 }
 
 // The handlebars follow the fork while the eye follows the exit.
@@ -14,7 +14,7 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   float turn = facing - angle;
   float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
   barTurn = -.105f * tanhf(2.6f * turn) + .066f * g.lean + .23f * whip;
-  barRoll = .095f * tanhf(2.5f * turn) + .09f * g.lean + .29f * whip;
+  barRoll = -.31f * g.bankRoll + .095f * tanhf(2.5f * turn) + .09f * g.lean + .29f * whip;
   barLift = 67 * tanhf(2.2f * (pitch - slope)) + 58 * g.height - 268 * g.compression;
   if (g.phase != RACING && g.phase != FALL)
     barTurn = barRoll = barLift = 0;

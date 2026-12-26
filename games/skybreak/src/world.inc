@@ -218,7 +218,7 @@ static float incline(float s) {
 }
 static int mountainSide(void) { return bankSide(route); }
 static P ground(float s, float x) {
-  float d = fmaxf(0, fabsf(x) - .8f);
+  float d = fmaxf(0, -x * mountainSide() - .8f);
   float cliff = fmaxf(0, fabsf(x) - edge(route, s));
   float line = x - .12f * sinf(.79f * s);
   float rut = .061f / (1 + 33 * line * line) + .029f / (1 + 230 * (line + .17f) * (line + .17f));
@@ -228,10 +228,7 @@ static P ground(float s, float x) {
         d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) - .013f * cosf(x * 8 + s * .3f);
   // Bench the compacted line into the hillside. The uphill verge rises
   // into the cut, while the downhill shoulder rounds off into the drop.
-  if (x * mountainSide() > 0) {
-    float rise = fmaxf(0, fabsf(x) - .76f);
-    p.y += rise * rise * (.32f + .086f * sinf(.53f * s) + .064f * cosf(.94f * s));
-  }
+  p.y += bankRise(s, x * mountainSide());
   return p;
 }
 #include "mountain.inc"
@@ -1001,6 +998,7 @@ static void view(void) {
   float f = g.fallTicks / 60.f;
   float look = route == CLOUDSPIRE ? 5 + 4 * turnProgress((s - 43) / 5) : 12;
   float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
+  float climb = atanf(fabsf(g.bankRoll) * g.slide * mountainSide() / fmaxf(5, g.speed));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
   if (route == CLOUDSPIRE) {
     float lip = turnProgress((s - 30) / 7) * turnProgress((47 - s) / 7);
@@ -1032,7 +1030,7 @@ static void view(void) {
     z = eyePos.z;
     y = p.y + 1.62f + .43f * grade - f * g.speed * grade * .45f - 13 * f * f;
   }
-  pitch += .39f * g.compression;
+  pitch += .39f * g.compression - .36f * climb;
   y -= .43f * g.compression;
   float dive = fminf(1, f);
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
@@ -1056,12 +1054,12 @@ static void view(void) {
     float py = p.y + jump * cosf(slope) - 12 * f * f;
     float pz = bikePos.z;
     t3_object_set_position(player, px, py, pz);
-    pose(player, slope + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide, spin,
-         -.25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
+    pose(player, slope - climb + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide, spin,
+         .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
     if (player->visible) {
       bool close = cameraMode == SHOULDER;
       float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
-      float offset = close ? -.84f * mountainSide() : 0;
+      float offset = (close ? -.84f * mountainSide() : 0) - .87f * g.bankRoll;
       bool intro = cw_shell_screen_now() == CW_SHELL_TITLE && !demo;
       if (intro) {
         // Slide in from the valley, leaving the menu clear of the bike.
