@@ -1082,6 +1082,20 @@ static void view(void) {
       pitch = sight;
     }
   }
+  // Follow the washout out of the mountain. The chase camera otherwise
+  // drops below the intact approach and looks through the back of the road.
+  if (g.missedGap && f > .08f) {
+    float pull = turnProgress((f - .08f) / .38f);
+    float away = -mountainSide();
+    float center = 45 * floorf((s + 22.5f) / 45);
+    float direction = bearing(center);
+    P chute = add(centerline(center), lateral(direction, away * (1 + 4.5f * f)));
+    x += (chute.x - x) * pull;
+    z += (chute.z - z) * pull;
+    y += (p.y + 1.5f - 8 * f * f - y) * pull;
+    facing += (direction + away * 1.52f - facing) * pull;
+    pitch += (.74f + .2f * f - pitch) * pull;
+  }
   t3_object_set_position(eye, x, y, z);
   relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
   relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks);

@@ -115,6 +115,25 @@ float gate(int route, int i) {
 void reset(Ride *r, int route, bool racing) {
   *r = (Ride){.route = route, .phase = racing ? RACING : SELECT, .rival = 6.5f, .speed = 8, .marker = 1};
 }
+// Mark the first stable stretch after each landing. Keep the previous
+// approach if the rider is still in trouble or too close to the next jump.
+void saveCheckpoint(Ride *saved, const Ride *r) {
+  float beyond = r->s - 45 * (r->marker - 1);
+  if (r->phase != RACING || saved->marker == r->marker || beyond < 10 || beyond > 20 || r->height ||
+      r->scrape || fabsf(r->x) > .8f || fabsf(r->slide) > 2 ||
+      fabsf(r->x + .3f * r->slide) > edge(r->route, r->s) - .45f)
+    return;
+  // A bend can throw a centred bike straight over the edge. Test
+  // the actual line before offering it as a place to resume.
+  Ride coast = *r;
+  for (int i = 0; i < 24; i++) {
+    advance(&coast, 0, true, false, false);
+    if (coast.phase != RACING || coast.scrape)
+      return;
+  }
+  *saved = *r;
+  saved->practice = 1;
+}
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;

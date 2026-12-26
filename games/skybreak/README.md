@@ -104,6 +104,16 @@ the drop. You can retry immediately.
 
 ![Recovering from a bank scrape on Cloudspire](art/scrape.jpg)
 
+**Practice a section after a fall.** In the development build after v0.16.0,
+choose Checkpoint on the result screen. Both bikes return to the last stable
+stretch of trail. Hold Resume when you are ready to move. A practice run can
+still win the race, but only a run from the start can set a personal best.
+Choose Restart for a fresh attempt. Before the first checkpoint, use Retry.
+
+[Watch the missed jump and second attempt](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/recovery.mp4)
+
+![Ready to resume from a checkpoint above the valley](art/checkpoint.jpg)
+
 **Red flags mark a washout.** Keep pedalling. Follow the yellow arrows and jump when
 the cue appears below the speedometer. Clear the mint landing line, then straighten up before the next ledge.
 Jump too early and you can land in the gap. If you see MORE SPEED, pedalling gives you
@@ -147,6 +157,7 @@ Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.
+Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
 Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record three jumps in 15 seconds.
 Set `CW_GPU_FETCH_NEW_MAX_MB=150` on the remote runner to retrieve the full recording.
