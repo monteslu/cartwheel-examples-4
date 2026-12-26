@@ -67,8 +67,9 @@ const backends = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const vertigo = process.argv.includes('--vertigo');
 const maps = process.argv.includes('--maps');
 const views = process.argv.includes('--views');
-if ([gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
-  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet --maps or --full.');
+const attract = process.argv.includes('--attract');
+if ([attract, gallery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
+  throw new Error('Choose one of --vertigo, --gallery, --views, --helmet, --maps, --clean, --attract or --full.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -89,6 +90,56 @@ for (const gpu of vertigo
   };
   try {
     await play(15);
+    assert.equal((await h.state())['shell.screen'], 1);
+    await shot('title');
+    if (attract) {
+      await play(3, { down: true });
+      await play(3);
+      await play(3, { up: true });
+      await play(3);
+      assert.equal((await h.state())['game.demo'], 0);
+      if (gpu === 'webgpu') {
+        await call('frame', { op: 'video', frames: 610, steps: [{ frames: 610, input: { ports: [{}] } }],
+          path: dir + '/attract-' + gpu + '.mp4' }, h.session);
+      } else {
+        await play(285);
+        assert.equal((await h.state())['game.demo'], 0);
+        await play(325);
+      }
+      await shot('demo');
+      const demo = await h.state();
+      assert.equal(demo['game.demo'], 1);
+      assert.equal(demo['game.cleared'], 1);
+      if (gpu === 'gl') {
+        await play(780);
+        assert.equal((await h.state())['game.demo'], 0);
+        await play(300);
+        assert.equal((await h.state())['game.demo'], 1);
+      }
+    }
+    await play(3, attract && gpu === 'webgpu' ? { start: true } : { south: true });
+    await play(6);
+    const ready = await h.state();
+    assert.equal(ready['shell.screen'], 3);
+    assert.equal(ready['game.demo'], 0);
+    assert.equal(ready['game.tick'], 0);
+    if (attract) {
+      await shot('routes');
+      await play(54, { south: true, right: true });
+      assert.equal((await h.state())['game.route'], 0);
+      assert.equal(await shot('scrape'), 1);
+      const scrape = await h.state();
+      assert.ok(scrape['game.scrape'] > 0);
+      await play(22, { south: true, left: true });
+      const recovered = await h.state();
+      assert.equal(recovered['game.phase'], 1);
+      assert.ok(recovered['game.x'] < scrape['game.x']);
+      await play(3, { east: true });
+      await play(3);
+      await play(4, { east: true });
+      assert.equal((await h.state())['shell.screen'], 1);
+      continue;
+    }
     assert.equal(await shot(vertigo ? 'vertigo-start' : 'launch'), 0);
     if (views) {
       // Compare identical launches at three stick deflections and full pad input.
@@ -311,8 +362,11 @@ for (const gpu of vertigo
     const lit = trailLight(dir + '/crest-' + gpu + '.png');
     assert.ok(lit > shadow * 1.3, `Expected sunlight above the hollow, got ${lit} vs ${shadow}`);
     await play(60, { right: true });
-    assert.equal(await shot('bank'), 4);
+    assert.equal(await shot('bank'), 1);
+    assert.ok((await h.state())['game.scrape'] > 0);
     assert.ok((await h.state())['game.x'] > 0);
+    await play(3, { east: true });
+    await play(3);
     await play(3, { south: true });
     assert.equal((await h.state())['game.phase'], 1);
     await play(64, { left: true, south: true });

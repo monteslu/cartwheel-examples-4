@@ -3,6 +3,31 @@
 #include <math.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
+  // The same contact is a recoverable scrape on the mountain side and
+  // a fall on the exposed side, including the reversed courses.
+  for (int k = 0; k < ROUTES; k++) {
+    int side = (k == NARROWS || k == ICEFALL) ? -1 : 1;
+    Ride hit;
+    reset(&hit, k, true);
+    hit.x = side * edge(k, 0);
+    hit.slide = side * 4;
+    advance(&hit, side, true, false, false);
+    assert(hit.phase == RACING && hit.scrape && hit.speed < 8);
+    assert(hit.slide * side < 0 && fabsf(hit.x) < edge(k, hit.s));
+    for (int n = 0; n < 60; n++) advance(&hit, side, true, false, false);
+    assert(hit.phase == RACING && hit.s > 4);
+    for (int n = 0; n < 22; n++) advance(&hit, -side, true, false, false);
+    assert(hit.phase == RACING && hit.x * side < 1.5f);
+    reset(&hit, k, true);
+    hit.x = -side * edge(k, 0);
+    hit.slide = -side * 4;
+    advance(&hit, -side, true, false, false);
+    assert(hit.phase == FALL && !hit.scrape);
+  }
+  Ride demo;
+  reset(&demo, CLOUDSPIRE, true);
+  for (int n = 0; n < 1080; ++n) demoStep(&demo);
+  assert(demo.phase == RACING && demo.cleared >= 3);
   // Proportional input and suspension recovery are deterministic at 60 Hz.
   Ride soft, hard;
   reset(&soft, CLOUDSPIRE, true);

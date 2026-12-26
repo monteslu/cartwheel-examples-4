@@ -18,7 +18,7 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   barLift = 67 * tanhf(2.2f * (pitch - slope)) + 58 * g.height - 268 * g.compression;
   if (g.phase != RACING && g.phase != FALL)
     barTurn = barRoll = barLift = 0;
-  float fall = bankCrash() ? 0 : g.fallTicks / 60.f;
+  float fall = g.fallTicks / 60.f;
   // The fork drops away under the rider on steep ground. Looking up
   // over the lip reveals the tread again before the fork unloads.
   float dip = -.049f + .034f * g.height + .027f * tanhf(2 * (pitch - slope));
