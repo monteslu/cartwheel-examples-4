@@ -15,3 +15,4 @@ input.pause = pad:start
 input.back = pad:east
 input.brake = pad:north
 input.camera = pad:rshoulder
+input.display = pad:lshoulder

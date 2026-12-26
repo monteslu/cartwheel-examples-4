@@ -45,7 +45,8 @@ function trailLight(file) {
 
 const dir = ROOT + '/out/gate/skybreak';
 mkdirSync(dir, { recursive: true });
-const helmet = process.argv.includes('--helmet');
+const clean = process.argv.includes('--clean');
+const helmet = clean || process.argv.includes('--helmet');
 const gallery = process.argv.includes('--gallery');
 const backends = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const vertigo = process.argv.includes('--vertigo');
@@ -189,15 +190,26 @@ for (const gpu of vertigo
         'utf8',
       ).trim();
     if (helmet) {
-      const frames = 330;
+      assert.equal((await h.state())['game.hidden'], 0);
+      if (clean) {
+        await play(3, { l: true });
+        await play(3);
+        assert.equal((await h.state())['game.hidden'], 1);
+      }
+      const frames = clean ? 540 : 330;
       const steps = Array.from(inputs.slice(0, frames).matchAll(/(.)\1*/g), ([run]) => ({
         frames: run.length,
         input: { ports: [{ south: true, left: /[lL]/.test(run), right: /[rR]/.test(run), west: /[lr_]/.test(run) }] },
       }));
-      await call('frame', { op: 'video', frames, steps, path: dir + '/helmet.mp4' }, h.session);
+      await call('frame', { op: 'video', frames, steps, path: dir + (clean ? '/clean.mp4' : '/helmet.mp4') }, h.session);
       const state = await h.state();
       assert.equal(state['game.phase'], 1);
       assert.equal(state['game.cleared'], 1);
+      if (clean) {
+        assert.equal(state['game.hidden'], 1);
+        await play(2, { l: true, south: true });
+        assert.equal((await h.state())['game.hidden'], 0);
+      }
       continue;
     }
     const replay = async (from, to, name) => {

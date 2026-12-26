@@ -2,6 +2,8 @@
 
 ![A first-person ride through the hollow and over the first jump](art/cloudspire.webp)
 
+[Watch the full 1080p60 helmet recording](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/cloudspire.mp4)
+
 Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
 
@@ -37,6 +39,12 @@ Adding the three new routes preserves your times on the first three.
 ## Camera views
 
 Press the right shoulder button to cycle through Helmet, Shoulder and Chase.
+Press the left shoulder button to hide the race display, including jump prompts.
+Press it again to bring the display back. The route menu and race results stay visible.
+
+![Cloudspire from the helmet with the display hidden](art/helmet-175.jpg)
+![The bend above the valley](art/helmet-300.jpg)
+
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
@@ -108,7 +116,9 @@ Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
-Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the animation above.
+Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record the nine-second ride.
+Set `CW_GPU_FETCH_NEW_MAX_MB=128` on the remote runner to retrieve the full recording.
+Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the animation and helmet stills above.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
@@ -145,7 +155,7 @@ At each washout the surface folds down into a gully between the takeoff and land
 The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
-The trail narrows where patches of grass grow back. Short bent blades
+The trail narrows where patches of grass grow back. Fractured blocks and loose fragments follow the slope along the edges. Short bent blades
 lean into the wheel rut, with taller grass on the slopes above the rock. Both rear tires kick up
 dust and grit at the point of contact. Braking, sliding and landing increase the spray.
 The rival loads the fork before takeoff, holds the pedals still in the air
