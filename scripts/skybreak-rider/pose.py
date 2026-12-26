@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image
 from numpy import array as A, cos, sin, pi
 from numpy.linalg import norm
+from guards import guards
 from shell import helmet as build_helmet
 
 g = json.load(open("cyclist.json"))
@@ -31,6 +32,24 @@ panel = shirt[faces].sum(1) >= 2
 # Extra space at the waist and shoulders for loose downhill kit.
 cloth = shirt[:, None] * np.clip((y[:, None] - 0.96) * 13, 0, 1)
 points += normals * cloth * (0.008 + 0.003 * np.cos(86 * y[:, None] + 13 * x[:, None]))
+# Compress the soft tissue inside the fitted cuffs so the skin cannot
+# poke through when the elbow bends or the knee armour crosses the calf.
+for side in ("_L", "_R"):
+    for upper, hinge, lower, reach in [
+        ("upperarm", "forearm", "hand", .093),
+        ("thigh", "calf", "foot", .151),
+    ]:
+        pivot = j[hinge + side]
+        delta = points - pivot
+        proximal, distal = j[upper + side] - pivot, j[lower + side] - pivot
+        proximal, distal = proximal / norm(proximal), distal / norm(distal)
+        axial = np.where((delta @ proximal > delta @ distal)[:, None], proximal, distal)
+        depth = np.sum(delta * axial, axis=1)
+        radial = delta - axial * depth[:, None]
+        span = np.where(delta @ proximal > delta @ distal, .061, reach)
+        taper = np.clip(1 + (span - depth) / .033, 0, 1)
+        taper[norm(radial, axis=1) > .098] = 0
+        points -= radial * (.31 * taper[:, None])
 # Build up the helmet shell.
 points += normals * np.clip((y[:, None] - 1.72) * 18, 0, 1) * 0.016
 
@@ -60,6 +79,7 @@ def bend(a, b, h, l1, l2):
 
 
 head_poses = []
+guard_poses = []
 
 
 def pose(t, brace):
@@ -134,6 +154,7 @@ def pose(t, brace):
         "nk,nkj->nj", w, off[A(m["JOINTS_0"])]
     )
     N = np.einsum("nij,nj->ni", R, normals)
+    guard_poses.append(guards(j, T))
     head_poses.append(T["head"])
     return P, N
 
@@ -176,6 +197,9 @@ kit[(y < 0.94) & (y > 0.25)] *= 0.84
 helmet = (y > 1.691) & (col.min(1) > 98)
 kit[abs(x) > .544] *= A([.065,.13,.17])
 kit[(abs(x) > .49) & (abs(x) < .514)] *= A([.14,.19,.25])
+# Charcoal trail shoes with a warm heel panel and a dusty sole.
+kit[y < .125] *= A([.22, .34, .4])
+kit[y < .032] *= A([1.6, 1.2, .88])
 kit[helmet] *= A([0.12, 0.19, 0.245])
 kit[helmet & (abs(x) < 0.023)] *= A([13, 3, 0.5])
 subset(~panel, uv, kit)
@@ -232,4 +256,10 @@ save(
     idx,
     color,
 )
+pads, pad_normals, triangles, colors = zip(*guard_poses)
+# Position interpolation depends on a single index and colour stream.
+assert all(np.array_equal(frame, triangles[0]) for frame in triangles)
+assert all(np.array_equal(frame, colors[0]) for frame in colors)
+assert np.allclose(norm(pad_normals, axis=2), 1)
+save(pads, pad_normals, np.zeros((len(pads[0]), 2)), triangles[0], colors[0])
 out.close()

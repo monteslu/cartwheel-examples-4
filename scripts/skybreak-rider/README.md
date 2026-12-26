@@ -5,7 +5,7 @@ The [Cyclist](https://tevy.dev/models/cyclist) and
 [Mountain bicycle](https://tevy.dev/models/mountain-bicycle) are by tevy,
 both released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-To change the pose, use a scratch directory with a copy of `unpack.mjs`, `shell.py` and
+To change the pose, use a scratch directory with a copy of `unpack.mjs`, `guards.py`, `shell.py` and
 `pose.py`. Download the version 1 LOD0 files from the model pages above as
 `cyclist.glb` and `mtb.glb`. Install NumPy and Pillow for Python 3.10 or newer.
 These are the Node packages used to decode the meshes and KTX2 maps.
@@ -29,8 +29,11 @@ normal pedalling and one with the hips lowered and moved back. Slope, lean,
 flight and fork compression blend between them at a shared crank angle.
 The pedals and wheels animate independently. Keep the order of the
 parts in sync with `games/skybreak/src/cyclist.inc`.
-The last mesh is the full-face shell, visor, goggle strap and chin guard.
+The penultimate mesh is the full-face shell, visor, goggle strap and chin guard.
 It uses the same head transform as the skinned rider in every crank sample.
+The last mesh holds the socks and fitted knee and elbow guards. The two cuffs
+follow the adjacent bones and the shell turns with the joint between them.
+The bake uses the same triangle order for every sample so the two stances can blend.
 
 Each part stores a shared RGB albedo after the UVs. Each pose contains signed
 16-bit positions and signed 8-bit normals, both with the Z axis flipped.

@@ -781,10 +781,26 @@ static float traverse(float s) {
   float z = run(s);
   return .28f + .24f * sinf(z * .047f + .67f * cosf(z * .093f)) + .13f * cosf(z * .101f);
 }
+// Shadow the distant watershed under the actual stands. The grid tracks
+// the local slope, with one cell per course metre and 32 across the crest.
+static float canopy[MAX_STATIONS][33];
+static void shadeSpur(float station, float u, float size) {
+  int row = (int)station + LEAD_IN;
+  float column = 16 + 16 * u - .19f * size;
+  for (int i = row - 5; i <= row + 5; i++) {
+    if ((unsigned)i >= MAX_STATIONS)
+      continue;
+    for (int j = 0; j <= 32; j++) {
+      float d = (i - row) * (i - row) + (j - column) * (j - column);
+      canopy[i][j] = fmaxf(canopy[i][j], .62f * fmaxf(0, 1 - d / (.13f * size * size)));
+    }
+  }
+}
 static void spurPoint(float s, int j) {
   float u = j / 10.f;
   if (abs(j) < 10) {
-    float offset = traverse(s), half = .036f + .006f * sinf(s * .63f);
+    float offset = traverse(s);
+    float half = .034f + .011f * sinf(s * .23f + sinf(.07f * s)) + .006f * cosf(.69f * s + j);
     u = j < 0   ? offset - half + (j + 1) * (1 + offset - half) / 9
         : j > 0 ? offset + half + (j - 1) * (1 - offset - half) / 9
                 : offset;
@@ -795,12 +811,18 @@ static void spurPoint(float s, int j) {
   P normal = unit(cross(across, along));
   float sun = cloudCover(a);
   float shadow = .79f + .16f * cosf(a.z * .035f + 3 * u) + .11f * sinf(a.x * .088f + a.z * .014f);
+  int row = (int)s + LEAD_IN;
+  if ((unsigned)row < MAX_STATIONS && fabsf(u) < 1) {
+    float x = (u + 1) * 16;
+    int i = (int)x;
+    shadow *= 1 - (canopy[row][i] * (i + 1 - x) + canopy[row][i + 1] * (x - i));
+  }
   Tint c = lit(tex == GRASS ? (Tint){1.18f, 1.19f, .68f} : (Tint){.72f, .85f, .97f}, shadow);
   c = daylight(c, normal, sun);
   if (tex == SOIL) {
-    float dust = j == 0 ? 1.65f : 1.f;
-    vertex(a, daylight((Tint){1.7f * dust, 1.59f * dust, 1.24f * dust}, normal, sun), .5f + j * .37f,
-           run(s) * .08f);
+    float wear = .88f + .25f * sinf(.21f * s + 1.2f * sinf(.38f * s)) + .09f * cosf(1.17f * s);
+    Tint soil = j == 0 ? (Tint){2.45f, 3.18f, 2.53f} : (Tint){.82f, 1.96f, .75f};
+    vertex(a, daylight(lit(soil, shadow * wear), normal, sun), .5f + j * .37f, run(s) * .08f);
     return;
   }
   c.b += .055f;
@@ -814,6 +836,23 @@ static void spurPoint(float s, int j) {
     vertex(a, c, a.x * .043f - a.z * .009f, a.z * .042f + a.y * .011f);
 }
 static void ravine(int end) {
+  memset(canopy, 0, sizeof canopy);
+  material(PINE);
+  seed = 2403921;
+  for (int s = -86; s < end; s += 12 + (int)(42 * rnd())) {
+    float u = rnd() * 1.3f - .65f;
+    float size = 5 + rnd() * 10;
+    int count = 13 + (int)(88 * rnd());
+    for (int j = 0; j < count; j++) {
+      float station = s + rnd() * 16, lateral = u + .55f * (rnd() - .5f);
+      if (fabsf(lateral - traverse(station)) < .11f)
+        continue;
+      P p = spur(station, lateral);
+      float height = size * (.47f + .75f * rnd());
+      shadeSpur(station, lateral, height);
+      pine(add(p, PT(0, -1.4f, 0)), height);
+    }
+  }
   for (int k = 0; k < 3; k++) {
     material(k == 2 ? SOIL : k ? ROCK : GRASS);
     for (int s = -100; s < end; s += 2)
@@ -827,20 +866,6 @@ static void ravine(int end) {
         spurPoint(s, j + 1);
         spurPoint(s + 2, j + 1);
       }
-  }
-  material(PINE);
-  seed = 2403921;
-  for (int s = -86; s < end; s += 12 + (int)(42 * rnd())) {
-    float u = rnd() * 1.3f - .65f;
-    float size = 5 + rnd() * 10;
-    int count = 13 + (int)(88 * rnd());
-    for (int j = 0; j < count; j++) {
-      float station = s + rnd() * 16, lateral = u + .55f * (rnd() - .5f);
-      if (fabsf(lateral - traverse(station)) < .11f)
-        continue;
-      P p = spur(station, lateral);
-      pine(add(p, PT(0, -1.4f, 0)), size * (.47f + .75f * rnd()));
-    }
   }
 }
 #include "exposure.inc"
