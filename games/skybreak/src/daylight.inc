@@ -37,6 +37,60 @@ static float ridgeLight(P p) {
   float k = fminf(1, fmaxf(0, .53f + gap / (1.3f + distance * .026f)));
   return k * k * (3 - 2 * k);
 }
+// On Cloudspire sunlight travels along X at constant Z. Bucket the
+// near-field silhouettes by metre of Z, then trace the same rays for
+// the fixed ground, streaming grass and moving bikes.
+enum { SHADE_ROWS = 6144, SHADE_LINKS = 32768 };
+typedef struct {
+  P foot;
+  float radius, height;
+  int next;
+} Caster;
+static int covers[SHADE_ROWS], links;
+static Caster occluder[SHADE_LINKS];
+static void intercept(P base, float radius, float height) {
+  if (route != CLOUDSPIRE)
+    return;
+  int a = (int)(32 - base.z - radius), b = (int)(32 - base.z + radius);
+  for (int i = a; i <= b; i++) {
+    if ((unsigned)i >= SHADE_ROWS)
+      continue;
+    if (links >= SHADE_LINKS - 1)
+      CW_FATAL("Skybreak shade capacity exceeded");
+    occluder[++links] = (Caster){base, radius, height, covers[i]};
+    covers[i] = links;
+  }
+}
+static float localLight(P p) {
+  int row = (int)(32 - p.z);
+  if ((unsigned)row >= SHADE_ROWS)
+    return 1;
+  float visibility = 1;
+  for (int i = covers[row]; i; i = occluder[i].next) {
+    Caster c = occluder[i];
+    float dx = c.foot.x - p.x;
+    if (dx <= 0 || dx > 36)
+      continue;
+    float y = p.y + dx * day.direction.y / day.direction.x - c.foot.y;
+    float z = fabsf(c.foot.z - p.z);
+    if (c.height > 0) {
+      float h = y / c.height;
+      if (h < 0 || h > 1 || z > c.radius)
+        continue;
+      // Crown narrows towards the tip. Broken branch edges soften
+      // into the penumbra with increasing distance from the tree.
+      float edge =
+          c.radius * (.97f - .86f * h) * (.87f + .11f * sinf(7 * y + c.foot.z) + .09f * cosf(13 * y - z));
+      float soft = .12f + .018f * dx;
+      float shade = fminf(1, fmaxf(0, .5f + (edge - z) / soft));
+      visibility *= 1 - shade * (.67f + .16f * cosf(6 * y + 4 * z));
+    } else {
+      float d = z * z + .48f * y * y;
+      visibility *= 1 - .85f * fmaxf(0, 1 - d / (c.radius * c.radius));
+    }
+  }
+  return visibility;
+}
 static float cloudCover(P p) {
   // Project the same broken cloud layer onto rock, plants and both riders.
   float x = p.x - p.y * day.direction.x / day.direction.y;
@@ -46,7 +100,7 @@ static float cloudCover(P p) {
   float open = fminf(1, fmaxf(0, .97f + field));
   float beam = open * open * (3 - 2 * open);
   if (route == CLOUDSPIRE)
-    return ridgeLight(p) * (.49f + .51f * beam);
+    return localLight(p) * ridgeLight(p) * (.49f + .51f * beam);
   return .12f + .88f * beam;
 }
 static inline float dot(P a, P b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
@@ -59,6 +113,16 @@ static inline Tint irradiance(Tint c, float direct, float height) {
 }
 static Tint daylight(Tint c, P normal, float transmission) {
   return irradiance(c, transmission * fmaxf(0, dot(normal, day.direction)), normal.y);
+}
+// Thin blades transmit light when their back faces the sun.
+// The warm edge fades along with the direct beam under the canopy.
+static Tint leafLight(Tint base, P normal, float beam) {
+  Tint c = daylight(base, normal, beam);
+  float rim = beam * fmaxf(0, .52f - dot(normal, day.direction));
+  c.r += base.r * rim * .72f;
+  c.g += base.g * rim * .59f;
+  c.b += base.b * rim * .17f;
+  return c;
 }
 // Adjacent triangles share the average normal of their patch. Use its
 // actual cut face on rock and a smoother bank normal across the dirt.

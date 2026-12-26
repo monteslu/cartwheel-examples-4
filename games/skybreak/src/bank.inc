@@ -56,7 +56,7 @@ static void growBank(int id, int slot) {
           float height = (.072f + .175f * rnd()) * (1 + .53f * patch) * (1 + .12f * j);
           float wind = .36f * sinf(1.4f * s + base.x) + .53f * patch;
           Tint top = t3_color_hex(route == NARROWS ? 0xf5af47 : patch > .22f ? 0xb0b759 : 0x739442);
-          Tint sun = daylight(lit(top, (.71f + .48f * rnd()) / (1 + .14f * j)), normal, cloudCover(base));
+          Tint sun = leafLight(lit(top, (.71f + .48f * rnd()) / (1 + .14f * j)), normal, cloudCover(base));
           Tint root = lit(sun, .093f);
           base = add(base, mul(normal, -.021f));
           for (int k = 0; k < 6; k++) {

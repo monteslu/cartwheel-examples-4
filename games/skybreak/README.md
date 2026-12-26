@@ -2,7 +2,7 @@
 
 ![A first-person ride through the hollow and over the first jump](art/cloudspire.webp)
 
-[Watch the full 1080p60 helmet recording](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/cloudspire.mp4)
+[Watch 15 seconds of helmet gameplay with sound at 1080p60](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/cloudspire.mp4)
 
 Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
@@ -46,6 +46,7 @@ Press it again to bring the display back. The route menu and race results stay v
 ![Passing rider eight on the landing](art/helmet-225.jpg)
 ![The bend above the valley](art/helmet-300.jpg)
 ![A trail on the far side of the ravine appears beneath the mist](art/helmet-333.jpg)
+![The exposed turn between the second and third jumps](art/helmet-705.jpg)
 
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
@@ -118,8 +119,8 @@ Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
-Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record the nine-second ride.
-Set `CW_GPU_FETCH_NEW_MAX_MB=128` on the remote runner to retrieve the full recording.
+Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record three jumps in 15 seconds.
+Set `CW_GPU_FETCH_NEW_MAX_MB=150` on the remote runner to retrieve the full recording.
 Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the 1080p60 recording, animation and helmet stills.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
@@ -156,6 +157,8 @@ turbulent density field for each cloud bank. The game traces sunlight through
 the slices at route load so thin wisps catch light above the denser folds.
 Crossed foliage planes give the pines depth,
 and the wildflowers follow the slope. The riding line cuts across a continuous mountainside.
+Nearby pines and stones filter sunlight on Cloudspire. The game tests each
+patch of grass, the trail and the bikes against the same shadows.
 The uphill bank rises into rock and the downhill verge falls away into the valley.
 Across the ravine on Cloudspire, a footpath follows the opposite ridge. Trees,
 rock and turf share its contours and pass behind the mist as you descend.

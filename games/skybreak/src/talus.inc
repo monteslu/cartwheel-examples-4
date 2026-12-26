@@ -22,6 +22,7 @@ static void slab(P root, P normal, P across, float r, float angle) {
   int count = 5 + (int)(rnd() * 4);
   P lower[8], upper[8];
   float beam = cloudCover(lip);
+  intercept(add(root, mul(normal, .34f * r * height)), r, 0);
   Tint hue = t3_color_hex(route == ICEFALL ? 0xb2daee : route == CATHEDRAL ? 0xf89e6c : 0xc9c4b2);
   hue = lit(hue, .74f + .61f * rnd());
   for (int i = 0; i < count; i++) {
