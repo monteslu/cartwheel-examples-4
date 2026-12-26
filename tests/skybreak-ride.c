@@ -104,7 +104,17 @@ int main(int argc, char **argv) {
         int steer = test == 0 ? 0 : test == 1 ? -1 : test == 2 ? 0 : (err > .09f) - (err < -.09f);
         if (argc > 1 && k == replay && test == 3)
           putchar("L.Rl_r"[steer + 1 + 3 * (d < 6 && d > 5)]);
+        float before = r.rival;
         advance(&r, steer, test != 2, false, test == 3 && d < 6 && d > 5 && r.height == 0);
+        assert(r.rival > before && r.rival - before < .5f);
+        if (test == 3 && k == CLOUDSPIRE) {
+          // A clean run chases through the meadow and takes the lead
+          // after the second takeoff, well before the third jump.
+          if (r.tick == 300 || r.tick == 480)
+            assert(r.rival > r.s && r.rival - r.s < 7);
+          if (r.tick == 690)
+            assert(r.rival < r.s && r.s - r.rival < 8);
+        }
       }
       if (argc > 1 && k == replay && test == 3)
         putchar(10);

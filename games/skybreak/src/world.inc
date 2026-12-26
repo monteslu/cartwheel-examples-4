@@ -59,7 +59,7 @@ typedef struct {
   float highest, lowest;
 } Band;
 static Band bands[512];
-static unsigned bandCount;
+static unsigned bandCount, signsBegin, signsEnd;
 static bool staticCourse;
 static t3_object *flush(void) {
   if (!n)
@@ -443,8 +443,15 @@ static void ridge(int length) {
   mountainRange(length);
   gullies(length);
   material(PLAIN);
+  // Keep the painted jump cues and flags in their own batches.
+  // The finish banner remains visible on a HUD-free run.
+  signsBegin = bandCount;
   for (int i = 45; i <= length - 60; i += 45) {
     bool end = i == length - 60;
+    if (end) {
+      flush();
+      signsEnd = bandCount;
+    }
     float span = gap(route, i / 45), lip = i - span;
     if (span) {
       // Broken red takeoff line and bright arrows on the approach.
@@ -915,7 +922,8 @@ static void view(void) {
   float impact = turnProgress((air - 1) * 8) * turnProgress((1.58f - air) * 2.25f);
   float fork = .052f * preload + .09f * impact - .022f * arc;
   float slopeR = incline(t), diveR = atanf(fork / 1.232f);
-  float lift = arc * (route == CLOUDSPIRE ? 3.55f : 1.25f);
+  bool whip = route != CLOUDSPIRE || t < 90;
+  float lift = arc * (route == CLOUDSPIRE && whip ? 3.55f : 1.25f);
   a = add(a, mul(uphillNormal(t, slopeR), lift - .433f * sinf(diveR)));
   t3_object_set_position(rigs[0].front, 0, .372f + fork, -.799f);
   // Roll the bike sideways at the apex, then unwind before contact.
@@ -923,6 +931,12 @@ static void view(void) {
   float rivalBank = -1.6f * bankAngle(t);
   float roll = arc * (.37f + .52f * sinf(3.141593f * rotation));
   float pitchR = slopeR + diveR + arc * (.27f * air - .13f);
+  // On the fast lower jumps tuck the rear wheel to one side and
+  // straighten out on landing, keeping the rider over the pedals.
+  if (!whip) {
+    rotation = -.043f * arc;
+    roll = -.24f * arc;
+  }
   pose(racer, pitchR, -bearing(t), rotation, rivalBank + roll);
   if (arc > 0) {
     P pivot = PT(0, .94f, -.14f);
@@ -1004,7 +1018,8 @@ static void view(void) {
   shadeGrass();
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];
-    band->mesh->visible = band->highest > y - 2450 && band->lowest < y + 380;
+    band->mesh->visible = !(hideDisplay && i >= signsBegin && i < signsEnd) && band->highest > y - 2450 &&
+                          band->lowest < y + 380;
   }
   float descent = fminf(1, elevation(route, s) / elevation(route, length(route)));
   P forward = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));

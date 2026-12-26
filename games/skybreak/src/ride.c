@@ -164,12 +164,26 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->forkVelocity += (420 * (load - r->compression) - 19 * r->forkVelocity) / 60;
   r->compression = fminf(.105f, fmaxf(-.03f, r->compression + r->forkVelocity / 60));
   r->s += r->speed / 60;
-  r->rival += (15.3f + 1.2f * (k % 3) + 1.5f * sinf(r->tick * .011f)) / 60;
-  // The leader checks speed on the climb and regains it on the descent.
-  if (k == CLOUDSPIRE && r->tick <= 410) {
-    float t = r->tick;
-    r->rival -= 11.8f * (ease(t, 0, 135) - ease(t - 1, 0, 135));
-    r->rival += 11.8f * (ease(t, 210, 410) - ease(t - 1, 210, 410));
+  // The rival earns momentum at the same gates. Pace is independent of
+  // the player's position, so a clean landing can win a real overtake.
+  if (k == CLOUDSPIRE && r->rivalSpeed > 0) {
+    float t = r->rival;
+    float gradeAhead = (profile(k, t - 2) - profile(k, t + 2)) * .25f;
+    float target = 15.05f + fminf(6, 1.3f * gradeAhead);
+    if (fabsf(rivalAir(k, t)) > 1)
+      r->rivalSpeed += (target - r->rivalSpeed) * .97f / 60;
+    r->rival += r->rivalSpeed / 60;
+    int gateIndex = (int)(r->rival / 45);
+    if ((int)(t / 45) < gateIndex)
+      r->rivalSpeed = fminf(26, r->rivalSpeed + (gateIndex < 4 ? 6.85f : 4.65f));
+  } else {
+    r->rival += (15.3f + 1.2f * (k % 3) + 1.5f * sinf(r->tick * .011f)) / 60;
+    if (k == CLOUDSPIRE) {
+      float t = r->tick;
+      r->rival -= 11.8f * (ease(t, 0, 135) - ease(t - 1, 0, 135));
+      if (r->rival >= 45)
+        r->rivalSpeed = 22.4f;
+    }
   }
   float flight = fabsf(rivalAir(k, r->rival));
   r->rivalCrank += .133f * ease(flight, 1, 1.55f);

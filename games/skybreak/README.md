@@ -1,6 +1,6 @@
 # Skybreak
 
-![A first-person ride through the hollow and over the first jump](art/cloudspire.webp)
+![A first-person ride through the hollow and past rider eight at the second jump](art/cloudspire.webp)
 
 [Watch 15 seconds of helmet gameplay with sound at 1080p60](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/main/games/skybreak/preview/cloudspire.mp4)
 
@@ -39,13 +39,15 @@ Adding the three new routes preserves your times on the first three.
 ## Camera views
 
 Press the right shoulder button to cycle through Helmet, Shoulder and Chase.
-Press the left shoulder button to hide the race display, including jump prompts.
-Press it again to bring the display back. The route menu and race results stay visible.
+Press the left shoulder button to ride without the HUD, flags and painted jump cues.
+Press it again to bring them back. You can still see the finish banner and race results.
 
 ![Cloudspire from the helmet with the display hidden](art/helmet-175.jpg)
-![Passing rider eight on the landing](art/helmet-225.jpg)
+![Following rider eight into the meadow](art/helmet-225.jpg)
 ![The bend above the valley](art/helmet-300.jpg)
 ![A trail on the far side of the ravine appears beneath the mist](art/helmet-333.jpg)
+![Closing the gap on the second approach](art/helmet-530.jpg)
+![Side by side above the second washout](art/helmet-568.jpg)
 ![The exposed turn between the second and third jumps](art/helmet-705.jpg)
 
 You can change views on the route screen or in a race. The view stays selected
@@ -170,6 +172,9 @@ loose gravel near the rider. Each section uses its course position as a seed.
 The trail narrows where patches of grass grow back. Fractured blocks and loose fragments follow the slope along the edges. Short bent blades
 lean into the wheel rut, with taller grass on the slopes above the rock. Both rear tires kick up
 dust and grit at the point of contact. Braking, sliding and landing increase the spray.
+On Cloudspire the rival builds speed at gates and carries it through the descent.
+The rival’s pace is independent of your position. A clean run through the first
+three gates can put you alongside at the second jump.
 The rival loads the fork before takeoff, holds the pedals still in the air
 and straightens the bike as the fork settles on landing.
 The wheels turn with the distance travelled along the slope. The rival leaves
