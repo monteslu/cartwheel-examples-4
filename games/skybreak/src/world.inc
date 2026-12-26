@@ -353,17 +353,35 @@ static void flowers(int end) {
     int type = bloom ? (int)(rnd() * 3) : 3;
     float h = (.13f + .25f * rnd()) * (bloom ? 1.55f : .87f);
     float w = h * (.27f + .41f * rnd());
-    float pitch = incline(s);
-    P normal = uphillNormal(s, pitch);
-    P base = ground(s, x);
-    if (i % 2) {
-      base = flank(roundf(s * 2) * .5f, side, 1 + (int)(5 * rnd()));
-      if (hypotf(base.x - centerline(s).x, base.z - centerline(s).z) < 3)
-        continue;
+    // Pick a rendered turf triangle. A sample from the analytic slope
+    // can sit above the actual bank, especially beside a rock step.
+    float row = floorf(4 * s) * .25f;
+    if (voidAt(route, row + .125f))
+      continue;
+    bool bank = i % 2;
+    int column = bank ? (int)(rnd() * 6) : (int)(5 * (fabsf(x) - verge) / space);
+    if (bank && column >= turfRows(row, side))
+      continue;
+    P corners[4];
+    for (int k = 0; k < 4; k++) {
+      float station = row + (k / 2) * .25f;
+      int j = column + ((k & 1) == (side > 0));
+      float track = margin(station, side);
+      corners[k] = bank ? flank(station, side, j)
+                        : ground(station, side * (track + (edge(route, station) - track) * j * .2f));
     }
-    P foot = add(base, mul(normal, -.045f));
+    float u = rnd(), v = 4 * (s - row);
+    bool lower = u + v > 1;
+    P origin = corners[lower ? 3 : 0];
+    P edgeX = t3_vec3_sub(corners[lower ? 2 : 1], origin);
+    P edgeS = t3_vec3_sub(corners[lower ? 1 : 2], origin);
+    P base = add(origin, add(mul(edgeX, lower ? 1 - u : u), mul(edgeS, lower ? 1 - v : v)));
+    P normal = t3_vec3_normalize(cross(edgeX, edgeS));
+    if (normal.y < .48f || dot(normal, uphillNormal(s, incline(s))) < .62f)
+      continue;
+    P foot = add(base, mul(normal, -.032f));
     P tip = add(foot, add(mul(normal, h), PT((rnd() - .5f) * .19f, .04f, 0)));
-    P across = PT(w, 0, 0);
+    P across = mul(t3_vec3_normalize(edgeX), w);
     Tint root = lit(t3_color_hex(0x75923c), .48f),
          light = lit(t3_color_hex(route == 1 ? 0xffcf83 : 0xfff7dc), .92f + .68f * rnd());
     light = daylight(light, normal, cloudCover(base));
