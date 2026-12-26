@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.16.0
+
+**Skybreak** opens on a moving view of Cloudspire with Play and Settings.
+Leave it idle for five seconds to watch a live downhill run through all
+three camera views. Choose Play during the demo to pick your route.
+
+Scraping the uphill bank costs speed and nudges the bike back toward the
+trail. Steer back onto the dirt to keep racing. The downhill edge and
+missed jumps still cause falls. Steering as you start a race now keeps
+the route you picked.
+
+The downhill riders have new protective gear. Wildflowers grow along
+the trail and the grass follows the rounded lip of the ravine.
+
+[Watch the opening](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/v0.16.0/games/skybreak/preview/attract.mp4)
+
 ## 0.15.0
 
 **Skybreak** has a new opening descent on Cloudspire. Follow rider eight
