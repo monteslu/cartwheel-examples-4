@@ -27,15 +27,62 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   t3_object_set_quaternion(helmetWheel, t3_quat_multiply(q, rigs[1].front->quaternion));
 }
 
+// Reconstruct the valley from a projection at the start line. The far
+// snow line stays at the outer radius. The foothills on the right sit
+// in front of the river, with a second rock face to the left of town.
+// Bake a static mesh so travel across a switchback changes the sightline
+// to each feature without moving individual vertices.
+static void valleyPoint(int col, int row) {
+  float u = col / 128.f, v = row / 88.f;
+  float water = .43f - .55f * fmaxf(0, v - .49f);
+  float nearBank = turnProgress((u - water) / .29f);
+  float farBank = turnProgress((water - u) / .28f);
+  float flank = turnProgress((v - .34f) / .53f);
+  float valley = turnProgress((v - .39f) / .71f);
+  float depth = 5500 - 2110 * valley - flank * (1580 * nearBank + 1040 * farBank);
+  float x = (u - .5f) * 9360 * .778f - 48;
+  float y = (.5f - v) * 5280 * .778f;
+  vertex(PT(x * depth / 2000, y * depth / 2000, -depth), WHITE, u, v);
+}
+static void valleyMesh(void) {
+  for (int row = 0; row < 88; row++)
+    for (int col = 0; col < 128; col++) {
+      valleyPoint(col, row);
+      valleyPoint(col + 1, row);
+      valleyPoint(col + 1, row + 1);
+      valleyPoint(col + 1, row + 1);
+      valleyPoint(col, row + 1);
+      valleyPoint(col, row);
+    }
+}
+// Put the projection centre at the rider's gaze. A shift of the lens
+// affects every depth equally, whereas travelling changes the angle
+// to close hills more than to the peaks. Limit transverse movement
+// inside the view cone so the mesh covers even a rolled viewport.
+static void valleyView(P origin, P right, P up, float pitch, float facing, float bank) {
+  float c = cosf(bank), d = fabsf(sinf(bank));
+  float mx = 4680 * .778f - (2460 * c + 1390 * d) - 55;
+  float my = 2640 * .778f - (1390 * c + 2460 * d);
+  float pan = fminf(mx, fmaxf(-mx, -790 * facing)) / 2000;
+  float rise = fminf(my, fmaxf(-my, 650 * tanhf(2.55f * (pitch - .44f)))) / 2000;
+  float travel = fminf(480, fmaxf(0, -origin.z * .19f));
+  float dx = fminf(travel, fmaxf(-travel, -.42f * origin.x));
+  float dy = fminf(.60f * travel, fmaxf(0, -.096f * origin.y));
+  P back = cross(right, up);
+  P axis = add(back, add(mul(right, -pan), mul(up, -rise)));
+  P pos = add(origin, add(mul(axis, travel), add(mul(right, dx), mul(up, dy))));
+  double matrix[16] = {right.x, right.y, right.z, 0, up.x,  up.y,  up.z,  0,
+                       axis.x,  axis.y,  axis.z,  0, pos.x, pos.y, pos.z, 1};
+  t3_object_set_matrix_d(sky, matrix);
+}
 // Leave the skyline level in world space. Reserve enough of the panorama
 // for the rotated viewport's corners even at maximum lean.
 static void vista(P origin, P right, P up, float pitch, float facing, float bank, float descent) {
   float zoom = (route == VERTIGO ? 1 : .945f) + .43f * descent * descent;
   float panX = -900 * facing, panY = 0;
   if (route == CLOUDSPIRE) {
-    zoom = .778f + .15f * descent;
-    panY = 650 * tanhf(2.55f * (pitch - .44f));
-    panX = -48 - 604 * facing;
+    valleyView(origin, right, up, pitch, facing, bank);
+    return;
   }
   float c = cosf(bank), d = fabsf(sinf(bank));
   float marginX = 4680 * zoom - (2460 * c + 1390 * d);

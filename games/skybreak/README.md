@@ -2,7 +2,7 @@
 
 ![A first-person ride through the hollow and over the first jump](art/cloudspire.webp)
 
-[Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-preview-cloudspire-2ef67e6f59.mp4)
+[Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-preview-cloudspire-6d3770c394.mp4)
 
 Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
@@ -152,8 +152,9 @@ fades toward the centre of the trail and beyond the downhill edge.
 The bars and brake cables frame the rotating 3D front wheel in Helmet view.
 Dirt clings to the recesses between tread blocks as the fork compresses and rebounds.
 Each valley uses its own aerial backdrop beneath banks of clouds placed in 3D.
-Seven horizontal slices sample a
-turbulent density field for each cloud bank. The game traces sunlight through
+On Cloudspire the panorama wraps a 3D mesh. The river, foothills and snow line
+sit at different depths, so the near slopes pass more quickly in a turn.
+Seven horizontal slices sample a turbulent density field for each cloud bank. The game traces sunlight through
 the slices at route load so thin wisps catch light above the denser folds.
 Crossed foliage planes give the pines depth,
 and the wildflowers follow the slope. The riding line cuts across a continuous mountainside.
