@@ -6,9 +6,9 @@ static bool bankCrash(void) { return g.phase == FALL && !g.missedGap && g.x * mo
 static float pasture(float s, int side) {
   if (route != CLOUDSPIRE)
     return 0;
-  float t = fminf((s - 43) / 14, (side > 0 ? 121 - s : 91 - s) / 22);
+  float t = fminf((s - 38) / 14, (side > 0 ? 121 - s : 91 - s) / 22);
   float summit = fminf((s + 18) / 15, (side > 0 ? 24 - s : 14 - s) / 14);
-  float saddle = fminf((s - 193) / 26, (side > 0 ? 288 - s : 242 - s) / 21);
+  float saddle = fminf((s - 171) / 24, (side > 0 ? 288 - s : 242 - s) / 21);
   t = fmaxf(0, fminf(1, fmaxf(t, fmaxf(summit, saddle))));
   return t * t * (3 - 2 * t);
 }

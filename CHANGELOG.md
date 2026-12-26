@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.15.0
+
+**Skybreak** has a new opening descent on Cloudspire. Follow rider eight
+through the shade of a grassy hollow, climb out into sunlight and jump
+the first ravine. A clean run puts you alongside the rival at the second
+jump. Take the inside line to pass on landing.
+
+The trail now cuts into the mountain. Grass bends along the tire rut,
+trees cast shadows across the riders, and the river moves against the
+distant peaks as you turn. Both riders wear full-face helmets and shift
+their weight through corners.
+
+Press the right shoulder button to switch between Helmet, Shoulder and
+Chase. The left shoulder button hides the HUD, flags and painted arrows
+for an uninterrupted view of the descent.
+
+[Watch the opening 15 seconds with sound](https://raw.githubusercontent.com/monteslu/cartwheel-examples-4/v0.15.0/games/skybreak/preview/cloudspire.mp4) · [Screenshots and controls](https://github.com/monteslu/cartwheel-examples-4/tree/v0.15.0/games/skybreak)
+
 ## 0.14.0
 
 **Skybreak** joins the collection. Race a mountain bike down six winding ridges,

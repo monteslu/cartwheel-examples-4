@@ -43,6 +43,7 @@ Press the left shoulder button to ride without the HUD, flags and painted jump c
 Press it again to bring them back. You can still see the finish banner and race results.
 
 ![Cloudspire from the helmet with the display hidden](art/helmet-175.jpg)
+![Rider eight above the valley at the first crest](art/helmet-185.jpg)
 ![Following rider eight into the meadow](art/helmet-225.jpg)
 ![The bend above the valley](art/helmet-300.jpg)
 ![A trail on the far side of the ravine appears beneath the mist](art/helmet-333.jpg)

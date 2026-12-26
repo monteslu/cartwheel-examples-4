@@ -144,6 +144,22 @@ static void chute(float s, int col, float t) {
   float wall = fmaxf(0, 1 - t * t);
   float flute = .73f * sinf(4.36f * p.x + .51f * s) + .27f * cosf(3.58f * p.z + .88f * p.x);
   float depth = 34 * sqrtf(wall) * w * (1 + .15f * flute);
+  if (route == CLOUDSPIRE) {
+    // Soften the turf at the rim before dropping onto jointed stone.
+    // Vary the shelf depth across the section, keeping both endpoints
+    // and the outer seam fixed. Never extend the playable trail.
+    float bed = .61f * sinf(1.56f * p.x - .73f * p.z) + .39f * cosf(.93f * p.x + .36f * p.z);
+    float shelf = wall * (1 + (.34f * bed + .15f * flute) * (1 - wall));
+    depth = 34 * w * shelf * shelf * (1 + .1f * bed + .047f * flute);
+    float fracture = .36f * bed + .16f * flute + .11f * sinf(2.3f * depth + bed);
+    p.z += w * fminf(depth, 1) * fracture;
+    if (tex == GRASS) {
+      p.y -= depth;
+      vertex(p, lit(t3_color_hex(0xddeab8), (.84f + .14f * bed) / (1 + 1.7f * depth)), p.x * .27f,
+             (p.z + copysignf(depth, t)) * .23f);
+      return;
+    }
+  }
   p.y -= depth;
   vertex(p,
          lit(t3_color_hex(route == CATHEDRAL ? 0xda7343
@@ -158,17 +174,27 @@ static void gullies(int end) {
     float half = gap(route, i / 45);
     if (!half)
       continue;
-    for (float s = i - half; s < i + half; s += .25f)
-      for (int k = -15; k < 15; k++) {
-        float u = (s - i) / half, v = (s + .25f - i) / half;
-        chute(s, k, u);
-        chute(s, k + 1, u);
-        chute(s + .25f, k, v);
-        chute(s + .25f, k, v);
-        chute(s, k + 1, u);
-        chute(s + .25f, k + 1, v);
-        rockUV();
-        shadePatch(PT(0, 1, 0), .87f);
-      }
+    float step = route == CLOUDSPIRE ? .0625f : .25f;
+    for (int layer = 0; layer <= (route == CLOUDSPIRE); ++layer) {
+      if (route == CLOUDSPIRE)
+        material(layer ? GRASS : ROCK);
+      for (float s = i - half; s < i + half; s += step)
+        for (int k = -15; k < 15; k++) {
+          float u = (s - i) / half, v = (s + step - i) / half;
+          bool sod = route == CLOUDSPIRE && fabsf((u + v) * .5f) > .93f && (k < -4 || k >= 4) &&
+                     (k >= -13 && k < 13);
+          if (sod != layer)
+            continue;
+          chute(s, k, u);
+          chute(s, k + 1, u);
+          chute(s + step, k, v);
+          chute(s + step, k, v);
+          chute(s, k + 1, u);
+          chute(s + step, k + 1, v);
+          if (!sod)
+            rockUV();
+          shadePatch(PT(0, 1, 0), .87f);
+        }
+    }
   }
 }
