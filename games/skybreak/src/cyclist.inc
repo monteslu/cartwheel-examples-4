@@ -7,7 +7,7 @@ typedef struct {
   unsigned poseCount, stride;
 } Motion;
 typedef struct {
-  Motion parts[14];
+  Motion parts[15];
   int count;
   t3_object *body;
   t3_mesh *shadow;
@@ -34,7 +34,7 @@ static void partMesh(Rig *rig, const uint8_t **cursor, int map) {
   const uint32_t *header = (const uint32_t *)*cursor;
   unsigned vertices = header[0], indices = header[1], frames = header[2];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 ||
-      frames != (rig->count <= 2 || rig->count == 14 ? 2u * PEDAL_SAMPLES : 1u) ||
+      frames != (rig->count <= 2 || rig->count >= 14 ? 2u * PEDAL_SAMPLES : 1u) ||
       12 + indices * 4 + vertices * 8 + ((vertices * 3 + 3) & ~3u) + frames * ((vertices * 9 + 3) & ~3u) >
           remaining)
     CW_FATAL("Invalid Skybreak mesh size");
@@ -143,6 +143,7 @@ static t3_object *bike(bool local) {
   fittings(rig, &cursor, rig->right);
   parent = body;
   partMesh(rig, &cursor, PLAIN);
+  partMesh(rig, &cursor, PLAIN); // Knee and elbow guards, socks
   parent = (t3_object *)world;
   rig->shadow = newShadow(RES, &pixels[0][0][0]);
   return body;
@@ -288,7 +289,7 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
       spec *= spec;
       spec *= spec;
       spec *= spec;
-      spec *= part > 1 ? spec * .72f : .075f;
+      spec *= part == 14 ? .12f : part > 1 ? spec * .72f : .075f;
       spec *= transmission;
       colors[i] = (Tint){c.r + spec, c.g + spec * .94f, c.b + spec * .86f};
     }

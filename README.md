@@ -25,6 +25,8 @@ Switch between three camera views and land a 360 for a speed boost.
 
 ![Following the ridge in Chase view](games/skybreak/art/chase-wide.jpg)
 
+[Watch the camera switch and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-cameras-aeda2756e8.mp4)
+
 ![Overtaking rider eight above the second washout](games/skybreak/art/helmet-568.jpg)
 
 [Full race with three cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-cloudspire-0.15.0.mp4) · [Opening 15 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-preview-cloudspire-2e729ecaa2.mp4) · [Controls, routes and build instructions](games/skybreak/README.md)
