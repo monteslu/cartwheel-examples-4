@@ -27,6 +27,12 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 24; ++i) advance(&lift, 0, true, false, false);
     assert(lift.manuals == 1 && lift.phase == RACING);
   }
+  // The turn below the opening plunge should hide the river, then reveal
+  // it as both bikes leave the crest. Keep the original finish altitude.
+  assert(elevation(VERTIGO, 0) == 0);
+  assert(elevation(VERTIGO, 33) < elevation(VERTIGO, 44) - 8);
+  assert(elevation(VERTIGO, 74) < elevation(VERTIGO, 44) - 90);
+  assert(fabsf(elevation(VERTIGO, length(VERTIGO)) + 10800) < .1f);
   // Steer up the bank and let go. Check the exposed side separately
   // on every route, including the two with a left-hand bank.
   for (int k = 0; k < ROUTES; k++) {
@@ -226,6 +232,10 @@ int main(int argc, char **argv) {
           assert(coast.phase == RACING);
         }
         assert(r.rival > before && r.rival - before < .5f);
+        if (test == 3 && k == VERTIGO && r.tick == 178) {
+          assert(r.rival > r.s && r.rival - r.s < 6);
+          assert(fabsf(rivalAir(k, r.rival)) < .6f);
+        }
         if (test == 3 && k == CLOUDSPIRE) {
           // A clean run chases through the meadow and takes the lead
           // after the second takeoff, well before the third jump.

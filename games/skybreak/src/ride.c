@@ -59,6 +59,21 @@ static float ease(float s, float a, float b) {
 }
 float elevation(int route, float s) {
   float y = profile(route, s);
+  if (route == VERTIGO && s >= 0 && s < 150) {
+    // The hanging valley drops into a grass bowl. Carry speed up a
+    // rounded counter-slope before the first exposed landing.
+    static const float knots[][3] = {
+        {0, 0, -.23f},    {12, -13, -1.8f},  {26, -42, -1.45f},  {33, -48, 0},        {44, -39, .35f},
+        {51, -46, -2.4f}, {74, -136, -4.9f}, {105, -298, -3.6f}, {122, -346, -3.15f}, {150, -537.2f, -5.4f}};
+    int i = 0;
+    while (s > knots[i + 1][0])
+      ++i;
+    const float *a = knots[i], *b = knots[i + 1];
+    float h = b[0] - a[0], u = (s - a[0]) / h, v = 1 - u;
+    float section =
+        (1 + 2 * u) * v * v * a[1] + u * v * v * h * a[2] + u * u * (1 + 2 * v) * b[1] - u * u * v * h * b[2];
+    return section + ease(s, 130, 150) * (y - section);
+  }
   if (route != CLOUDSPIRE)
     return y;
   // Dive into a grassy cirque, climb its far rim and fall away
@@ -300,6 +315,13 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->rivalSpeed = fminf(26, r->rivalSpeed + (gateIndex < 4 ? 6.85f : 4.65f));
   } else {
     r->rival += (15.3f + 1.2f * (k % 3) + 1.5f * sinf(r->tick * .011f)) / 60;
+    if (k == VERTIGO && r->tick <= 520) {
+      // The rival checks speed on the headwall and pedals out of the
+      // bowl. The time is recovered on the open traverse below.
+      float t = r->tick;
+      r->rival -= 16.f * (ease(t, 0, 154) - ease(t - 1, 0, 154));
+      r->rival += 16.f * (ease(t, 238, 520) - ease(t - 1, 238, 520));
+    }
     if (k == CLOUDSPIRE) {
       float t = r->tick;
       r->rival -= 11.8f * (ease(t, 0, 135) - ease(t - 1, 0, 135));

@@ -78,10 +78,45 @@ static void valleyView(P origin, P right, P up, float pitch, float facing, float
                        axis.x,  axis.y,  axis.z,  0, pos.x, pos.y, pos.z, 1};
   t3_object_set_matrix_d(sky, matrix);
 }
+// The near river basin drops out of view as the rider looks up the
+// takeoff. Blend it into the distant mountain horizon through a band of
+// haze. Both projections stay level in world space as the bike rolls.
+static t3_object *basin;
+static void highPanorama(void) {
+  sky = mount((t3_object *)world, 0, 0, 0);
+  parent = sky;
+  material(DAWN);
+  panel(PT(-5020, 2820, -2150), PT(5020, 2820, -2150), PT(5020, -2820, -2150), PT(-5020, -2820, -2150),
+        WHITE);
+  flush();
+  basin = mount(sky, 0, 0, 0);
+  parent = basin;
+  material(VISTA);
+  for (int i = 0; i <= 32; i++) {
+    float a = .21f * i / 32, b = i == 32 ? 1 : .21f * (i + 1) / 32;
+    opacity = turnProgress((i + .5f) / 32);
+    for (int k = 0; k < 6; k++) {
+      float u = (k == 1 || k == 2 || k == 3), v = (k >= 2 && k <= 4) ? b : a;
+      vertex(PT((u - .5f) * 9360, -v * 5280, -2000), WHITE, u, v);
+    }
+    flush();
+  }
+  opacity = 1;
+  parent = (t3_object *)world;
+}
 // Leave the skyline level in world space. Reserve enough of the panorama
 // for the rotated viewport's corners even at maximum lean.
 static void vista(P origin, P right, P up, float pitch, float facing, float bank, float descent) {
-  float zoom = (route == VERTIGO ? 1 : .945f) + .43f * descent * descent;
+  if (route == VERTIGO) {
+    float shift = fmaxf(1840, 1970 + 1440 * tanhf(1.52f * pitch));
+    float pan = -1280 * tanhf(.79f * facing);
+    P pos = add(origin, add(mul(right, pan), mul(up, shift - 2820)));
+    t3_object_set_position(sky, pos.x, pos.y, pos.z);
+    float lift = fminf(3080, -690 + 2670 * pitch);
+    t3_object_set_position(basin, -800 * tanhf(.00024f * origin.x) - .11f * pan, lift - shift + 2820, 0);
+    return;
+  }
+  float zoom = .945f + .43f * descent * descent;
   float panX = -900 * facing, panY = 0;
   if (route == CLOUDSPIRE) {
     valleyView(origin, right, up, pitch, facing, bank);

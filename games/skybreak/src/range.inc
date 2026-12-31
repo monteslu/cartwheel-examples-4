@@ -79,7 +79,7 @@ static void mountainRange(int end) {
       }
   }
   // Batch pasture separately while sharing the cliff mesh positions.
-  for (int pass = 0; pass <= (route == CLOUDSPIRE); ++pass) {
+  for (int pass = 0; pass <= (route == CLOUDSPIRE || route == VERTIGO); ++pass) {
     material(pass ? GRASS : ROCK);
     for (int side = -1; side <= 1; side += 2) {
       P rows[2][N];
@@ -144,7 +144,7 @@ static void chute(float s, int col, float t) {
   float wall = fmaxf(0, 1 - t * t);
   float flute = .73f * sinf(4.36f * p.x + .51f * s) + .27f * cosf(3.58f * p.z + .88f * p.x);
   float depth = 34 * sqrtf(wall) * w * (1 + .15f * flute);
-  if (route == CLOUDSPIRE) {
+  if (route == CLOUDSPIRE || (route == VERTIGO && s < 150)) {
     // Soften the turf at the rim before dropping onto jointed stone.
     // Vary the shelf depth across the section, keeping both endpoints
     // and the outer seam fixed. Never extend the playable trail.
@@ -174,15 +174,15 @@ static void gullies(int end) {
     float half = gap(route, i / 45);
     if (!half)
       continue;
-    float step = route == CLOUDSPIRE ? .0625f : .25f;
-    for (int layer = 0; layer <= (route == CLOUDSPIRE); ++layer) {
-      if (route == CLOUDSPIRE)
+    bool softLip = route == CLOUDSPIRE || (route == VERTIGO && i < 150);
+    float step = softLip ? .0625f : .25f;
+    for (int layer = 0; layer <= softLip; ++layer) {
+      if (softLip)
         material(layer ? GRASS : ROCK);
       for (float s = i - half; s < i + half; s += step)
         for (int k = -15; k < 15; k++) {
           float u = (s - i) / half, v = (s + step - i) / half;
-          bool sod = route == CLOUDSPIRE && fabsf((u + v) * .5f) > .93f && (k < -4 || k >= 4) &&
-                     (k >= -13 && k < 13);
+          bool sod = softLip && fabsf((u + v) * .5f) > .93f && (k < -4 || k >= 4) && (k >= -13 && k < 13);
           if (sod != layer)
             continue;
           chute(s, k, u);

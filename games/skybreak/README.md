@@ -27,6 +27,23 @@ at sunset. Saint Vertigo looks down through cloud banks onto a river town.
 Tidefall sweeps around a tropical bay. Red Cathedral threads
 short turns through red sandstone. Icefall plunges into a glacial valley.
 
+### Saint Vertigo
+
+[Watch the opening descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-vertigo-ac63066437.mp4)
+
+Drop into the grass bowl and follow the red jersey up the far wall.
+The first gap is just beyond the crest. Aim for the narrow grassy spine
+on the other side, then cut left before the next bend.
+
+![The approach to the bowl](art/ridge-55.jpg)
+![Chasing the rival into the hollow](art/ridge-108.jpg)
+![Climbing toward the lip](art/ridge-152.jpg)
+![A rider over the ravine](art/ridge-179.jpg)
+![The landing above the river valley](art/ridge-195.jpg)
+![Taking the inside line](art/ridge-232.jpg)
+
+### Other routes
+
 ![The Narrows in autumn](art/ember.jpg)
 
 ![Tidefall above the reef](art/tide.jpg)

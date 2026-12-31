@@ -3,6 +3,12 @@
 // Rolling shelves open up at the start and below the two first jumps.
 // Their outer shoulders give way to rock before the uphill side does.
 static float pasture(float s, int side) {
+  if (route == VERTIGO) {
+    float apron = fminf((s + 13) / 10, (side > 0 ? 84 - s : 58 - s) / 15);
+    float bench = fminf((s - 72) / 16, (139 - s) / 23);
+    float t = fminf(1, fmaxf(0, fmaxf(apron, bench)));
+    return t * t * (3 - 2 * t);
+  }
   if (route != CLOUDSPIRE)
     return 0;
   float t = fminf((s - 38) / 14, (side > 0 ? 121 - s : 91 - s) / 22);
@@ -17,6 +23,8 @@ static float meadowCover(float s, int side) {
     return 0;
   float t = s + route * 39 + side * 5;
   float band = .48f + .37f * cosf(.091f * t + .74f * sinf(.16f * t)) + .2f * sinf(.25f * t);
+  if (route == VERTIGO)
+    band = fmaxf(band, pasture(s, side));
   if (route == CLOUDSPIRE) {
     float u = (s - 31) / 17;
     band = fmaxf(band, pasture(s, side));
@@ -97,15 +105,35 @@ static P outcrop(float s, int side, float distance) {
   float field = pasture(s, side);
   if (field > 0) {
     float shoulder = side > 0 ? 37 + 6 * spur : 13 + 3 * fold;
+    if (route == VERTIGO) {
+      // A broad shoulder rolls over the top of the buttress. Give the
+      // exposed side a single continuous break into the valley.
+      float bowl = expf(-.0033f * (s - 29) * (s - 29));
+      shoulder = side > 0 ? 24 + 9 * bowl + 4 * spur : 9 + 9 * bowl + 2 * spur;
+    }
     float span = fminf(x, shoulder);
     // The world-X section runs partly along the trail. Remove the
     // corresponding grade so the turf follows the local fall line.
     float grade = tanf(incline(s)) * sinf(bearing(s)) * side;
     float angle = side > 0 ? .08f : -.24f;
     float roll = span * (angle + .14f * spur + .18f * fold) + .34f * strata;
+    if (route == VERTIGO) {
+      float rim = expf(-.007f * (s - 27) * (s - 27));
+      float shoulderSlope = side > 0 ? .21f + .31f * rim : -.33f + .27f * rim;
+      float saddle = expf(-.006f * (s - 47) * (s - 47));
+      float swell = .22f * spur + .06f * fold + .14f * cosf(.14f * span + .07f * z);
+      roll = span * (shoulderSlope + swell) + .19f * strata;
+      if (side > 0)
+        roll -= .39f * span * saddle;
+      grade = .48f * tanhf(grade);
+    }
     roll -= grade * 15 * tanhf(span / 15);
     float beyond = fmaxf(0, x - shoulder);
     float weight = field * fminf(1, fmaxf(0, 1 - beyond / (side > 0 ? 90 : 26)));
+    if (route == VERTIGO) {
+      weight *= weight * (3 - 2 * weight);
+      beyond *= tanhf(beyond * .095f);
+    }
     relief += weight * (roll + beyond * (side > 0 ? .73f : -2.3f) - relief);
     if (side < 0)
       reach += weight * (span + .21f * beyond - reach);

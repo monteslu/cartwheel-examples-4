@@ -166,6 +166,8 @@ static float margin(float s, int side) {
   if (route <= TIDEFALL)
     tread *= 1.13f + .24f * sinf(.29f * s + route + .9f * sinf(.12f * s)) + .15f * cosf(.87f * s);
   tread *= 1 - .21f * regrowth(s, side);
+  if (route == VERTIGO && s < 148)
+    tread *= .66f + .34f * fminf(1, fmaxf(0, (s - 108) / 40));
   return fminf(edge(route, s) * .83f, fmaxf(.21f, tread + cut + side * .11f * sinf(.79f * s)));
 }
 // Course stations measure progress for gates and physics. Open out the steep
@@ -936,12 +938,15 @@ static void view(void) {
     day = weather[route];
     day.direction = unit(day.direction);
     material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
-    if (route == CLOUDSPIRE)
+    if (route == VERTIGO)
+      highPanorama();
+    else if (route == CLOUDSPIRE)
       valleyMesh();
     else
       panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
             WHITE);
-    sky = flush();
+    if (route != VERTIGO)
+      sky = flush();
     sky->matrix_auto_update = route != CLOUDSPIRE;
     t3_object_set_rotation(sky, -1.04f, 0, 0);
     int end = length(route) + 60;
@@ -1009,10 +1014,16 @@ static void view(void) {
   }
   t3_object_set_position(racer, a.x, a.y, a.z);
   float f = g.fallTicks / 60.f;
-  float look = route == CLOUDSPIRE ? 5 + 4 * turnProgress((s - 43) / 5) : 12;
+  float look = route == VERTIGO && s < 120 ? 5 + 7 * turnProgress((s - 75) / 45)
+               : route == CLOUDSPIRE       ? 5 + 4 * turnProgress((s - 43) / 5)
+                                           : 12;
   float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
   float climb = atanf(fabsf(g.bankRoll) * g.slide * mountainSide() / fmaxf(5, g.speed));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
+  if (route == VERTIGO) {
+    float reveal = turnProgress((s - 29) / 9) * turnProgress((53 - s) / 11);
+    pitch -= reveal * .085f;
+  }
   if (route == CLOUDSPIRE) {
     float lip = turnProgress((s - 30) / 7) * turnProgress((47 - s) / 7);
     pitch -= lip * .14f;
