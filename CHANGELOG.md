@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.17.0
+
+**Skybreak** now has Freeride on all six routes. Choose it on the route
+screen to ride solo. Link bank carves, gates, jumps, spins and clean
+landings for up to a 5× multiplier. Each route tracks your best score
+separately from your race time.
+
+Ride up the uphill bank and roll back onto the dirt. In both modes, jump
+when the white pin reaches green. In the air, spin on the way up and
+press down on the way down to pump the landing for a speed boost.
+
+The trail now has worn channels and exposed roots. Sunlight filters
+through drifting mist, the follow cameras keep more of the bike in view,
+and tyre, freehub and suspension sounds respond to the ride.
+
 ## 0.16.0
 
 **Skybreak** opens on a moving view of Cloudspire with Play and Settings.
