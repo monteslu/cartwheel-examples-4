@@ -53,6 +53,7 @@ static void prompt(const char *s, float x, float y, float sz) {
 static void box(float x, float y, float w, float h, cw_color color) {
   cw_r2d_round_rect(cw_rect_make(x - w / 2, y - h / 2, w, h), 4, 6, color);
 }
+#include "rewind.inc"
 static float roadSpeed(void) { return hypotf(g.speed * paceScale(g.route, g.s), g.slide); }
 static const char *medal(int routeId, int points) {
   int sectors = length(routeId) / 45;
@@ -169,6 +170,8 @@ static void draw(void *u, double dt) {
     prompt("{pedal}  Pedal       {brake}  Brake       {jump}  Jump   /   Tap again to spin       {down}  "
            "Pump on landing       {up}  Manual",
            960, 1017, 30);
+  } else if (reviewing) {
+    reviewBar();
   } else if (waitingToRide) {
     box(960, 901, 642, 116, INK);
     label(heavy, "CHECKPOINT    /    PRACTICE", 960, 876, 29, 2, C(0xffaf57ff));
@@ -260,6 +263,10 @@ static void draw(void *u, double dt) {
         snprintf(str, sizeof str, "%d PTS    /    %d GATES", g.points, g.gates);
     }
     label(heavy, str, 960, 484, 36, 0, C(0xffaf57ff));
+    if (g.phase == FALL && latest >= oldest) {
+      box(960, 681, 580, 82, INK);
+      prompt("{brake}  Rewind to practise", 960, 681, 33);
+    }
     if (resume)
       prompt("{jump}  Checkpoint        {pedal}  Restart        {back}  Routes", 960, 560, 35);
     else
@@ -284,6 +291,7 @@ static void draw(void *u, double dt) {
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
+  reviewing = 0;
   mode = titleTicks = demo = waitingToRide = 0;
   cw_voice_set_volume(trail, 0);
   reset(&g, CLOUDSPIRE, false);
@@ -346,7 +354,7 @@ static void fixed(void *u, double dt) {
     return; // The attract ride sets its own audio envelope.
   float rush = fminf(1, roadSpeed() / 43);
   cw_voice_set_pitch(trail, .64f + rush * .77f);
-  cw_voice_set_volume(trail, active && !waitingToRide && g.phase == RACING
+  cw_voice_set_volume(trail, active && !reviewing && !waitingToRide && g.phase == RACING
                                  ? (.21f + rush * .72f) * (1 - g.height * .61f)
                              : active && g.phase == FALL ? .6f * (1 - g.fallTicks / 72.f)
                                                          : 0);
@@ -366,13 +374,23 @@ static void fixed(void *u, double dt) {
   if (tap[5] && g.phase == SELECT)
     cw_shell_to_title();
   else if (tap[5]) {
-    waitingToRide = 0;
+    reviewing = waitingToRide = 0;
     reset(&g, g.route, false);
+  } else if (reviewing) {
+    if (tap[2]) {
+      latest = g.tick - 1;
+      reviewing = 0;
+    } else if (held[3] || held[0] != held[1]) {
+      seekRide(g.tick + (held[3] ? -3 : held[1] ? 1 : -1));
+    }
+  } else if (g.phase == FALL && tap[3] && latest >= oldest) {
+    seekRide(latest);
   } else if (waitingToRide) {
     if (held[2])
       waitingToRide = 0;
   } else if (g.phase == FALL && g.fallTicks >= 64 && checkpoint.tick && tap[4]) {
     g = checkpoint;
+    startHistory();
     waitingToRide = 1;
     // Discard airborne debris from the failed attempt. Seed the next
     // wheel sample at the restored rival instead of the start line.
@@ -387,9 +405,12 @@ static void fixed(void *u, double dt) {
       checkpoint = (Ride){0};
       reset(&g, g.route, true);
       g.freeride = mode;
+      memset(track, 0, sizeof track);
+      startHistory();
     } else if (g.phase == SELECT && (tap[0] || tap[1]))
       reset(&g, (g.route + ROUTES + tap[1] - tap[0]) % ROUTES, false);
   } else {
+    remember();
     float raised = g.frontLift, height = g.height, oldBank = g.bankHeight, oldGap = g.s - g.rival;
     float axis = cw_action_raw_strength(0, button[1]) - cw_action_raw_strength(0, button[0]);
     // Ease into corrections near centre. Digital input still gives full lock.
@@ -460,6 +481,7 @@ static void init(void *u) {
   cw_debug_f32("game.fork", &g.compression);
   cw_debug_i32("game.cloudspireBest", &best[CLOUDSPIRE]);
   cw_debug_i32("game.checkpoint", &checkpoint.tick);
+  cw_debug_i32("game.reviewing", &reviewing);
   cw_debug_i32("game.waiting", &waitingToRide);
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);

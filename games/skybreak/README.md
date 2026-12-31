@@ -160,6 +160,15 @@ on the other side still leads to a fall.
 
 ![Taking the left bank on The Narrows](art/high-narrows.jpg)
 
+**Rewind a fall.** Hold Brake after going over the edge or missing a
+jump. You can go back six seconds. Release to pause, then use left and
+right to pick the exact frame. Orange sections mark time in the air.
+Press Pedal to ride from that point in practice. Restart for a ranked run.
+
+[Watch a missed gap, rewind and clean second attempt](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-rewind-bccbc3f104.mp4)
+
+![Choosing a new approach to the jump](art/rewind.jpg)
+
 **Practice a section after a fall.** Choose Checkpoint on the result screen. Both bikes return to the last stable
 stretch of trail. Hold Resume when you are ready to move. A practice run can
 still win the race, but only a run from the start can set a personal best.
@@ -217,6 +226,10 @@ both backends, a missed jump, a fall, a retry, route selection and a short WebGP
 Use `node tests/skybreak-style.mjs webgpu --video --finish` to check scoring, record the trick and verify separate records.
 Use `node tests/skybreak-play.mjs --banks` to check both sides and `scripts/skybreak-banks.sh` to join the two rides.
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.
+Use `node tests/skybreak-rewind.mjs webgpu` to test stepping back and forth,
+clearing the missed gate and resetting the history. Add `--video` to record it.
+Use `node tests/skybreak-manual.mjs webgpu --video` to test both set-downs and
+overbalancing and record the rear-wheel run.
 Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.
 Use `node tests/skybreak-play.mjs webgpu --practice` to restore twice, win the race and check that the saved best stays unchanged.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.

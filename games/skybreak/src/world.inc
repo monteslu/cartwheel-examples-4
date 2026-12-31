@@ -524,11 +524,13 @@ static void pose(t3_object *body, float slope, float heading, float spin, float 
 enum { PATCHES = 14, METRES = 3 };
 #include "contact.inc"
 #include "bank.inc"
+#include "seep.inc"
 #include "erosion.inc"
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
 static Tint original[PATCHES][MAXV];
 static bool shaded[PATCHES];
+#include "wind.inc"
 static void patch(int id) {
   int slot = (id + PATCHES) % PATCHES;
   if (detail[slot] && patchId[slot] == id &&
@@ -538,11 +540,13 @@ static void patch(int id) {
   }
   patchId[slot] = id;
   beginStrip(id);
+  stemCount[slot] = 0;
+  flexed[slot] = false;
   weatherTread(id);
   material(PLAIN);
   roots(id);
   seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
-  int samples = route >= CATHEDRAL ? 1150 : 2020;
+  int samples = route >= CATHEDRAL ? 1150 : TUFTS;
   for (int i = 0; i < samples && n < MAXV - 60; i++) {
     float s = (id + rnd()) * METRES;
     if (voidAt(route, s))
@@ -607,6 +611,8 @@ static void patch(int id) {
     Tint root = t3_color_hex(route == NARROWS ? 0x603314 : 0x273b10);
     imprint(alongStrip, x, foot, .043f + .19f * h, h * .64f, transmission);
     base = add(base, mul(normal, -.018f));
+    stems[slot][stemCount[slot]++] =
+        (GrassStem){n, s, x, h, .67f * base.x + .44f * base.z + .48f * clump, normal, mul(forward, -1), {0}};
     for (int j = 0; j < 6; j++) {
       float l = h * (.54f + .85f * rnd()), dx = rnd() - .5f;
       P p = add(base, add(mul(foot.across, dx * .13f), mul(forward, .09f * (rnd() - .5f))));
@@ -728,6 +734,7 @@ static void patch(int id) {
   col->version++;
   n = 0;
   finishStrip(id, slot);
+  seepStrip(id, slot);
   tyrePrint(id, slot);
   growBank(id, slot);
 }
@@ -961,6 +968,7 @@ static void view(void) {
     spray();
     memset(detail, 0, sizeof detail);
     memset(meadow, 0, sizeof meadow);
+    memset(seep, 0, sizeof seep);
     memset(contact, 0, sizeof contact);
   }
   for (int j = -2; j < PATCHES - 2; j++)
@@ -1059,8 +1067,8 @@ static void view(void) {
     float py = p.y + jump * cosf(slope) - 12 * f * f;
     float pz = bikePos.z;
     t3_object_set_position(player, px, py, pz);
-    pose(player, slope - climb + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide, spin,
-         .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
+    pose(player, slope - climb + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide,
+         spin, .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
     if (g.frontLift > 0) {
       P rear = PT(0, .372f, .433f);
       P axle = t3_vec3_apply_quat(rear, player->quaternion);
@@ -1120,7 +1128,10 @@ static void view(void) {
   else
     relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
   relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks);
+  windGrass();
   shadeGrass();
+  for (int i = 0; i < PATCHES; ++i)
+    skyReflection(i, fabsf(s - (patchId[i] + .5f) * METRES), PT(x, y, z));
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];
     band->mesh->visible = !(hideDisplay && i >= signsBegin && i < signsEnd) && band->highest > y - 2450 &&

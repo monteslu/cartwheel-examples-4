@@ -1,6 +1,7 @@
 // Fines collect in muted, damp channels. The path of each channel is
 // continuous across streaming boundaries, in course metres.
 static void weatherTread(int id) {
+  memset(damp, 0, sizeof damp);
   for (int j = 0; j < CONTACT; ++j) {
     float s = id * METRES + (j + .5f) * METRES / CONTACT;
     float left = margin(s, -1), right = margin(s, 1);
@@ -15,6 +16,15 @@ static void weatherTread(int id) {
       float rut = (x - branch + .015f * grain) * 24;
       float edge = fabsf(x) / (x < 0 ? left : right);
       float strength = (.16f + .32f * wet) / (1 + groove * groove) + .21f * wet / (1 + rut * rut);
+      if (route != CATHEDRAL && !(j & 1) && i >= 96 && i < 288) {
+        // Saturated fines collect in shallow, broken ribbons. Gravel
+        // pokes through and breaks the reflection at the scale of a lug.
+        float pool = turnProgress(1.6f * wet + .74f * bed + .31f * grain - .71f);
+        float film = pool * turnProgress(3.7f * strength + .48f * bed + .22f * grain - .12f);
+        uint8_t *pixel = damp[j / 2][i - 96];
+        pixel[0] = pixel[1] = pixel[2] = 255;
+        pixel[3] = (uint8_t)(217 * film);
+      }
       strength += .12f * edge + .14f * bed + .13f * grain;
       contactMap[j][i][3] = (uint8_t)(255 * fminf(.72f, fmaxf(0, strength)));
     }
