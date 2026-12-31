@@ -1,0 +1,75 @@
+// Suspension, loose grit and the freehub are independent of the wind bed.
+// Synthesize the short mechanical transients once, then vary pitch and pan
+// from the contact velocity. There is no asset IO in the physics loop.
+enum { TYRES, HUB, GRIT, WHOOSH, FOLEY_COUNT };
+static cw_sound sounds[FOLEY_COUNT];
+static void makeFoley(void) {
+  enum { RATE = 24000, SAMPLES = RATE / 2 };
+  static float pcm[SAMPLES];
+  unsigned noise = 0x356f90c7u;
+  for (int effect = 0; effect < FOLEY_COUNT; ++effect) {
+    float bass = 0, air = 0, gravel = 0, ring = 0;
+    for (int i = 0; i < SAMPLES; ++i) {
+      float t = (float)i / RATE;
+      noise ^= noise << 13;
+      noise ^= noise >> 17;
+      noise ^= noise << 5;
+      float r = (float)(noise >> 8) / 8388608.f - 1;
+      bass += .036f * (r - bass);
+      air += .28f * (r - air);
+      gravel *= .966f;
+      if (r > .989f)
+        gravel = r;
+      float y = 0;
+      switch (effect) {
+      case TYRES: {
+        // Front tyre, rear tyre, then the frame ringing down.
+        float back = fmaxf(0, t - .051f);
+        y = .59f * expf(-29 * t) * sinf(416 * t - 94 * t * t) + .49f * expf(-26 * back) * sinf(335 * back);
+        y += (air + .42f * r) * (.39f * expf(-51 * t) + .28f * expf(-50 * back) * (back > 0));
+        break;
+      }
+      case HUB: {
+        float u = fmodf(t, .017f);
+        ring += .56f + .12f * r;
+        y = (.5f * (r - air) + .31f * sinf(ring)) * expf(-650 * u) * expf(-14 * t);
+        break;
+      }
+      case GRIT:
+        y = (.45f * air + .65f * gravel * r) * sinf(6.283185f * t) * expf(-2.8f * t);
+        break;
+      case WHOOSH:
+        y = (1.5f * bass + .21f * air) * sinf(6.283185f * t) * expf(-1.9f * t);
+        break;
+      }
+      pcm[i] = y * fminf(1, t * 2000) * fminf(1, (.5f - t) * 65);
+    }
+    sounds[effect] = cw_sound_from_pcm(pcm, SAMPLES, 1, RATE, NULL);
+  }
+}
+static void hitSound(int effect, float gain, float pitch, float pan) {
+  cw_audio_play(sounds[effect], &(cw_play_desc){.volume = gain, .pitch = pitch, .pan = pan});
+}
+static void rideSound(float height, float oldBank, float oldGap, bool brake) {
+  if (g.phase != RACING)
+    return;
+  float pan = .18f * tanhf(g.slide);
+  float rate = .86f + .015f * g.speed;
+  if (!height && g.height)
+    hitSound(HUB, .35f, rate, pan);
+  if (height && !g.height) {
+    hitSound(TYRES, g.pumped ? .75f : .56f, .77f + .01f * g.speed, pan);
+    hitSound(GRIT, .34f, rate, -pan);
+  }
+  if ((g.bankHeight > .32f && oldBank <= .32f) || (brake && g.tick % 24 == 1 && !g.height))
+    hitSound(GRIT, .46f, rate, pan);
+  if (g.pumped == 48 || (g.notice == 52 && g.result))
+    hitSound(WHOOSH, .47f, rate, pan);
+  if (!g.freeride && oldGap < 0 && g.s >= g.rival)
+    hitSound(WHOOSH, .57f, .86f, g.x > 0 ? -.54f : .54f);
+}
+static void shutdownRide(void *u) {
+  for (int i = 0; i < FOLEY_COUNT; ++i)
+    cw_sound_free(sounds[i]);
+  shutdownGame(u);
+}

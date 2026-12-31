@@ -90,6 +90,37 @@ int main(int argc, char **argv) {
     assert(rider.tricks == (mode == 1) && !!rider.landing == (mode == 1));
     assert(!rider.spin);
   }
+  // A pump before the apex should not count. Work on the trail itself
+  // cannot award jump points, and the combo cannot keep growing forever.
+  for (int late = 0; late < 2; late++) {
+    Ride rider;
+    reset(&rider, CLOUDSPIRE, true);
+    rider.freeride = 1;
+    for (int tick = 0; tick < 213; tick++) {
+      if (tick == (late ? 190 : 175)) pump(&rider);
+      advance(&rider, tick >= 125 && tick < 136 ? -1 : 0, true, false, tick == 162 || tick == 171);
+    }
+    assert(rider.combo == 2 && rider.points == (late ? 1500 : 1100));
+    assert(!!rider.pumped == late && !rider.pumpReady);
+    rider.expires = 1;
+    advance(&rider, 0, true, false, false);
+    assert(rider.combo == 0);
+  }
+  Ride solo;
+  reset(&solo, CLOUDSPIRE, true);
+  solo.freeride = 1;
+  for (int tick=0; tick<67; tick++) {
+    if (tick==25) pump(&solo);
+    advance(&solo,0,true,false,tick==0);
+  }
+  assert(!solo.points && !solo.pumped && !solo.pumpReady);
+  for(int pass=0;pass<2;pass++){
+    solo.x=2.5f;
+    advance(&solo,0,true,false,false);
+    solo.x=0;
+    advance(&solo,0,true,false,false);
+  }
+  assert(solo.carves==1 && solo.points==250);
   int replay = argc > 2 ? argv[2][0] - '0' : 0;
   for (int k = 0; k < ROUTES; k++) {
     Ride r;

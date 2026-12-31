@@ -164,9 +164,9 @@ static float margin(float s, int side) {
       .08f * sinf(2.17f * s + side) + .065f * cosf(6.33f * s - side) + .051f * sinf(11.13f * s + side * 2.2f);
   float tread = width(s);
   if (route <= TIDEFALL)
-    tread *= .68f + .28f * sinf(.29f * s + route + .9f * sinf(.12f * s)) + .15f * cosf(.87f * s);
-  tread *= 1 - .29f * regrowth(s, side);
-  return fminf(edge(route, s) * .83f, fmaxf(.105f, tread + cut + side * .11f * sinf(.79f * s)));
+    tread *= 1.13f + .24f * sinf(.29f * s + route + .9f * sinf(.12f * s)) + .15f * cosf(.87f * s);
+  tread *= 1 - .21f * regrowth(s, side);
+  return fminf(edge(route, s) * .83f, fmaxf(.21f, tread + cut + side * .11f * sinf(.79f * s)));
 }
 // Course stations measure progress for gates and physics. Open out the steep
 // pitches in world space so the neighbouring slopes remain in view.
@@ -265,18 +265,18 @@ static void turf(float s, int i, int layer) {
     light.r *= 1.65f;
   if (tex == SOIL) {
     float wear = fabsf(x - .12f * sinf(.79f * s));
-    sun *= (.74f + .63f / (1 + 15 * wear * wear)) * (abs(i) == 4 ? .54f : 1);
+    sun *= (1.04f + .87f / (1 + 12 * wear * wear)) * (abs(i) == 4 ? .54f : 1);
     if (route <= TIDEFALL) {
       float fringe = .0625f * i * i;
       float green = regrowth(s, side);
-      float cover = fminf(1, fringe * (.54f + green) + .57f * green * green);
-      light = (Tint){1.13f - .64f * cover, 1.16f + .84f * cover, .98f - .47f * cover};
+      float cover = fminf(1, fringe * (.38f + .68f * green) + .14f * green * green);
+      light = (Tint){1.24f - .61f * cover, 1.21f + .56f * cover, 1.04f - .47f * cover};
       if (route == NARROWS)
         light.r += .69f * cover;
       sun *= 1 + .12f * sinf(1.7f * s + 4 * x) + .1f * cosf(.51f * s - x);
     }
     vertex(a, lit(light, sun), .45f + x * .51f + .16f * sinf(.66f * s) + .024f * s,
-           wheelDistance(s) * .165f + .06f * cosf(2.07f * s + x));
+           wheelDistance(s) * .314f + .06f * cosf(2.07f * s + x));
     return;
   } else
     sun *= fmaxf(.42f, 1 - .018f * x * x);
@@ -524,6 +524,7 @@ static void pose(t3_object *body, float slope, float heading, float spin, float 
 enum { PATCHES = 14, METRES = 3 };
 #include "contact.inc"
 #include "bank.inc"
+#include "erosion.inc"
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
 static Tint original[PATCHES][MAXV];
@@ -537,8 +538,10 @@ static void patch(int id) {
   }
   patchId[slot] = id;
   beginStrip(id);
-  seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
+  weatherTread(id);
   material(PLAIN);
+  roots(id);
+  seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
   int samples = route >= CATHEDRAL ? 1150 : 2020;
   for (int i = 0; i < samples && n < MAXV - 60; i++) {
     float s = (id + rnd()) * METRES;
@@ -682,7 +685,7 @@ static void patch(int id) {
         continue;
       int side = rnd() < .5f ? -1 : 1;
       float green = regrowth(s, side);
-      float fraction = 1.14f - (.37f + .68f * green) * rnd();
+      float fraction = 1.14f - (.21f + .43f * green) * rnd();
       if (rnd() > green + .24f || fraction < .18f)
         continue;
       float x = side * margin(s, side) * fraction;
@@ -1095,7 +1098,11 @@ static void view(void) {
     pitch += (.74f + .2f * f - pitch) * pull;
   }
   t3_object_set_position(eye, x, y, z);
-  relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
+  racer->visible = !g.freeride;
+  if (g.freeride)
+    rigs[0].shadow->base.visible = false;
+  else
+    relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
   relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks);
   shadeGrass();
   for (unsigned i = 0; i < bandCount; i++) {

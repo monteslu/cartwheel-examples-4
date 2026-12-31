@@ -22,6 +22,9 @@ Race a mountain bike down narrow trails cut into mountainsides above valleys, co
 bends, jump the washouts at red flags and chain orange gates for speed. Beat the rider
 in red on six descents with vertical drops ranging from 2.7 to 10.8 kilometres.
 Switch between three camera views and land a 360 for a speed boost.
+On main, choose Freeride to link bank carves, spins and timed landings for a medal.
+
+[Watch a Freeride run over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-freeride-663d66e519.mp4)
 
 ![Following the ridge in Chase view](games/skybreak/art/chase-wide.jpg)
 

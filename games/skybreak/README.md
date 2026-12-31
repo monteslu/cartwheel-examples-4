@@ -66,6 +66,40 @@ when you retry or switch routes.
 
 ![Chase view on the lower mountain](art/chase-lower.jpg)
 
+## Freeride
+
+![Choose Freeride on the route screen](art/style-menu.jpg)
+
+On the route screen, press up or down to switch between Race and Freeride.
+Freeride gives you the mountain to yourself. Pick a line and try to finish
+with gold. A missed gate or four seconds without points breaks your combo.
+Each consecutive move increases the multiplier up to 5x.
+
+| Move | Base points |
+| --- | ---: |
+| Pass a gate | 100 |
+| Carve up the bank and return to the tread | 250 |
+| Land across a washout | 150 |
+| Add a 360 to the landing | +350 |
+| Pump a clean landing | +200 |
+
+The bank counts once per gate interval. Steer high, then drop back onto
+the dirt within 1.5 seconds. Bronze, silver and gold require 250, 600 and
+900 points per 45 metres of course respectively. Only the final total matters.
+Practice does not overwrite either best.
+
+**Pump the landing in either mode.** Tap down as the bike descends and
+straighten out over the dirt. A clean landing loads the fork and gives the
+bike an extra burst. Combine it with a spin for 700 points before multipliers.
+
+[Watch a spin and pump in Freeride](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-freeride-663d66e519.mp4)
+
+![Returning from the high line](art/carve.jpg)
+
+![Landing a spin with a pump](art/style-landing.jpg)
+
+![Silver on Cloudspire](art/style-finish.jpg)
+
 ## Riding
 
 ![Skybreak title overlooking Cloudspire](art/launch.jpg)
@@ -161,6 +195,7 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
+Use `node tests/skybreak-style.mjs webgpu --video --finish` to check scoring, record the trick and verify separate records.
 Use `node tests/skybreak-play.mjs --banks` to check both sides and `scripts/skybreak-banks.sh` to join the two rides.
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.
 Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.

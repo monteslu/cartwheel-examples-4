@@ -139,10 +139,33 @@ void saveCheckpoint(Ride *saved, const Ride *r) {
   *saved = *r;
   saved->practice = 1;
 }
+// Pull back on the descent. A fresh input is needed for every landing.
+void pump(Ride *r) {
+  if (r->phase == RACING && r->height > 0 && r->lift < 0)
+    r->pumpReady = 1;
+}
+static void score(Ride *r, int move, int value) {
+  if (!r->freeride)
+    return;
+  if (r->combo < 5)
+    r->combo++;
+  r->lastMove = move;
+  r->award = value * r->combo;
+  r->points += r->award;
+  r->showAward = 62;
+  r->expires = 240;
+}
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
   r->tick++;
+  if (r->showAward)
+    --r->showAward;
+  if (r->expires && !--r->expires)
+    r->combo = 0;
+  if (r->pumped)
+    --r->pumped;
+  bool landed = false;
   float s = r->s;
   steer = fminf(1, fmaxf(-1, steer));
   int k = r->route;
@@ -192,7 +215,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->lift -= 14.f / 60;
     r->height += r->lift / 60;
     if (r->height < 0) {
-      r->forkVelocity -= .46f * r->lift;
+      landed = true;
+      r->forkVelocity -= (r->pumpReady ? .62f : .46f) * r->lift;
       r->height = r->lift = 0;
     }
   } else {
@@ -208,7 +232,9 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->s += r->speed / 60;
   // The rival earns momentum at the same gates. Pace is independent of
   // the player's position, so a clean landing can win a real overtake.
-  if (k == CLOUDSPIRE && r->rivalSpeed > 0) {
+  if (r->freeride)
+    r->rival = 0;
+  else if (k == CLOUDSPIRE && r->rivalSpeed > 0) {
     float t = r->rival;
     float gradeAhead = (profile(k, t - 2) - profile(k, t + 2)) * .25f;
     float target = 15.05f + fminf(6, 1.3f * gradeAhead);
@@ -241,10 +267,12 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     if (dx < 1.05f) {
       r->chain++;
       r->gates++;
+      score(r, GATE, 100);
       r->result = air ? 2 : 1;
       r->speed = fminf(26, r->speed + 2 + r->result + fminf(2, r->chain * .5f));
     } else {
       r->chain = 0;
+      r->combo = r->expires = r->showAward = 0;
       r->result = 0;
       r->speed *= .86f;
     }
@@ -263,6 +291,22 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->spin = 0;
   }
   rim = edge(k, r->s);
+  if (landed) {
+    // Only a jump spanning the whole cut can earn style points. A pump
+    // on solid dirt still loads the fork but cannot farm boosts.
+    bool across = span && r->s >= 45 * i + span && r->takeoff <= 45 * i - span;
+    if (across) {
+      bool spin = r->landing == 45;
+      bool clean = r->pumpReady && fabsf(r->x) < .9f && fabsf(r->slide) < 3.6f;
+      if (clean) {
+        r->pumped = 48;
+        r->speed = fminf(31, r->speed + 3.25f);
+      }
+      score(r, spin ? (clean ? SPIN_PUMP : SPIN) : (clean ? PUMP : AIR),
+            150 + (spin ? 350 : 0) + (clean ? 200 : 0));
+    }
+    r->pumpReady = 0;
+  }
   // The bench can narrow beneath the rider. Track its upper contour,
   // retaining forward and downhill velocity even at the outermost vertex.
   if (uphill * r->x > rim) {
@@ -272,6 +316,19 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->bankHeight = bankRise(r->s, uphill * r->x);
   float roll = air ? 0 : uphill * atanf(slope) * high;
   r->bankRoll += .14f * (roll - r->bankRoll);
+  // Link a high line back to dirt without jumping. Once per gate interval.
+  if (r->freeride) {
+    if (air)
+      r->bankTicks = 0;
+    else if (r->bankHeight > .52f && r->bankSector != r->marker)
+      r->bankTicks = 90;
+    else if (r->bankTicks && --r->bankTicks && fabsf(r->x) < .8f && r->speed > 6) {
+      r->bankSector = r->marker;
+      r->bankTicks = 0;
+      r->carves++;
+      score(r, CARVE, 250);
+    }
+  }
   if (uphill * r->x < -rim)
     r->phase = FALL;
   else if (r->s >= length(k))

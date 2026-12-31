@@ -68,7 +68,7 @@ static void scatter(P right, P up) {
       int tick = g.tick + g.fallTicks - age;
       t3_mesh *m = dust[i][age];
       m->base.visible = false;
-      if (tick <= 0 || tick > g.tick || (i && cameraMode == HELMET))
+      if ((!i && g.freeride) || tick <= 0 || tick > g.tick || (i && cameraMode == HELMET))
         continue;
       ContactSample a = track[i][tick % TRAIL_TICKS];
       if (!a.force || fabsf(a.s - g.s) > 60)

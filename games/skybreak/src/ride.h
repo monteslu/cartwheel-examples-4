@@ -2,9 +2,12 @@
 #include <stdbool.h>
 enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, ROUTES };
 enum { SELECT, RACING, FIRST, SECOND, FALL };
+enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
+  int freeride, points, combo, lastMove, award, showAward, expires;
+  int pumpReady, pumped, carves, bankTicks, bankSector;
   float bankHeight, bankRoll, compression, forkVelocity;
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
@@ -24,4 +27,5 @@ float gap(int route, int index);
 bool voidAt(int route, float s);
 float gate(int route, int i);
 void reset(Ride *r, int route, bool racing);
+void pump(Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
