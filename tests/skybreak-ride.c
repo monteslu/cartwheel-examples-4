@@ -138,6 +138,27 @@ int main(int argc, char **argv) {
     assert(rider.tricks == (mode == 1) && !!rider.landing == (mode == 1));
     assert(!rider.spin);
   }
+  // Both directions of a whip, a short flick below threshold, a skid,
+  // and a pumped landing. A spin must not be awarded on top.
+  for (int side = -1; side <= 1; side += 2)
+    for (int scenario = 0; scenario < 4; ++scenario) {
+      Ride r;
+      reset(&r, CLOUDSPIRE, true);
+      r.freeride = 1;
+      for (int tick=0; tick<213; ++tick) {
+        bool kick = tick >= 165 && tick < (scenario == 1 ? 205 : scenario == 2 ? 169 : 181);
+        if (tick == 190 && scenario == 3) pump(&r);
+        advance(&r, kick ? side : tick >= 125 && tick < 136 ? -1 : 0, true, kick, tick==162 || tick==173);
+      }
+      assert(r.phase==RACING && r.cleared==1 && !r.tricks && !r.spin);
+      assert(!!r.sideways == (scenario==1));
+      if (scenario==1) assert(!r.combo && r.points==100);
+      if (scenario==2) assert(!r.whips && r.points==400);
+      if (scenario==0 || scenario==3) {
+        assert(r.whips==1 && r.points==(scenario==3 ? 1700 : 1300));
+        assert(r.whipNotice && !r.peakKick && fabsf(r.kick)<.02f);
+      }
+    }
   // A pump before the apex should not count. Work on the trail itself
   // cannot award jump points, and the combo cannot keep growing forever.
   for (int late = 0; late < 2; late++) {

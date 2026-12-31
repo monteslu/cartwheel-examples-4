@@ -3,7 +3,7 @@
 enum { PEDAL_SAMPLES = 24 };
 typedef struct {
   t3_mesh *mesh;
-  const uint8_t *poses, *base;
+  const uint8_t *poses, *base, *head;
   unsigned poseCount, stride;
 } Motion;
 typedef struct {
@@ -144,6 +144,15 @@ static t3_object *bike(bool local) {
   parent = body;
   partMesh(rig, &cursor, PLAIN);
   partMesh(rig, &cursor, PLAIN); // Knee and elbow guards, socks
+  const cw_blob *blob = cw_res_blob(kit);
+  for (int i = 0; i < 2; ++i) {
+    Motion *part = &rig->parts[i];
+    size_t count = part->mesh->geometry->attributes[T3_ATTR_POSITION]->count;
+    if (count > blob->len - (size_t)(cursor - blob->data))
+      CW_FATAL("Missing head weights");
+    part->head = cursor;
+    cursor += count;
+  }
   parent = (t3_object *)world;
   rig->ambient = ambientShadow();
   rig->shadow = newShadow(RES, &pixels[0][0][0]);
@@ -209,16 +218,19 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   // handlebar plane so the hands and pedal contacts stay fixed.
   float turn = tanhf(1.45f * (bearing(s + 9) - bearing(s)));
   float roll = rig == rigs ? -1.6f * bankAngle(s) : -.25f * g.lean - bankAngle(s);
+  if (rig == &rigs[1]) {
+    turn += 1.32f * g.kick;
+    roll -= .68f * g.kick * turnProgress(g.height / .51f);
+  }
   t3_quat balance = t3_quat_from_axis_angle(PT(0, 0, 1), -.46f * roll);
   t3_quat look = t3_quat_from_axis_angle(PT(0, 1, 0), -.43f * turn);
-  P neck = PT(.012f * sinf(phase), 1.55f - .10f * brace, -.36f + .10f * brace);
   P chest = PT(0, 1.10f, 0);
   float tuck = rig == &rigs[1] ? turnProgress(g.frontLift / .83f) : 0;
   float stance = brace + (2 - brace) * tuck;
-  if (stance >= 1) {
-    brace = stance - 1;
-  } else
-    brace = stance;
+  float low = fminf(1, stance), rear = fmaxf(0, stance - 1);
+  P neck = PT(.012f * sinf(phase), 1.589f - .110f * low - .148f * rear + .008f * cosf(2 * phase),
+              -.348f + .085f * low + .110f * rear);
+  brace = stance >= 1 ? rear : low;
   P viewDir = unit(t3_vec3_sub(eyePos, origin));
   P halfDir = unit(add(day.direction, viewDir));
   for (int part = 0; part < rig->count; part++) {
@@ -265,11 +277,9 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
             .0001f);
       }
       float torso = 0, head = 0;
-      if (stride && v[i].y > 1.13f) {
-        torso = turnProgress((v[i].y - 1.13f) / .27f);
-        head = part == 13 ? 1
-                          : turnProgress((v[i].y - neck.y + .07f) / .10f) *
-                                turnProgress((neck.z + .22f - v[i].z) / .12f);
+      if (stride) {
+        head = part == 13 ? 1 : m->head ? m->head[i] / 255.f : 0;
+        torso = fmaxf(head, turnProgress((v[i].y - 1.13f) / .27f));
         if (head > 0) {
           P localHead = difference(v[i], neck);
           v[i] = add(v[i], yawDelta(localHead, look, head));

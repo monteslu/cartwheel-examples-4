@@ -80,7 +80,11 @@ static void jumpGuide(int k) {
     if (!jumpOverGap(&g))
       return;
     box(248, 218, 394, 108, INK);
-    if (g.pumpReady)
+    if (g.peakKick >= .74f && fabsf(g.kick) > .24f)
+      label(heavy, "STRAIGHTEN", 248, 204, 32, 1, ORANGE);
+    else if (g.peakKick && g.lift >= 0)
+      label(heavy, "WHIP", 248, 204, 33, 2, CW_WHITE);
+    else if (g.pumpReady)
       label(heavy, "LOADED", 248, 204, 32, 2, C(0x91ffdaff));
     else if (g.lift < 0)
       prompt("{down}  PUMP", 248, 204, 36);
@@ -158,7 +162,7 @@ static void draw(void *u, double dt) {
     label(heavy, str, 1660, 306, 32, 1, CW_WHITE);
     if (mode) {
       box(367, 665, 628, 153, INK);
-      label(heavy, "CARVE    /    SPIN    /    LAND", 367, 625, 29, 2, C(0xffaf57ff));
+      label(heavy, "CARVE   /   SPIN   /   WHIP", 367, 625, 29, 2, C(0xffaf57ff));
       label(sans, "Link moves within 4 seconds for up to 5x", 367, 664, 27, 0, CW_WHITE);
       snprintf(str, sizeof str, "BEST  %d    /    GOLD  %d", best[ROUTES + k], 900 * (length(k) / 45));
       label(heavy, str, 367, 705, 28, 1, C(0x98ffdaff));
@@ -166,6 +170,8 @@ static void draw(void *u, double dt) {
       snprintf(str, sizeof str, "BEST    %.2f s", best[k] / 60.f);
       label(heavy, str, 367, 608, 32, 1, CW_WHITE);
     }
+    box(960, 925, 815, 72, INK);
+    prompt("{brake} + {left} {right}  Whip in air    /    Release to straighten", 960, 925, 28);
     box(960, 1017, 1650, 72, INK);
     prompt("{pedal}  Pedal       {brake}  Brake       {jump}  Jump   /   Tap again to spin       {down}  "
            "Pump on landing       {up}  Manual",
@@ -210,7 +216,16 @@ static void draw(void *u, double dt) {
     if (!g.freeride)
       box(715 + 490 * g.rival / length(k), 60, 6, 21, CW_WHITE);
     jumpGuide(k);
-    if (g.frontLift > 0 && !g.height) {
+    if (g.sideways) {
+      box(960, 156, 488, 74, INK);
+      label(heavy, "SKID  /  SPEED LOST", 960, 156, 33, 1, ORANGE);
+    } else if (g.peakKick) {
+      box(960, 156, 382, 72, INK);
+      snprintf(str, sizeof str, "WHIP    %d%%", (int)(100 * g.peakKick + .5f));
+      label(heavy, str, 960, 156, 35, 2, g.peakKick >= .74f ? C(0x91ffdaff) : CW_WHITE);
+    } else if (g.whipNotice && !g.freeride) {
+      label(heavy, g.pumped ? "WHIP   /   PUMP" : "WHIP   /   BOOST", 960, 157, 39, 1, C(0x94ffceff));
+    } else if (g.frontLift > 0 && !g.height) {
       bool ready = g.manualTicks >= 22;
       box(960, 163, 428, 105, INK);
       if (g.overBalance)
@@ -227,7 +242,8 @@ static void draw(void *u, double dt) {
     } else if (g.setDown && !g.freeride) {
       label(heavy, "MANUAL   /   BOOST", 960, 157, 38, 1, C(0x94ffceff));
     } else if (g.freeride && g.showAward && !g.spin) {
-      const char *moves[] = {"BANK CARVE", "AIR", "360", "PUMP", "GATE", "360 + PUMP", "MANUAL"};
+      const char *moves[] = {"BANK CARVE", "AIR",    "360",  "PUMP",       "GATE",
+                             "360 + PUMP", "MANUAL", "WHIP", "WHIP + PUMP"};
       snprintf(str, sizeof str, "%s    +%d", moves[g.lastMove], g.award);
       box(960, 156, 486, 68, INK);
       label(heavy, str, 960, 156, 34, 1, C(0x98ffdaff));
@@ -272,9 +288,10 @@ static void draw(void *u, double dt) {
     else
       prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
     if (g.freeride && g.phase == FIRST) {
-      box(960, 674, 780, 76, INK);
-      snprintf(str, sizeof str, "%d CARVES     /     %d SPINS     /     BEST  %d", g.carves, g.tricks,
-               best[ROUTES + k]);
+      box(960, 674, 1040, 76, INK);
+      snprintf(str, sizeof str,
+               "%d CARVES    /    %d SPINS    /    %d WHIPS    /    %d MANUALS    /    BEST  %d", g.carves,
+               g.tricks, g.whips, g.manuals, best[ROUTES + k]);
       label(heavy, str, 960, 674, 30, 1, CW_WHITE);
     }
     if (g.practice)
@@ -469,6 +486,9 @@ static void init(void *u) {
   cw_debug_i32("game.points", &g.points);
   cw_debug_i32("game.combo", &g.combo);
   cw_debug_f32("game.frontLift", &g.frontLift);
+  cw_debug_i32("game.whips", &g.whips);
+  cw_debug_f32("game.kick", &g.kick);
+  cw_debug_i32("game.sideways", &g.sideways);
   cw_debug_i32("game.manuals", &g.manuals);
   cw_debug_i32("game.overBalance", &g.overBalance);
   cw_debug_i32("game.carves", &g.carves);

@@ -7,7 +7,7 @@ from math import cos, sin, pi
 def helmet():
     points, normals, triangles, colors = [], [], [], []
     carbon = (0.018, 0.026, 0.035)
-    graphite = (0.064, 0.083, 0.098)
+    graphite = (0.105, 0.155, 0.19)
     rubber = (0.006, 0.009, 0.012)
     copper = (1.04, 0.25, 0.045)
     bone = (0.83, 0.77, 0.63)
@@ -39,10 +39,24 @@ def helmet():
             -0.031 + (0.164 + lift) * cos(angle) * r,
         )
 
-    panel(lambda u, v: cap(2 * pi * u, 1.10 * v), graphite, 64, 18)
+    def enamel(u, v):
+        # Irregular swept paint boundary, exposed dark lower shell and
+        # a light ridge over the EPS liner. The vent recesses stay matte.
+        a = 2 * pi * u
+        trim = .205 + .118 * cos(a) - .052 * cos(3*a)
+        if v < trim:
+            return carbon
+        if v < trim + .052:
+            return copper
+        if v < trim + .11:
+            return rubber
+        if v < .54 + .24 * cos(a):
+            return graphite
+        return (.74, .704, .61)
+    panel(lambda u, v: cap(2 * pi * u, 1.10 * v), enamel, 72, 32)
     for side in (-1, 1):
         for offset, width, color in [
-            (0.18, 0.075, copper),
+            (0.18, 0.135, copper),
             (0.30, 0.032, bone),
             (0.70, 0.26, carbon),
         ]:
@@ -82,19 +96,56 @@ def helmet():
         6,
     )
 
+    # Curved mirrored lens. A contrasting outer gasket gives the cheek
+    # pieces a seat and keeps a thin return around the bridge of the nose.
+    def lens(u, v, inset=0):
+        a = 2.53 * (u-.5)
+        brim = .014 * cos(a) + .025 * np.exp(-40*a*a) * (1-v)
+        return ((.122-inset)*sin(a), 1.648+brim+.066*v, -.013+(.164-inset)*cos(a))
+
+    panel(lambda u,v: lens(1.04*u-.02,1.19*v-.095,.004), rubber, 36, 8)
+    panel(lens, lambda u,v: (.04 + .58*v**6, .17 + .78*v**3, .29 + 1.02*v*v), 36, 12)
+
     # Face guard curves out from the ears below the goggles.
     def jaw(u, v):
         a = (u - 0.5) * 3.87
-        return (0.104 * sin(a), 1.57 + 0.057 * v + 0.082 * (1 - cos(a)), 0.011 + 0.158 * cos(a))
+        return ((.107+.008*cos(a))*sin(a), 1.537+.092*v+.064*(1-cos(a)),
+                .013 + (.167 + .011*sin(pi*v))*cos(a))
 
-    panel(jaw, graphite, 36, 4)
+    panel(jaw, graphite, 48, 9)
+    panel(lambda u,v: np.add(jaw(u, .16*v), (0,0,.0018)), rubber, 44, 2)
+    for side in [-1,1]:
+        def cheek(u,v):
+            a = .63 + .36*u
+            return np.add(jaw(a, .23 + .41*v + .19*u), (.002,.001,.002))*[side,1,1]
+        panel(cheek, copper, 14, 3)
+        for k in range(3):
+            def port(u,v):
+                return np.add(cheek(.065+.25*k+.15*u+.06*v,.16+.62*v),(.002*side,0,.001))
+            panel(port, rubber, 4, 4)
+    for k in range(5):
+        panel(lambda u,v: np.add(jaw(.409+.039*k+.024*u,.22+.42*v), (0,0,.002)), rubber, 3, 5)
     panel(lambda u, v: np.add(jaw(u, 0.75 + 0.09 * v), (0, 0, 0.001)), copper, 36, 1)
+
+    # Ear cups and cheek liner sit under the strap and join the chin
+    # bar to the shell all the way to the lower edge of the jaw.
+    for side in [-1, 1]:
+        def cheek_pad(u, v):
+            a = .65 + 1.59*u
+            return (side*.111*sin(a), 1.552+.013*u+.121*v, -.017+.168*cos(a))
+        panel(cheek_pad, carbon, 16, 5)
+        def fastener(u,v):
+            a = 2*pi*u
+            return (side*(.114+.004*v),1.64+.017*cos(a)*v,-.014+.017*sin(a)*v)
+        panel(fastener, bone, 14, 2)
+    panel(lambda u,v: np.multiply(jaw(u,0),[1-.6*v,1,1-.6*v]), rubber, 36, 3)
 
     # Projecting visor with a distinct dark underside.
     def peak(u, v):
         x = 2 * u - 1
-        return (0.111 * x, 1.758 + 0.019 * v - 0.023 * x * x, 0.082 + 0.125 * v - 0.057 * x * x)
+        return (0.126 * x, 1.752 + 0.035 * v - 0.023 * x * x, 0.082 + 0.161 * v - 0.057 * x * x)
 
     panel(peak, carbon, 18, 5)
+    panel(lambda u,v: np.add(peak(u,v),(0,.006,0)), copper, 22, 6)
     panel(lambda u, v: np.add(peak(u, 1), (0, 0.006 * v, 0)), copper, 18, 1)
     return tuple(map(np.array, (points, normals, triangles, colors)))

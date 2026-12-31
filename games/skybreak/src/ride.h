@@ -2,13 +2,15 @@
 #include <stdbool.h>
 enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, ROUTES };
 enum { SELECT, RACING, FIRST, SECOND, FALL };
-enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL };
+enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
   int freeride, points, combo, lastMove, award, showAward, expires;
   int pumpReady, pumped, carves, bankTicks, bankSector;
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
+  int whips, whipNotice, sideways;
+  float kick, peakKick;
   float frontLift, manualDistance;
   float bankHeight, bankRoll, compression, forkVelocity;
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;

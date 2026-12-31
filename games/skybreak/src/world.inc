@@ -1080,6 +1080,18 @@ static void view(void) {
     t3_object_set_position(player, px, py, pz);
     pose(player, slope - climb + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide,
          spin, .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
+    if (g.kick) {
+      // Rotate about the rider's centre of mass, keeping the flight path
+      // continuous. The bank flattens before tyre contact.
+      P pivot = PT(0, .91f, -.17f);
+      P axis = t3_vec3_apply_quat(pivot, player->quaternion);
+      t3_quat yaw = t3_quat_from_axis_angle(PT(0, 1, 0), 1.29f * g.kick);
+      float turn = turnProgress(g.height / .51f) * g.kick;
+      t3_quat roll = t3_quat_from_axis_angle(PT(0, 0, 1), -.83f * turn);
+      t3_object_set_quaternion(player, t3_quat_multiply(player->quaternion, t3_quat_multiply(yaw, roll)));
+      P correction = difference(axis, t3_vec3_apply_quat(pivot, player->quaternion));
+      t3_object_set_position(player, px + correction.x, py + correction.y, pz + correction.z);
+    }
     if (g.frontLift > 0) {
       P rear = PT(0, .372f, .433f);
       P axle = t3_vec3_apply_quat(rear, player->quaternion);

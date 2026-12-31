@@ -72,7 +72,7 @@ Press it again to bring them back. You can still see the finish banner and race 
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
-[Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-cameras-a604a9491f.mp4)
+[Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-cameras-e0d62653fd.mp4)
 
 ![Riding through the lower turns in Shoulder view](art/shoulder.webp)
 [Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-shoulder-1c22c4764b.mp4)
@@ -84,6 +84,21 @@ when you retry or switch routes.
 ![Shoulder view entering the left turn above the mist](art/shoulder-turn.jpg)
 
 ![Chase view on the lower mountain](art/chase-lower.jpg)
+
+## Whip over a gap
+
+![Throwing the rear wheel sideways above the flags](art/whip-air.jpg)
+
+[Watch the whip and pumped landing](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-whip-d314d8de26.mp4)
+
+Jump, then hold Brake and steer left or right while airborne.
+Watch the angle meter. Once it turns green, release Brake and centre the
+steering so the wheels line up with the trail. You can also countersteer
+briefly while braking to bring the rear wheel back faster.
+
+A straight landing gives you a speed boost. Land sideways and the rear
+tyre skids, costing speed and breaking the combo. Choose a whip or a 360
+on each jump. Both can be combined with a pump.
 
 ## Balance on the rear wheel
 
@@ -114,6 +129,7 @@ Each consecutive move increases the multiplier up to 5x.
 | Carve up the bank and return to the tread | 250 |
 | Land across a washout | 150 |
 | Add a 360 to the landing | +350 |
+| Add a whip to the landing | +450 |
 | Pump a clean landing | +200 |
 
 The bank counts once per gate interval. Steer high, then drop back onto

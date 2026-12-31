@@ -39,3 +39,9 @@ Each part stores a shared RGB albedo after the UVs. Each pose contains signed
 16-bit positions and signed 8-bit normals, both with the Z axis flipped.
 Albedo and each pose end at a four-byte boundary. The game interpolates these
 normals and transforms the sun and view vectors into each part’s local space.
+
+After the mesh data, two byte arrays store the head rotation weights of
+the suit and jersey in vertex order. Each has one byte per vertex, with
+255 representing the full head rotation. The jaw follows the head under
+the chin guard. The neck blends into the shoulders. The rigid shell uses
+the complete rotation in all three stances.

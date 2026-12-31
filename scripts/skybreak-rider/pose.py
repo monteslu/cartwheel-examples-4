@@ -158,6 +158,13 @@ def pose(t, brace, manual=0):
         "nk,nkj->nj", w, off[A(m["JOINTS_0"])]
     )
     N = np.einsum("nij,nj->ni", R, normals)
+    # The source jaw shares weights with the throat. Keep it seated
+    # inside the rigid chin bar even when the neck is fully extended.
+    face = np.clip((points[:, 1] - 1.56) / .044, 0, 1) * np.clip((points[:, 2] + .044) / .064, 0, 1)
+    face *= np.clip((.135 - np.abs(points[:, 0])) / .04, 0, 1)
+    head_r, head_o = T["head"]
+    P += face[:, None] * (points @ head_r.T + head_o - P)
+    N += face[:, None] * (normals @ head_r.T - N)
     guard_poses.append(guards(j, T))
     head_poses.append(T["head"])
     return P, N
@@ -190,8 +197,18 @@ P, N = zip(*(pose(t * pi / 12, brace, manual) for brace, manual in [(0, 0), (1, 
 print(np.min(P, axis=(0, 1)), np.max(P, axis=(0, 1)))
 
 
+# Interpolate internal head and neck influences independently of stance.
+# A screen-space height cutoff makes the chin turn away from the guard
+# when the rider crouches. Keep the skin weights from the source rig.
+head_bones = np.array([name in ("head","jaw","eye_L","eye_R") for name in g["bones"]])
+head_weight = (head_bones[A(m["JOINTS_0"])] * A(m["WEIGHTS_0"])).sum(axis=1)
+jaw = np.clip((y - 1.56)/.044,0,1) * np.clip((z+.044)/.064,0,1) * np.clip((.135-abs(x))/.04,0,1)
+head_weight = np.maximum(head_weight, jaw)
+turn_masks = []
+
 def subset(mask, coords, light):
     keys, indices = np.unique(faces[mask].flatten(), return_inverse=True)
+    turn_masks.append(np.rint(255*np.clip(head_weight[keys],0,1)).astype("u1"))
     save(A(P)[:, keys], A(N)[:, keys], coords[keys], indices, light[keys])
 
 
@@ -266,4 +283,6 @@ assert all(np.array_equal(frame, triangles[0]) for frame in triangles)
 assert all(np.array_equal(frame, colors[0]) for frame in colors)
 assert np.allclose(norm(pad_normals, axis=2), 1)
 save(pads, pad_normals, np.zeros((len(pads[0]), 2)), triangles[0], colors[0])
+for mask in turn_masks:
+    out.write(mask.tobytes())
 out.close()

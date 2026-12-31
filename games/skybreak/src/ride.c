@@ -247,7 +247,25 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->lean += (steer - r->lean) * .12f;
   if (r->landing)
     r->landing--;
-  if (jump && !r->spin && r->height > 0 && r->lift > 0) {
+  if (r->whipNotice)
+    r->whipNotice--;
+  if (r->sideways)
+    r->sideways--;
+  // Hold the rear brake and turn to throw the bike sideways. Letting go
+  // unwinds the rear end. Countersteer brings it back more quickly.
+  if (r->height > 0 && !r->spin) {
+    float target = brake ? steer : 0;
+    float rate = (target * r->kick < 0) ? .23f : .135f;
+    r->kick += (target - r->kick) * rate;
+    r->peakKick = fmaxf(r->peakKick, fabsf(r->kick));
+    if (brake)
+      steer = 0;
+  } else if (!r->height) {
+    r->kick *= .72f;
+    if (fabsf(r->kick) < .005f || jump)
+      r->kick = 0;
+  }
+  if (jump && !r->spin && !r->peakKick && r->height > 0 && r->lift > 0) {
     r->spin = steer < 0 ? -1 : 1;
     r->spinStart = r->tick;
   }
@@ -371,15 +389,30 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     // Only a jump spanning the whole cut can earn style points. A pump
     // on solid dirt still loads the fork but cannot farm boosts.
     bool across = span && r->s >= 45 * i + span && r->takeoff <= 45 * i - span;
-    if (across) {
+    bool skid = fabsf(r->kick) > .24f;
+    bool whip = r->peakKick >= .74f && !skid && fabsf(r->x) < 1 && fabsf(r->slide) < 3.6f;
+    if (skid) {
+      r->sideways = 42;
+      r->speed *= .8f;
+      r->slide += 2.4f * r->kick;
+      r->forkVelocity += 1.35f;
+      r->combo = r->expires = r->showAward = 0;
+    }
+    r->peakKick = 0;
+    if (across && !skid) {
+      if (whip) {
+        r->whips++;
+        r->whipNotice = 45;
+        r->speed = fminf(30, r->speed + 3);
+      }
       bool spin = r->landing == 45;
       bool clean = r->pumpReady && fabsf(r->x) < .9f && fabsf(r->slide) < 3.6f;
       if (clean) {
         r->pumped = 48;
         r->speed = fminf(31, r->speed + 3.25f);
       }
-      score(r, spin ? (clean ? SPIN_PUMP : SPIN) : (clean ? PUMP : AIR),
-            150 + (spin ? 350 : 0) + (clean ? 200 : 0));
+      int move = whip ? (clean ? WHIP_PUMP : WHIP) : spin ? (clean ? SPIN_PUMP : SPIN) : (clean ? PUMP : AIR);
+      score(r, move, 150 + (whip ? 450 : spin ? 350 : 0) + (clean ? 200 : 0));
     }
     r->pumpReady = 0;
   }
