@@ -165,9 +165,9 @@ static void draw(void *u, double dt) {
       snprintf(str, sizeof str, "BEST    %.2f s", best[k] / 60.f);
       label(heavy, str, 367, 608, 32, 1, CW_WHITE);
     }
-    box(960, 1017, 1440, 72, INK);
+    box(960, 1017, 1650, 72, INK);
     prompt("{pedal}  Pedal       {brake}  Brake       {jump}  Jump   /   Tap again to spin       {down}  "
-           "Pump on landing",
+           "Pump on landing       {up}  Manual",
            960, 1017, 30);
   } else if (waitingToRide) {
     box(960, 901, 642, 116, INK);
@@ -207,8 +207,24 @@ static void draw(void *u, double dt) {
     if (!g.freeride)
       box(715 + 490 * g.rival / length(k), 60, 6, 21, CW_WHITE);
     jumpGuide(k);
-    if (g.freeride && g.showAward && !g.spin) {
-      const char *moves[] = {"BANK CARVE", "AIR", "360", "PUMP", "GATE", "360 + PUMP"};
+    if (g.frontLift > 0 && !g.height) {
+      bool ready = g.manualTicks >= 22;
+      box(960, 163, 428, 105, INK);
+      if (g.overBalance)
+        snprintf(str, sizeof str, "FRONT DROP");
+      else if (g.manualSector == g.marker)
+        snprintf(str, sizeof str, "MANUAL   %.1f m", g.manualDistance);
+      else
+        snprintf(str, sizeof str, "%s   %.1f m", ready ? "SET DOWN" : "HOLD", g.manualDistance);
+      label(heavy, str, 960, 146, 31, 2, ready ? C(0x91ffdaff) : CW_WHITE);
+      box(960, 193, 366, 9, C(0x546878ff));
+      box(1009, 193, 157, 9, C(0x91ffdaff));
+      box(1115, 193, 56, 9, ORANGE);
+      box(777 + 366 * g.frontLift, 193, 8, 22, CW_WHITE);
+    } else if (g.setDown && !g.freeride) {
+      label(heavy, "MANUAL   /   BOOST", 960, 157, 38, 1, C(0x94ffceff));
+    } else if (g.freeride && g.showAward && !g.spin) {
+      const char *moves[] = {"BANK CARVE", "AIR", "360", "PUMP", "GATE", "360 + PUMP", "MANUAL"};
       snprintf(str, sizeof str, "%s    +%d", moves[g.lastMove], g.award);
       box(960, 156, 486, 68, INK);
       label(heavy, str, 960, 156, 34, 1, C(0x98ffdaff));
@@ -374,14 +390,19 @@ static void fixed(void *u, double dt) {
     } else if (g.phase == SELECT && (tap[0] || tap[1]))
       reset(&g, (g.route + ROUTES + tap[1] - tap[0]) % ROUTES, false);
   } else {
-    float height = g.height, oldBank = g.bankHeight, oldGap = g.s - g.rival;
+    float raised = g.frontLift, height = g.height, oldBank = g.bankHeight, oldGap = g.s - g.rival;
     float axis = cw_action_raw_strength(0, button[1]) - cw_action_raw_strength(0, button[0]);
     // Ease into corrections near centre. Digital input still gives full lock.
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
     if (tap[8])
       pump(&g);
+    g.pulling = held[9];
     advance(&g, steer, held[2], held[3], tap[4]);
+    if (raised > 0 && !g.frontLift && !g.height && g.phase == RACING) {
+      hitSound(TYRES, g.overBalance ? .62f : .32f, 1.18f, .06f);
+      cw_input_rumble(0, g.overBalance ? .43f : .22f, .13f, 72);
+    }
     rideSound(height, oldBank, oldGap, held[3]);
     saveCheckpoint(&checkpoint, &g);
     recordTrail(held[3], height > 0 && !g.height);
@@ -426,6 +447,9 @@ static void init(void *u) {
   cw_debug_i32("game.mode", &mode);
   cw_debug_i32("game.points", &g.points);
   cw_debug_i32("game.combo", &g.combo);
+  cw_debug_f32("game.frontLift", &g.frontLift);
+  cw_debug_i32("game.manuals", &g.manuals);
+  cw_debug_i32("game.overBalance", &g.overBalance);
   cw_debug_i32("game.carves", &g.carves);
   cw_debug_i32("game.pumped", &g.pumped);
   cw_debug_i32("game.bestPoints", &best[ROUTES]);

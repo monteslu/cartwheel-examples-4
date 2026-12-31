@@ -10,7 +10,7 @@ typedef struct {
   Motion parts[15];
   int count;
   t3_object *body;
-  t3_mesh *shadow;
+  t3_mesh *shadow, *ambient;
   t3_object *front, *rear, *crank, *left, *right;
 } Rig;
 static Rig rigs[2];
@@ -34,7 +34,7 @@ static void partMesh(Rig *rig, const uint8_t **cursor, int map) {
   const uint32_t *header = (const uint32_t *)*cursor;
   unsigned vertices = header[0], indices = header[1], frames = header[2];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 ||
-      frames != (rig->count <= 2 || rig->count >= 14 ? 2u * PEDAL_SAMPLES : 1u) ||
+      frames != (rig->count <= 2 || rig->count >= 14 ? 3u * PEDAL_SAMPLES : 1u) ||
       12 + indices * 4 + vertices * 8 + ((vertices * 3 + 3) & ~3u) + frames * ((vertices * 9 + 3) & ~3u) >
           remaining)
     CW_FATAL("Invalid Skybreak mesh size");
@@ -145,6 +145,7 @@ static t3_object *bike(bool local) {
   partMesh(rig, &cursor, PLAIN);
   partMesh(rig, &cursor, PLAIN); // Knee and elbow guards, socks
   parent = (t3_object *)world;
+  rig->ambient = ambientShadow();
   rig->shadow = newShadow(RES, &pixels[0][0][0]);
   return body;
 }
@@ -183,10 +184,14 @@ static P packedPoint(const int16_t *a) { return PT(a[0], a[1], a[2]); }
 static P packedNormal(const int8_t *a) { return PT(a[0], a[1], a[2]); }
 static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   P origin = rig->body->position;
-  rig->shadow->base.visible = false;
+  rig->shadow->base.visible = rig->ambient->base.visible = false;
   if (fabsf(s - g.s) > 100)
     return;
   float transmission = cloudCover(origin);
+  if (visible && rig->body->visible && fabsf(s - g.s) < 28) {
+    float air = rig == rigs ? fmaxf(0, 1 - fabsf(rivalAir(route, s))) : g.height;
+    tyreShadow(rig->ambient, origin, s, air, rig == rigs ? 0 : g.frontLift, rig == rigs ? 0 : g.slide);
+  }
   float gradient = fmaxf(0, incline(s));
   float brace = .72f * gradient;
   if (rig == &rigs[1])
@@ -208,6 +213,12 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   t3_quat look = t3_quat_from_axis_angle(PT(0, 1, 0), -.43f * turn);
   P neck = PT(.012f * sinf(phase), 1.55f - .10f * brace, -.36f + .10f * brace);
   P chest = PT(0, 1.10f, 0);
+  float tuck = rig == &rigs[1] ? turnProgress(g.frontLift / .83f) : 0;
+  float stance = brace + (2 - brace) * tuck;
+  if (stance >= 1) {
+    brace = stance - 1;
+  } else
+    brace = stance;
   P viewDir = unit(t3_vec3_sub(eyePos, origin));
   P halfDir = unit(add(day.direction, viewDir));
   for (int part = 0; part < rig->count; part++) {
@@ -223,9 +234,10 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
     int stride = cycle > 1 ? cycle * m->stride : 0;
     float t = phase * (cycle / 6.2831853f);
     unsigned frame = (unsigned)t % cycle;
+    unsigned start = stride && stance >= 1 ? cycle : 0;
     float w = t - floorf(t);
-    const int16_t *a = (const int16_t *)(m->poses + frame * m->stride);
-    const int16_t *b = (const int16_t *)(m->poses + (frame + 1) % cycle * m->stride);
+    const int16_t *a = (const int16_t *)(m->poses + (start + frame) * m->stride);
+    const int16_t *b = (const int16_t *)(m->poses + (start + (frame + 1) % cycle) * m->stride);
     const int8_t *na = (const int8_t *)(a + 3 * pos->count);
     const int8_t *nb = (const int8_t *)(b + 3 * pos->count);
     t3_quat rotation = rig->body->quaternion;

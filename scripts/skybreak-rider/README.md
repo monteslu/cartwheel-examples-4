@@ -24,8 +24,8 @@ Copy `ride.bin`, `cyclist.png` and `mtb.png` to `games/skybreak/assets/`.
 The custom jersey uses a separate texture. The bake splits its triangles
 from the rest of the body and assigns UVs before posing. The hips, feet
 and grips constrain the skeleton. Two-link inverse kinematics positions
-the elbows and knees. The bake has two 24-sample crank revolutions, one for
-normal pedalling and one with the hips lowered and moved back. Slope, lean,
+the elbows and knees. The bake has three 24-sample crank revolutions for
+pedalling, bracing, and balancing a manual behind the saddle. Slope, lean,
 flight and fork compression blend between them at a shared crank angle.
 The pedals and wheels animate independently. Keep the order of the
 parts in sync with `games/skybreak/src/cyclist.inc`.
@@ -33,7 +33,7 @@ The penultimate mesh is the full-face shell, visor, goggle strap and chin guard.
 It uses the same head transform as the skinned rider in every crank sample.
 The last mesh holds the socks and fitted knee and elbow guards. The two cuffs
 follow the adjacent bones and the shell turns with the joint between them.
-The bake uses the same triangle order for every sample so the two stances can blend.
+The bake uses the same triangle order for every sample so the three stances can blend.
 
 Each part stores a shared RGB albedo after the UVs. Each pose contains signed
 16-bit positions and signed 8-bit normals, both with the Z axis flipped.

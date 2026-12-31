@@ -73,6 +73,7 @@ static float trailColumn(float t, int i) {
   float x = abs(k) <= 4 ? k * width * .25f : side * (width + (edge(route, t) - width) * (abs(k) - 4) * .2f);
   return x;
 }
+static void projectShadow(t3_mesh *mesh, P origin, float s);
 static void receiveShadow(t3_mesh *mesh, P origin, float s, float transmission) {
   t3_material *mat = mesh->materials[0];
   t3_texture *map = mat->map;
@@ -85,6 +86,9 @@ static void receiveShadow(t3_mesh *mesh, P origin, float s, float transmission) 
   memcpy(map->pixels, pixels, sizeof pixels);
   map->version++;
   mat->opacity = .65f * transmission;
+  projectShadow(mesh, origin, s);
+}
+static void projectShadow(t3_mesh *mesh, P origin, float s) {
   // Match the terrain's exact triangles so the contact patch follows
   // ruts and banking and never bridges the open air between ledges.
   t3_geometry *geo = mesh->geometry;
@@ -116,4 +120,46 @@ static void receiveShadow(t3_mesh *mesh, P origin, float s, float transmission) 
   pos->version++;
   coords->version++;
   mesh->base.visible = count > 0;
+}
+
+// Soft occlusion from the frame and two narrow tyre contacts survives in
+// cloud shadow, where the directional silhouette disappears entirely.
+enum { AO_SIZE = 96 };
+static t3_mesh *ambientShadow(void) {
+  static uint8_t clear[AO_SIZE][AO_SIZE][4];
+  return newShadow(AO_SIZE, &clear[0][0][0]);
+}
+static void tyreShadow(t3_mesh *mesh, P origin, float s, float air, float lift, float slide) {
+  if (air > .4f)
+    return;
+  P sunX = shadowX, sunY = shadowY;
+  float heading = bearing(s) + .08f * slide;
+  float slope = incline(s);
+  shadowX = lateral(heading, 2.9f);
+  shadowY = add(along(heading, 1.6f * cosf(slope)), PT(0, -1.6f * sinf(slope), 0));
+  t3_material *m = mesh->materials[0];
+  m->opacity = .81f * (1 - air / .4f);
+  uint8_t *pixel = m->map->pixels;
+  float tyre[AO_SIZE], frame[AO_SIZE];
+  for (int i = 0; i < AO_SIZE; ++i) {
+    float x = ((i + .5f) / AO_SIZE - .5f) / (.22f * 2.9f);
+    tyre[i] = expf(-179 * x * x);
+    frame[i] = expf(-13 * x * x);
+  }
+  for (int j = 0; j < AO_SIZE; ++j) {
+    float z = ((j + .5f) / AO_SIZE - .5f) / (.22f * 1.6f);
+    float rear = z + .433f, front = z - .799f;
+    float contact =
+        .83f * expf(-35 * rear * rear) + .78f * fmaxf(0, 1 - 6 * lift) * expf(-35 * front * front);
+    float diffuse = .49f * expf(-2.1f * (z + lift * .28f) * (z + lift * .28f));
+    diffuse *= fminf(1, .125f * fminf(j, AO_SIZE - 1 - j));
+    for (int i = 0; i < AO_SIZE; ++i, pixel += 4) {
+      pixel[0] = pixel[1] = pixel[2] = 255;
+      pixel[3] = 255 * fminf(1, contact * tyre[i] + diffuse * frame[i]);
+    }
+  }
+  m->map->version++;
+  projectShadow(mesh, origin, s);
+  shadowX = sunX;
+  shadowY = sunY;
 }

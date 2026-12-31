@@ -82,7 +82,7 @@ head_poses = []
 guard_poses = []
 
 
-def pose(t, brace):
+def pose(t, brace, manual=0):
     T = {}
 
     def put(name, loc, r):
@@ -91,13 +91,17 @@ def pose(t, brace):
     def at(n, q):
         return T[n][0] @ j[q] + T[n][1]
 
-    put("hips", A([0.012 * sin(t), 1.137 + 0.008 * cos(2 * t) - 0.073 * brace, -0.144 - 0.108 * brace]), rx(0.38))
+    # Drop behind the saddle on the rear wheel. The hands remain
+    # constrained to the grips, and the neck compensates for pitch.
+    hips = A([0.012 * sin(t), 1.137 + 0.008 * cos(2 * t) - 0.073 * brace - 0.115 * manual,
+              -0.144 - 0.108 * brace - 0.145 * manual])
+    put("hips", hips, rx(0.38 + 0.15 * manual))
     for n, p, a in [
         ("spine", "hips", 0.84 + 0.12 * brace),
         ("spine1", "spine", 1.04 + 0.1 * brace),
         ("chest", "spine1", 1.08 + 0.09 * brace),
-        ("neck", "chest", 0.73),
-        ("head", "neck", 0.17 - 0.14 * brace),
+        ("neck", "chest", 0.73 + 0.23 * manual),
+        ("head", "neck", 0.17 - 0.14 * brace + 0.48 * manual),
     ]:
         put(n, at(p, n), rx(a))
     for sign, side in [(1, "_L"), (-1, "_R")]:
@@ -182,7 +186,7 @@ def save(P, N, uv, idx, base):
         out.write(bytes(-out.tell() % 4))
 
 
-P, N = zip(*(pose(t * pi / 12, brace) for brace in (0, 1) for t in range(24)))
+P, N = zip(*(pose(t * pi / 12, brace, manual) for brace, manual in [(0, 0), (1, 0), (1, 1)] for t in range(24)))
 print(np.min(P, axis=(0, 1)), np.max(P, axis=(0, 1)))
 
 

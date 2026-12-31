@@ -137,7 +137,7 @@ void reset(Ride *r, int route, bool racing) {
 void saveCheckpoint(Ride *saved, const Ride *r) {
   float beyond = r->s - 45 * (r->marker - 1);
   if (r->phase != RACING || saved->marker == r->marker || beyond < 10 || beyond > 20 || r->height ||
-      r->bankHeight > .1f || fabsf(r->x) > .8f || fabsf(r->slide) > 2 ||
+      r->frontLift || r->bankHeight > .1f || fabsf(r->x) > .8f || fabsf(r->slide) > 2 ||
       fabsf(r->x + .3f * r->slide) > edge(r->route, r->s) - .45f)
     return;
   // A bend can throw a centred bike straight over the edge. Test
@@ -166,6 +166,47 @@ static void score(Ride *r, int move, int value) {
   r->points += r->award;
   r->showAward = 62;
   r->expires = 240;
+}
+// Pull the front axle up around the rear hub. Feathering the input
+// sustains a manual. Releasing it sets the front tyre down progressively.
+static void balanceBike(Ride *r, bool air, bool braking) {
+  if (r->setDown)
+    r->setDown--;
+  if (r->overBalance && !r->pulling && !r->frontLift)
+    r->overBalance = 0;
+  bool pull = r->pulling && !r->overBalance && !air && !braking && r->speed > 5;
+  if (air || braking || r->bankHeight > .4f) {
+    r->manualTicks = 0;
+    r->manualDistance = 0;
+    if (r->frontLift)
+      r->overBalance = 1;
+    pull = false;
+  }
+  float previous = r->frontLift;
+  r->frontLift = fmaxf(0, previous + (pull ? .024f - .017f * previous : air ? -.065f : -.044f));
+  if (r->frontLift >= 1) {
+    r->frontLift = 1;
+    r->overBalance = 1;
+    r->speed *= .84f;
+  }
+  if (r->frontLift >= .42f && !r->overBalance) {
+    r->manualTicks++;
+    r->manualDistance += r->speed / 60;
+  }
+  if (previous > 0 && !r->frontLift) {
+    if (!air)
+      r->forkVelocity += r->overBalance ? 1.65f : .72f;
+    if (!r->overBalance && r->manualTicks >= 22 && r->manualSector != r->marker && fabsf(r->x) < 1 &&
+        fabsf(r->slide) < 3.6f) {
+      r->manualSector = r->marker;
+      r->manuals++;
+      r->setDown = 46;
+      r->speed = fminf(31, r->speed + 2.4f);
+      score(r, MANUAL, 150 + 5 * (int)fminf(50, r->manualDistance));
+    }
+    r->manualTicks = 0;
+    r->manualDistance = 0;
+  }
 }
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
@@ -200,10 +241,11 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->lift = 5;
   }
   bool air = r->lift > 0 || r->height > 0;
-  if (pedal && !brake && !air)
+  balanceBike(r, air, brake);
+  if (pedal && !brake && !air && !r->frontLift)
     r->crank += fminf(.174f, .0085f * r->speed);
   // The bike follows the tangent. Banking cancels only part of centrifugal drift.
-  float force = steer * 19 - curve * r->speed * r->speed * .57f;
+  float force = steer * (19 - 5 * r->frontLift) - curve * r->speed * r->speed * .57f;
   int uphill = bankSide(k);
   float offset = uphill * r->x;
   float rim = edge(k, s);
@@ -238,7 +280,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   }
   // Damped fork travel in metres. Brake load follows speed, the spring
   // extends in flight, and the landing impulse comes from vertical velocity.
-  float load = r->height > 0 ? -.025f : brake ? .061f * fminf(1, r->speed / 8) : 0;
+  float load = r->height > 0 || r->frontLift > .1f ? -.025f : brake ? .061f * fminf(1, r->speed / 8) : 0;
   r->forkVelocity += (420 * (load - r->compression) - 19 * r->forkVelocity) / 60;
   r->compression = fminf(.105f, fmaxf(-.03f, r->compression + r->forkVelocity / 60));
   r->s += r->speed / 60;

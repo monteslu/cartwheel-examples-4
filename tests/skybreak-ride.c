@@ -3,6 +3,30 @@
 #include <math.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
+  for (int mode = 0; mode <= 1; ++mode) {
+    Ride lift;
+    reset(&lift, CLOUDSPIRE, true);
+    lift.freeride = mode;
+    lift.pulling = 1;
+    for (int i = 0; i < 48; ++i) advance(&lift, 0, true, false, false);
+    assert(lift.frontLift > .7f && lift.manualTicks > 22);
+    Ride brake = lift, jump = lift, drop = lift;
+    lift.pulling = 0;
+    for (int i = 0; i < 25; ++i) {
+      advance(&lift, 0, true, false, false);
+      advance(&brake, 0, true, true, false);
+      advance(&jump, 0, true, false, !i);
+      advance(&drop, 0, true, false, false);
+    }
+    assert(lift.manuals == 1 && lift.frontLift == 0 && lift.setDown);
+    assert(mode ? lift.points > 150 : !lift.points);
+    assert(!brake.manuals && !jump.manuals && drop.overBalance && !drop.manuals);
+    lift.pulling = 1;
+    for (int i = 0; i < 48; ++i) advance(&lift, 0, true, false, false);
+    lift.pulling = 0;
+    for (int i = 0; i < 24; ++i) advance(&lift, 0, true, false, false);
+    assert(lift.manuals == 1 && lift.phase == RACING);
+  }
   // Steer up the bank and let go. Check the exposed side separately
   // on every route, including the two with a left-hand bank.
   for (int k = 0; k < ROUTES; k++) {

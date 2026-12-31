@@ -68,6 +68,19 @@ when you retry or switch routes.
 
 ![Chase view on the lower mountain](art/chase-lower.jpg)
 
+## Balance on the rear wheel
+
+![Lifting the front wheel over the Cloudspire trail](art/manual.jpg)
+
+[Watch a manual and a clean set-down](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-manual.mp4)
+
+Hold up to lift the bars in either mode. Ease off and pull again to keep
+the pin in green. When SET DOWN appears, release and straighten up over
+the dirt. A clean set-down gives you a burst of speed once per gate interval.
+Pull past orange and the front tyre slams back down, costing momentum.
+Braking or jumping cancels the trick. You can still steer with the front
+wheel up, but turns take more room.
+
 ## Freeride
 
 ![Choose Freeride on the route screen](art/style-menu.jpg)
@@ -80,6 +93,7 @@ Each consecutive move increases the multiplier up to 5x.
 | Move | Base points |
 | --- | ---: |
 | Pass a gate | 100 |
+| Balance and set down a manual | 150 + 5 per full metre, up to 400 |
 | Carve up the bank and return to the tread | 250 |
 | Land across a washout | 150 |
 | Add a 360 to the landing | +350 |

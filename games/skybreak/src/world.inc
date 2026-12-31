@@ -1061,10 +1061,22 @@ static void view(void) {
     t3_object_set_position(player, px, py, pz);
     pose(player, slope - climb + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide, spin,
          .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
+    if (g.frontLift > 0) {
+      P rear = PT(0, .372f, .433f);
+      P axle = t3_vec3_apply_quat(rear, player->quaternion);
+      t3_quat pitchUp = t3_quat_from_axis_angle(PT(1, 0, 0), .66f * g.frontLift);
+      t3_object_set_quaternion(player, t3_quat_multiply(player->quaternion, pitchUp));
+      P delta = difference(axle, t3_vec3_apply_quat(rear, player->quaternion));
+      t3_object_set_position(player, px + delta.x, py + delta.y, pz + delta.z);
+    }
     if (player->visible) {
       bool close = cameraMode == SHOULDER;
       float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
       float offset = (close ? -.84f * mountainSide() : 0) - .87f * g.bankRoll;
+      // Ease out over the drop to show the front axle rising in profile.
+      float reveal = turnProgress(g.frontLift / .84f);
+      offset -= (close ? 1.68f : 2.1f) * reveal * mountainSide();
+      above -= .44f * reveal;
       bool intro = cw_shell_screen_now() == CW_SHELL_TITLE && !demo;
       if (intro) {
         // Slide in from the valley, leaving the menu clear of the bike.
@@ -1081,6 +1093,7 @@ static void view(void) {
       // Leave both wheels in shot at full extension, including a spin.
       float sight = slope + (close ? .127f : .154f) + .047f * g.height;
       facing = angle + .16f * (bearing(s + 6) - angle) - offset * .16f;
+      facing += mountainSide() * reveal * (close ? .28f : .105f);
       if (intro)
         facing = angle + .075f;
       pitch = sight;
@@ -1103,7 +1116,7 @@ static void view(void) {
   t3_object_set_position(eye, x, y, z);
   racer->visible = !(g.freeride || (g.phase == SELECT && mode));
   if (!racer->visible)
-    rigs[0].shadow->base.visible = false;
+    rigs[0].shadow->base.visible = rigs[0].ambient->base.visible = false;
   else
     relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
   relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks);

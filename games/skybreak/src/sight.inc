@@ -15,13 +15,13 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
   barTurn = -.105f * tanhf(2.6f * turn) + .066f * g.lean + .23f * whip;
   barRoll = -.31f * g.bankRoll + .095f * tanhf(2.5f * turn) + .09f * g.lean + .29f * whip;
-  barLift = 67 * tanhf(2.2f * (pitch - slope)) + 58 * g.height - 268 * g.compression;
+  barLift = 67 * tanhf(2.2f * (pitch - slope)) + 58 * g.height + 144 * g.frontLift - 268 * g.compression;
   if (g.phase != RACING && g.phase != FALL)
     barTurn = barRoll = barLift = 0;
   float fall = g.fallTicks / 60.f;
   // The fork drops away under the rider on steep ground. Looking up
   // over the lip reveals the tread again before the fork unloads.
-  float dip = -.049f + .034f * g.height + .027f * tanhf(2 * (pitch - slope));
+  float dip = -.049f + .034f * g.frontLift + .034f * g.height + .027f * tanhf(2 * (pitch - slope));
   P hub = PT(.23f * barTurn, -.315f + dip + .00046f * barLift - .24f * fall, -.385f);
   hub = add(eye->base.position, t3_vec3_apply_quat(hub, eye->base.quaternion));
   t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
