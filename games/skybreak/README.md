@@ -2,10 +2,10 @@
 
 ![A first-person ride through the hollow and past rider eight at the second jump](art/cloudspire.webp)
 
-[Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-preview-cloudspire-2e729ecaa2.mp4)
+[Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-cloudspire-92f721038a.mp4)
 [Watch the complete v0.15.0 race in all three views](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-cloudspire-0.15.0.mp4)
 
-Beat the rider in red to the checkered banner. The fastest winning time on each route is saved.
+Choose Freeride for a solo trick run, or race the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
 
 | Route | Course distance | Vertical drop | Gates | Required jumps |
@@ -55,6 +55,8 @@ Press it again to bring them back. You can still see the finish banner and race 
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
+[Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-cameras-a604a9491f.mp4)
+
 ![Riding through the lower turns in Shoulder view](art/shoulder.webp)
 [Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-shoulder-1c22c4764b.mp4)
 
@@ -92,7 +94,7 @@ Practice does not overwrite either best.
 straighten out over the dirt. A clean landing loads the fork and gives the
 bike an extra burst. Combine it with a spin for 700 points before multipliers.
 
-[Watch a spin and pump in Freeride](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-freeride-663d66e519.mp4)
+[Watch a spin and pump in Freeride](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-freeride.mp4)
 
 ![Returning from the high line](art/carve.jpg)
 
@@ -153,10 +155,13 @@ Choose Restart for a fresh attempt. Before the first checkpoint, use Retry.
 
 ![Ready to resume from a checkpoint above the valley](art/checkpoint.jpg)
 
-**Red flags mark a washout.** Keep pedalling. Follow the yellow arrows and jump when
-the cue appears below the speedometer. Clear the mint landing line, then straighten up before the next ledge.
-Jump too early and you can land in the gap. If you see MORE SPEED, pedalling gives you
-a longer jump.
+**Red flags mark a washout.** Follow the yellow arrows. The white pin below
+the speedometer tracks your approach to the lip. Jump when the pin reaches
+the green zone. Pedal harder to open the window earlier.
+
+In flight the pin tracks your rise and fall. Tap Jump again on the way up to
+spin. Press down as the pin crosses into green on the way down. LOADED
+confirms the input. Land straight near the centre of the trail for a boost.
 
 ![Climbing out of the hollow](art/hollow.jpg)
 

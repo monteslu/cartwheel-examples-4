@@ -7,6 +7,24 @@ int main(int argc, char **argv) {
   // on every route, including the two with a left-hand bank.
   for (int k = 0; k < ROUTES; k++) {
     int side = (k == NARROWS || k == ICEFALL) ? -1 : 1;
+    // Test the leading edge of the HUD window at every washout.
+    for (int i = 1; i * 45 < length(k); i++) {
+      float half = gap(k, i);
+      if (!half) continue;
+      for (int speed = 12; speed <= 30; speed += 3) {
+        Ride bike;
+        reset(&bike, k, true);
+        bike.marker = i;
+        bike.speed = speed;
+        bike.s = i * 45 - half - jumpWindow(speed, half);
+        advance(&bike, 0, true, false, true);
+        assert(jumpOverGap(&bike));
+        while (bike.height && bike.phase == RACING) advance(&bike, 0, true, false, false);
+        assert(bike.phase == RACING && bike.s >= i * 45 + half);
+        bike.takeoff = i * 45 + half;
+        assert(!jumpOverGap(&bike));
+      }
+    }
     Ride hit;
     reset(&hit, k, true);
     for (int n = 0; n < 70; n++) advance(&hit, side, true, false, false);

@@ -24,6 +24,8 @@ void demoStep(Ride *r);
 float edge(int route, float s);
 float rivalAir(int route, float s);
 float gap(int route, int index);
+float jumpWindow(float speed, float half);
+bool jumpOverGap(const Ride *r);
 bool voidAt(int route, float s);
 float gate(int route, int i);
 void reset(Ride *r, int route, bool racing);

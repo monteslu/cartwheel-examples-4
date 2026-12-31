@@ -886,6 +886,7 @@ static void ravine(int end) {
       }
   }
 }
+#include "air.inc"
 #include "exposure.inc"
 #include "sight.inc"
 static void view(void) {
@@ -954,6 +955,7 @@ static void view(void) {
       flowers(end);
     clouds(end);
     staticCourse = false;
+    makeAir();
     racer = bike(false);
     player = bike(true);
     spray();
@@ -1076,7 +1078,8 @@ static void view(void) {
       x = eyePos.x;
       z = eyePos.z;
       y = py + back * sinf(slope) + above * cosf(slope);
-      float sight = slope + (close ? .055f : .119f);
+      // Leave both wheels in shot at full extension, including a spin.
+      float sight = slope + (close ? .127f : .154f) + .047f * g.height;
       facing = angle + .16f * (bearing(s + 6) - angle) - offset * .16f;
       if (intro)
         facing = angle + .075f;
@@ -1098,8 +1101,8 @@ static void view(void) {
     pitch += (.74f + .2f * f - pitch) * pull;
   }
   t3_object_set_position(eye, x, y, z);
-  racer->visible = !g.freeride;
-  if (g.freeride)
+  racer->visible = !(g.freeride || (g.phase == SELECT && mode));
+  if (!racer->visible)
     rigs[0].shadow->base.visible = false;
   else
     relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
@@ -1125,6 +1128,7 @@ static void view(void) {
   P right = t3_vec3_apply_quat(PT(1, 0, 0), eye->base.quaternion);
   P up = cross(right, forward);
   scatter(right, up);
+  lightAir(PT(x, y, z), forward, right, up);
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);

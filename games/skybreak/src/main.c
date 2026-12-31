@@ -64,6 +64,47 @@ static const char *medal(int routeId, int points) {
     return "BRONZE";
   return "FINISH";
 }
+// Place the takeoff and landing windows on the same instrument. The
+// moving pin tracks distance to the lip, then vertical velocity in flight.
+static void timingBar(float progress, float opening, bool loaded) {
+  const float w = 340, start = 78;
+  box(start + w / 2, 250, w, 8, C(0x48627aff));
+  if (opening < 1)
+    box(start + w * (1 + opening) / 2, 250, w * (1 - opening), 8, loaded ? ORANGE : C(0x81ffbcff));
+  box(start + w * fminf(1, fmaxf(0, progress)), 250, 7, 24, CW_WHITE);
+}
+static void jumpGuide(int k) {
+  float half = gap(k, g.marker), distance = 45 * g.marker - g.s;
+  if (g.height > 0) {
+    if (!jumpOverGap(&g))
+      return;
+    box(248, 218, 394, 108, INK);
+    if (g.pumpReady)
+      label(heavy, "LOADED", 248, 204, 32, 2, C(0x91ffdaff));
+    else if (g.lift < 0)
+      prompt("{down}  PUMP", 248, 204, 36);
+    else if (!g.spin)
+      prompt("{jump}  SPIN", 248, 204, 36);
+    else
+      label(heavy, "ROTATING", 248, 204, 29, 2, CW_WHITE);
+    timingBar((5 - g.lift) / 10, .5f, g.pumpReady);
+  } else if (half && distance < 34) {
+    float remaining = distance - half;
+    float window = jumpWindow(g.speed, half);
+    bool clear = remaining < window;
+    box(248, 218, 394, 108, INK);
+    if (clear)
+      prompt("{jump}  JUMP NOW", 248, 204, 36);
+    else if (window < .7f)
+      prompt("{pedal}  MORE SPEED", 248, 204, 32);
+    else {
+      char text[32];
+      snprintf(text, sizeof text, "GAP IN   %.1f s", remaining / g.speed);
+      label(heavy, text, 248, 204, 33, 1, C(0xffbc58ff));
+    }
+    timingBar(1 - remaining / (34 - half), 1 - fmaxf(0, window) / (34 - half), false);
+  }
+}
 static void draw(void *u, double dt) {
   (void)u;
   (void)dt;
@@ -165,30 +206,7 @@ static void draw(void *u, double dt) {
       box(715 + progress / 2, 60, progress, 9, ORANGE);
     if (!g.freeride)
       box(715 + 490 * g.rival / length(k), 60, 6, 21, CW_WHITE);
-    float half = gap(k, g.marker), distance = 45 * g.marker - g.s;
-    if (half && distance < 34 && g.height == 0) {
-      // The hop lasts 42 ticks. Signal only when it can reach the far lip.
-      bool clear = distance + half < g.speed * .66f;
-      bool slow = g.speed * .66f < half * 2 + .7f;
-      box(283, 218, 422, 80, clear ? C(0xc22614ef) : INK);
-      if (clear)
-        prompt("{jump}  JUMP NOW", 283, 199, 38);
-      else if (slow)
-        prompt("{pedal}  MORE SPEED", 283, 201, 34);
-      else {
-        snprintf(str, sizeof str, "GAP IN   %.1f s", (distance - half) / g.speed);
-        label(heavy, str, 283, 218, 36, 1, C(0xffbc58ff));
-      }
-    }
-    int crossing = (int)floorf((g.s + 22.5f) / 45);
-    if (g.height > 0 && g.lift < 0 && gap(k, crossing) && g.takeoff < 45 * crossing &&
-        fabsf(g.s - 45 * crossing) < 14) {
-      box(232, 218, 362, 74, INK);
-      if (g.pumpReady)
-        label(heavy, "LOADED", 232, 218, 32, 2, C(0x91ffdaff));
-      else
-        prompt("{down}  PUMP", 232, 218, 35);
-    }
+    jumpGuide(k);
     if (g.freeride && g.showAward && !g.spin) {
       const char *moves[] = {"BANK CARVE", "AIR", "360", "PUMP", "GATE", "360 + PUMP"};
       snprintf(str, sizeof str, "%s    +%d", moves[g.lastMove], g.award);

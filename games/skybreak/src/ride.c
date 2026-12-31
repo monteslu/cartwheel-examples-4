@@ -85,6 +85,18 @@ float gap(int route, int index) {
   }
   return 0;
 }
+static const float missedGateSpeed = .86f;
+// Budget for the 14% penalty at a missed gate and allow two frames of
+// margin before the fork touches down on frame 42.
+float jumpWindow(float speed, float half) { return speed * (40.f / 60) - half * (1 + 1 / missedGateSpeed); }
+bool jumpOverGap(const Ride *r) {
+  // A late takeoff at full speed can carry the rider well beyond the
+  // flags. Keep the pump cue visible until the tyres actually touch.
+  int crossing = (int)floorf(r->takeoff / 45) + 1;
+  float cut = gap(r->route, crossing);
+  float approach = 45 * crossing - r->takeoff;
+  return cut > 0 && approach >= cut && approach < 22.5f;
+}
 // Signed distance from the middle of a jump, normalized to the
 // airborne interval. Non-jump gates have no approach or landing phase.
 float rivalAir(int route, float s) {
@@ -274,7 +286,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->chain = 0;
       r->combo = r->expires = r->showAward = 0;
       r->result = 0;
-      r->speed *= .86f;
+      r->speed *= missedGateSpeed;
     }
     r->notice = 52;
   }
