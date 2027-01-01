@@ -85,6 +85,30 @@ when you retry or switch routes.
 
 ![Chase view on the lower mountain](art/chase-lower.jpg)
 
+## Watch your line
+
+![Over Cloudspire in replay](art/telephoto.jpg)
+
+[Orbit a whip and watch the landing at half speed](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-preview-orbit-2328813bb7.mp4)
+
+Hold Display for a little over a third of a second to pause the ride.
+You can revisit the last six seconds. After a crash or a finish, hold
+Display on the result screen to watch the approach at half speed.
+
+| Action | In replay |
+| --- | --- |
+| Steer left or right | Move around the rider |
+| Up or down | Move closer or farther away |
+| Camera | Switch between the wide and long lenses |
+| Brake | Tap to step back a frame or hold to skim backwards |
+| Jump | Play at half speed or pause |
+| Display | Show or hide the replay controls |
+| Pedal or Back | Return to the original ride or result |
+
+Watching a replay preserves the clock, points and record eligibility.
+To change a missed jump, return to the crash screen and hold Brake for
+a practice rewind.
+
 ## Catch a drift
 
 ![Sliding the rear wheel on Cloudspire](art/drift.jpg)

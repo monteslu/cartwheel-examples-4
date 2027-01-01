@@ -1192,6 +1192,29 @@ static void view(void) {
     facing += (direction + away * 1.52f - facing) * pull;
     pitch += (.74f + .2f * f - pitch) * pull;
   }
+  float zoom = replay && longLens ? 1.58f : 1;
+  if (eye->zoom != zoom) {
+    eye->zoom = zoom;
+    t3_camera_update_projection_matrix(eye);
+  }
+  if (replay) {
+    // Orbit in the plane of the grade. Raise the lens as it crosses
+    // the uphill bank and sight the waist, even in a spin or whip.
+    float inclineAngle = incline(s);
+    P normal = uphillNormal(s, inclineAngle);
+    P target = add(player->position, mul(normal, .94f));
+    P back = add(along(angle, -cosf(inclineAngle)), PT(0, sinf(inclineAngle), 0));
+    P arm = add(mul(back, cosf(orbitYaw)), lateral(angle, sinf(orbitYaw)));
+    float uphill = fmaxf(0, mountainSide() * sinf(orbitYaw));
+    P lens = add(target, mul(add(arm, mul(normal, .16f + .55f * uphill * uphill)), orbitRange));
+    x = lens.x;
+    y = lens.y;
+    z = lens.z;
+    P ray = difference(target, lens);
+    facing = atan2f(ray.x, -ray.z);
+    pitch = atan2f(-ray.y, hypotf(ray.x, ray.z));
+    bank = 0;
+  }
   t3_object_set_position(eye, x, y, z);
   racer->visible = !(g.freeride || (g.phase == SELECT && mode));
   if (!racer->visible)

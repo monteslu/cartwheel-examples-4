@@ -20,7 +20,8 @@ static Ride g, checkpoint;
 static int waitingToRide, mode;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
-static int titleTicks, demo;
+static int titleTicks, demo, replay, longLens;
+static float orbitYaw, orbitRange;
 
 #include "world.inc"
 #include "foley.inc"
@@ -54,6 +55,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
   cw_r2d_round_rect(cw_rect_make(x - w / 2, y - h / 2, w, h), 4, 6, color);
 }
 #include "rewind.inc"
+#include "replay.inc"
 static float roadSpeed(void) { return hypotf(g.speed * paceScale(g.route, g.s), g.slide); }
 static const char *medal(int routeId, int points) {
   int sectors = length(routeId) / 45;
@@ -124,6 +126,10 @@ static void draw(void *u, double dt) {
     if (demo)
       cw_shell_draw();
   }
+  if (replay && !title) {
+    cameraMode = CHASE;
+    hideDisplay = 1;
+  }
   view();
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
   if (cameraMode == HELMET) {
@@ -142,6 +148,8 @@ static void draw(void *u, double dt) {
     prompt("{ui_accept}  Play", 1640, 941, 40);
   } else if (!playing) {
     // Shell menus own the foreground.
+  } else if (replay) {
+    replayPanel();
   } else if (g.phase == SELECT) {
     box(1660, 396, 410, 72, INK);
     prompt(cameraMode == HELMET     ? "{camera}  Helmet"
@@ -150,6 +158,8 @@ static void draw(void *u, double dt) {
            1660, 378, 31);
     box(1660, 480, 410, 72, INK);
     prompt(hideDisplay ? "{display}  HUD off" : "{display}  HUD on", 1660, 462, 31);
+    box(1660, 564, 410, 72, INK);
+    prompt("Hold  {display}  for replay", 1660, 547, 28);
     box(367, 419, 628, 305, INK);
     box(60, 419, 14, 305, ORANGE);
     label(heavy, "SKYBREAK", 367, 338, 105, -4, CW_WHITE);
@@ -285,6 +295,10 @@ static void draw(void *u, double dt) {
         snprintf(str, sizeof str, "%d PTS    /    %d GATES", g.points, g.gates);
     }
     label(heavy, str, 960, 484, 36, 0, C(0xffaf57ff));
+    if (latest >= oldest && g.tick > oldest) {
+      box(960, 797, 542, 78, INK);
+      prompt("Hold  {display}  for replay", 960, 778, 31);
+    }
     if (g.phase == FALL && latest >= oldest) {
       box(960, 681, 580, 82, INK);
       prompt("{brake}  Rewind to practise", 960, 681, 33);
@@ -304,7 +318,7 @@ static void draw(void *u, double dt) {
       label(heavy, "PRACTICE   /   NO RECORD", 960, 336, 24, 2, C(0xffaf57ff));
   }
   cw_r2d_end();
-  if (title) {
+  if (title || replay) {
     cameraMode = raceCamera;
     hideDisplay = raceHidden;
   }
@@ -314,7 +328,7 @@ static void draw(void *u, double dt) {
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
-  reviewing = 0;
+  reviewing = replay = replayHeld = 0;
   mode = titleTicks = demo = waitingToRide = 0;
   cw_voice_set_volume(trail, 0);
   reset(&g, CLOUDSPIRE, false);
@@ -329,6 +343,8 @@ static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
 }
 static void menu(cw_shell_screen s, void *u) {
   (void)u;
+  if (s == CW_SHELL_TITLE)
+    replay = replayHeld = 0;
   if (s != CW_SHELL_TITLE) {
     cw_voice_set_volume(trail, 0);
     return;
@@ -377,7 +393,7 @@ static void fixed(void *u, double dt) {
     return; // The attract ride sets its own audio envelope.
   float rush = fminf(1, roadSpeed() / 43);
   cw_voice_set_pitch(trail, .64f + rush * .77f);
-  cw_voice_set_volume(trail, active && !reviewing && !waitingToRide && g.phase == RACING
+  cw_voice_set_volume(trail, active && !reviewing && !replay && !waitingToRide && g.phase == RACING
                                  ? (.21f + rush * .72f) * (1 - g.height * .61f)
                              : active && g.phase == FALL ? .6f * (1 - g.fallTicks / 72.f)
                                                          : 0);
@@ -390,6 +406,8 @@ static void fixed(void *u, double dt) {
     tap[i] = cw_action_just_pressed(0, button[i]);
     held[i] = cw_action_pressed(0, button[i]);
   }
+  if (replayInput(tap, held))
+    return;
   if (tap[7])
     hideDisplay = !hideDisplay;
   if (tap[6])
@@ -513,6 +531,10 @@ static void init(void *u) {
   cw_debug_f32("game.fork", &g.compression);
   cw_debug_i32("game.cloudspireBest", &best[CLOUDSPIRE]);
   cw_debug_i32("game.checkpoint", &checkpoint.tick);
+  cw_debug_i32("game.replay", &replay);
+  cw_debug_i32("game.lens", &longLens);
+  cw_debug_i32("game.replayRun", &replayRun);
+  cw_debug_i32("game.replayHUD", &replayHUD);
   cw_debug_i32("game.reviewing", &reviewing);
   cw_debug_i32("game.waiting", &waitingToRide);
   cw_debug_i32("game.practice", &g.practice);

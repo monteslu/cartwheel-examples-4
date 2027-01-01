@@ -29,7 +29,7 @@ static void exposeTrail(P camera, P forward, P right, P up, float heading, float
   float shutter = .012f * turnProgress((speed - 7) / 36);
   if (cameraMode != HELMET)
     shutter *= .62f;
-  bool moving = g.phase == RACING && shutter > .0002f;
+  bool moving = !replay && g.phase == RACING && shutter > .0002f;
   for (int i = 0; i < TAPS; ++i)
     exposure[i]->base.visible = moving;
   if (!moving)

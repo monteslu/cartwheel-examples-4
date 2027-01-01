@@ -266,6 +266,7 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
     t3_quat inv = {-rotation.x, -rotation.y, -rotation.z, rotation.w};
     P lightDir = t3_vec3_apply_quat(day.direction, inv);
     P highlight = t3_vec3_apply_quat(halfDir, inv);
+    P view = t3_vec3_apply_quat(viewDir, inv);
     P up = t3_vec3_apply_quat(PT(0, 1, 0), inv);
     P sx = mul(t3_vec3_apply_quat(shadowX, inv), .22f);
     P sy = mul(t3_vec3_apply_quat(shadowY, inv), .22f);
@@ -317,6 +318,16 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
       if (part == 5 || part == 7) {
         c = lit(c, .32f);
         spec *= .51f;
+      }
+      // The helmet and frame reflect cool open sky at grazing angles.
+      // Cloth gets a broader, much fainter sheen along the fibres.
+      if (part <= 2 || part >= 13) {
+        float edge = 1 - fminf(1, fabsf(dot(view, normal)));
+        float sky = fmaxf(0, .35f + .65f * dot(up, normal));
+        float rim = edge * edge * sky * ((part == 2 || part == 13) ? .23f * edge : .058f);
+        c.r += rim * day.sky.r;
+        c.g += rim * day.sky.g;
+        c.b += rim * day.sky.b;
       }
       spec *= transmission;
       colors[i] = (Tint){c.r + spec, c.g + spec * .94f, c.b + spec * .86f};

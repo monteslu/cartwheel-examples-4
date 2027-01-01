@@ -89,6 +89,14 @@ try {
     assert.equal(end['game.gates'], 23);
     assert.equal(end['game.bestPoints'], Math.max(prior['game.bestPoints'], end['game.points']));
     assert.equal(end['game.cloudspireBest'], prior['game.cloudspireBest']);
+    await play(24, { l: true });
+    const past = await shot('style-replay');
+    assert.equal(past['game.replayRun'], 1);
+    assert.ok(past['game.tick'] < end['game.tick']);
+    await play(1, { south: true });
+    const restored = await h.state();
+    for (const k of ['phase', 'tick', 'points', 'bestPoints', 'gates'])
+      assert.equal(restored['game.' + k], end['game.' + k], k);
   }
 } finally {
   await h.close();

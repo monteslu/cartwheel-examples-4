@@ -5,9 +5,9 @@ The [Cyclist](https://tevy.dev/models/cyclist) and
 [Mountain bicycle](https://tevy.dev/models/mountain-bicycle) are by tevy,
 both released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-To change the pose, use a scratch directory with a copy of `unpack.mjs`, `guards.py`, `shell.py` and
+To change the pose, use a scratch directory with a copy of `unpack.mjs`, `guards.py`, `shell.py`, `occlusion.py` and
 `pose.py`. Download the version 1 LOD0 files from the model pages above as
-`cyclist.glb` and `mtb.glb`. Install NumPy and Pillow for Python 3.10 or newer.
+`cyclist.glb` and `mtb.glb`. The bake was tested with Python 3.12, NumPy, Pillow and embreex 4.4.0.post1.
 These are the Node packages used to decode the meshes and KTX2 maps.
 
 ```sh
@@ -18,9 +18,14 @@ for name in cyclist mtb; do
   cp "${name}_unpacked_rgb_BC7_RGBA_0_0_0000.png" "$name.png"
 done
 python3 pose.py
+python3 occlusion.py ride.bin shaded.bin
 ```
 
-Copy `ride.bin`, `cyclist.png` and `mtb.png` to `games/skybreak/assets/`.
+Copy `shaded.bin` to `games/skybreak/assets/ride.bin` alongside `cyclist.png` and `mtb.png`.
+The shadow pass traces the upper hemisphere at each vertex. It averages
+six rider poses and treats the bike separately to keep a moving leg from
+leaving a permanent shadow on the crank. Always start with the fresh pose
+output so the shadow is applied only once.
 The custom jersey uses a separate texture. The bake splits its triangles
 from the rest of the body and assigns UVs before posing. The hips, feet
 and grips constrain the skeleton. Two-link inverse kinematics positions
