@@ -2,6 +2,8 @@
 
 ![Taking the first drop in the red jersey on an Aurora frame](art/sweep-aurora.jpg)
 
+[Watch all six moves in 30 seconds, with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.45.0/skybreak-preview-sweep.mp4)
+
 **Clean Sweep** rewards six different moves in 30 seconds. Whip
 and pump the same landing, balance on the back wheel, ride up the
 bank, catch a slide and pass the red jersey. Earn your first
@@ -1082,6 +1084,8 @@ tests/skybreak-rules.sh --sweep
 node tests/skybreak-sweep.mjs webgpu --shoulder
 node tests/skybreak-sweep.mjs gl --clean --paint --switch
 node tests/skybreak-sweep.mjs gl --recovery --chase
+node tests/skybreak-sweep.mjs webgpu --switch --video
+node tests/skybreak-sweep.mjs gl --clean --paint --switch --video
 bash scripts/skybreak-sweep.sh
 ```
 

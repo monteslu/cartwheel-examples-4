@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.45.0
+
+**Skybreak** adds Clean Sweep to Trail. Land a whip, time a pump,
+hold a manual, ride up and down a bank, catch a slide and win a
+Breakaway. Keep all six lit at once to earn Aurora. Every move
+has its own 30-second timer. Repeat a move to refresh that timer.
+
+Three moves earn Silver, four earn Glacier and five earn Jade.
+Open the riding guide and tap Camera to change the frame. Watch
+the paint change on the bars in Helmet view and on the bike in
+Shoulder and Chase. Each mountain has separate records for assisted
+and Direct steering. Ghost laps and all earlier records still fit
+in the same save.
+
+The 30-second recording shows the full sequence in three views.
+A second ride shows the frame and jersey earned on Crownline.
+The tests cover a wipeout, a rewind across the final pass, a save
+reload and the full set of paint choices.
+
 ## 0.44.0
 
 **Skybreak** extends the landscape behind Crownline. From the first

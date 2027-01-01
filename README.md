@@ -18,6 +18,8 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Taking the first drop in the red jersey on an Aurora frame](games/skybreak/art/sweep-aurora.jpg)
 
+[Watch all six moves in 30 seconds, with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.45.0/skybreak-preview-sweep.mp4)
+
 **Clean Sweep** rewards six different moves in 30 seconds. Whip
 and pump the same landing, balance on the back wheel, ride up the
 bank, catch a slide and pass the red jersey. Earn your first
