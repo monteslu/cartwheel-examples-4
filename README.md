@@ -16,24 +16,28 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![First crest above the river, with the divide behind it](games/skybreak/art/divide-drop.jpg)
+
+Choose **Play** during the first demo to ride Crownline in **Trail**.
+Follow the red jersey over the first lip. Tap Camera for Helmet,
+Shoulder or Chase.
+
+![Whipping over the outer trail below the moon and station](games/skybreak/art/divide-ledge.jpg)
+
+[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
+
+<details>
+<summary>More Skybreak screenshots and gameplay videos</summary>
+
 ![Catching a rear-wheel slide on the cliff above the city](games/skybreak/art/slide-edge.jpg)
 
 [Watch all four catches and the jump in one ride, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.43.0/skybreak-preview-slide.mp4)
-
-Choose **Play** during the first demo to ride Crownline in **Trail**.
-Hold Pedal to follow the red jersey. Tap Camera for Helmet, Shoulder
-or Chase.
 
 **Catch a slide.** Steer uphill and squeeze Brake. When the bar
 turns orange, release Brake and steer back towards the trail.
 Slide the other way within two seconds to keep the distance climbing.
 
 ![Four linked slides on Crownline with the record on screen](games/skybreak/art/slide-record.jpg)
-
-[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
-
-<details>
-<summary>More Skybreak screenshots and gameplay videos</summary>
 
 ![Whipping the bike over the outside line on Crownline](games/skybreak/art/highland-ledge.jpg)
 

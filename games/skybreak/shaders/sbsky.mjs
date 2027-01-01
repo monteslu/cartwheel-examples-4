@@ -1,4 +1,4 @@
-import { districtLight, cloudLight, aerial } from './sbvalley.mjs';
+import { districtLight, cloudLight, aerial, streetMaps } from './sbvalley.mjs';
 // A fixed world horizon above a map of the valley floor. Intersecting
 // the view ray with the quays keeps streets and buildings together as
 // the camera travels along either side of the bend.
@@ -182,17 +182,13 @@ export function surface({ TSL, p, base, caster }) {
   // and railway. There is only one coordinate for each address.
   const uv = point.div(p.mapBox.w).toVar();
   const grid = uv.add(0.5);
-  const rural = vec2(dot(uv, vec2(0.45074, 0.00065)), dot(uv, vec2(0.00084, 0.44792)))
-    .add(vec2(0.49413, 0.50314)).toVar();
+  const { rural, valley } = streetMaps(TSL, uv);
   const edge = max(abs(uv.x), abs(uv.y));
   const outer = abs(rural.sub(0.5));
   const far = max(outer.x, outer.y);
-  const county = rural.sub(0.5);
-  const valley = vec2(dot(county, vec2(0.47347, 0.00057)), dot(county, vec2(0.00026, 0.47123)))
-    .add(vec2(0.50257, 0.50643));
   const extent = abs(valley.sub(0.5));
   const hills = texture(p.valley, valley).rgb;
-  const blend = smoothstep(0.331, 0.49, max(extent.x, extent.y)).oneMinus().mul(smoothstep(0.003, 0.025, down));
+  const blend = smoothstep(0.42, 0.49, max(extent.x, extent.y)).oneMinus().mul(smoothstep(0.003, 0.025, down));
   const districts = texture(p.county, rural).rgb;
   const core = texture(p.quays, grid).rgb;
   // Retain the contrast at the edges of roads and courtyards under

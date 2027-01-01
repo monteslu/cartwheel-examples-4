@@ -38,6 +38,8 @@ lambert+ds+l0000+xsbsolid
 
 # extend: ../shaders/sbsky.mjs
 lambert+ds+l0000+xsbsky
+# extend: ../shaders/sbdivide.mjs
+lambert+ds+l0000+xsbdivide
 
 # extend: ../shaders/sbmetro.mjs
 lambert+ds+l0000+xsbmetro

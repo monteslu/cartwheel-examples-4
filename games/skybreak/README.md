@@ -1,23 +1,27 @@
 # Skybreak
 
+![First crest above the river, with the divide behind it](art/divide-drop.jpg)
+
+Choose **Play** during the first demo to ride Crownline in **Trail**.
+Follow the red jersey over the first lip. Tap Camera for Helmet,
+Shoulder or Chase.
+
+![Whipping over the outer trail below the moon and station](art/divide-ledge.jpg)
+
+[Trail](#trail) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+
+<details>
+<summary>More rides, camera views and trick videos</summary>
+
 ![Catching a rear-wheel slide on the cliff above the city](art/slide-edge.jpg)
 
 [Watch all four catches and the jump in one ride, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.43.0/skybreak-preview-slide.mp4)
-
-Choose **Play** during the first demo to ride Crownline in **Trail**.
-Hold Pedal to follow the red jersey. Tap Camera for Helmet, Shoulder
-or Chase.
 
 **Catch a slide.** Steer uphill and squeeze Brake. When the bar
 turns orange, release Brake and steer back towards the trail.
 Slide the other way within two seconds to keep the distance climbing.
 
 ![Four linked slides on Crownline with the record on screen](art/slide-record.jpg)
-
-[Trail](#trail) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
-
-<details>
-<summary>More rides, camera views and trick videos</summary>
 
 ![Whipping the bike over the outside line on Crownline](art/highland-ledge.jpg)
 
@@ -311,6 +315,15 @@ beyond the signal bridge.
 
 Tap Jump to lower the lens and stay stopped, or release Brake to
 pick up speed again. The clock keeps running while you look around.
+
+**Follow the river to the snow line.** Stop on the first crest
+before dropping into the chute. Aim just above the horizon and
+a little left. At 3× you can follow the river past the last fields.
+At 7× the snow on the far side of the valley fills the view.
+
+![Looking across the foothills from the summit at three times magnification](art/divide-river.jpg)
+
+![The snow line at seven times magnification](art/divide-peak.jpg)
 
 #### Station drop
 
@@ -981,6 +994,26 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+Look along the river from five stops on Crownline. Each stop checks
+the three magnifications, a pan and a return to the bike. The short
+version checks the first crest and reopens the route. For the gallery,
+ride the outside fork and the first slide sequence as well.
+
+```sh
+node tests/skybreak-divide.mjs webgpu --full
+node tests/skybreak-divide.mjs gl
+node tests/skybreak-highland.mjs webgpu --switch
+node tests/skybreak-slide.mjs gl --clean --switch
+bash scripts/skybreak-divide.sh
+```
+
+The elevation samples and sunlight map ship in the cart. To rebuild
+both, follow the two commands at the top of
+[`skybreak-divide.c`](../../scripts/skybreak-divide.c). That program
+erodes a 35 m grid, traces shadows and samples the result along rays
+from the town centre. On the bike the camera moves through that
+landscape, with 48 sections covering the terrain out to 48 km.
 
 Run these commands from the repository root.
 

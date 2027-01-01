@@ -1703,6 +1703,8 @@ static void view(void) {
     cockpit(angle, facing, pitch, incline(s));
   P right = t3_vec3_apply_quat(PT(1, 0, 0), eye->base.quaternion);
   P up = cross(right, forward);
+  if (route == CROWNLINE)
+    moveDivide(PT(x, y, z), forward, right, up);
   scatter(right, up);
   lightAir(PT(x, y, z), forward, right, up);
   t3_renderer_reset_bindings(render);

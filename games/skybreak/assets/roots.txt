@@ -26,6 +26,8 @@ tidal.png
 amber.png
 estuary.png
 cumulus.png
+divide.png
+divide.bin
 lowlands.png
 quays.png
 roofs.bin

@@ -24,7 +24,9 @@ static t3_material *citySky;
 static t3_texture *cityShade, *rooftops;
 static cw_res addresses, outerPlan, streets, villagePlan;
 
+#include "divide.inc"
 static void registerCity(void) {
+  registerDivide();
   static const cw_surface_param skyParams[] = {
       {"estuary", CW_SURFACE_TEXTURE},  {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
       {"county", CW_SURFACE_TEXTURE},   {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
@@ -100,6 +102,7 @@ static void makeDistrict(void) {
 static void freeDistrict(void) {
   if (!citySky)
     return;
+  freeDivide();
   cw_surface_remove(citySky, "sbsky");
   cw_surface_remove(metro, "sbmetro");
   t3_release(metro);
@@ -119,9 +122,10 @@ static void skyline(void) {
   t3_mesh *mesh = t3_mesh_new(dome, citySky);
   sky = &mesh->base;
   sky->frustum_culled = false;
-  sky->render_order = -1;
+  sky->render_order = DIVIDE_BEHIND;
   t3_object_add((t3_object *)world, sky);
   t3_release(dome);
+  buildDivide();
   t3_release(mesh);
 }
 // Project every roof, tower wall and rock outcrop onto a common plane

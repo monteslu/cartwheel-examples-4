@@ -27,3 +27,14 @@ export function aerial(TSL, color, distance, cosine) {
   const scatter = vec3(.053, .096, .157).add(vec3(.085, .072, .047).mul(pow(cosine, 4)));
   return mix(color, scatter, depth);
 }
+
+// Keep the foothills on the same survey as the road network.
+export function streetMaps(TSL,uv) {
+  const { vec2, dot } = TSL;
+  const rural = vec2(dot(uv, vec2(0.45074, 0.00065)), dot(uv, vec2(0.00084, 0.44792)))
+    .add(vec2(0.49413, 0.50314)).toVar();
+  const county = rural.sub(0.5);
+  const valley = vec2(dot(county, vec2(0.47347, 0.00057)), dot(county, vec2(0.00026, 0.47123)))
+    .add(vec2(0.50257, 0.50643));
+  return { rural, valley };
+}
