@@ -42,11 +42,20 @@ The bake uses the same triangle order for every sample so the three stances can 
 
 Each part stores a shared RGB albedo after the UVs. Each pose contains signed
 16-bit positions and signed 8-bit normals, both with the Z axis flipped.
-Albedo and each pose end at a four-byte boundary. The game interpolates these
-normals and transforms the sun and view vectors into each part’s local space.
+Albedo and each pose end at a four-byte boundary. The cart loads each moving
+vertex into three neighbouring texels. The first two carry the high and low
+bytes of the positions. The third carries the normal. Both riders use the
+same atlas. Keep each sample below 32,768 moving vertices, including the
+shell and guards. The light and camera passes use the same interpolation
+between four poses at a time, including the transition into a manual.
 
 After the mesh data, two byte arrays store the head rotation weights of
 the suit and jersey in vertex order. Each has one byte per vertex, with
 255 representing the full head rotation. The jaw follows the head under
 the chin guard. The neck blends into the shoulders. The rigid shell uses
 the complete rotation in all three stances.
+
+A final byte per suit vertex selects the trail shorts fabric. A value of one
+uses the panel colour and the baked occlusion. Zero keeps the original texture.
+The shorts add room on the outside of the thigh and preserve clearance
+inside the saddle. Each pose checks the leg radius inside the ribbed socks.

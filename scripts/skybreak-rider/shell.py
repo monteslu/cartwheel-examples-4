@@ -39,21 +39,20 @@ def helmet():
             -0.031 + (0.164 + lift) * cos(angle) * r,
         )
 
-    def enamel(u, v):
-        # Irregular swept paint boundary, exposed dark lower shell and
-        # a light ridge over the EPS liner. The vent recesses stay matte.
+    # Trace the paint boundaries with the mesh itself. Adjacent paint
+    # panels share their edges, including the sweep over each ear.
+    def stripe(u, index):
         a = 2 * pi * u
-        trim = .205 + .118 * cos(a) - .052 * cos(3*a)
-        if v < trim:
-            return carbon
-        if v < trim + .052:
-            return copper
-        if v < trim + .11:
-            return rubber
-        if v < .54 + .24 * cos(a):
-            return graphite
-        return (.74, .704, .61)
-    panel(lambda u, v: cap(2 * pi * u, 1.10 * v), enamel, 72, 32)
+        trim = .205 + .118 * cos(a) - .052 * cos(3 * a)
+        return (0, trim, trim + .045, trim + .075, .56 + .24 * cos(a), 1)[index]
+
+    for i, (paint, rows) in enumerate([(carbon, 6), (copper, 2), (rubber, 2),
+                                       (graphite, 11), ((.67, .64, .57), 12)]):
+        def panel_height(u, v):
+            level = stripe(u, i) * (1 - v) + stripe(u, i + 1) * v
+            return cap(2 * pi * u, 1.10 * level)
+
+        panel(panel_height, paint, 72, rows)
     for side in (-1, 1):
         for offset, width, color in [
             (0.18, 0.135, copper),
@@ -62,11 +61,11 @@ def helmet():
         ]:
             panel(
                 lambda u, v: cap(
-                    pi + side * (offset + side * width * u + 0.27 * v), v * 0.83, 0.0018
+                    pi + side * (offset + side * width * u + 0.27 * v), v * 0.83, 0.0028
                 ),
                 color,
-                2,
-                13,
+                4,
+                19,
             )
         for i in range(3):
 

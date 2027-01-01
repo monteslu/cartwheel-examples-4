@@ -33,11 +33,11 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ![Following the ridge in Chase view](games/skybreak/art/chase-wide.jpg)
 
-[Ride both banks](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-banks.mp4) · [Watch the title and idle demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-attract-97d2f3c2da.mp4) · [Watch the camera switch and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cameras-50577ee197.mp4)
+[Ride both banks](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-banks.mp4) · [Watch the title and idle demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-attract-97d2f3c2da.mp4) · [Watch the camera switch and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
 
 ![Overtaking rider eight above the second washout](games/skybreak/art/helmet-568.jpg)
 
-[Full race with three cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-cloudspire-0.20.0.mp4) · [Opening 15 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4) · [Controls, routes and build instructions](games/skybreak/README.md)
+[Full race with three cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-cloudspire-0.21.0.mp4) · [Opening 15 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4) · [Controls, routes and build instructions](games/skybreak/README.md)
 
 
 ## Foreshore

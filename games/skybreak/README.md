@@ -3,7 +3,7 @@
 ![A first-person ride through the hollow and past rider eight at the second jump](art/cloudspire.webp)
 
 [Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4)
-[Watch the complete Cloudspire race across all three cameras (0.20.0, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-cloudspire-0.20.0.mp4)
+[Watch the complete Cloudspire race across all three cameras (0.21.0, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-cloudspire-0.21.0.mp4)
 
 **Try Flow on your first run.** Press up once on the route screen, then hold Pedal to follow
 the red jersey. Race starts selected and leaves the jumps up to you. Press down from Race
@@ -99,7 +99,7 @@ Press it again to bring them back. You can still see the finish banner and race 
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
-[Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cameras-50577ee197.mp4)
+[Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
 
 ![Riding through the lower turns in Shoulder view](art/shoulder.webp)
 [Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-shoulder-1c22c4764b.mp4)
@@ -116,7 +116,7 @@ when you retry or switch routes.
 
 ![Over Cloudspire in replay](art/telephoto.jpg)
 
-[Orbit a whip and watch the landing at half speed](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-orbit-e02b89e746.mp4)
+[Orbit a whip and watch the landing at half speed](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-orbit.mp4)
 
 Hold Display for a little over a third of a second to pause the ride.
 You can revisit the last six seconds. After a crash or a finish, hold
@@ -370,6 +370,8 @@ to join the four segments with audio at `out/gate/skybreak/cloudspire-webgpu.mp4
 Use `gl` in both commands for OpenGL. Run `scripts/skybreak-shoulder.sh` after
 the WebGPU capture to refresh the Shoulder loop and lower mountain stills.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
+Run `node tests/skybreak-rider.mjs` after the two views runs to compare the helmet,
+number, shorts and hub on the actual rendered bikes.
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
@@ -391,6 +393,10 @@ with speed and eases upright in flight. The handlebars and front wheel move
 together as the fork compresses and the rider looks through the turn.
 Both riders turn their heads toward the exit and shift their weight above the grips.
 The visor, goggles and chin guard follow the head through the turn.
+Each rider blends 24 samples per crank revolution across three stances on the GPU.
+An orthographic camera looks down the line of sunlight at each rider. Its depth map
+lets the helmet shade the neck and the legs shade the frame. The same silhouette
+falls across the dirt and grass. The knee and elbow cups bend with the limbs.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The 3D pass uses four samples per pixel and resolves in linear colour before the HUD is drawn.
 The camera estimates where each viewing ray meets the local slope. At speed it

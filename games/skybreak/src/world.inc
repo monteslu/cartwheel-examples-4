@@ -789,10 +789,13 @@ static void view(void) {
     }
     makeLand();
     makeBlades();
+    registerKit();
   }
   if (route != g.route) {
-    if (world)
+    if (world) {
+      releaseKit();
       t3_release(world);
+    }
     world = t3_scene_new();
     world->fog = t3_fog_linear(
         ((unsigned[]){0x517484, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
@@ -820,6 +823,7 @@ static void view(void) {
     traceCourse();
     traceMountain(end);
     setSun();
+    lightRiders();
     castRidge(end);
     links = 0;
     memset(covers, 0, sizeof covers);
@@ -1053,8 +1057,8 @@ static void view(void) {
   if (!racer->visible)
     rigs[0].shadow->base.visible = rigs[0].ambient->base.visible = false;
   else
-    relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
-  relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks);
+    relight(&rigs[0], g.rivalCrank, t, true);
+  relight(&rigs[1], g.crank, s, !g.fallTicks);
   flattenGrass();
   shadeMeadow();
   for (int i = 0; i < PATCHES; ++i)
@@ -1083,6 +1087,7 @@ static void view(void) {
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);
+  sunlightPass();
   t3_render_target_set_size(film, w, h);
   t3_renderer_set_render_target(render, film);
   t3_renderer_render(render, world, eye);
@@ -1094,8 +1099,10 @@ static void view(void) {
 }
 static void shutdownGame(void *u) {
   (void)u;
-  if (world)
+  if (world) {
+    releaseKit();
     t3_release(world);
+  }
   if (eye)
     t3_release(eye);
   if (render) {
@@ -1111,6 +1118,9 @@ static void shutdownGame(void *u) {
     t3_release(resolve);
     t3_release(screen);
     t3_release(film);
+    t3_release(poses);
+    t3_release(sunLens);
+    t3_release(enamel);
     cw_res_release(kit);
     cw_shading_forget(render);
     t3_renderer_destroy(render);

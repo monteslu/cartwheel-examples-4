@@ -32,6 +32,22 @@ panel = shirt[faces].sum(1) >= 2
 # Extra space at the waist and shoulders for loose downhill kit.
 cloth = shirt[:, None] * np.clip((y[:, None] - 0.96) * 13, 0, 1)
 points += normals * cloth * (0.008 + 0.003 * np.cos(86 * y[:, None] + 13 * x[:, None]))
+# Cut looser trail shorts over the original close-fitting bib. Use
+# the rest positions for the cut so the panels stay sewn together as
+# the legs rotate through the pedal stroke. The outer seam is a narrow
+# panel, the inside thigh stays close to the saddle.
+shorts = ((y > .615) & (y < .989) & (abs(x) < .23) & (col.max(1) < 52))
+thigh_u = np.arctan2(z + .004, abs(x) - .098)
+thigh_v = .924 - y
+wave = 99 * thigh_v + 2.9 * np.sin(thigh_u * 2 + np.sign(x)) - .52 * np.cos(48 * thigh_v)
+crease = .74 * np.sin(wave) + .26 * np.sin(1.61 * wave + 1.9 * thigh_u)
+room = shorts * np.clip((.955 - y) / .078, 0, 1) * np.clip((abs(x) - .011) / .076, 0, 1)
+seam = np.exp(-((thigh_u + .26 + .77 * thigh_v) / .085) ** 2)
+points += normals * (room * (.0123 + .0058 * np.sin(7 * thigh_v) + .0052 * crease - .0031 * seam))[:, None]
+tilt = .46 * (.74 * np.cos(wave) + .42 * np.cos(1.61 * wave + 1.9 * thigh_u))
+normals[:, 1] += room * tilt
+normals[shorts] /= norm(normals[shorts], axis=1, keepdims=True)
+
 # Compress the soft tissue inside the fitted cuffs so the skin cannot
 # poke through when the elbow bends or the knee armour crosses the calf.
 for side in ("_L", "_R"):
@@ -165,6 +181,21 @@ def pose(t, brace, manual=0):
     head_r, head_o = T["head"]
     P += face[:, None] * (points @ head_r.T + head_o - P)
     N += face[:, None] * (normals @ head_r.T - N)
+    # Preserve the clearance under the socks after skinning. Near the
+    # ankle the foot has a different rotation from the lower leg.
+    for side in ("_L", "_R"):
+        ankle = at("foot" + side, "foot" + side)
+        knee = at("calf" + side, "calf" + side)
+        axis = unit(knee - ankle)
+        h = (P - ankle) @ axis
+        radial = P - ankle - h[:, None] * axis
+        radius = norm(radial, axis=1)
+        band = ((h >= .012) & (h <= .159) & (radius < .096)
+                & (points[:, 1] >= .088) & (points[:, 1] <= .26))
+        limit = .038 + h * .076
+        pressure = np.clip((radius - limit) / np.maximum(.001, radius), 0, 1)
+        P[band] -= pressure[band, None] * radial[band]
+        assert (norm((P - ankle - h[:, None] * axis)[band], axis=1) <= limit[band] + 1e-6).all()
     guard_poses.append(guards(j, T))
     head_poses.append(T["head"])
     return P, N
@@ -223,6 +254,15 @@ kit[y < .125] *= A([.22, .34, .4])
 kit[y < .032] *= A([1.6, 1.2, .88])
 kit[helmet] *= A([0.12, 0.19, 0.245])
 kit[helmet & (abs(x) < 0.023)] *= A([13, 3, 0.5])
+# The source shorts are nearly ink black. Give them their own fabric
+# response, including a ripstop panel on the saddle side and a cuff.
+gusset = .64 + .36 * np.clip(.5 + 3 * (thigh_u + .26 + .77 * thigh_v), 0, 1)
+fabric = gusset * (.94 + .09 * crease) * (1 - .6 * seam)
+fabric *= np.where(y < .681, .56, 1)
+kit[shorts] = fabric[shorts, None] * A([.066, .089, .116])
+# Send a separate coverage mask so the jersey, shoes and skin can
+# keep their original texture coordinates all the way up to the hem.
+cloth_mask = shorts[np.unique(faces[~panel].flatten())].astype("u1")
 subset(~panel, uv, kit)
 # Project the rear and side panels onto the torso before articulation.
 u = np.clip(0.5 + x / 0.385, 0.012, 0.988)
@@ -285,4 +325,5 @@ assert np.allclose(norm(pad_normals, axis=2), 1)
 save(pads, pad_normals, np.zeros((len(pads[0]), 2)), triangles[0], colors[0])
 for mask in turn_masks:
     out.write(mask.tobytes())
+out.write(cloth_mask.tobytes())
 out.close()

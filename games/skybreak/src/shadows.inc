@@ -1,9 +1,8 @@
-// Rasterise the two moving silhouettes in a plane normal to sunlight.
-// A shared scratch mask avoids double-darkening overlapping triangles.
-enum { RES = 192, ROWS = 24, COLS = 18, SHADOW_VERTS = ROWS * COLS * 6 };
-static uint8_t mask[RES][RES], pixels[RES][RES][4];
+// Project each rider's light-space render target onto the same grid
+// as the tread. Ambient tyre contact uses a smaller analytical mask.
+enum { RES = 384, ROWS = 24, COLS = 18, SHADOW_VERTS = ROWS * COLS * 6 };
 static P shadowX, shadowY;
-static t3_mesh *newShadow(int resolution, const uint8_t *data) {
+static t3_mesh *projectionMesh(t3_texture *map) {
   material(PUFF);
   opacity = .6f;
   memset(xyz, 0, SHADOW_VERTS * sizeof(*xyz));
@@ -13,7 +12,7 @@ static t3_mesh *newShadow(int resolution, const uint8_t *data) {
   n = SHADOW_VERTS;
   t3_mesh *mesh = (t3_mesh *)flush();
   mesh->base.frustum_culled = false;
-  t3_texture *map = t3_data_texture_new(resolution, resolution, data);
+
   map->min_filter = map->mag_filter = T3_LINEAR;
   map->wrap_s = map->wrap_t = T3_REPEAT;
   t3_material_set_map(mesh->materials[0], map);
@@ -23,70 +22,16 @@ static t3_mesh *newShadow(int resolution, const uint8_t *data) {
   opacity = 1;
   return mesh;
 }
-static void beginShadow(void) {
-  memset(mask, 0, sizeof mask);
-  shadowX = unit(cross(day.direction, PT(0, 0, 1)));
-  shadowY = cross(day.direction, shadowX);
+static t3_mesh *newShadow(int width, const uint8_t *bytes) {
+  return projectionMesh(t3_data_texture_new(width, width, bytes));
 }
 static t3_vec2 shadowUV(P p) { return (t3_vec2){.5f + dot(p, shadowX) * .22f, .5f + dot(p, shadowY) * .22f}; }
-static void castPart(t3_attribute *index) {
-  const uint32_t *idx = index->array;
-  for (int i = 0; i < index->count; i += 3) {
-    t3_vec2 a = uv[idx[i]], b = uv[idx[i + 1]], c = uv[idx[i + 2]];
-    float ax = a.x * RES, ay = a.y * RES;
-    float bx = b.x * RES, by = b.y * RES;
-    float cx = c.x * RES, cy = c.y * RES;
-    // Most spoke and chain triangles cover no sample centre. Reject them
-    // before the edge tests and keep two clear texels for the filter.
-    float xmin = ax < bx ? ax : bx, xmax = ax > bx ? ax : bx;
-    int x0 = (int)((xmin < cx ? xmin : cx) + .5f);
-    int x1 = (int)((xmax > cx ? xmax : cx) - .5f);
-    if (x0 > x1)
-      continue;
-    float ymin = ay < by ? ay : by, ymax = ay > by ? ay : by;
-    int y0 = (int)((ymin < cy ? ymin : cy) + .5f);
-    int y1 = (int)((ymax > cy ? ymax : cy) - .5f);
-    if (x0 < 2)
-      x0 = 2;
-    if (x1 > RES - 3)
-      x1 = RES - 3;
-    if (y0 < 2)
-      y0 = 2;
-    if (y1 > RES - 3)
-      y1 = RES - 3;
-    for (int y = y0; y <= y1; y++)
-      for (int x = x0; x <= x1; x++) {
-        if (mask[y][x])
-          continue;
-        float u = (bx - ax) * (y + .5f - ay) - (by - ay) * (x + .5f - ax);
-        float v = (cx - bx) * (y + .5f - by) - (cy - by) * (x + .5f - bx);
-        float w = (ax - cx) * (y + .5f - cy) - (ay - cy) * (x + .5f - cx);
-        if ((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0))
-          mask[y][x] = 255;
-      }
-  }
-}
 static float trailColumn(float t, int i) {
   int k = i - COLS / 2;
   int side = k < 0 ? -1 : 1;
   float width = margin(t, side);
   float x = abs(k) <= 4 ? k * width * .25f : side * (width + (edge(route, t) - width) * (abs(k) - 4) * .2f);
   return x;
-}
-static void projectShadow(t3_mesh *mesh, P origin, float s);
-static void receiveShadow(t3_mesh *mesh, P origin, float s, float transmission) {
-  t3_material *mat = mesh->materials[0];
-  t3_texture *map = mat->map;
-  for (int y = 1; y < RES - 1; y++)
-    for (int x = 1; x < RES - 1; x++) {
-      int sum = mask[y][x] * 4 + mask[y - 1][x] + mask[y + 1][x] + mask[y][x - 1] + mask[y][x + 1];
-      pixels[y][x][0] = pixels[y][x][1] = pixels[y][x][2] = 255;
-      pixels[y][x][3] = sum / 8;
-    }
-  memcpy(map->pixels, pixels, sizeof pixels);
-  map->version++;
-  mat->opacity = .65f * transmission;
-  projectShadow(mesh, origin, s);
 }
 static void projectShadow(t3_mesh *mesh, P origin, float s) {
   // Match the terrain's exact triangles so the contact patch follows
@@ -127,7 +72,7 @@ static void projectShadow(t3_mesh *mesh, P origin, float s) {
 enum { AO_SIZE = 96 };
 static t3_mesh *ambientShadow(void) {
   static uint8_t clear[AO_SIZE][AO_SIZE][4];
-  return newShadow(AO_SIZE, &clear[0][0][0]);
+  return projectionMesh(t3_data_texture_new(AO_SIZE, AO_SIZE, &clear[0][0][0]));
 }
 static void tyreShadow(t3_mesh *mesh, P origin, float s, float air, float lift, float slide) {
   if (air > .4f)

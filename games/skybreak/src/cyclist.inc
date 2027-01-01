@@ -2,13 +2,17 @@
 // joints, with the pedal, crank and leg samples driven by one phase.
 enum { PEDAL_SAMPLES = 24 };
 typedef struct {
-  t3_mesh *mesh;
-  const uint8_t *poses, *base, *head;
-  unsigned poseCount, stride;
+  t3_mesh *mesh, *caster;
+  const uint8_t *poses, *base, *head, *cloth;
+  unsigned poseCount, stride, first, vertices;
+  int map;
 } Motion;
 typedef struct {
   Motion parts[15];
   int count;
+  unsigned moving;
+  t3_scene *sunScene;
+  t3_render_target *depth;
   t3_object *body;
   t3_mesh *shadow, *ambient;
   t3_object *front, *rear, *crank, *left, *right;
@@ -16,6 +20,7 @@ typedef struct {
 static Rig rigs[2];
 static t3_object *helmetWheel;
 static cw_res kit;
+#include "riderlight.inc"
 
 static t3_object *mount(t3_object *root, float x, float y, float z) {
   t3_object *part = t3_object_new();
@@ -45,22 +50,31 @@ static void partMesh(Rig *rig, const uint8_t **cursor, int map) {
   motion->stride = (vertices * 9 + 3) & ~3u;
   motion->poseCount = frames;
   *cursor = motion->poses + frames * motion->stride;
-  material(map);
+  bool moving = frames > 1;
+  motion->first = rig->moving;
+  if (moving)
+    rig->moving += vertices;
+  motion->vertices = vertices;
+  motion->map = map;
   const int16_t *p = (const int16_t *)motion->poses;
   for (unsigned i = 0; i < vertices; i++, p += 3) {
     xyz[i] = PT(p[0] * .0001f, p[1] * .0001f, p[2] * .0001f);
-    rgb[i] = WHITE;
   }
-  memcpy(uv, coords, vertices * sizeof *uv);
-  n = vertices;
-  t3_mesh *mesh = (t3_mesh *)flush();
+  t3_geometry *geo = t3_geometry_new();
+  t3_attribute *pos = t3_attribute_new(T3_FLOAT32, xyz, vertices, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_POSITION, pos);
+  t3_release(pos);
+  named(geo, "paintUV", coords, vertices, 2);
   t3_attribute *index = t3_attribute_new(T3_UINT32, idx, indices, 1);
-  t3_geometry_set_index(mesh->geometry, index);
+  t3_geometry_set_index(geo, index);
   t3_release(index);
+  t3_material *mat = riderMaterial(moving, false);
+  t3_mesh *mesh = t3_mesh_new(geo, mat);
+  t3_object_add(parent, mesh);
   motion->mesh = mesh;
-  if (frames > 1)
-    mesh->geometry->attributes[T3_ATTR_POSITION]->usage = T3_DYNAMIC_DRAW;
-  mesh->geometry->attributes[T3_ATTR_COLOR]->usage = T3_DYNAMIC_DRAW;
+  t3_release(mesh);
+  t3_release(geo);
+  t3_release(mat);
 }
 static void fittings(Rig *rig, const uint8_t **cursor, t3_object *node) {
   parent = node;
@@ -69,9 +83,6 @@ static void fittings(Rig *rig, const uint8_t **cursor, t3_object *node) {
 }
 // The close lens resolves grit on individual lugs. Unwrap the tyre around
 // its axle and split triangles at the seam. The hub keeps its original finish.
-static t3_mesh *tread;
-static unsigned treadSource[MAXV];
-static float dustWear[MAXV];
 static void closeTyre(t3_geometry *geo) {
   if (geo->index->count > MAXV)
     CW_FATAL("Skybreak front tyre exceeds foreground vertex capacity");
@@ -94,18 +105,18 @@ static void closeTyre(t3_geometry *geo) {
       vertex(p, WHITE, .51f + p.x * 2.65f, angle * .318309886f + .81f * (radius - .37f));
     }
   }
-  tread = (t3_mesh *)flush();
-  tread->geometry->attributes[T3_ATTR_COLOR]->usage = T3_DYNAMIC_DRAW;
-}
-static void wheelLight(const Tint *source) {
-  t3_attribute *colors = tread->geometry->attributes[T3_ATTR_COLOR];
-  Tint *c = colors->array;
-  for (int i = 0; i < colors->count; i++) {
-    Tint value = source[treadSource[i]];
-    float w = dustWear[i];
-    c[i] = (Tint){(.055f + .42f * value.r) * w, (.104f + .69f * value.g) * w, (.16f + 1.02f * value.b) * w};
-  }
-  colors->version++;
+  t3_geometry *rim = t3_geometry_new();
+  t3_attribute *pos = t3_attribute_new(T3_FLOAT32, xyz, n, 3);
+  t3_geometry_set_attribute(rim, T3_ATTR_POSITION, pos);
+  t3_release(pos);
+  named(rim, "paintUV", uv, n, 2);
+  t3_material *mat = riderMaterial(false, false);
+  tread = t3_mesh_new(rim, mat);
+  t3_object_add(parent, tread);
+  t3_release(mat);
+  t3_release(rim);
+  t3_release(tread);
+  n = 0;
 }
 static t3_object *bike(bool local) {
   Rig *rig = &rigs[local];
@@ -113,7 +124,12 @@ static t3_object *bike(bool local) {
     CW_FATAL("Missing Skybreak rider data");
   const uint8_t *cursor = cw_res_blob(kit)->data;
   t3_object *body = mount((t3_object *)world, 0, 0, 0);
-  rig->count = 0;
+  *rig = (Rig){0};
+  rig->sunScene = t3_scene_new();
+  t3_render_target_options opts = t3_render_target_options_default();
+  opts.samples = 4;
+  opts.type = T3_HALF_FLOAT_TYPE;
+  rig->depth = t3_render_target_new(RES, RES, &opts);
   parent = rig->body = body;
   partMesh(rig, &cursor, SUIT);
   partMesh(rig, &cursor, local ? JERSEY : RIVAL_KIT);
@@ -154,8 +170,16 @@ static t3_object *bike(bool local) {
     cursor += count;
   }
   parent = (t3_object *)world;
+  if (blob->len - (size_t)(cursor - blob->data) != rig->parts[0].vertices)
+    CW_FATAL("Missing trail shorts fabric coverage");
+  rig->parts[0].cloth = cursor;
   rig->ambient = ambientShadow();
-  rig->shadow = newShadow(RES, &pixels[0][0][0]);
+  rig->shadow = projectionMesh(t3_retain(rig->depth->texture));
+  storePoses(rig);
+  for (int i = 0; i < rig->count; i++)
+    shadeKit(rig, i, false);
+  if (local)
+    shadeKit(rig, 4, true);
   return body;
 }
 static void pedal(Rig *rig, float phase, float distance) {
@@ -165,33 +189,8 @@ static void pedal(Rig *rig, float phase, float distance) {
   t3_object_set_rotation(rig->left, phase, 0, 0);
   t3_object_set_rotation(rig->right, phase, 0, 0);
 }
-// Keep the per-vertex arithmetic in registers in the wasm build. Passing
-// whole vectors to the external math library spills them to linear memory.
 static inline P difference(P a, P b) { return PT(a.x - b.x, a.y - b.y, a.z - b.z); }
-static inline P yawDelta(P v, t3_quat q, float weight) {
-  if (weight == 0)
-    return PT(0, 0, 0);
-  float x = q.w * v.x + q.y * v.z, z = q.w * v.z - q.y * v.x;
-  P rotated = PT(x * q.w + z * q.y, (q.w * v.y) * q.w + (q.y * v.y) * q.y, z * q.w - x * q.y);
-  return mul(difference(rotated, v), weight);
-}
-static inline P rollDelta(P v, t3_quat q, float weight) {
-  if (weight == 0)
-    return PT(0, 0, 0);
-  float x = q.w * v.x - q.z * v.y, y = q.w * v.y + q.z * v.x;
-  P rotated = PT(x * q.w - y * q.z, y * q.w + x * q.z, (q.w * v.z) * q.w + (q.z * v.z) * q.z);
-  return mul(difference(rotated, v), weight);
-}
-// Interpolate the same crank angle in the seated and braced cycles. Both
-// cycles constrain the wrists to the grips and ankles to the pedal axles.
-static P poseBlend(P a, P b, P c, P d, float w, float weight) {
-  P low = add(a, mul(difference(b, a), w));
-  P high = add(c, mul(difference(d, c), w));
-  return add(low, mul(difference(high, low), weight));
-}
-static P packedPoint(const int16_t *a) { return PT(a[0], a[1], a[2]); }
-static P packedNormal(const int8_t *a) { return PT(a[0], a[1], a[2]); }
-static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
+static void relight(Rig *rig, float phase, float s, bool visible) {
   P origin = rig->body->position;
   rig->shadow->base.visible = rig->ambient->base.visible = false;
   if (fabsf(s - g.s) > 100)
@@ -213,8 +212,8 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   }
   brace = fmaxf(0, fminf(1, brace));
   bool cast = visible && fabsf(s - g.s) < 28 && transmission > .15f;
-  if (cast)
-    beginShadow();
+  shadowX = unit(cross(day.direction, PT(0, 0, 1)));
+  shadowY = cross(shadowX, day.direction);
   // Spot the exit before the frame turns. Counterlean above the
   // handlebar plane so the hands and pedal contacts stay fixed.
   float turn = tanhf(1.45f * (bearing(s + 9) - bearing(s)));
@@ -223,123 +222,72 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
     turn += 1.32f * g.kick - .95f * g.drift;
     roll -= .68f * g.kick * turnProgress(g.height / .51f);
   }
-  t3_quat balance = t3_quat_from_axis_angle(PT(0, 0, 1), -.46f * roll);
-  t3_quat look = t3_quat_from_axis_angle(PT(0, 1, 0), -.43f * turn);
-  P chest = PT(0, 1.10f, 0);
+
   float tuck = rig == &rigs[1] ? turnProgress(g.frontLift / .83f) : 0;
   float stance = brace + (2 - brace) * tuck;
   float low = fminf(1, stance), rear = fmaxf(0, stance - 1);
   P neck = PT(.012f * sinf(phase), 1.589f - .110f * low - .148f * rear + .008f * cosf(2 * phase),
               -.348f + .085f * low + .110f * rear);
   brace = stance >= 1 ? rear : low;
-  P viewDir = unit(t3_vec3_sub(eyePos, origin));
-  P halfDir = unit(add(day.direction, viewDir));
-  for (int part = 0; part < rig->count; part++) {
-    bool drawPart = rig->body->visible || part == 4 || part == 5;
-    if (!cast && !drawPart)
-      continue;
-    Motion *m = &rig->parts[part];
-    t3_geometry *geo = m->mesh->geometry;
-    t3_attribute *pos = geo->attributes[T3_ATTR_POSITION], *col = geo->attributes[T3_ATTR_COLOR];
-    P *v = pos->array;
-    Tint *colors = col->array;
-    unsigned cycle = m->poseCount > 1 ? PEDAL_SAMPLES : 1;
-    int stride = cycle > 1 ? cycle * m->stride : 0;
-    float t = phase * (cycle / 6.2831853f);
-    unsigned frame = (unsigned)t % cycle;
-    unsigned start = stride && stance >= 1 ? cycle : 0;
-    float w = t - floorf(t);
-    const int16_t *a = (const int16_t *)(m->poses + (start + frame) * m->stride);
-    const int16_t *b = (const int16_t *)(m->poses + (start + (frame + 1) % cycle) * m->stride);
-    const int8_t *na = (const int8_t *)(a + 3 * pos->count);
-    const int8_t *nb = (const int8_t *)(b + 3 * pos->count);
-    t3_quat rotation = rig->body->quaternion;
-    P offset = PT(0, 0, 0);
-    t3_quat local = t3_quat_identity();
-    for (t3_object *node = m->mesh->base.parent; node != rig->body; node = node->parent) {
-      offset = add(node->position, t3_vec3_apply_quat(offset, node->quaternion));
-      local = t3_quat_multiply(node->quaternion, local);
+  float t = phase * (PEDAL_SAMPLES / 6.2831853f);
+  int frame = (int)t % PEDAL_SAMPLES, start = stance >= 1 ? PEDAL_SAMPLES : 0;
+  float pedal[] = {(start + frame) / 72.f, (start + (frame + 1) % PEDAL_SAMPLES) / 72.f, t - floorf(t),
+                   brace};
+  float lean[] = {cosf(-.43f * turn), sinf(-.43f * turn), cosf(-.46f * roll), sinf(-.46f * roll)};
+  t3_object_update_matrix_world(rig->body, true);
+  for (int i = 0; i <= rig->count; i++) {
+    bool tyre = i == rig->count;
+    if (tyre && rig == rigs)
+      break;
+    Motion *m = &rig->parts[tyre ? 4 : i];
+    bool moving = m->poseCount > 1;
+    if (cast && !tyre)
+      t3_object_set_matrix_world(m->caster, &m->mesh->base.matrix_world);
+    for (int shadow = 0; shadow <= (!tyre && cast); ++shadow) {
+      const char *name = riderProgram(moving, shadow);
+      t3_material *mat = (shadow ? m->caster : tyre ? tread : m->mesh)->materials[0];
+      cw_surface_set(mat, name, "origin", (float[]){origin.x, origin.y, origin.z}, 3);
+      if (!shadow)
+        cw_surface_set(
+            mat, name, "beam",
+            (float[]){day.beam.r * transmission, day.beam.g * transmission, day.beam.b * transmission}, 3);
+      if (moving) {
+        cw_surface_set(mat, name, "pedal", pedal, 4);
+        cw_surface_set(mat, name, "neck", (float[]){neck.x, neck.y, neck.z}, 3);
+        cw_surface_set(mat, name, "lean", lean, 4);
+      }
     }
-    offset = t3_vec3_apply_quat(offset, rotation);
-    rotation = t3_quat_multiply(rotation, local);
-    // Transform the lighting and projection axes once per rigid part.
-    t3_quat inv = {-rotation.x, -rotation.y, -rotation.z, rotation.w};
-    P lightDir = t3_vec3_apply_quat(day.direction, inv);
-    P highlight = t3_vec3_apply_quat(halfDir, inv);
-    P view = t3_vec3_apply_quat(viewDir, inv);
-    P up = t3_vec3_apply_quat(PT(0, 1, 0), inv);
-    P sx = mul(t3_vec3_apply_quat(shadowX, inv), .22f);
-    P sy = mul(t3_vec3_apply_quat(shadowY, inv), .22f);
-    t3_vec2 center = shadowUV(offset);
-    for (int i = 0; i < pos->count; ++i, a += 3, b += 3, na += 3, nb += 3) {
-      if (stride) {
-        int step = stride / sizeof *a;
-        v[i] = mul(
-            poseBlend(packedPoint(a), packedPoint(b), packedPoint(a + step), packedPoint(b + step), w, brace),
-            .0001f);
-      }
-      float torso = 0, head = 0;
-      if (stride) {
-        head = part == 13 ? 1 : m->head ? m->head[i] / 255.f : 0;
-        torso = fmaxf(head, turnProgress((v[i].y - 1.13f) / .27f));
-        if (head > 0) {
-          P localHead = difference(v[i], neck);
-          v[i] = add(v[i], yawDelta(localHead, look, head));
-        }
-        if (torso > 0) {
-          P localBody = difference(v[i], chest);
-          v[i] = add(v[i], rollDelta(localBody, balance, torso));
-        }
-      }
-      if (cast)
-        uv[i] = (t3_vec2){center.x + dot(v[i], sx), center.y + dot(v[i], sy)};
-      if (!drawPart)
-        continue;
-      P normal = stride ? poseBlend(packedNormal(na), packedNormal(nb), packedNormal(na + stride),
-                                    packedNormal(nb + stride), w, brace)
-                        : packedNormal(na);
-      if (stride) {
-        normal = add(normal, yawDelta(normal, look, head));
-        normal = add(normal, rollDelta(normal, balance, torso));
-      }
-      normal = mul(normal, 1 / 127.f);
-      const uint8_t *base = m->base + i * 3;
-      Tint c = {base[0] / 156.f, base[1] / 156.f, base[2] / 156.f};
-      if (part == 1 && rig == rigs)
-        c = lit(c, .77f);
-      c = irradiance(c, transmission * fmaxf(0, dot(normal, lightDir)), dot(normal, up));
-      float spec = fmaxf(0, dot(normal, highlight));
-      spec *= spec;
-      spec *= spec;
-      spec *= spec;
-      spec *= spec;
-      spec *= part == 14 ? .12f : part > 1 ? spec * .72f : .075f;
-      // Brushed metal on the hubs and spokes scatters the reflection.
-      if (part == 5 || part == 7) {
-        c = lit(c, .32f);
-        spec *= .51f;
-      }
-      // The helmet and frame reflect cool open sky at grazing angles.
-      // Cloth gets a broader, much fainter sheen along the fibres.
-      if (part <= 2 || part >= 13) {
-        float edge = 1 - fminf(1, fabsf(dot(view, normal)));
-        float sky = fmaxf(0, .35f + .65f * dot(up, normal));
-        float rim = edge * edge * sky * ((part == 2 || part == 13) ? .23f * edge : .058f);
-        c.r += rim * day.sky.r;
-        c.g += rim * day.sky.g;
-        c.b += rim * day.sky.b;
-      }
-      spec *= transmission;
-      colors[i] = (Tint){c.r + spec, c.g + spec * .94f, c.b + spec * .86f};
-    }
-    if (part == 4 && rig == &rigs[1] && !rig->body->visible)
-      wheelLight(colors);
-    if (cast)
-      castPart(geo->index);
-    if (m->poseCount > 1)
-      pos->version++;
-    col->version++;
   }
-  if (cast)
-    receiveShadow(rig->shadow, origin, s, transmission);
+  if (cast) {
+    rig->shadow->materials[0]->opacity = .67f * transmission;
+    projectShadow(rig->shadow, origin, s);
+  }
+}
+static void lightRiders(void) {
+  shadowX = unit(cross(day.direction, PT(0, 0, 1)));
+  shadowY = cross(shadowX, day.direction);
+  for (int i = 0; i < 4; ++i) {
+    const char *name = riderProgram(i % 2, i >= 2);
+    cw_surface_set_global(name, "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+    if (i >= 2)
+      continue;
+    cw_surface_set_global(name, "sky", (float[]){day.sky.r, day.sky.g, day.sky.b}, 3);
+    cw_surface_set_global(name, "crossU", (float[]){shadowX.x, shadowX.y, shadowX.z}, 3);
+    cw_surface_set_global(name, "crossV", (float[]){shadowY.x, shadowY.y, shadowY.z}, 3);
+  }
+}
+static void sunlightPass(void) {
+  t3_renderer_set_clear_color(render, 0, 0);
+  for (unsigned i = 0; i < 2; i++) {
+    Rig *rig = &rigs[i];
+    if (!rig->shadow->base.visible)
+      continue;
+    P p = rig->body->position;
+    P source = add(p, mul(day.direction, 4.5f));
+    sunLens->base.up = mul(shadowY, -1);
+    t3_object_set_position(sunLens, source.x, source.y, source.z);
+    t3_object_look_at(sunLens, p.x, p.y, p.z);
+    t3_renderer_set_render_target(render, rig->depth);
+    t3_renderer_render(render, rig->sunScene, sunLens);
+  }
 }

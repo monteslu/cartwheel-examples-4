@@ -23,3 +23,15 @@ lambert+ds+l0000+xsbblade
 
 # extend: ../shaders/sbfilm.mjs
 lambert+ds+l0000+xsbfilm
+
+# extend: ../shaders/sbrider.mjs
+lambert+ds+l0000+xsbrider
+
+# extend: ../shaders/sbgear.mjs
+lambert+ds+l0000+xsbgear
+
+# extend: ../shaders/sbform.mjs
+lambert+ds+l0000+xsbform
+
+# extend: ../shaders/sbsolid.mjs
+lambert+ds+l0000+xsbsolid
