@@ -16,17 +16,20 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![The red jersey clears the crest under a daylight moon](games/skybreak/art/crest-moon.jpg)
+![Both bikes clearing the second jump above the stadium](games/skybreak/art/links-stadium.jpg)
 
-[Ride over the crest in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.33.0/skybreak-preview-crest.mp4)
+[Watch three linked landings at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4) · [Ride the opening crest](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.33.0/skybreak-preview-crest.mp4)
 
 Leave the title up for five seconds. Choose **Play** as the demo starts
 and hold Pedal to ride [Crownline in Trail](games/skybreak/README.md#trail).
-Watch the red bike. When its wheels clear the skyline, hop at the lip.
-Hold Brake and lean in the air to throw the rear wheel sideways.
-Release both controls, then tap Down to pump the landing.
+Follow the red jersey over the first crest. The track splits near the
+next takeoff. Stay on the narrow line and carry your speed over the lip.
 
-![Both riders whipping their bikes over the ridge](games/skybreak/art/crest-whip.jpg)
+Try to land **three in a row**. Tap Down on the descent to pump.
+On a longer jump, hold Brake and lean sideways to whip the bike.
+Release both before the wheels touch.
+
+![The red jersey clears the crest under a daylight moon](games/skybreak/art/crest-moon.jpg)
 
 [Ride the opening S-bend and first three jumps at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.31.0/skybreak-preview-river.mp4)
 

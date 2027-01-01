@@ -1,16 +1,19 @@
 # Skybreak
 
-![The red jersey clears the crest under a daylight moon](art/crest-moon.jpg)
+![Both bikes clearing the second jump above the stadium](art/links-stadium.jpg)
 
-[Ride over the crest in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.33.0/skybreak-preview-crest.mp4)
+[Watch three linked landings at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4) · [Ride the opening crest](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.33.0/skybreak-preview-crest.mp4)
 
 Leave the title up for five seconds. Choose **Play** as the demo starts
 and hold Pedal to ride [Crownline in Trail](#trail).
-Watch the red bike. When its wheels clear the skyline, hop at the lip.
-Hold Brake and lean in the air to throw the rear wheel sideways.
-Release both controls, then tap Down to pump the landing.
+Follow the red jersey over the first crest. The track splits near the
+next takeoff. Stay on the narrow line and carry your speed over the lip.
 
-![Both riders whipping their bikes over the ridge](art/crest-whip.jpg)
+Try to land **three in a row**. Tap Down on the descent to pump.
+On a longer jump, hold Brake and lean sideways to whip the bike.
+Release both before the wheels touch.
+
+![The red jersey clears the crest under a daylight moon](art/crest-moon.jpg)
 
 [Ride the opening S-bend and first three jumps at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.31.0/skybreak-preview-river.mp4)
 
@@ -111,6 +114,22 @@ As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
 
+#### Three in a row
+
+Each time the flight bar appears, land a whip or a pump to keep your
+streak. A whip and a pump together count as one landing. Tiny skips
+leave your streak alone. If you land sideways or miss both moves,
+start a new streak on the next jump.
+
+![The third clean landing in Helmet view](art/links-three.jpg)
+
+The descent starts rolling about 20 seconds into the ride. Keep your
+speed through the meadow. Later a short rise puts you straight into
+the second takeoff above the stadium. Look ahead at the far slope
+before the trail drops away.
+
+![Both bikes leaving the shoulder of the mountain](art/links-wall.jpg)
+
 ![Looking down past the front tyre into the city](art/crest-drop.jpg)
 
 [Watch a descent without a manual hop](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.32.0/skybreak-preview-trail.mp4)
@@ -120,7 +139,7 @@ and the bike will lift on a sharp crest. The fork takes the impact when
 the tyres meet the next slope. Time a pump to get some speed back.
 
 The finish shows your time, peak speed, whips, pumps and longest jump.
-Each trail keeps its own best time. A retry from a checkpoint or a
+Each trail keeps your best time and your longest streak separately. A retry from a checkpoint or a
 rewind starts a practice run, which leaves your records untouched.
 
 | Helmet | Shoulder |
@@ -748,6 +767,20 @@ colour of the air at each elevation. The source for the cloud map is
 lines give the build commands for regenerating `assets/cumulus.png`
 with OpenMP and libpng. Normal cart builds use the checked-in map.
 
+To check the streak, ride out the rest of the trail and reload the record,
+run `node tests/skybreak-trail.mjs gl --chain --finish`. Record the same
+sequence with the timing bar and export the stills with these commands.
+
+```sh
+node tests/skybreak-trail.mjs webgpu --chain
+node tests/skybreak-trail.mjs webgpu --chain --hud --video
+node tests/skybreak-trail.mjs webgpu --meadow --clean
+node tests/skybreak-trail.mjs webgpu --double --shoulder --clean
+node tests/skybreak-trail.mjs webgpu --river --clean
+scripts/skybreak-links.sh
+```
+
+Use `--shelves` for a survey from the upper bends to the last rise.
 To record the Crest run and export both views, use the same
 scripted series of inputs with each camera.
 

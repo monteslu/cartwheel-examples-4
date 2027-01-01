@@ -91,6 +91,7 @@ float paceScale(int route, float s) {
   float grade = .5f * (profile(route, s - 1) - profile(route, s + 1));
   return hypotf(route == CROWNLINE ? 1.86f + .53f * grade : 1, grade);
 }
+#include "ridges.inc"
 float elevation(int route, float s) {
   float y = profile(route, s);
   if (route == CROWNLINE) {
@@ -101,7 +102,10 @@ float elevation(int route, float s) {
     float roll =
         4.9f * sinf(.064f * s + .45f * sinf(.017f * s)) + 1.66f * sinf(.154f * s) + .93f * cosf(.237f * s);
     float hollow = .74f * spurTurn(s, 7, 6.5f) - 1.86f * spurTurn(s, 23, 12) + .48f * spurTurn(s, 33, 5);
-    return y + lip + hollow + roll * ease(s, 53, 78) * (1 - ease(s, 1370, 1440));
+    float shoulders = -6 * ease(s, 178, 216) + 6 * ease(s, 260, 320) - 17 * ease(s, 360, 416) -
+                      9 * ease(s, 455, 495) + 14 * ease(s, 501, 556) + 12 * ease(s, 583, 615);
+    return y + lip + hollow + shoulders + crownShelves(s) +
+           roll * ease(s, 53, 78) * (1 - ease(s, 1370, 1440));
   }
   if (route == VERTIGO && s >= 0 && s < 150) {
     // The hanging valley drops into a grass bowl. Carry speed up a

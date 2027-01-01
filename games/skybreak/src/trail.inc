@@ -83,6 +83,7 @@ static float rollTrail(Wheels *w, int k, float *s, Gradient slope, float drive, 
     return impact;
   }
   if (w->airTicks == 1) {
+    w->takeoff = *s;
     Wheels arc = *w;
     float t = *s;
     while (arc.airTicks && arc.airTicks < 360) {
@@ -130,15 +131,11 @@ static void guideTrail(Ride *r, float travel) {
   float desired = fminf(travel, r->bike.speed) + 1.16f * (target - lead);
   float wanted = fminf(approach(k, s, g), fmaxf(0, desired));
   float change = fminf(6.5f, fmaxf(-9.8f, 3.5f * (wanted - r->guide.speed)));
-  // The guide pops the lip above the river and unweights over
-  // smaller rolls lower down. The landing still follows the local slope.
+  // The guide hops the first crest at low speed. From the meadow
+  // onward both bikes lift naturally on the same sequence of shelves.
   float hop = 0;
-  if (k == CROWNLINE && r->guide.speed > 7.2f) {
-    const float lips[][2] = {{42.5f, 3.63f}, {124.6f, 2.45f}, {287.2f, 2.81f}, {461.5f, 2.14f}};
-    for (int i = 0; i < 4; i++)
-      if (s >= lips[i][0] && s - r->rivalSpeed / 60 < lips[i][0])
-        hop = lips[i][1] * g.forward * (i ? 1 : 1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
-  }
+  if (k == CROWNLINE && r->guide.speed > 7.2f && s >= 42.5f && s - r->rivalSpeed / 60 < 42.5f)
+    hop = 3.63f * g.forward * (1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
   rollTrail(&r->guide, k, &r->rival, g, change - 9.81f * g.down, hop);
   r->rivalSpeed = 60 * (r->rival - s);
   float pedal = 1 - ease(g.down, .024f, .43f);
@@ -182,6 +179,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     --r->pumped;
   if (r->landing)
     --r->landing;
+  if (r->linked)
+    --r->linked;
   bool air = w->airTicks > 0;
   if (r->whipNotice)
     --r->whipNotice;
@@ -238,6 +237,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->takeoff = s;
     r->takeoffRun = courseRun(k, s);
   }
+  int span = w->span;
   float impact = rollTrail(w, k, &r->s, slope, drive, hop);
   r->contactSpeed = impact;
   r->speed = (r->s - s) * 60;
@@ -256,15 +256,25 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->longestJump = fmaxf(r->longestJump, metres);
       r->landing = 44;
       bool caught = fabsf(r->kick) < .21f;
+      bool whipped = caught && r->peakKick > .72f;
+      bool loaded = caught && r->pumpReady && fabsf(r->slide) < 2.6f;
+      // Count exactly those flights that showed the timing bar.
+      // A ripple under the tyres should leave the streak intact.
+      if (span >= TRICK_FLIGHT) {
+        r->streak = (whipped || loaded) ? r->streak + 1 : 0;
+        if (r->streak > r->longest)
+          r->longest = r->streak;
+        r->linked = r->streak >= 2 ? 82 : 0;
+      }
       if (!caught) {
         w->speed *= 1 - .23f * r->kick * r->kick;
         r->sideways = 42;
         r->kick *= .22f;
-      } else if (r->peakKick > .72f) {
+      } else if (whipped) {
         ++r->whips;
         r->whipNotice = 45;
       }
-      if (caught && r->pumpReady && fabsf(r->slide) < 2.6f) {
+      if (loaded) {
         w->speed += fminf(.89f, impact * .19f);
         r->pumped = 48;
         ++r->pumps;

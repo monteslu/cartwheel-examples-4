@@ -4,7 +4,8 @@ static void checkSprints(int output) {
   RecordBook book = {0};
   Pacer pace = {0};
   assert(offsetof(RecordBook, flips) == 5156 && offsetof(RecordBook, copy) == 6052);
-  assert(offsetof(RecordBook, trail) == 6068 && sizeof(RecordBook) == 6096);
+  assert(offsetof(RecordBook, trail) == 6068 && offsetof(RecordBook, trailStreak) == 6096);
+  assert(sizeof(RecordBook) == 6112);
   for (int k = 0; k < ROUTES; ++k) {
     book.cup[k] = cupFinish(k, 0);
     book.best[recordIndex(k, RACE_MODE)] = 3210;

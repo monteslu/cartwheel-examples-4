@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0
+
+**Skybreak** gives Crownline a run of rolling takeoffs through
+the grass and a double jump above the stadium. In Trail, catch a
+whip or pump the landing on consecutive jumps to build a streak.
+Keep your best streak and fastest time separately on each mountain.
+
 ## 0.33.0
 
 **Skybreak** opens with a ride over Crownline's high crest. Follow

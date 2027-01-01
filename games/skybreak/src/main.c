@@ -17,7 +17,7 @@
 #define V cw_v2
 #include <stdlib.h>
 static Ride g, checkpoint;
-static int waitingToRide, mode;
+static int waitingToRide, mode, newStreak, trailBest;
 static int copySelected, copyBest, copyBonus;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
@@ -244,7 +244,7 @@ static void draw(void *u, double dt) {
     label(heavy, str, 1751, 80, 37, 0, CW_WHITE);
     snprintf(str, sizeof str, "%d m LEFT", (int)ceilf(remaining));
     label(heavy, g.practice ? "PRACTICE" : str, 1751, 122, 23, 1, AQUA);
-    if (g.bike.airTicks && g.bike.span >= 33) {
+    if (g.bike.airTicks && g.bike.span >= TRICK_FLIGHT) {
       // Keep the middle of the view clear. The remaining bar drains
       // at the actual flight rate, including over a falling landing.
       box(1685, 201, 370, 74, INK);
@@ -278,6 +278,13 @@ static void draw(void *u, double dt) {
             g.sideways                 ? APRICOT
             : g.pumped || g.whipNotice ? AQUA
                                        : CW_WHITE);
+    }
+    if (g.linked && !g.bike.airTicks) {
+      // Keep the streak clear of the landing distance.
+      int y = g.landing ? 265 : 195;
+      box(1685, y, 370, 58, INK);
+      snprintf(str, sizeof str, "%d IN A ROW", g.streak);
+      label(heavy, str, 1685, y, 30, 1, APRICOT);
     }
   } else if (g.phase == RACING && !hideDisplay) {
     if (g.practice)
@@ -663,7 +670,7 @@ static void fixed(void *u, double dt) {
       g.copycat = g.flow && copySelected;
       if (g.copycat)
         g.rival = 8.47f;
-      newBest = 0;
+      newBest = newStreak = 0;
       oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
       currentLine = (Recording){0};
       readLap(&personal, records, g.route);
@@ -720,7 +727,13 @@ static void fixed(void *u, double dt) {
                                        : .25f,
                         g.pumped ? .32f : .18f, 95);
     }
-    if (storeTrail(records, &g) || storeCopy(records, &g)) {
+    if (g.trail) {
+      newBest = storeTrail(records, &g);
+      newStreak = storeTrailStreak(records, &g);
+      trailBest = records->trailStreak[g.route];
+      if (newBest || newStreak)
+        cw_shell_save_commit();
+    } else if (storeCopy(records, &g)) {
       newBest = 1;
       cw_shell_save_commit();
     } else if (g.phase == FIRST && !g.practice && g.flow && !g.copycat &&
@@ -803,6 +816,8 @@ static void init(void *u) {
   cw_debug_f32("game.lookY", &g.lookY);
   cw_debug_i32("game.trailJumps", &g.jumps);
   cw_debug_i32("game.trailPumps", &g.pumps);
+  cw_debug_i32("game.newStreak", &newStreak);
+  cw_debug_i32("game.trailBest", &trailBest);
   cw_debug_i32("game.trailAir", &g.bike.airTicks);
   cw_debug_i32("game.trailFlight", &g.bike.span);
   cw_debug_i32("game.guideFlight", &g.guide.span);

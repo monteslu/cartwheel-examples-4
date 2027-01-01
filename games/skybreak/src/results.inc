@@ -148,6 +148,9 @@ static void trailResult(void) {
   resultNumber("WHIPS", g.whips, 1420, 586);
   snprintf(s, sizeof s, "%.1f m", g.longestJump);
   resultValue("LONGEST", s, 1645, 586, CW_WHITE);
+  snprintf(s, sizeof s, "STREAK    %d        %s    %d", g.longest, newStreak ? "NEW BEST" : "BEST",
+           records->trailStreak[g.route]);
+  railTitle(heavy, s, 1193, 695, 30, .6f, APRICOT);
   int bestTime = records->trail[g.route];
   snprintf(s, sizeof s, "%s    /    %d:%05.2f", newBest ? "NEW BEST" : "PERSONAL BEST", bestTime / 3600,
            bestTime % 3600 / 60.f);

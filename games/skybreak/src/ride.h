@@ -17,15 +17,16 @@ enum { SELECT, RACING, FIRST, SECOND, FALL };
 enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT, OUTSIDE, FLIP, FLIP_PUMP };
 // Trail rides use SI units for tyre speed and the airborne trajectory.
 // The race clock and station coordinates retain their original units.
+enum { TRICK_FLIGHT = 33 };
 typedef struct {
-  float speed, horizontal, vertical, height, pitch;
+  float speed, horizontal, vertical, height, pitch, takeoff;
   int airTicks, span;
 } Wheels;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
   int cup, place, wake, pass;
-  int trail, jumps, pumps;
+  int trail, jumps, pumps, linked;
   Wheels bike, guide;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route

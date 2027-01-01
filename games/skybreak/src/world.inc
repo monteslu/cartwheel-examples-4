@@ -1100,6 +1100,15 @@ static void opponent(int j) {
     arc = turnProgress(w->height / .86f) * liftOff * approach;
     float twist = turnProgress((age - .04f) / .38f) * turnProgress((.93f - age) / .39f);
     float flick = arc * mountainSide() * (.41f + .59f * twist);
+    if (arc > 0 && route == CROWNLINE && w->takeoff > 100) {
+      // Choose a side before takeoff, then aim into the next bend.
+      // Keep short flights low, leaving room to steer on the ground.
+      float bend = bearing(w->takeoff + 7) - bearing(w->takeoff);
+      float hand = bend < 0 ? -1 : 1;
+      float scrub = turnProgress((fabsf(bend) - .05f) / .26f);
+      flick *= hand * (.32f + .68f * reach) * (1 - .35f * scrub);
+      pitchR += arc * (.04f - .15f * scrub);
+    }
     pitchR -= w->pitch + arc * (.17f - .29f * turnProgress((age - .47f) / .34f));
     rotation = (.087f + .126f * reach) * flick;
     roll = -(.32f + .31f * reach) * flick;
@@ -1282,6 +1291,18 @@ static void view(void) {
       float delta = elevation(route, s) - elevation(route, g.rival) + g.height - g.guide.height;
       float gaze = atan2f(delta + .35f, separation);
       pitch += .58f * takeoff * (gaze + .098f - pitch);
+      if (s > 94) {
+        // Pitch the head toward the guide as the lip comes into view.
+        // In flight the eye follows the bike, independent of the dip
+        // underneath it. Shift sight to the runout on descent.
+        float u = turnProgress((s - 94) / 10);
+        float loft = turnProgress(g.guide.height / 1.6f);
+        float horizon = atanf((grade + g.height / (run(s + look) - run(s))) * .85f) + .112f;
+        float early = 1 - turnProgress((g.bike.airTicks - 12) / 28.f);
+        float focus = .35f + loft * early * .27f;
+        float target = horizon + focus * fminf(.61f, fmaxf(-.61f, gaze + .083f - horizon));
+        pitch += u * (target - pitch);
+      }
     }
   }
   if (route == VERTIGO) {

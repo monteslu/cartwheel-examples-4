@@ -107,6 +107,32 @@ static void checkTrail(void) {
     }
   }
 
+  // A continuous line can link every sizeable landing on the course.
+  // Do not let a fast time replace the streak or vice versa.
+  reset(&r, CROWNLINE, true);
+  startTrail(&r);
+  while (r.phase == RACING && r.tick < 16000) {
+    int air = r.bike.airTicks, left = r.bike.span - air;
+    bool swing = air >= 6 && r.bike.span >= 54 && air < r.bike.span / 2;
+    if (air && left == 11 && r.lift < 0 && r.bike.span >= TRICK_FLIGHT)
+      pump(&r);
+    advance(&r, swing, true, swing, false);
+    assert(r.rival > r.s && r.guide.height < 7 && r.height < 6);
+  }
+  assert(r.phase == FIRST && r.jumps >= 25 && r.pumps >= 23 && r.whips >= 14);
+  assert(r.streak == r.longest && r.longest >= 23 && r.longest <= r.pumps);
+  int fast = book.trail[CROWNLINE];
+  r.practice = 1;
+  assert(!storeTrailStreak(&book, &r));
+  r.practice = 0;
+  assert(storeTrailStreak(&book, &r) && !storeTrailStreak(&book, &r));
+  assert(!storeTrail(&book, &r) && book.trail[CROWNLINE] == fast);
+  r.tick = fast - 1;
+  int best = r.longest;
+  r.longest = 2;
+  assert(storeTrail(&book, &r) && !storeTrailStreak(&book, &r));
+  assert(book.trailStreak[CROWNLINE] == best);
+
   reset(&r, CROWNLINE, true);
   startTrail(&r);
   for (int i = 0; i < 1080; ++i)

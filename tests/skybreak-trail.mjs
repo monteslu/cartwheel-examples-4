@@ -10,9 +10,20 @@ const flag = k => process.argv.includes('--' + k);
 const camera = flag('chase') ? 2 : flag('shoulder') ? 1 : 0;
 const root = ROOT + '/out/gate/skybreak/';
 mkdirSync(root, { recursive: true });
+const section = ['chain', 'meadow', 'crossing', 'double', 'headwall', 'river', 'shelves'].find(flag);
 const key =
   'trail-' +
-  (flag('whip') ? 'whip-' : flag('skid') ? 'skid-' : flag('tour') ? 'tour-' : flag('hop') ? 'hop-' : '') +
+  (section
+    ? section + '-'
+    : flag('whip')
+      ? 'whip-'
+      : flag('skid')
+        ? 'skid-'
+        : flag('tour')
+          ? 'tour-'
+          : flag('hop')
+            ? 'hop-'
+            : '') +
   ['helmet', 'shoulder', 'chase'][camera] +
   '-';
 const upgrade = flag('upgrade');
@@ -63,7 +74,7 @@ async function main() {
   await tap('up');
   await tap('up');
   for (let j = 0; j < camera; j++) await tap('r');
-  if (flag('clean') || flag('video')) await tap('l');
+  if (flag('clean') || (flag('video') && !flag('hud'))) await tap('l');
   const menu = await shot('menu');
   assert.equal(menu.mode, 5);
   assert.equal(menu.route, 6);
@@ -108,7 +119,40 @@ async function main() {
     assert.equal(riding.phase, 1);
     return;
   }
+  const windows = {
+    chain: [945],
+    crossing: [
+      2190, 2275, 2315, 2359, 2382, 2399, 2407, 2414, 2419, 2426, 2431, 2439, 2445, 2450, 2456, 2461, 2471,
+      2482, 2491, 2504, 2518, 2550, 2588, 2651, 2716, 2748, 2763, 2780, 2794, 2810, 2852, 2910, 2980,
+    ],
+    meadow: [
+      910, 977, 1070, 1105, 1126, 1148, 1161, 1173, 1185, 1196, 1208, 1220, 1233, 1246, 1260, 1301, 1348,
+      1365, 1383, 1396, 1436, 1490, 1550, 1580, 1605, 1629, 1641, 1655, 1668, 1681, 1689, 1720, 1770, 1810,
+    ],
+    double: [
+      5620, 5750, 5808, 5836, 5910, 6032, 6090, 6156, 6175, 6196, 6210, 6224, 6239, 6252, 6266, 6279, 6290,
+      6302, 6318, 6352, 6370, 6440, 6512, 6580,
+    ],
+    headwall: [
+      6630, 6720, 6800, 6971, 7003, 7027, 7051, 7110, 7190, 7230, 7246, 7257, 7279, 7304, 7319, 7388, 7484,
+      7580,
+    ],
+    river: [
+      8760, 8820, 8940, 9020, 9060, 9076, 9093, 9115, 9137, 9154, 9166, 9228, 9298, 9335, 9363, 9388, 9402,
+      9420, 9442, 9460, 9500, 9590, 9700,
+    ],
+    shelves: [
+      950, 1195, 1373, 1642, 2132, 2450, 2780, 3264, 3510, 4050, 4193, 4444, 4632, 4803, 5200, 5412, 5805,
+      6176, 6269, 6721, 7037, 7290, 7700, 8199, 8503, 8833, 9112, 9393, 10023, 10355, 10724, 10900, 11080,
+      11452, 11895, 12043, 12397, 12580, 12975, 13150,
+    ],
+  };
   let at = -1;
+  if (section) {
+    at = windows[section][0];
+    await play(at + 1, pedal);
+  }
+  const start = at;
   const stateAt = async (to, buttons = pedal) => {
     const frames = to - at;
     at = to;
@@ -125,16 +169,48 @@ async function main() {
     assert.equal(s.ghostActive, 0);
     return s;
   };
+  if (section === 'chain') {
+    // Three jumps. Work the first and third sideways, pump all three.
+    const swing = { south: true, north: true, right: true };
+    const load = { south: true, down: true };
+    for (const t of [1071, 1136, 1155, 1172]) await stateAt(t);
+    for (const t of [1189, 1203]) await stateAt(t, swing);
+    await stateAt(1230);
+    await stateAt(1234, load);
+    const first = await stateAt(1254);
+    await stateAt(1384);
+    await stateAt(1387, load);
+    const second = await stateAt(1406);
+    await stateAt(1613);
+    await stateAt(1635, swing);
+    await stateAt(1654);
+    await stateAt(1657, load);
+    const third = await stateAt(1687);
+    await stateAt(1770);
+    if (first) {
+      assert.equal(first.streak, 1);
+      assert.equal(second.streak, 2);
+      assert.equal(third.streak, 3);
+      assert.equal(third.trailPumps, 3);
+      assert.equal(third.whips, 2);
+    }
+  }
   // Longer checks use the same start line.
   if (full) {
     for (const t of [
-      75, 470, 857, 1175, 1977, 2796, 4006, 5026, 6772, 7363, 8799, 10341, 11259, 12627, 13863,
+      75, 470, 857, 1175, 1977, 2796, 4006, 5026, 6772, 7363, 8799, 10341, 11259, 12627, 13150,
     ])
-      await stateAt(t);
-    await play(14102 - at, pedal);
+      if (t > at) await stateAt(t);
+    await play(13400 - at, pedal);
     const end = await shot('finish');
     assert.equal(end.phase, 2);
-    assert.ok(end.tick > 13000 && end.tick < 14100);
+    assert.ok(end.tick > 13150 && end.tick < 13400);
+    if (section === 'chain') {
+      assert.equal(end.streak, 0);
+      assert.equal(end.newStreak, 1);
+      assert.equal(end.trailBest, 3);
+    }
+    assert.ok(end.trailJumps >= 25 && end.lastJump > 15);
     assert.equal(end.crownTrail, end.tick);
     assert.equal(end.crownBest, menu.crownBest);
     await tap('east');
@@ -173,7 +249,16 @@ async function main() {
     assert.equal(resumed.trail, 1);
     return;
   }
-  if (flag('whip') || flag('skid')) {
+  if (section && section !== 'chain') {
+    let jumps = 0;
+    for (const t of windows[section].slice(1)) {
+      const pose = await stateAt(t);
+      if (!pose) continue;
+      assert.ok(pose.rival > pose.distance && pose.velocity > 2 && pose.velocity < 28);
+      if (pose.trailAir > 0) jumps++;
+    }
+    if (!flag('video')) assert.ok(jumps > 2);
+  } else if (flag('whip') || flag('skid')) {
     // Press Jump on the curved face of the takeoff. Swing out across
     // the hill, then try with and without the catch before landing.
     const scrub = { south: true, north: true, left: true };
@@ -244,7 +329,7 @@ async function main() {
       assert.equal(landing.trailJumps, 2);
     }
     for (const t of [611, 651, 690, 774, 823]) await stateAt(t);
-  } else
+  } else if (!section)
     for (const t of [
       71, 166, 236, 270, 301, 336, 361, 390, 410, 427, 439, 452, 465, 480, 505, 518, 530, 539, 546, 560, 573,
       611, 651, 690, 774, 823,
@@ -253,12 +338,13 @@ async function main() {
   if (flag('video')) {
     await call(
       'frame',
-      { op: 'video', frames: at + 1, steps, path: root + key + gpu + '.mp4' },
+      { op: 'video', frames: at - start, steps, path: root + key + gpu + '.mp4' },
       cart.session,
     );
     const ride = await shot('ride');
     assert.equal(ride.tick, at);
-    assert.equal(ride.hidden, 1);
+    assert.equal(ride.hidden, +!flag('hud'));
+    if (section === 'chain') assert.equal(ride.longest, 3);
     if (flag('tour')) assert.equal(ride.camera, 2);
     if (flag('hop') || flag('whip')) assert.equal(ride.trailPumps, 1);
     if (flag('whip')) assert.equal(ride.whips, 1);
@@ -304,6 +390,7 @@ if (full) {
       await crownline();
       const trail = await shot('reload');
       assert.equal(trail.crownTrail, record);
+      if (section === 'chain') assert.equal(trail.trailBest, 3);
       assert.equal(trail.trail, 1);
       await tap('up');
       const sprint = await cart.state();

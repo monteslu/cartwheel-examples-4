@@ -41,8 +41,15 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   // The fork drops away under the rider on steep ground. Looking up
   // over the lip reveals the tread again before the fork unloads.
   float dip = -.049f + .034f * g.frontLift + .034f * rise + .027f * tanhf(2 * (pitch - slope));
-  if (g.trail)
-    dip += .039f * turnProgress(g.height / 1.3f) * turnProgress((g.lift + 3) / 3.f);
+  if (g.trail) {
+    // Pull up on takeoff. Push the front down as the guide drops over
+    // the far side. Keep the downslope in view under the guide's tyres.
+    float loft = turnProgress(g.height / 1.3f);
+    float extension = turnProgress((g.lift + 3) / 3.f);
+    float drop = turnProgress((slope + .13f) / .64f) * turnProgress((g.s - 84) / 15);
+    dip += loft * (.039f * extension - .032f * drop);
+    dip -= .021f * drop * turnProgress((g.height + .25f) / .76f);
+  }
   P hub = PT(.23f * barTurn, -.315f + dip + .00046f * barLift, -.385f);
   hub = add(eye->base.position, t3_vec3_apply_quat(mul(hub, 1.5f), eye->base.quaternion));
   t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);

@@ -16,7 +16,9 @@ typedef struct {
   // High byte counts matches, low byte breaks ties with pumps.
   uint16_t copy[ROUTES];
   int trail[ROUTES];
+  uint16_t trailStreak[ROUTES];
 } RecordBook;
+_Static_assert(offsetof(RecordBook, trailStreak) == 6096, "Save prefix must match v0.33");
 _Static_assert(offsetof(RecordBook, trail) == 6068, "Save prefix must match v0.31");
 _Static_assert(offsetof(RecordBook, copy) == 6052, "Keep v0.27 flip timings");
 _Static_assert(offsetof(RecordBook, flips) == 5156, "Keep v0.25 sprint times");
@@ -129,6 +131,15 @@ static bool storeTrail(RecordBook *book, const Ride *bike) {
   if (*time && *time <= bike->tick)
     return false;
   *time = bike->tick;
+  return true;
+}
+static bool storeTrailStreak(RecordBook *book, const Ride *bike) {
+  if (!bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
+    return false;
+  uint16_t *best = &book->trailStreak[bike->route];
+  if (bike->longest <= *best)
+    return false;
+  *best = bike->longest;
   return true;
 }
 static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {

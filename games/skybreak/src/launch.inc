@@ -187,7 +187,12 @@ static void modeList(int k) {
       snprintf(text, sizeof text, "BEST   %d:%05.2f", bestTime / 3600, bestTime % 3600 / 60.f);
     else
       snprintf(text, sizeof text, "OPEN TRAIL");
-    railTitle(heavy, text, 347, 809, 30, 1.3f, AQUA);
+    int streak = trailBest;
+    railTitle(heavy, text, 347, streak ? 793 : 809, 30, 1.3f, AQUA);
+    if (streak) {
+      snprintf(text, sizeof text, "STREAK    %d", streak);
+      railTitle(heavy, text, 347, 845, 29, 1, APRICOT);
+    }
     return;
   }
   int value = mode == CUP_MODE ? roundBest : best[recordIndex(k, mode)];
@@ -305,7 +310,7 @@ static void ridingGuide(void) {
   const char *descent[] = {
       "{look_left|look_right}   Look across the trail", "Release the stick to follow the wheel rut.",
       "{brake} + {left|right}   Whip in the air",       "Brake before a bend or hold to stop.",
-      "Tuck on smooth ground for a faster descent.",    "Let go to straighten before landing.",
+      "Link pumps or whips to build a streak.",         "Let go to straighten before landing.",
       "Tap {down} as you land to pump the bike.",       "Hold {brake} after a fall to rewind."};
   if (g.trail) {
     left[3] = "{jump}   Bunny hop";
