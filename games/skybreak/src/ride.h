@@ -58,7 +58,7 @@ typedef struct {
 } Takeoff;
 extern const Takeoff takeoffs[TAKEOFFS];
 typedef struct {
-  int id, launch, apex, landing, rolled, peak, pump, whip, rank, missed;
+  int id, launch, apex, landing, rolled, peak, pump, whip, rank, missed, trick;
   float station, offset;
 } BigAir;
 typedef struct {
@@ -82,7 +82,7 @@ typedef struct {
   int pumpReady, pumped, carves, bankTicks, bankSector;
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
   int whips, whipNotice, sideways;
-  int flip, flipStart, spot, flips, flipNotice;
+  int flip, flipStart, spot, flips, flipNotice, offAxis;
   int outsideGates, outsideBoost, splitTick;
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
   int crouch, passes, passNotice, passSide;
@@ -136,6 +136,8 @@ int releaseWindow(const Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
 void startCup(Ride *r);
 void startTrail(Ride *r);
+bool trailFlipWindow(const Ride *r);
+bool startTrailFlip(Ride *r, float steer);
 bool canChallenge(const Ride *r);
 bool challenge(Ride *r);
 int sprintStart(int route, int number);

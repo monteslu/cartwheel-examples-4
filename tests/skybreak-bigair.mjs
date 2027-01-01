@@ -38,16 +38,23 @@ const marks = [
 const gpu = process.argv[2] || 'gl';
 const has = k => process.argv.includes('--' + k);
 const spot = Number(process.argv.find(p => p.startsWith('--spot='))?.slice(7) ?? 18);
+const survey = Number(process.argv.find(p => p.startsWith('--survey='))?.slice(9) ?? 0);
 const film = has('video'),
   clean = has('clean'),
   tour = has('switch');
+const crooked = has('cork');
+const invert = has('flip') || crooked;
+const releaseMistake = has('early') ? -1 : has('late') ? -2 : 0;
+assert.ok(!releaseMistake || invert);
 const camera = has('chase') ? 2 : has('shoulder') ? 1 : 0;
 const label = tour ? 'tour' : ['helmet', 'shoulder', 'chase'][camera];
-const dir = ROOT + '/out/skybreak-bigair/';
+const dir = ROOT + (invert ? '/out/skybreak-diamond/' : '/out/skybreak-bigair/');
 mkdirSync(dir, { recursive: true });
 const key =
   dir +
   (has('midday') ? 'noon-' : has('light') ? 'sun-' : '') +
+  (crooked ? 'off-' : invert ? 'flip-' : '') +
+  (releaseMistake === -1 ? 'early-' : releaseMistake ? 'late-' : '') +
   spot +
   '-' +
   label +
@@ -88,6 +95,10 @@ async function snap(name) {
     s.trailAir,
     s.pumped,
     s.lens,
+    s.flip,
+    s.spot,
+    s.offAxis,
+    s.jumpTrick,
   );
   if (!film) {
     const file = key + name + '-' + gpu + '.png';
@@ -109,7 +120,67 @@ async function snap(name) {
   }
   return s;
 }
-try {
+// Stay in a single cart to catch camera occlusion, steering state leaking
+// across mountains, and the first and last selectable jump on each route.
+async function surveyLips() {
+  assert.ok(survey > 0 && spot + survey <= marks.length && !film && !releaseMistake);
+  for (let index = spot; index < spot + survey; index++) {
+    if (index !== spot) await tap('right');
+    const [k, hop, apex, land] = marks[index];
+    const row = await read();
+    assert.equal(row.route, k);
+    assert.equal(row.jumpId, index + 1);
+    assert.equal(row.guide, 2);
+    const roll = hop + 12,
+      release = roll + Math.round((land - roll) * 0.55);
+    const lean = (index % 3) - 1;
+    const frames = [roll + Math.round((land - roll) * 0.5), land - 24, land - 4, land + 8];
+    let now = 0;
+    await play(1, pedal);
+    for (const t of [
+      ...new Set([
+        hop - 1,
+        hop + 3,
+        roll,
+        roll + 5,
+        release,
+        apex,
+        land - 16,
+        land + 1,
+        land + 42,
+        ...frames,
+      ]),
+    ].sort((a, b) => a - b)) {
+      const pad = { ...pedal };
+      if (t >= hop && t <= hop + 3) pad.west = true;
+      if (t > roll && t <= release) {
+        pad.up = true;
+        if (t <= roll + 5 && lean) pad[lean > 0 ? 'right' : 'left'] = true;
+      }
+      if (t > land - 16 && t <= land + 1) pad.down = true;
+      await play(t - now, pad);
+      now = t;
+      if (frames.includes(t)) {
+        const state = await read();
+        assert.equal(state.tick, t);
+        assert.equal(state.phase, 1);
+        assert.equal(state.offAxis, lean);
+        const file =
+          dir + 'survey-' + String(index).padStart(2, '0') + '-' + frames.indexOf(t) + '-' + gpu + '.png';
+        await cart.shot(file);
+        checkWorld(file);
+      }
+    }
+    const result = await read();
+    assert.equal(result.jumpFilm, 1);
+    assert.equal(result.jumpResult, 4);
+    assert.equal(result.jumpMedal, 4);
+    console.log('Diamond', index, result.jumpBest, 'lean', lean);
+    await tap('west');
+    assert.equal((await read()).guide, 2);
+  }
+}
+async function run() {
   const [k, hop, apex, land, peak] = marks[spot];
   await play(18);
   await tap('south');
@@ -175,6 +246,7 @@ try {
   const menu = await snap('board');
   assert.equal(menu.camera, camera);
   assert.equal(menu.spotChoice, spot);
+  if (survey) return surveyLips();
   if (has('menu')) {
     for (let n = 0; n < 7; n++) {
       await tap('down');
@@ -219,6 +291,20 @@ try {
     land + 39,
     end,
   ];
+  const roll = hop + 12,
+    period = land - roll;
+  const release = roll + Math.round(period * (releaseMistake === -1 ? 0.21 : releaseMistake ? 0.94 : 0.55));
+  if (invert)
+    times.push(
+      roll,
+      roll + 1,
+      roll + 6,
+      roll + Math.round(period * 0.24),
+      roll + Math.round(period * 0.43),
+      roll + Math.round(period * 0.5),
+      release,
+      release + 1,
+    );
   const playTo = async (t, pad, name = t) => {
     if (film) script.push({ frames: t - now, input: { ports: [pad] } });
     else {
@@ -229,6 +315,10 @@ try {
   for (const t of [...new Set(times)].sort((a, b) => a - b)) {
     const pad = { ...pedal };
     if (t >= hop && t <= hop + 3) pad.west = true;
+    if (invert && t > roll && t <= release) {
+      pad.up = true;
+      if (crooked && t <= roll + 6) pad.left = true;
+    }
     if (t > land - 16 && t <= land + 1) pad.down = true;
     if (tour && (t === hop - 53 || t === hop + 19)) pad.r = true;
     const s = await playTo(t, pad);
@@ -238,7 +328,18 @@ try {
     assert.equal(s.jumpId, spot + 1);
     assert.equal(s.tick, t);
     if (t === apex) assert.ok(Math.abs(s.jumpPeak - peak) <= 4);
-    if (t === land) assert.ok(s.pumped > 0);
+    if (invert && t === roll + 1) {
+      assert.equal(s.flip, period);
+      assert.equal(s.offAxis, crooked ? -1 : 0);
+      assert.equal(s.flipStart, roll);
+    }
+    if (invert && t === release + 1) assert.equal(s.spot, releaseMistake || 1);
+    if (t === land) {
+      assert.equal(s.flip, 0);
+      assert.equal(s.flips, Number(invert && !releaseMistake));
+      if (releaseMistake) assert.equal(s.pumped, 0);
+      else assert.ok(s.pumped > 0);
+    }
   }
   const start = Math.max(hop - 19, end - 361);
   const length = 2 * (end - start);
@@ -263,9 +364,11 @@ try {
   const result = await snap('end');
   assert.equal(result.jumpFilm, 1);
   assert.equal(result.lens, 2);
-  assert.equal(result.jumpResult, 3);
-  assert.ok(result.jumpBest >= peak - 4);
-  assert.equal(result.jumpMedal, 3);
+  const target = releaseMistake ? 0 : invert ? 4 : 3;
+  assert.equal(result.jumpResult, target);
+  if (!releaseMistake) assert.ok(result.jumpBest >= peak - 4);
+  assert.equal(result.jumpMedal, target);
+  if (invert) assert.equal(result.jumpTrick, releaseMistake || (crooked ? 2 : 1));
   assert.equal(result.replayRun, 0);
   if (!film) {
     await tap('north');
@@ -279,6 +382,9 @@ try {
     assert.equal(fresh.tick, 5);
     assert.equal(fresh.jumpPeak, 0);
     assert.equal(fresh.jumpId, spot + 1);
+    assert.equal(fresh.jumpMedal, target);
+    assert.equal(fresh.flip, 0);
+    assert.equal(fresh.offAxis, 0);
     if (has('falls')) {
       await play(122, { south: true, left: true });
       await play(3);
@@ -303,6 +409,9 @@ try {
     assert.equal(normal.jumpId, 0);
     assert.equal(normal.practice, 0);
   }
+}
+try {
+  await run();
 } finally {
   await cart.close();
 }

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.50.0
+
+**Skybreak** adds a Diamond medal at all 28 Big Air jumps.
+Beat the target height, flip and pump the landing. Hold Up just
+after takeoff, release on the click and tap Down as you come in.
+Lean left or right at the start to turn the flip off axis.
+
+Try it on the open trail, too. The camera follows you over the
+crest and clears the hillside as you come down. The replay keeps
+your rotation and the timing of the catch. On Crownline, watch
+for the new branches and exposed roots at the edge of the woods.
+
+**Foreshore** adds Slalom. From Open, tap Left or Right twice.
+Thread 16 gates on a closed road and chase gold in 43 seconds.
+A miss adds 2.50 seconds. Aim for the centre to earn 225 points
+and compare your splits with your best run. Look back through a
+slide to see the tracks your wheels left on the road.
+
 ## 0.49.0
 
 **Skybreak** opens Crownline to the evening sun. Follow the red

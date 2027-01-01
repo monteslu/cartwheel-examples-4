@@ -1,4 +1,3 @@
-#include "tailoring.inc"
 // A single mesh for the hikers' upper bodies. Yaw follows the moving
 // bike. Raising a hand rotates the shoulder, then the forearm about the
 // transformed elbow. Evaluate from the rest pose for rewind and replay.

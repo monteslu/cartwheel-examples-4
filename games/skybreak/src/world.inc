@@ -612,6 +612,7 @@ static float wheelLean(void) {
 #include "cyclist.inc"
 #include "controls.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean);
+#include "clearance.inc"
 #include "flip.inc"
 #include "ghostbike.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean) {

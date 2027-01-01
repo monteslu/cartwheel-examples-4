@@ -14,7 +14,13 @@ static void somersault(t3_object *bike, float fraction, int spot) {
     pitch -= .396f * sinf(3.141593f * turnProgress((fraction - .38f) / .62f));
   if (spot == -2)
     pitch += .27f * sinf(3.141593f * turnProgress((fraction - .92f) / .08f));
-  t3_quat turn = t3_quat_from_axis_angle(PT(1, 0, 0), pitch);
+  // Lean at takeoff to set an inclined angular momentum axis.
+  // Keep it fixed in the local flight frame for the full revolution.
+  // The rider, pedals and controls turn together around the same pivot.
+  P axis = PT(1, 0, 0);
+  if (bike == player && g.trail && g.offAxis)
+    axis = unit(PT(1, .581f * g.offAxis, .228f * g.offAxis));
+  t3_quat turn = t3_quat_from_axis_angle(axis, pitch);
   t3_object_set_quaternion(bike, t3_quat_multiply(bike->quaternion, turn));
   P at = add(bike->position, difference(pivot, flipCentre(bike)));
   t3_object_set_position(bike, at.x, at.y, at.z);
@@ -30,10 +36,18 @@ static P flipCamera(float s, float angle, float *facing, float *pitch) {
   P up = uphillNormal(s, slope);
   P target = flipCentre(player);
   float wrap = 1.32f - .59f * turnProgress((u - .33f) / 1.1f);
+  // Look along the inclined axis as the bike turns over. From above
+  // the tyres overlap and hide the rider on an outward rotation.
+  float bank = g.trail && g.offAxis * mountainSide() < 0 ? sinf(3.141593f * fminf(u, 1)) : 0;
+  wrap += .48f * bank;
+  // Start moving behind the rear wheel before entering a rock cut.
+  if (route != CROWNLINE)
+    wrap -= .51f * turnProgress((u - .57f) / .39f);
   float reach = 3.93f + .84f * u;
   P side = lateral(angle, mountainSide() * sinf(wrap));
   P arm = add(mul(down, -cosf(wrap)), side);
-  P eyePoint = add(target, add(mul(arm, reach), mul(up, 1.52f + .63f * u)));
+  P eyePoint = add(target, add(mul(arm, reach), mul(up, 1.52f + .63f * u - 2.11f * bank)));
+  eyePoint = clearBoom(s, target, eyePoint);
   P aim = add(target, mul(down, .47f + .45f * u));
   P ray = difference(aim, eyePoint);
   *facing = atan2f(ray.x, -ray.z);

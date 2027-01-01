@@ -6,12 +6,14 @@ import { call, openCart, ROOT } from './lib/romdev.mjs';
 import { checkWorld } from './lib/skybreak-frame.mjs';
 const gpu = process.argv[2] || 'webgpu';
 const want = k => process.argv.includes('--' + k);
-const sky = want('eagle');
+const inverted = want('flip');
+const sky = want('eagle') || inverted;
 const film = want('video'),
   tour = want('switch'),
   hidden = want('clean');
 const camera = tour ? 0 : want('chase') ? 2 : want('shoulder') ? 1 : 0;
-const dir = ROOT + (sky ? '/out/skybreak-eagle/' : '/out/skybreak-berm/');
+const dir =
+  ROOT + (inverted ? '/out/skybreak-somersault/' : sky ? '/out/skybreak-eagle/' : '/out/skybreak-berm/');
 mkdirSync(dir, { recursive: true });
 const key =
   dir + (hidden ? 'clean-' : 'hud-') + (tour ? 'tour' : ['helmet', 'shoulder', 'chase'][camera]) + '-';
@@ -41,7 +43,7 @@ async function read() {
 const start = 24,
   end = 1524;
 let view = camera;
-const wing = a => [a.eagleTick, a.quillX, a.quillY, a.quillZ];
+const wing = a => [a.eagleTick, a.quillX, a.quillY, a.quillZ, a.flip, a.flipStart, a.offAxis, a.spot];
 let feather;
 const steps = [];
 async function inspect(t) {
@@ -79,9 +81,11 @@ async function inspect(t) {
   if (t === 128) assert.ok(s.bankHeight > 0.72 && s.bermLoad === 10 && !s.bermReady);
   if (t === 140 || t === 145 || t === 835) assert.equal(s.bermReady, 1);
   if (t === 146) assert.ok(s.bermGain > 0.95 && s.bermGain < 1.1 && !s.bermReady);
-  if (t === 539) assert.ok(s.whips === 1 && s.pumped > 0);
+  if (inverted && t === 487) assert.ok(s.flip > 0 && s.spot === 0);
+  if (inverted && t === 501) assert.equal(s.spot, 1);
+  if (t === 539) assert.ok((inverted ? s.flips : s.whips) === 1 && s.pumped > 0);
   if (t === 1282) assert.ok(s.x < -3 && s.pumped > 0);
-  if (t === end) assert.ok(s.distance > 152 && s.whips === 1);
+  if (t === end) assert.ok(s.distance > 152 && (inverted ? s.flips : s.whips) === 1);
 }
 try {
   await play(15);
@@ -119,14 +123,19 @@ try {
   await to(442, hop, false);
   if (sky) await to(447);
   await to(453);
-  const glance = camera || tour ? { rx: 0.15, ry: -0.23 } : { rx: -0.21, ry: 0.15 };
-  for (const t of sky ? [459, 465, 472, 478, 483, 487, 489] : [472, 487, 489])
-    await to(t, { ...whip, axes: glance });
-  if (sky) await to(495, { ...pedal, axes: glance });
-  await to(502, { ...pedal, axes: glance });
-  if (sky) {
-    await to(508);
-    await to(513);
+  if (inverted) {
+    for (const t of [454, 464, 471, 482, 487, 489, 495, 500]) await to(t, { ...pedal, up: true });
+    for (const t of [501, 508, 513]) await to(t);
+  } else {
+    const glance = camera || tour ? { rx: 0.15, ry: -0.23 } : { rx: -0.21, ry: 0.15 };
+    for (const t of sky ? [459, 465, 472, 478, 483, 487, 489] : [472, 487, 489])
+      await to(t, { ...whip, axes: glance });
+    if (sky) await to(495, { ...pedal, axes: glance });
+    await to(502, { ...pedal, axes: glance });
+    if (sky) {
+      await to(508);
+      await to(513);
+    }
   }
   await to(518);
   if (sky) {

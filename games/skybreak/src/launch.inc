@@ -61,7 +61,7 @@ static void startButton(void) {
   cw_prompt_action(button[2], 0, V(left, 933), 47, CW_WHITE);
   cw_r2d_text(heavy, title, V(left + icon + 19, 929), &type);
 }
-static const char *awardName[] = {"", "BRONZE", "SILVER", "GOLD"};
+static const char *awardName[] = {"", "BRONZE", "SILVER", "GOLD", "DIAMOND"};
 static const char *sprintName[ROUTES][SPRINTS] = {
     {"Sky gate", "Fir traverse", "Twin lips", "Valley floor"},
     {"Lake run", "Narrows", "Copper chute", "Last light"},
@@ -355,9 +355,9 @@ static void ridingGuide(void) {
     left[3] = "{jump}   Tap to hop. Hold for a manual.";
     left[4] = "{down}   Tuck. Release off the bank.";
     descent[5] = "{brake} + {jump}   Zoom in when stopped";
-    descent[2] = "{up}   Start a 20-second Breakaway";
+    descent[2] = "{up}   Start Breakaway on dirt";
     descent[3] = "{brake} + {left|right}   Slide on dirt. Whip in air.";
-    descent[4] = "Release brake and turn back to catch.";
+    descent[4] = "Hold {up} in air. Release in green.";
   }
   railTitle(heavy, "Ride", 213, 335, 45, 0, APRICOT);
   railTitle(heavy, g.trail ? "Trail technique" : "Tricks & replay", 888, 335, 45, 0, APRICOT);

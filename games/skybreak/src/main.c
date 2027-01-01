@@ -273,7 +273,9 @@ static void draw(void *u, double dt) {
     label(heavy, g.practice ? "PRACTICE" : str, 1751, 122, 23, 1, AQUA);
     bool sliding = !g.bike.airTicks && !g.rear &&
                    (g.driftTicks >= 5 || (g.skidTime && !g.landing && !g.washout && !g.setDown));
-    if (sliding)
+    if (g.flip && g.spot != 1)
+      flipTiming(1685, 215, 340);
+    else if (sliding)
       slideHud();
     else if (g.rear || (!g.bike.airTicks && (g.washout || g.setDown)))
       manualHud();
@@ -293,8 +295,12 @@ static void draw(void *u, double dt) {
         label(heavy, "LOADED", 1685, 191, 30, 1, AQUA);
       else if (g.lift < 0)
         prompt("Tap  {down}  to pump", 1685, 180, 32);
+      else if (g.flip)
+        label(heavy, "SPOTTED", 1685, 191, 30, 1, AQUA);
       else if (g.peakKick > .1f)
         label(heavy, "WHIP", 1685, 191, 30, 1, CW_WHITE);
+      else if (trailFlipWindow(&g))
+        prompt("Hold  {up}  to flip", 1685, 180, 31);
       else if (left > 41)
         prompt("{brake}  +  {left|right}   Whip", 1685, 180, 31);
       else {
@@ -306,15 +312,17 @@ static void draw(void *u, double dt) {
       box(1520 + .5f * bar, 225, bar, 6, straighten ? APRICOT : g.lift < 0 ? AQUA : CW_WHITE);
     } else if (g.landing) {
       box(1685, 195, 370, 62, INK);
-      const char *name = g.sideways     ? "SKID"
-                         : g.whipNotice ? (g.pumped ? "WHIP + PUMP" : "WHIP")
-                         : g.pumped     ? "PUMP"
-                                        : "AIR";
+      const char *name = g.flipNotice && g.spot < 0 ? (g.spot == -1 ? "EARLY" : "LATE")
+                         : g.flipNotice             ? (g.offAxis ? "OFF AXIS" : "FLIP")
+                         : g.sideways               ? "SKID"
+                         : g.whipNotice             ? (g.pumped ? "WHIP + PUMP" : "WHIP")
+                         : g.pumped                 ? "PUMP"
+                                                    : "AIR";
       snprintf(str, sizeof str, "%s    %.1f m", name, g.lastJump);
-      label(heavy, str, 1685, 195, g.whipNotice && g.pumped ? 26 : 32, 1,
-            g.sideways                 ? APRICOT
-            : g.pumped || g.whipNotice ? AQUA
-                                       : CW_WHITE);
+      label(heavy, str, 1685, 195, (g.whipNotice && g.pumped) || g.flipNotice ? 26 : 32, 1,
+            g.sideways                                 ? APRICOT
+            : g.pumped || g.whipNotice || g.flipNotice ? AQUA
+                                                       : CW_WHITE);
     }
     if (g.linked && !g.bike.airTicks) {
       // Keep the streak clear of the landing distance.
@@ -758,7 +766,9 @@ static void fixed(void *u, double dt) {
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
     outlookInput(held, tap, look);
-    if (g.trail && !g.jump.id && !g.scope && tap[9] && challenge(&g)) {
+    if (g.trail && !g.scope && tap[9] && g.bike.airTicks)
+      startTrailFlip(&g, steer);
+    else if (g.trail && !g.jump.id && !g.scope && tap[9] && challenge(&g)) {
       hitSound(PAWL, .42f, 1.55f, 0);
       cw_input_rumble(0, .08f, .26f, 65);
     }
@@ -1020,6 +1030,8 @@ static void init(void *u) {
   cw_debug_i32("game.flip", &g.flip);
   cw_debug_i32("game.spot", &g.spot);
   cw_debug_i32("game.flips", &g.flips);
+  cw_debug_i32("game.offAxis", &g.offAxis);
+  cw_debug_i32("game.jumpTrick", &liveBike.jump.trick);
   cw_debug_i32("game.flipStart", &g.flipStart);
   cw_debug_i32("game.flipNotice", &g.flipNotice);
   cw_debug_f32("game.ghostFlip", &ghost.flip);

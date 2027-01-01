@@ -273,6 +273,26 @@ static float cornerLoad(const Ride *r, Gradient slope) {
 #include "manual.inc"
 #include "sweep.inc"
 #include "berm.inc"
+// Use the time to actual wheel contact from rollTrail. A short ripple
+// under the tyres or the last few feet of a long fall cannot start a flip.
+// The same Up tap calls for a duel when the tyres are on the ground.
+bool trailFlipWindow(const Ride *r) {
+  const Wheels *w = &r->bike;
+  return r->phase == RACING && r->trail && !r->scope && !r->flip && !r->rear && !r->sideways &&
+         (!r->jump.id || (r->jump.launch && !r->jump.landing)) && w->airTicks > 0 && w->airTicks <= 28 &&
+         w->span - w->airTicks >= 68 && r->lift > 0 && r->peakKick < .15f;
+}
+bool startTrailFlip(Ride *r, float steer) {
+  if (!trailFlipWindow(r))
+    return false;
+  r->flipStart = r->tick;
+  r->flip = r->bike.span - r->bike.airTicks;
+  r->offAxis = steer < -.42f ? -1 : steer > .42f ? 1 : 0;
+  r->spot = r->flipNotice = 0;
+  r->kick = r->peakKick = 0;
+  return true;
+}
+
 static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   int k = r->route, uphill = bankSide(k);
   float s = r->s;
@@ -286,6 +306,15 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     --r->linked;
   unsigned moves = 0;
   bool air = w->airTicks > 0;
+  if (r->flipNotice)
+    --r->flipNotice;
+  if (r->flip) {
+    // Leaning into the first quarter sets the axis. Once inverted,
+    // the rider can line the wheels up with a turning landing again.
+    if ((r->tick - r->flipStart) * 4 <= r->flip)
+      steer = 0;
+    r->holdJump = false;
+  }
   if (r->rear)
     jump = false;
   if (r->whipNotice)
@@ -295,7 +324,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (air) {
     // Flick the rear wheel with the rear brake and bars. Steering
     // now twists the frame under the hips, leaving flight unchanged.
-    float target = brake ? steer : 0;
+    float target = brake && !r->flip ? steer : 0;
     r->kick += (target - r->kick) * (target * r->kick < 0 ? .169f : .098f);
     r->peakKick = fmaxf(r->peakKick, fabsf(r->kick));
     if (brake)
@@ -383,7 +412,19 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->lastJump = metres;
       r->longestJump = fmaxf(r->longestJump, metres);
       r->landing = 44;
-      bool caught = fabsf(r->kick) < .21f;
+      bool flip = r->flip != 0;
+      bool caught = fabsf(r->kick) < .21f && (!flip || r->spot == 1);
+      if (flip) {
+        r->flipNotice = 54;
+        if (caught)
+          ++r->flips;
+        else {
+          // A flat landing bottoms the suspension. The speed loss
+          // replaces the boost, and the next clean jump starts a chain.
+          w->speed *= r->spot == -1 ? .78f : .7f;
+          r->forkVelocity += r->spot == -1 ? 1.1f : 2.2f;
+        }
+      }
       bool whipped = caught && r->peakKick > .72f;
       bool loaded = caught && r->pumpReady && fabsf(r->slide) < 2.6f;
       // Count exactly those flights that showed the timing bar.
@@ -393,7 +434,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
           moves |= 1u << SWEEP_WHIP;
         if (loaded)
           moves |= 1u << SWEEP_PUMP;
-        r->streak = (whipped || loaded) ? r->streak + 1 : 0;
+        r->streak = (whipped || loaded || (flip && caught)) ? r->streak + 1 : 0;
         if (r->streak > r->longest)
           r->longest = r->streak;
         r->linked = r->streak >= 2 ? 82 : 0;
@@ -415,8 +456,10 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     }
     r->forkVelocity += fminf(4, .42f * impact) * (1 - .83f * ease(r->frontLift, .045f, .27f));
   }
-  if (!w->airTicks)
+  if (!w->airTicks) {
+    r->flip = 0;
     r->pumpReady = 0;
+  }
   trailManual(r, slope, brake, impact > 0, distance);
   if (impact > 0 && r->rear)
     r->manualEntry = entry;

@@ -249,7 +249,8 @@ static void moorStand(Hillside *prev, Hillside *here, int i, Broadleaf *trees, i
       continue;
     P p = add(mul(prev[idx].p, 1 - u - v), add(mul(prev[idx + 1].p, u), mul(here[idx].p, v)));
     float h = (4.3f + 6.4f * rnd()) * (.84f + .41f * cover);
-    trees[(*count)++] = (Broadleaf){p, h, h * (.32f + .24f * rnd()), seed};
+    float width = h * (.32f + .24f * rnd());
+    trees[(*count)++] = (Broadleaf){.foot = p, .size = h, .width = width, .seed = seed};
     parkMark(t.s, t.d, .52f * h, 1, .91f);
     Divide a = divideAt(i - 1), b = divideAt(i);
     P along = unit(PT(b.x - a.x, 0, b.z - a.z));
@@ -262,15 +263,16 @@ static void moorStand(Hillside *prev, Hillside *here, int i, Broadleaf *trees, i
   }
 }
 static void moorLeaves(Broadleaf *trees, int count) {
-  material(PLAIN);
+  material(PINE);
   for (int i = 0; i < count; i++) {
     Broadleaf t = trees[i];
     if (t.foot.z > -762) {
       hardwood(t, true);
       continue;
     }
-    rod(add(t.foot, PT(0, -.67f, 0)), add(t.foot, PT(0, .68f * t.size, 0)), .034f * t.size, .026f * t.size,
-        0x3b312b, 4);
+    P stem[] = {add(t.foot, PT(0, -.67f, 0)), add(t.foot, PT(0, .68f * t.size, 0))};
+    float r[] = {.034f * t.size, .013f * t.size};
+    growth(stem, r, 2, 5, .125f, .13f, (t.seed % 113) * .0556f, cloudCover(stem[1]), lit(WHITE, .77f));
   }
   material(PINE);
   for (int i = 0; i < count; i++) {

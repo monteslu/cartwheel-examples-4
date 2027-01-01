@@ -3,31 +3,6 @@
 // XZ. Its intersection with a sightline gives the minimum lens height
 // by similar triangles. The columns include the shoulder and the folds
 // below the dirt, since the wide turn can put both in front of the rider.
-typedef struct {
-  P from, ray;
-} Sightline;
-static float sightCross(P a, P b) { return a.x * b.z - a.z * b.x; }
-static float clearEdge(Sightline view, P a, P b, float level) {
-  P edge = t3_vec3_sub(b, a);
-  float det = sightCross(view.ray, edge);
-  if (fabsf(det) < .00001f)
-    return level;
-  P local = t3_vec3_sub(a, view.from);
-  float t = sightCross(local, edge) / det;
-  if (t <= .002f || t >= 1)
-    return level;
-  float u = sightCross(local, view.ray) / det;
-  if (u < 0 || u > 1)
-    return level;
-  // On the narrow benches the tall verge can cover the bike from
-  // the cranks down. Let the ray clear that grass beyond the rut.
-  float rise = .174f;
-  if (route != CROWNLINE && !bareRock()) {
-    float distance2 = t * t * (view.ray.x * view.ray.x + view.ray.z * view.ray.z);
-    rise += .295f * turnProgress(distance2 / 2.25f);
-  }
-  return fmaxf(level, view.from.y + (local.y + u * edge.y + rise) / t);
-}
 static P sightBike(const Ride *r) {
   P at = ground(r->s, r->x);
   float jump = r->trail ? 0 : r->height * 1.65f;

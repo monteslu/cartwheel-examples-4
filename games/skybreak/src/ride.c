@@ -536,7 +536,13 @@ static void copyLanding(Ride *r, int move) {
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
+  // Judge the button edge against the frame showing the cue. Incrementing
+  // first would reject a release on the last green frame one tick late.
+  if (r->flip && !r->spot && !r->pulling)
+    r->spot = releaseWindow(r);
   r->tick++;
+  if (r->flip && !r->spot && releaseWindow(r) == -2)
+    r->spot = -2;
   r->brakePull += ((brake ? 1.f : 0) - r->brakePull) * (brake ? .35f : .26f);
   if (r->brakePull < .0001f)
     r->brakePull = 0;
@@ -605,8 +611,6 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->spinStart = r->tick;
     }
   }
-  if (r->flip && !r->spot && (!r->pulling || releaseWindow(r) == -2))
-    r->spot = releaseWindow(r);
   if (jump && r->height == 0) {
     r->takeoff = r->s;
     r->lift = 5;

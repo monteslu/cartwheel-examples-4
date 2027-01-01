@@ -76,7 +76,7 @@ static void screenJump(void) {
   tracksideEye = chooseTripod(tracksideStation);
   watchFrame(jumpFilmStart);
   stopBeds();
-  hitSound(PAWL, .39f, liveBike.jump.rank == 3 ? 1.57f : .93f, 0);
+  hitSound(PAWL, .39f, liveBike.jump.rank == 4 ? 1.84f : liveBike.jump.rank == 3 ? 1.57f : .93f, 0);
 }
 static bool jumpButtons(const bool *tap) {
   if (g.phase == SELECT && guide == 2) {
@@ -109,7 +109,7 @@ static bool jumpButtons(const bool *tap) {
 }
 
 static cw_color jumpColour(int rank) {
-  return rank == 3 ? C(0xffce62ff) : rank == 2 ? C(0xd4edffff) : rank ? APRICOT : MIST;
+  return rank == 4 ? AQUA : rank == 3 ? C(0xffce62ff) : rank == 2 ? C(0xd4edffff) : rank ? APRICOT : MIST;
 }
 static void jumpMenu(void) {
   const Takeoff *spot = &takeoffs[jumpChoice];
@@ -118,11 +118,16 @@ static void jumpMenu(void) {
   skyBand(948, 1341, 0, 1080, C(0x05152100), C(0x071421e6));
   skyBand(1341, 1920, 0, 1080, C(0x071421e6), C(0x05111efb));
   railTitle(heavy, "BIG AIR", x, 114, 72, -2, CW_WHITE);
-  int gold = 0;
-  for (int j = 0; j < TAKEOFFS; j++)
-    gold += (jumpRecord(records, directSelected, j) >> 14) == 3;
+  int gold = 0, diamond = 0;
+  for (int j = 0; j < TAKEOFFS; j++) {
+    int rank = jumpRecord(records, directSelected, j) >> 14;
+    gold += rank >= 3;
+    diamond += rank == 4;
+  }
   snprintf(title, sizeof title, "%02d / %02d   GOLD", gold, TAKEOFFS);
-  railTitle(heavy, title, x + 336, 121, 29, 1, jumpColour(3));
+  railTitle(heavy, title, x + 336, 93, 26, .7f, jumpColour(3));
+  snprintf(title, sizeof title, "%02d / %02d   DIAMOND", diamond, TAKEOFFS);
+  railTitle(heavy, title, x + 336, 137, 25, .7f, AQUA);
   cw_r2d_line(V(x, 188), V(1824, 188), 1.6f, C(0x7eaabb88));
   snprintf(title, sizeof title, "{up} {down}   %s", name[spot->route]);
   keyLine(title, x, 232, 32, MIST);
@@ -139,9 +144,10 @@ static void jumpMenu(void) {
     snprintf(title, sizeof title, "—");
   railTitle(heavy, title, x + 332, 554, 47, -1, CW_WHITE);
   cw_r2d_line(V(x, 616), V(1824, 616), 1.6f, C(0x7eaabb88));
-  keyLine("Pedal to the lip. Tap {jump} in green.", x, 674, 30, CW_WHITE);
-  keyLine("Clear the target for silver.", x, 730, 30, CW_WHITE);
-  keyLine("Add a {down} landing pump for gold.", x, 786, 30, CW_WHITE);
+  keyLine("Pedal to the lip. Tap {jump} in green.", x, 660, 28, CW_WHITE);
+  keyLine("Clear the height for silver.", x, 704, 28, CW_WHITE);
+  keyLine("Pump with {down} to land gold.", x, 748, 28, CW_WHITE);
+  keyLine("Add a flip for diamond. Hold {up} in air.", x, 794, 27, AQUA);
   keyLine(directSelected ? "{brake}   Direct steering" : "{brake}   Assisted steering", x, 867, 28, AQUA);
   box(x + 131, 966, 262, 86, ORANGE);
   keyLine("{pedal}   Ride", x + 49, 966, 37, C(0x06121cff));
@@ -150,6 +156,24 @@ static void jumpMenu(void) {
   const char *cam[] = {"{camera}  Helmet", "{camera}  Shoulder", "{camera}  Chase"};
   prompt(cam[cameraMode], 193, 945, 29);
   prompt(hideDisplay ? "{display}  HUD off" : "{display}  HUD on", 457, 945, 29);
+}
+// The pulse and the centre of the rotation share one clock. Once the
+// rider spots the landing, leave the rest of the display clear for the pump.
+static void flipTiming(int x, int y, int width) {
+  int gate = releaseWindow(&g);
+  box(x, y, width + 30, 102, INK);
+  if (g.spot)
+    label(heavy,
+          g.spot == 1    ? (g.offAxis ? "OFF AXIS" : "BACKFLIP")
+          : g.spot == -1 ? "EARLY"
+                         : "LATE",
+          x, y - 12, 29, 1, g.spot == 1 ? AQUA : APRICOT);
+  else
+    prompt(gate == 1 ? "Release  {up}" : "Hold  {up}  to flip", x, y - 29, 31);
+  box(x, y + 27, width, 7, C(0x48566bff));
+  box(x + width * .15f, y + 27, width * .5f, 8, AQUA);
+  float u = (g.tick - g.flipStart) / (float)g.flip;
+  box(x + width * (u - .5f), y + 27, 7, 21, CW_WHITE);
 }
 static void jumpHud(void) {
   const Takeoff *spot = &takeoffs[g.jump.id - 1];
@@ -167,14 +191,22 @@ static void jumpHud(void) {
     return;
   }
   if (g.jump.launch) {
+    if (g.flip && !g.spot)
+      flipTiming(x, 283, 448);
     int left = g.bike.span - g.bike.airTicks;
     bool ready = pumpWindow(&g);
     snprintf(title, sizeof title, "%.2f m", g.jump.peak * .01f);
     label(heavy, title, x - 102, 147, 39, -1, g.jump.peak >= spot->target ? AQUA : CW_WHITE);
-    if (g.pumpReady)
+    if (g.flip && g.spot < 0)
+      label(heavy, g.spot == -1 ? "EARLY" : "LATE", x + 110, 147, 30, 1, APRICOT);
+    else if (g.pumpReady)
       label(heavy, "LOADED", x + 110, 147, 29, 1, AQUA);
     else if (ready)
       prompt("{down}  Pump", x + 110, 131, 30);
+    else if (trailFlipWindow(&g))
+      prompt("Hold {up}  Flip", x + 106, 131, 27);
+    else if (g.flip && g.spot == 1)
+      label(heavy, "SPOTTED", x + 110, 147, 26, 1, AQUA);
     else {
       snprintf(title, sizeof title, "%.2f s", g.bike.airTicks / 60.f);
       label(heavy, title, x + 110, 147, 32, 0, MIST);
@@ -223,11 +255,15 @@ static void jumpCard(void) {
     snprintf(text, sizeof text, "—");
   railTitle(heavy, text, 402, 166, 38, 0, MIST);
   snprintf(text, sizeof text, "%s    %.2f m     /     %s", jumpNew ? "NEW BEST" : "BEST", jumpBest * .01f,
-           j.missed      ? "Try the green marker"
-           : j.rank == 1 ? "Beat the target"
-           : j.rank == 2 ? "Pump for gold"
-           : j.whip      ? "Whip + pump"
-                         : "Clean pump");
+           j.trick == -1   ? "Hold longer"
+           : j.trick == -2 ? "Release earlier"
+           : j.missed      ? "Try the green marker"
+           : j.rank == 1   ? "Beat the target"
+           : j.rank == 2   ? "Pump for gold"
+           : j.trick == 2  ? "Off axis + pump"
+           : j.trick == 1  ? "Flip + pump"
+           : j.whip        ? "Whip + pump"
+                           : "Clean pump");
   railTitle(sans, text, 101, 230, 25, 0, AQUA);
   box(960, 965, 1630, 114, INK);
   prompt("{pedal}  Retry     {brake}  Replay     {jump}  Jumps     {camera}  Lens     {display}  HUD     "

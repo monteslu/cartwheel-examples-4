@@ -42,10 +42,15 @@ static void deciduousSpray(P p, P axis, P up, float u, Tint lower, Tint upper) {
   vertex(add(a, mul(axis, -1)), lower, u + du, .247f);
   vertex(add(b, mul(axis, -1)), upper, u + du, .003f);
 }
+#include "tailoring.inc"
+#include "wood.inc"
 typedef struct {
   P foot;
   float size, width;
   unsigned seed;
+  struct {
+    float s, d;
+  } park;
 } Broadleaf;
 // Trees in a sheltered hollow can spread in every direction. The
 // wind shears the crowns on open ground and leaves a rough, low
@@ -66,12 +71,12 @@ static void hardwood(Broadleaf tree, bool bark) {
   P bend = add(lateral(angle, h * (.018f + .081f * rnd())), mul(wind, .53f));
   P fork = add(add(foot, bend), PT(0, open * h, 0));
   P knee = add(add(foot, mul(bend, .38f)), PT(0, .4f * open * h, 0));
-  unsigned wood = kind > .76f ? 0x968374 : kind < .35f ? 0x534234 : 0x625143;
-  if (bark) {
-    rod(add(foot, PT(0, -.19f * h, 0)), knee, h * .037f, h * .024f, wood, 7);
-    rod(knee, fork, h * .024f, h * .017f, wood, 6);
-  }
   float warmth = rnd(), exposure = cloudCover(add(fork, PT(0, .37f * h, 0)));
+  float grain = kind > .76f ? .375f : kind < .35f ? .625f : .125f;
+  Tint wood = {.61f + .52f * warmth, .72f + .22f * kind, .81f - .18f * warmth};
+  P crown = add(add(fork, mul(wind, .67f)), PT(0, h * (.83f - open), 0));
+  if (bark)
+    hardwoodFoot(foot, knee, fork, crown, tree.park.s, tree.park.d, h, grain, angle, exposure, wood);
   Tint hue = {.57f + .62f * warmth + .24f * upright, .67f + .29f * warmth + .22f * upright,
               .63f + .49f * rnd() - .22f * warmth};
   int arms = 8 + (int)(7 * rnd());
@@ -89,8 +94,15 @@ static void hardwood(Broadleaf tree, bool bark) {
     float tilt = .88f - .21f * broad - .13f * gale + .32f * upright;
     float phase = rnd() * 6.28f;
     if (bark) {
-      rod(fork, elbow, h * .012f, h * .0066f, wood, 4);
-      rod(elbow, end, h * .0066f, h * .002f, wood, 3);
+      // Stagger the collars up the trunk. A small elbow below the
+      // canopy catches light without lifting the ends out of the leaves.
+      P start = betweenPoints(fork, crown, .81f * layer * layer);
+      P elbow2 = betweenPoints(elbow, start, .14f * layer);
+      P first = add(betweenPoints(start, elbow2, .47f), PT(0, -.027f * h, 0));
+      P limb[] = {start, first, elbow2, curl, end};
+      float taper = h * (1.12f - .51f * layer);
+      float r[] = {taper * .0115f, taper * .0082f, taper * .0067f, taper * .0036f, taper * .0003f};
+      growth(limb, r, 5, 6, grain, .082f, angle, exposure, wood);
     }
     for (int k = 0; k < 4; k++) {
       float t = phase + 2.4f * k + .49f * rnd();
@@ -99,7 +111,9 @@ static void hardwood(Broadleaf tree, bool bark) {
       P tip = add(end, add(mul(dir, arm), mul(wind, .22f * rnd())));
       float density = .36f + .29f * rnd();
       if (bark) {
-        rod(curl, tip, h * .0032f, 0, wood, 3);
+        P twig[] = {curl, tip};
+        float radii[] = {h * .0032f, 0};
+        growth(twig, radii, 2, 3, grain, .049f, t, exposure * .82f, wood);
         continue;
       }
       unsigned next = seed;
@@ -260,13 +274,14 @@ static void parkGrove(void) {
         continue;
       P base = parkPoint(s, d);
       float height = plot[3] * (.58f + .87f * rnd()), width = height * (.242f + .24f * rnd());
-      trees[count++] = (Broadleaf){base, height, width, seed};
+      trees[count++] =
+          (Broadleaf){.foot = base, .size = height, .width = width, .seed = seed, .park = {s, d}};
       intercept(base, width * 1.16f, height);
       parkShade(s, d, height, width * 1.6f);
     }
   }
   for (int k = 0; k < 2; k++) {
-    material(k == 0 ? PLAIN : PINE);
+    material(PINE);
     for (int i = 0; i < count; i++)
       hardwood(trees[i], k == 0);
   }

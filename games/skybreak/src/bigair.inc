@@ -108,11 +108,14 @@ static void measureJump(Ride *r, float previous) {
     return;
   }
   jump->landing = r->tick;
+  if (r->flipNotice == 54)
+    jump->trick = r->spot == 1 ? 1 + (r->offAxis != 0) : r->spot;
   if (jump->peak < 18 || r->sideways || r->tick - jump->launch < TRICK_FLIGHT) {
     jump->missed = 1;
     return;
   }
   jump->pump = r->pumped == 48;
   jump->whip = r->whipNotice == 45;
-  jump->rank = jump->peak >= takeoffs[jump->id - 1].target ? 2 + jump->pump : 1;
+  jump->rank =
+      jump->peak >= takeoffs[jump->id - 1].target ? 2 + jump->pump + (jump->pump && jump->trick > 0) : 1;
 }

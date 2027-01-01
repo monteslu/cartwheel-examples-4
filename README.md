@@ -16,6 +16,24 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![An off-axis flip above River Bend](games/skybreak/art/diamond-axis.jpg)
+
+[Watch the backflip and trackside replay at River Bend, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.50.0/skybreak-preview-diamond.mp4)
+
+**Go for Diamond.** Pick Trail, open the riding guide with Jump
+and press Brake for **Big Air**. Try **The Plunge** on Crownline.
+Pedal to the lip and tap Jump in the green zone. Once the wheels
+leave the dirt, hold Up. Release on the click as the bike turns
+over. Tap Down just before touchdown to pump the landing.
+
+![The release cue at 6.01 metres over The Plunge](games/skybreak/art/diamond-release.jpg)
+
+For a tilted flip, lean left or right as you press Up. The camera
+swings alongside the rider, then returns to your chosen view.
+Try it on a long jump during a full Trail run, too.
+
+![Over the first drop on Crownline with the red jersey](games/skybreak/art/diamond-ridge.jpg)
+
 ![Chasing the red jersey into the evening sun at The Plunge](games/skybreak/art/sun-lift.jpg)
 
 [Watch the first drop, the whip and the outside fork in Helmet view, 25 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.49.0/skybreak-preview-sundown.mp4)
@@ -32,12 +50,6 @@ For the same descent at midday, pick Crownline on the route
 screen, tap Jump to open the riding guide and press Left or Right.
 Repeat to switch back to evening.
 
-**Big Air** puts you a few seconds from takeoff at 28 jumps on
-seven mountains. Pick **Trail**, open the guide with **Jump** and
-press **Brake** for Big Air. On Crownline, try **The Plunge**.
-Follow the red jersey off the lip and clear 4.80 metres for silver.
-Tap Down as the ground comes up to land gold.
-
 ![Leaning into the drop at River Bend in Shoulder view](games/skybreak/art/sun-air.jpg)
 
 Hold Display after a jump to watch it again. Tap Camera twice
@@ -48,6 +60,22 @@ at half speed. The camera stays on the hillside as the bikes go by.
 
 <details>
 <summary>More Skybreak screenshots and gameplay videos</summary>
+
+![Turning above the snow line at The Needle](games/skybreak/art/diamond-needle.jpg)
+
+![Looking down on the city at the top of a backflip](games/skybreak/art/diamond-river.jpg)
+
+![The 28 jumps and both medal counts](games/skybreak/art/diamond-board.jpg)
+
+![Clearing the skyline over the Viaduct](games/skybreak/art/diamond-sky.jpg)
+
+![The hillside at River Bend from a trackside camera](games/skybreak/art/diamond-traverse.jpg)
+
+![Landing a 6.15 metre Diamond on The Plunge](games/skybreak/art/diamond-catch.jpg)
+
+![The red jersey lifts off alongside the eagle](games/skybreak/art/diamond-flight.jpg)
+
+![Looking over the outer line toward the city](games/skybreak/art/diamond-edge.jpg)
 
 ![The sun comes out over the Viaduct](games/skybreak/art/sun-meadow.jpg)
 

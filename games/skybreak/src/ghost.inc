@@ -49,11 +49,16 @@ _Static_assert(offsetof(RecordBook, cup) == 5072, "Save prefix must match v0.23"
 enum { BIG_AIR_FIRST = FLIP_STAMPS - TAKEOFFS, HEIGHT_MASK = 0x3fff };
 _Static_assert(BIG_AIR_FIRST == 33, "Big Air storage must not move");
 static int jumpRecord(const RecordBook *book, bool direct, int spot) {
-  return book->flips[direct ? TIDEFALL : CLOUDSPIRE][BIG_AIR_FIRST + spot];
+  int old = book->flips[direct ? TIDEFALL : CLOUDSPIRE][BIG_AIR_FIRST + spot];
+  // Keep the gold and height readable in 0.48 carts. Crownline ends
+  // at gate 32, leaving a word per takeoff for the two diamond flags.
+  unsigned bits = book->flips[CROWNLINE][BIG_AIR_FIRST + spot];
+  return (old >> 14) == 3 && (bits & (1u << direct)) ? (old & HEIGHT_MASK) | (4 << 14) : old;
 }
 static bool storeJump(RecordBook *book, const Ride *r) {
   const BigAir *j = &r->jump;
-  if (!j->id || j->id > TAKEOFFS || j->rank < 1 || j->rank > 3 || j->rolled < ROLLOUT || r->phase != RACING ||
+  if (!j->id || j->id > TAKEOFFS || j->rank < 1 || j->rank > 4 ||
+      (j->rank == 4 && (!j->pump || j->trick < 1)) || j->rolled < ROLLOUT || r->phase != RACING ||
       !r->trail || r->route != takeoffs[j->id - 1].route)
     return false;
   int slot = j->id - 1;
@@ -66,7 +71,10 @@ static bool storeJump(RecordBook *book, const Ride *r) {
   int combined = height | (rank << 14);
   if (combined == previous)
     return false;
-  book->flips[r->direct ? TIDEFALL : CLOUDSPIRE][BIG_AIR_FIRST + slot] = (uint16_t)combined;
+  if (rank == 4)
+    book->flips[CROWNLINE][BIG_AIR_FIRST + slot] |= 1u << !!r->direct;
+  book->flips[r->direct ? TIDEFALL : CLOUDSPIRE][BIG_AIR_FIRST + slot] =
+      (uint16_t)(height | ((rank == 4 ? 3 : rank) << 14));
   return true;
 }
 

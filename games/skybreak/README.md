@@ -1,5 +1,23 @@
 # Skybreak
 
+![An off-axis flip above River Bend](art/diamond-axis.jpg)
+
+[Watch the backflip and trackside replay at River Bend, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.50.0/skybreak-preview-diamond.mp4)
+
+**Go for Diamond.** Pick Trail, open the riding guide with Jump
+and press Brake for **Big Air**. Try **The Plunge** on Crownline.
+Pedal to the lip and tap Jump in the green zone. Once the wheels
+leave the dirt, hold Up. Release on the click as the bike turns
+over. Tap Down just before touchdown to pump the landing.
+
+![The release cue at 6.01 metres over The Plunge](art/diamond-release.jpg)
+
+For a tilted flip, lean left or right as you press Up. The camera
+swings alongside the rider, then returns to your chosen view.
+Try it on a long jump during a full Trail run, too.
+
+![Over the first drop on Crownline with the red jersey](art/diamond-ridge.jpg)
+
 ![Chasing the red jersey into the evening sun at The Plunge](art/sun-lift.jpg)
 
 [Watch the first drop, the whip and the outside fork in Helmet view, 25 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.49.0/skybreak-preview-sundown.mp4)
@@ -16,12 +34,6 @@ For the same descent at midday, pick Crownline on the route
 screen, tap Jump to open the riding guide and press Left or Right.
 Repeat to switch back to evening.
 
-**Big Air** puts you a few seconds from takeoff at 28 jumps on
-seven mountains. Pick **Trail**, open the guide with **Jump** and
-press **Brake** for Big Air. On Crownline, try **The Plunge**.
-Follow the red jersey off the lip and clear 4.80 metres for silver.
-Tap Down as the ground comes up to land gold.
-
 ![Leaning into the drop at River Bend in Shoulder view](art/sun-air.jpg)
 
 Hold Display after a jump to watch it again. Tap Camera twice
@@ -32,6 +44,18 @@ at half speed. The camera stays on the hillside as the bikes go by.
 
 <details>
 <summary>More rides, camera views and trick videos</summary>
+
+![Turning above the snow line at The Needle](art/diamond-needle.jpg)
+
+![Looking down on the city at the top of a backflip](art/diamond-river.jpg)
+
+![Clearing the skyline over the Viaduct](art/diamond-sky.jpg)
+
+![The hillside at River Bend from a trackside camera](art/diamond-traverse.jpg)
+
+![The red jersey lifts off alongside the eagle](art/diamond-flight.jpg)
+
+![Looking over the outer line toward the city](art/diamond-edge.jpg)
 
 ![The sun comes out over the Viaduct](art/sun-meadow.jpg)
 
@@ -325,7 +349,7 @@ mountain. Left and Right step through the 28 jumps. Up and Down
 switch mountains. Brake changes the steering assist. Pick a camera
 and hold Pedal to roll in at 14 metres per second.
 
-![Choosing a 4.80 metre jump on Crownline](art/bigair-spots.jpg)
+![Choosing The Plunge on Crownline](art/diamond-board.jpg)
 
 Watch the moving pin. The high click comes just before the crest.
 Tap Jump as the pin crosses the green strip. The height is the
@@ -338,6 +362,18 @@ fast enough to put you 21 metres up on Saint Vertigo.
 * **Silver** — reach the target height and ride away.
 * **Gold** — also pump the landing. Tap Down on the lower click.
   If you whip the bike out to the side, straighten it first.
+* **Diamond** — earn gold with a backflip or an off-axis flip.
+  Press and hold Up just after you leave the lip. Add Left or Right
+  at the start for an off-axis rotation. The second click and a short
+  pulse mark the time to let go of Up. Release while the pin is
+  green and wait for the lower click to tap Down.
+
+![Landing a Diamond in front of the river](art/diamond-catch.jpg)
+
+If you let go early, the fork bottoms out. Hold on too long and you
+pitch forward. Either costs speed and the medal. The replay tells
+you which way to adjust. Diamond counts toward both totals on
+the jump board.
 
 ![The Plunge, 6.15 metres up for 2.17 seconds](art/bigair-gold.jpg)
 
@@ -1267,6 +1303,26 @@ node tests/skybreak-bigair.mjs gl --spot=22 --clean --chase
 node tests/skybreak-bigair.mjs webgpu --spot=24 --clean --shoulder
 node tests/skybreak-berm.mjs webgpu --eagle --clean --helmet --video
 bash scripts/skybreak-sun-captures.sh
+```
+
+To check the flip camera across all seven mountains and reproduce
+the Diamond gallery, use these runs. The survey stays in one cart
+and records four frames per jump. The save test also needs the
+0.47 and 0.48 carts in `build/skybreak-047` and `build/skybreak-048`.
+
+```sh
+node tests/skybreak-bigair.mjs gl --spot=0 --flip --clean --chase --survey=14
+node tests/skybreak-bigair.mjs webgpu --spot=14 --flip --clean --chase --survey=14
+node tests/skybreak-bigair-save.mjs gl --diamond
+node tests/skybreak-bigair.mjs webgpu --spot=18 --cork --switch --falls
+node tests/skybreak-bigair.mjs gl --spot=24 --cork --clean --shoulder
+node tests/skybreak-bigair.mjs gl --spot=22 --flip --clean --helmet
+node tests/skybreak-bigair.mjs webgpu --spot=6 --cork --clean --chase
+node tests/skybreak-bigair.mjs webgpu --spot=24 --flip --clean --shoulder
+node tests/skybreak-bigair.mjs webgpu --spot=24 --flip --clean --shoulder --video
+node tests/skybreak-berm.mjs webgpu --flip --clean --helmet --full
+node tests/skybreak-berm.mjs gl --flip --switch --rewind
+bash scripts/skybreak-diamond.sh
 ```
 
 The Big Air rules test checks every green tick on a full-pedal run

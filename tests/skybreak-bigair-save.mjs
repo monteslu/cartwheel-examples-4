@@ -1,11 +1,15 @@
 // Carry an existing manual through the upgrade. Reopen both steering
 // leaderboards after a new gold and keep the old record on each load.
+// --diamond upgrades that gold in place and checks both directions
+// with a pre-Diamond cart using the very same player save.
 import { strict as assert } from 'node:assert';
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { call, cartPath, openCart, ROOT } from './lib/romdev.mjs';
 const gpu = process.argv[2] || 'webgpu';
+const diamond = process.argv.includes('--diamond');
+const old = join(ROOT, 'build/skybreak-048/skybreak.wasc');
 const source = cartPath('skybreak');
 const work = mkdtempSync(join(tmpdir(), 'skybreak-bigair-'));
 const path = join(work, 'skybreak.wasc');
@@ -56,7 +60,7 @@ try {
     assert.equal(await read('bestBalance'), 471);
     assert.equal(await read('jumpBest'), undefined);
   });
-  copyFileSync(source, path);
+  copyFileSync(diamond ? old : source, path);
   await run(async () => {
     await board();
     assert.equal(await read('jumpBest'), 0);
@@ -92,6 +96,45 @@ try {
     assert.equal(await read('practice'), 0);
     console.log('Saved Big Air gold, old manual and both steering tables survived reload.');
   });
+  if (diamond) {
+    copyFileSync(source, path);
+    await run(async () => {
+      await board();
+      assert.equal(await read('jumpMedal'), 3);
+      await play(232, pedal);
+      await play(4, { ...pedal, west: true });
+      await play(64, { ...pedal, up: true });
+      await play(47, pedal);
+      await play(17, { ...pedal, down: true });
+      await play(65, pedal);
+      assert.equal(await read('jumpFilm'), 1);
+      assert.equal(await read('jumpMedal'), 4);
+      assert.equal(await read('jumpBest'), 615);
+      assert.equal(await read('jumpNew'), 1);
+    });
+    for (const [version, medal] of [
+      [source, 4],
+      [old, 3],
+      [source, 4],
+    ]) {
+      copyFileSync(version, path);
+      await run(async () => {
+        await board();
+        assert.equal(await read('jumpMedal'), medal);
+        assert.equal(await read('jumpBest'), 615);
+        await tap('north');
+        assert.equal(await read('direct'), 1);
+        assert.equal(await read('jumpMedal'), 0);
+        await tap('north');
+        assert.equal(await read('jumpMedal'), medal);
+        await tap('right');
+        assert.equal(await read('jumpMedal'), 0);
+        await tap('left');
+        assert.equal(await read('jumpMedal'), medal);
+      });
+    }
+    console.log('6.15 m Diamond survives reload, reads as gold on 0.48, still Diamond after rollback.');
+  }
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
