@@ -2,7 +2,7 @@
 // blades. Only move tips and knees. Roots stay fixed on the terrain.
 typedef struct {
   int first;
-  float s, x, h, phase;
+  float s, x, h;
   P normal, down, last;
   bool flower;
 } GrassStem;
@@ -35,38 +35,31 @@ static float tyreLoad(int rider, float at, float x) {
   float contact = turnProgress(1 - fabsf(x - wheel.x) / .28f);
   return contact * turnProgress((now + .33f - at) / .38f) * turnProgress(1 - age / (float)TRAIL_TICKS);
 }
-static void windGrass(void) {
-  int tick = g.tick + g.fallTicks + titleTicks;
-  float time = tick / 60.f;
+static void flattenGrass(void) {
   for (int slot = 0; slot < PATCHES; ++slot) {
     if (!stemCount[slot])
       continue;
-    float ahead = (patchId[slot] + .5f) * METRES - g.s;
-    float dist = fabsf(ahead);
-    // Don't stream vertex buffers for strips behind the camera. Stagger
-    // distant wind samples while retaining full rate at tyre contact.
-    if (cameraMode == HELMET && ahead < -1.5f)
+    float start = patchId[slot] * METRES;
+    bool near = (start < g.s + .33f && start + METRES > g.s - 11) ||
+                (!g.freeride && start < g.rival + .33f && start + METRES > g.rival - 11);
+    if (!near && !flexed[slot])
       continue;
-    if (dist > 10 && !flexed[slot])
-      continue;
-    if (dist > 3 && dist <= 10 && (tick + slot) % 3)
-      continue;
-    flexed[slot] = dist <= 10;
+    bool moved = false;
+    flexed[slot] = false;
     t3_attribute *a = detail[slot]->geometry->attributes[T3_ATTR_POSITION];
     P *v = a->array;
     for (int i = 0; i < stemCount[slot]; i++) {
       GrassStem *b = &stems[slot][i];
-      float reach = turnProgress((8.5f - fabsf(g.s - b->s)) * .25f);
-      if (!reach && !dot(b->last, b->last))
-        continue;
-      float gust =
-          .16f * sinf(b->phase - time * 3.3f) + .081f * sinf(b->phase * 2.33f + time * 5.31f + b->x) + .095f;
       float pressed = tyreLoad(1, b->s, b->x);
       if (!g.freeride)
         pressed = fmaxf(pressed, tyreLoad(0, b->s, b->x));
-      P push = add(mul(b->down, .78f * pressed), mul(b->normal, -.86f * pressed - .47f * gust * gust));
-      P shift = mul(add(push, PT(gust, 0, .21f * gust)), reach * b->h);
+      if (!pressed && !dot(b->last, b->last))
+        continue;
+      if (pressed)
+        flexed[slot] = true;
+      P shift = mul(add(mul(b->down, .78f), mul(b->normal, -.86f)), pressed * b->h);
       P delta = t3_vec3_sub(shift, b->last);
+      moved = true;
       b->last = shift;
       P mid = mul(delta, .42f);
       P *p = v + b->first;
@@ -84,6 +77,7 @@ static void windGrass(void) {
         for (int j = 12; j < 33; ++j)
           p[j] = add(p[j], delta);
     }
-    a->version++;
+    if (moved)
+      a->version++;
   }
 }

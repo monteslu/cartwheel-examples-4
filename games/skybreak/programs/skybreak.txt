@@ -13,3 +13,10 @@ basic+vcol+ds
 basic+map+fog+trans
 basic+map+vcol+trans+rep+ds
 basic+vcol+trans+ds
+
+# extend: ../shaders/sbtread.mjs
+lambert+ds+l0000+xsbtread
+# extend: ../shaders/sbcrag.mjs
+lambert+ds+l0000+xsbcrag
+# extend: ../shaders/sbblade.mjs
+lambert+ds+l0000+xsbblade

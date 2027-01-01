@@ -3,6 +3,8 @@
 #include "cartwheel/render3d.h"
 #include "cartwheel/resource.h"
 #include "three.h"
+#include "cartwheel/surface.h"
+#include "cartwheel/shading.h"
 typedef t3_vec3 P;
 typedef t3_color Tint;
 #define PT(x, y, z) ((P){x, y, z})
@@ -33,7 +35,6 @@ enum {
   PUFF,
   DAWN,
   EMBER,
-  BLOOM,
   ROCK,
   REEF,
   MESA,
@@ -43,6 +44,7 @@ enum {
   JERSEY,
   RIVAL_KIT,
   PLAIN,
+  TRAIL,
   MAXV = 75000
 };
 static cw_res surface[PLAIN];
@@ -52,6 +54,7 @@ static P xyz[MAXV];
 static Tint rgb[MAXV];
 static t3_vec2 uv[MAXV];
 #include "daylight.inc"
+#include "tread.inc"
 // Scene-owned batches. Exclude entire bands once the rider has passed
 // above their top or they are below the backdrop. Never cull the moving bike.
 typedef struct {
@@ -65,28 +68,41 @@ static t3_object *flush(void) {
   if (!n)
     return NULL;
   t3_geometry *geo = t3_geometry_new();
-  t3_material *mat = t3_mesh_basic_material_new(0xffffff);
+  bool terrain = tex == TRAIL || tex == ROCK || tex == GRASS;
+  t3_material *mat =
+      terrain ? t3_retain(tex == TRAIL ? trailMaterial : cragMaterial) : t3_mesh_basic_material_new(0xffffff);
   t3_attribute *a = t3_attribute_new(T3_FLOAT32, xyz, n, 3);
   t3_geometry_set_attribute(geo, T3_ATTR_POSITION, a);
   t3_release(a);
   a = t3_attribute_new(T3_FLOAT32, rgb, n, 3);
-  t3_geometry_set_attribute(geo, T3_ATTR_COLOR, a);
+  if (terrain)
+    t3_geometry_set_named_attribute(geo, "sunfall", a);
+  else
+    t3_geometry_set_attribute(geo, T3_ATTR_COLOR, a);
   t3_release(a);
-  if (tex != PLAIN) {
+  if (tex == TRAIL) {
+    a = t3_attribute_new(T3_FLOAT32, trailCoord, n, 4);
+    t3_geometry_set_named_attribute(geo, "tread", a);
+    t3_release(a);
+  } else if (terrain) {
+    a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
+    t3_geometry_set_named_attribute(geo, "shelf", a);
+    t3_release(a);
+  } else if (tex != PLAIN) {
     a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
     t3_geometry_set_attribute(geo, T3_ATTR_UV, a);
     t3_release(a);
     t3_material_set_map(mat, cw_res_texture(surface[tex]));
   }
-  if (tex == PINE || tex == BLOOM)
-    mat->alpha_test = .38f;
+  if (tex == PINE)
+    mat->alpha_test = .348f;
   if (opacity < 1) {
     mat->transparent = true;
     mat->opacity = opacity;
     mat->depth_write = false;
   }
-  mat->fog = tex != VISTA && tex != DAWN && tex != EMBER && (tex < REEF || tex > FROST);
-  mat->vertex_colors = true;
+  mat->fog = !terrain && tex != VISTA && tex != DAWN && tex != EMBER && (tex < REEF || tex > FROST);
+  mat->vertex_colors = !terrain;
   mat->side = T3_DOUBLE_SIDE;
   t3_mesh *mesh = t3_mesh_new(geo, mat);
   t3_object_add(parent, mesh);
@@ -242,162 +258,36 @@ static void turf(float s, int i, int layer) {
   if (layer == 1)
     x = side * (track + (rim - track) * (abs(i) - 1) * .2f);
   P a = layer >= 2 ? flank(s, side, abs(i) - 6) : ground(s, x);
-  // Assign rock UVs after all six vertices are available.
-  if (layer == 3) {
-    float depth = elevation(route, s) - a.y;
-    float wear = .91f + .21f * sinf(2.1f * s + .64f * depth) + .16f * cosf(depth * .39f + s * .78f);
-    wear += .18f * sinf(.82f * s + depth * .067f) + .09f * cosf(4.1f * s - depth * .29f);
-    vertex(a,
-           lit(t3_color_hex(route == CATHEDRAL ? 0xff7840
-                            : route == ICEFALL ? 0x93eaff
-                                               : 0xabc4e4),
-               wear),
-           0, 0);
+  if (tex == TRAIL) {
+    vertex(a, WHITE, 0, 0);
+    trailCoord[n - 1] = (t3_vec4){x, wheelDistance(s), fabsf(x) - track, regrowth(s, side)};
     return;
   }
-  if (layer >= 2)
-    x = side * hypotf(a.x - centerline(s).x, a.z - centerline(s).z);
-  float sun = .93f + .07f * cosf(x * .92f + s * .47f) + .06f * sinf(s * 1.44f - x * 2.4f);
-  Tint light = route == 2 ? WHITE : t3_color_hex(route == 1 ? 0xffc388 : 0xddeab8);
-  if (route == CATHEDRAL)
-    light = (Tint){1.6f, .58f, .26f};
-  if (route == ICEFALL)
-    light = tex == SOIL ? (Tint){1.25f, 2.3f, 4.5f} : (Tint){1.45f, 2.55f, 4.2f};
-  if (route == NARROWS && tex == GRASS)
-    light.r *= 1.65f;
   if (tex == SOIL) {
+    Tint light = route == CATHEDRAL ? (Tint){1.6f, .58f, .26f} : (Tint){1.25f, 2.3f, 4.5f};
     float wear = fabsf(x - .12f * sinf(.79f * s));
+    float sun = .93f + .07f * cosf(x * .92f + s * .47f) + .06f * sinf(s * 1.44f - x * 2.4f);
     sun *= (1.04f + .87f / (1 + 12 * wear * wear)) * (abs(i) == 4 ? .54f : 1);
-    if (route <= TIDEFALL) {
-      float fringe = .0625f * i * i;
-      float green = regrowth(s, side);
-      float cover = fminf(1, fringe * (.38f + .68f * green) + .14f * green * green);
-      light = (Tint){1.24f - .61f * cover, 1.21f + .56f * cover, 1.04f - .47f * cover};
-      if (route == NARROWS)
-        light.r += .69f * cover;
-      sun *= 1 + .12f * sinf(1.7f * s + 4 * x) + .1f * cosf(.51f * s - x);
-    }
     vertex(a, lit(light, sun), .45f + x * .51f + .16f * sinf(.66f * s) + .024f * s,
            wheelDistance(s) * .314f + .06f * cosf(2.07f * s + x));
     return;
-  } else
-    sun *= fmaxf(.42f, 1 - .018f * x * x);
-  // Unwrap along the ridge and down its sides even when the trail turns
-  // across the valley or the outer wall drops almost vertically.
-  float drop = layer == 2 ? ground(s, side * rim).y - a.y : 0;
-  float across = x + side * .62f * fabsf(drop);
-  // Use surface distance for both axes. On a rising lip, elevation can
-  // cancel forward travel and collapse texture coordinates into a line.
-  float alongTrack = wheelDistance(s);
-  float u = across * .24f + .14f * sinf(.31f * s);
-  float v = alongTrack * .17f - .072f * across + .075f * sinf(x * .58f + s * .68f);
-  vertex(a, lit(light, sun * 1.19f), u, v);
-}
-// Crossing foliage planes keep their depth as the rider passes.
-static bool castingForest;
-static void pine(P base, float size) {
-  int tree = (int)(3 * rnd());
-  float l = tree / 3.f + .003f, r = l + .327f;
-  float angle = rnd() * .8f - .4f;
-  float spread = size * (.17f + .10f * rnd());
-  float light = .77f + .54f * rnd();
-  if (route == CLOUDSPIRE) {
-    light *= .32f + .84f * cloudCover(add(base, PT(0, .72f * size, 0)));
-    if (castingForest)
-      intercept(base, spread, size);
   }
-  for (int j = 0; j < 2; j++, angle += 1.57f) {
-    P v = PT(cosf(angle) * spread, 0, sinf(angle) * spread);
-    P a = add(base, v), b = add(base, mul(v, -1)), h = PT(size * (rnd() - .5f) * .1f, size, 0);
-    Tint c = lit(WHITE, light), d = lit(t3_color_hex(0xb7ceaf), light * .56f);
-    if (castingForest && route == CLOUDSPIRE) {
-      // Split the canopy at the trunk. The side facing away from
-      // the sun stays cooler, even when viewed from the valley.
-      float facing = dot(v, day.direction) / spread;
-      Tint shade = lit(d, .58f);
-      for (int side = -1; side <= 1; side += 2) {
-        P edge = side < 0 ? a : b;
-        float u = side < 0 ? l : r;
-        Tint needles = lit(c, 1 + side * .53f * facing);
-        vertex(base, shade, (l + r) * .5f, .998f);
-        vertex(edge, d, u, .998f);
-        vertex(add(edge, h), needles, u, .002f);
-        vertex(add(edge, h), needles, u, .002f);
-        vertex(add(base, h), c, (l + r) * .5f, .002f);
-        vertex(base, shade, (l + r) * .5f, .998f);
-      }
-      continue;
-    }
-    vertex(a, d, l, .998f);
-    vertex(b, d, r, .998f);
-    vertex(add(a, h), c, l, .002f);
-    vertex(add(a, h), c, l, .002f);
-    vertex(add(b, h), c, r, .002f);
-    vertex(b, d, r, .998f);
+  // Pass a continuous depth of topsoil to the fragment shader. The last
+  // row on the bank shares the distant mountain's pasture boundary.
+  int row = abs(i) - 6;
+  float topsoil = 0;
+  if (route < CATHEDRAL) {
+    topsoil = fminf(1, fmaxf(0, .45f + .41f * (6 * turfLimit(s, side) - row)));
+    if (row == 6)
+      topsoil = pasture(s, side);
   }
+  float wear = .92f + .12f * sinf(.82f * s + a.y * .067f) + .08f * cosf(1.18f * a.x - a.z * .38f);
+  Tint rock = route == CATHEDRAL ? (Tint){1.52f, .49f, .24f}
+              : route == ICEFALL ? (Tint){1.12f, 1.98f, 3.1f}
+                                 : (Tint){.81f, .88f, .92f};
+  vertex(a, lit(rock, wear + .21f * topsoil), topsoil, 1);
 }
-// Tip the foliage toward the normal of each slope. The vertical relief
-// makes upright billboards disappear when looking straight down.
-static void flowers(int end) {
-  material(BLOOM);
-  seed = 987203 + route;
-  for (int i = 0; i < end * 12; i++) {
-    float s = (i + rnd()) / 12, side = rnd() < .5f ? 1 : -1;
-    float verge = width(s) + .13f, space = edge(route, s) - verge;
-    if (space < .25f || voidAt(route, s))
-      continue;
-    float x = side * (verge + space * rnd());
-    float patch = sinf(.72f * s + side) + .57f * cosf(1.43f * s - 3 * x) + .73f * sinf(.19f * s);
-    bool bloom = patch > .41f && rnd() < .57f;
-    int type = bloom ? (int)(rnd() * 3) : 3;
-    float h = (.13f + .25f * rnd()) * (bloom ? 1.55f : .87f);
-    float w = h * (.27f + .41f * rnd());
-    // Pick a rendered turf triangle. A sample from the analytic slope
-    // can sit above the actual bank, especially beside a rock step.
-    float row = floorf(4 * s) * .25f;
-    if (voidAt(route, row + .125f))
-      continue;
-    bool bank = i % 2;
-    int column = bank ? (int)(rnd() * 6) : (int)(5 * (fabsf(x) - verge) / space);
-    if (bank && column >= turfRows(row, side))
-      continue;
-    P corners[4];
-    for (int k = 0; k < 4; k++) {
-      float station = row + (k / 2) * .25f;
-      int j = column + ((k & 1) == (side > 0));
-      float track = margin(station, side);
-      corners[k] = bank ? flank(station, side, j)
-                        : ground(station, side * (track + (edge(route, station) - track) * j * .2f));
-    }
-    float u = rnd(), v = 4 * (s - row);
-    bool lower = u + v > 1;
-    P origin = corners[lower ? 3 : 0];
-    P edgeX = t3_vec3_sub(corners[lower ? 2 : 1], origin);
-    P edgeS = t3_vec3_sub(corners[lower ? 1 : 2], origin);
-    P base = add(origin, add(mul(edgeX, lower ? 1 - u : u), mul(edgeS, lower ? 1 - v : v)));
-    P normal = t3_vec3_normalize(cross(edgeX, edgeS));
-    if (normal.y < .48f || dot(normal, uphillNormal(s, incline(s))) < .62f)
-      continue;
-    P foot = add(base, mul(normal, -.032f));
-    P tip = add(foot, add(mul(normal, h), PT((rnd() - .5f) * .19f, .04f, 0)));
-    P across = mul(t3_vec3_normalize(edgeX), w);
-    Tint root = lit(t3_color_hex(0x75923c), .48f),
-         light = lit(t3_color_hex(route == 1 ? 0xffcf83 : 0xfff7dc), .92f + .68f * rnd());
-    light = daylight(light, normal, cloudCover(base));
-    float l = .25f * type + .006f, r = l + .238f;
-    if (rnd() < .5f) {
-      float tmp = l;
-      l = r;
-      r = tmp;
-    }
-    vertex(add(foot, across), root, l, .995f);
-    vertex(add(foot, mul(across, -1)), root, r, .995f);
-    vertex(add(tip, across), light, l, .005f);
-    vertex(add(tip, across), light, l, .005f);
-    vertex(add(tip, mul(across, -1)), light, r, .005f);
-    vertex(add(foot, mul(across, -1)), root, r, .995f);
-  }
-}
+#include "pine.inc"
 #include "talus.inc"
 static void forest(int end) {
   material(PINE);
@@ -428,22 +318,18 @@ static void forest(int end) {
 #include "range.inc"
 #include "course.inc"
 static void ridge(int length) {
-  for (int j = 0; j < 4; j++) {
-    material(j == 0 ? SOIL : j == 3 || route >= CATHEDRAL ? ROCK : GRASS);
+  for (int j = 0; j < 3; j++) {
+    material(j < 2 && route < CATHEDRAL ? TRAIL : j == 0 ? SOIL : ROCK);
     for (int f = -20; f < length * 4; f++) {
       float a = f / 4.f, b = (f + 1) / 4.f;
       if (voidAt(route, (a + b) * .5f))
         continue;
-      // Only the flatter shelves hold turf. Follow each shoulder independently.
-      int left = 6 + turfRows(a, -1);
-      int right = 6 + turfRows(a, 1);
       P smooth = unit(add(uphillNormal(a, incline(a)), lateral(bearing(a), bankAngle(a))));
-      for (int i = -12; i < 12; i++) {
-        if (j == 0 ? (i < -4 || i >= 4)
-                   : (i < -left || i >= right ? 3
-                      : i < -6 || i >= 6      ? 2
-                      : i >= -1 && i < 1      ? 0
-                                              : 1) != j)
+      int limit = j == 0 ? 4 : j == 1 ? 6 : 12;
+      for (int i = -limit; i < limit; i++) {
+        if (j == 1 && (i == -1 || i == 0))
+          continue;
+        if (j == 2 && i >= -6 && i < 6)
           continue;
         turf(a, i, j);
         turf(a, i + 1, j);
@@ -451,9 +337,7 @@ static void ridge(int length) {
         turf(b, i, j);
         turf(a, i + 1, j);
         turf(b, i + 1, j);
-        if (j == 3)
-          rockUV();
-        shadePatch(smooth, j == 3 ? .94f : j == 2 ? .78f : j == 1 ? .53f : .38f);
+        shadePatch(smooth, j == 2 ? .84f : j == 1 ? .53f : .38f);
       }
     }
   }
@@ -525,13 +409,12 @@ static void pose(t3_object *body, float slope, float heading, float spin, float 
 // every tussock in the same place on retries and camera switches.
 enum { PATCHES = 14, METRES = 3 };
 #include "contact.inc"
+#include "blade.inc"
 #include "bank.inc"
 #include "seep.inc"
 #include "erosion.inc"
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
-static Tint original[PATCHES][MAXV];
-static bool shaded[PATCHES];
 #include "wind.inc"
 static void patch(int id) {
   int slot = (id + PATCHES) % PATCHES;
@@ -559,12 +442,16 @@ static void patch(int id) {
     bool gravel = i % 14 == 0 || route >= CATHEDRAL;
     float r = rnd();
     float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r))
-                             : border - .09f + (rim - border) * r * (.55f + .45f * r));
+                             : border - .09f + (rim - border + .09f) * r * (.79f + .21f * r));
     if (fabsf(x) > rim)
       continue;
     float alongStrip = s - id * METRES;
     Footing foot = footing(alongStrip, x);
-    P normal = foot.normal, forward = foot.uphill, base = foot.base;
+    // Young leaves grow against gravity as well as out of the soil.
+    // Share the bank's upward bias on the steep outer edge of the strip.
+    float bank = turnProgress((fabsf(x) - border) / fmaxf(.05f, rim - border));
+    P normal = gravel ? foot.normal : unit(add(foot.normal, mul(uphillNormal(s, incline(s)), bank)));
+    P forward = foot.uphill, base = foot.base;
     float clump = .83f * tuftField(2.1f * x, 1.45f * s) + .46f * tuftField(x * 4.13f + s * .61f, s * 3.28f);
     float light = .72f + .39f * rnd();
     float transmission = cloudCover(base);
@@ -604,26 +491,25 @@ static void patch(int id) {
     }
     if (clump < -.4f && rnd() < .67f)
       continue;
-    float h = (.061f + .148f * rnd()) * (1 + .52f * clump);
+    float h = (.075f + .169f * rnd()) * (1 + .48f * clump) * (1 + .34f * bank);
     h *= fminf(1, .32f + 2.1f * (fabsf(x) - border + .09f));
     // Exposed hummocks dry into pale seed grass. The thin outer
     // leaves twist across the slope, while sheltered grass stays lush.
-    float dry = turnProgress(.29f + .91f * tuftField(x * .71f + 3, s * .46f) + .17f * clump);
+    float dry = turnProgress(.22f + .79f * tuftField(x * .71f + 3, s * .46f) + .21f * clump);
     float sweep = .28f * sinf(s * 1.4f + x * 2) + .28f * clump + .39f * tuftField(x, s * .82f);
     Tint top = t3_color_hex(route == NARROWS ? 0xffbb48
                             : rnd() < .09f   ? 0xf0d481
                             : clump > .1f    ? 0xa5b34f
                                              : 0x789848);
     if (route != NARROWS) {
-      top.r *= .78f + .96f * dry;
+      top.r *= .73f + .85f * dry;
       top.g *= .95f + .14f * dry;
       top.b *= 1.15f - .37f * dry;
     }
     Tint root = lit(t3_color_hex(route == NARROWS ? 0x603314 : 0x273b10), .57f + .39f * transmission);
     imprint(alongStrip, x, foot, .043f + .19f * h, h * .64f, transmission);
     base = add(base, mul(normal, -.018f));
-    stems[slot][stemCount[slot]++] = (GrassStem){
-        n, s, x, h, .67f * base.x + .44f * base.z + .48f * clump, normal, mul(forward, -1), {0}, false};
+    stems[slot][stemCount[slot]++] = (GrassStem){n, s, x, h, normal, mul(forward, -1), {0}, false};
     bool awn = h > .122f && dry > .29f && tuftValue(id, i) > .87f - .13f * dry;
     for (int j = 0; j < 6; j++) {
       float l = h * (.54f + .85f * rnd()), dx = rnd() - .5f;
@@ -645,19 +531,19 @@ static void patch(int id) {
       if (j >= 2) {
         vertex(add(p, w), root, 0, 0);
         vertex(t3_vec3_sub(p, w), root, 0, 0);
-        vertex(tip, sun, 0, 0);
+        leaf(tip, sun, l);
         continue;
       }
       Tint half = lit(sun, .65f);
       vertex(add(p, w), root, 0, 0);
       vertex(add(p, mul(w, -1)), root, 0, 0);
-      vertex(add(mid, thin), half, 0, 0);
-      vertex(add(mid, thin), half, 0, 0);
+      leaf(add(mid, thin), half, l * .42f);
+      leaf(add(mid, thin), half, l * .42f);
       vertex(add(p, mul(w, -1)), root, 0, 0);
-      vertex(add(mid, mul(thin, -1)), half, 0, 0);
-      vertex(add(mid, mul(thin, -1)), half, 0, 0);
-      vertex(add(mid, thin), half, 0, 0);
-      vertex(tip, sun, 0, 0);
+      leaf(add(mid, mul(thin, -1)), half, l * .42f);
+      leaf(add(mid, mul(thin, -1)), half, l * .42f);
+      leaf(add(mid, thin), half, l * .42f);
+      leaf(tip, sun, l);
     }
     if (awn) {
       // A breaking panicle catches the low sun. Keep the stem and
@@ -665,6 +551,7 @@ static void patch(int id) {
       GrassStem *stem = &stems[slot][stemCount[slot] - 1];
       stem->flower = true;
       P start = xyz[stem->first + 8];
+      float flex = bend[stem->first + 8];
       P axis = add(mul(normal, .71f), mul(foot.across, sweep + .24f));
       float length = .055f + .12f * h + .032f * dry;
       Tint husk = leafLight(t3_color_hex(route == NARROWS ? 0xffc473 : 0xdec686), normal, transmission);
@@ -674,9 +561,9 @@ static void patch(int id) {
         P b = add(start, mul(axis, length * (f + .22f)));
         float side = (k & 1) ? -1 : 1;
         P c = add(b, mul(foot.across, side * (.006f + .01f * (1 - f))));
-        vertex(a, lit(husk, .59f), 0, 0);
-        vertex(c, lit(husk, .93f + .38f * f), 0, 0);
-        vertex(add(b, mul(normal, .011f)), husk, 0, 0);
+        leaf(a, lit(husk, .59f), flex);
+        leaf(c, lit(husk, .93f + .38f * f), flex);
+        leaf(add(b, mul(normal, .011f)), husk, flex);
       }
     }
   }
@@ -748,76 +635,15 @@ static void patch(int id) {
         P half = mul(foot.across, .003f + .006f * rnd());
         vertex(add(base, half), lit(top, .24f), 0, 0);
         vertex(t3_vec3_sub(base, half), lit(top, .32f), 0, 0);
-        vertex(tip, top, 0, 0);
+        leaf(tip, top, h);
       }
     }
   }
-  int count = n;
-  if (!detail[slot]) {
-    n = MAXV;
-    detail[slot] = (t3_mesh *)flush();
-    detail[slot]->base.frustum_culled = false;
-  }
-  t3_geometry *geo = detail[slot]->geometry;
-  geo->draw_count = count;
-  detail[slot]->base.visible = count > 0;
-  t3_attribute *pos = geo->attributes[T3_ATTR_POSITION], *col = geo->attributes[T3_ATTR_COLOR];
-  memcpy(pos->array, xyz, count * sizeof *xyz);
-  memcpy(col->array, rgb, count * sizeof *rgb);
-  memcpy(original[slot], rgb, count * sizeof *rgb);
-  shaded[slot] = false;
-  pos->usage = col->usage = T3_DYNAMIC_DRAW;
-  pos->version++;
-  col->version++;
-  n = 0;
+  storeMeadow(&detail[slot]);
   finishStrip(id, slot);
   seepStrip(id, slot);
   tyrePrint(id, slot);
   growBank(id, slot);
-}
-// Sample the same projected silhouette on the grass and loose gravel.
-// Restore a patch once when it leaves the shadow, including on retries.
-static void shadeGrass(void) {
-  for (int slot = 0; slot < PATCHES; slot++) {
-    t3_geometry *geo = detail[slot]->geometry;
-    t3_attribute *col = geo->attributes[T3_ATTR_COLOR];
-    P *v = geo->attributes[T3_ATTR_POSITION]->array;
-    Tint *c = col->array;
-    if (shaded[slot]) {
-      memcpy(c, original[slot], geo->draw_count * sizeof(*c));
-      col->version++;
-      shaded[slot] = false;
-    }
-    for (int r = 0; r < 2; r++) {
-      Rig *rig = &rigs[r];
-      float delta = (r ? g.s : g.rival) - patchId[slot] * METRES;
-      if (!rig->shadow->base.visible || delta < -2 || delta > METRES + 2)
-        continue;
-      t3_material *mat = rig->shadow->materials[0];
-      const uint8_t *alpha = (const uint8_t *)mat->map->pixels + 3;
-      P origin = rig->body->position;
-      bool touched = false;
-      for (int i = 0; i < geo->draw_count; i++) {
-        P d = PT(v[i].x - origin.x, v[i].y - origin.y, v[i].z - origin.z);
-        int x = (int)((.5f + dot(d, shadowX) * .22f) * RES);
-        int y = (int)((.5f + dot(d, shadowY) * .22f) * RES);
-        if ((unsigned)x >= RES || (unsigned)y >= RES)
-          continue;
-        uint8_t coverage = alpha[4 * (y * RES + x)];
-        if (!coverage)
-          continue;
-        touched = true;
-        float shadow = mat->opacity * coverage / 255.f;
-        c[i].r *= 1 - shadow;
-        c[i].g *= 1 - .94f * shadow;
-        c[i].b *= 1 - .63f * shadow;
-      }
-      if (touched) {
-        col->version++;
-        shaded[slot] = true;
-      }
-    }
-  }
 }
 // The next spur lies across the ravine. Its crest, folded rock walls and
 // stands of firs share the same surface so they move together in parallax.
@@ -893,9 +719,9 @@ static void spurPoint(float s, int j) {
     c = lit(c, ledge);
     c.g += .052f;
     c.b += .12f;
-    vertex(a, c, a.z * .043f + .012f * a.x, a.y * .034f - a.z * .008f);
+    vertex(a, c, 0, 1);
   } else
-    vertex(a, c, a.x * .043f - a.z * .009f, a.z * .042f + a.y * .011f);
+    vertex(a, c, 1, 1);
 }
 static void ravine(int end) {
   memset(canopy, 0, sizeof canopy);
@@ -953,14 +779,16 @@ static void view(void) {
     t3_scene_set_background_texture(resolve, film->texture);
     setupExposure();
     eye = t3_perspective_camera_new(69, 1920.f / 1080, .05f, 6000);
-    const char *names[] = {"vista.png",   "meadow.png",   "soil.png",   "pine.png", "puff.png", "dawn.png",
-                           "ember.png",   "blossoms.png", "gneiss.png", "tide.png", "mesa.png", "frost.png",
-                           "cyclist.png", "mtb.png",      "jersey.png", "rival.png"};
+    const char *names[] = {"vista.png", "meadow.png",  "soil.png",   "firs.png",   "puff.png",
+                           "dawn.png",  "ember.png",   "gneiss.png", "tide.png",   "mesa.png",
+                           "frost.png", "cyclist.png", "mtb.png",    "jersey.png", "rival.png"};
     kit = cw_res_load("ride.bin", CW_RES_BINARY);
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
       surface[i] = cw_res_load(names[i], CW_RES_TEXTURE);
     }
+    makeLand();
+    makeBlades();
   }
   if (route != g.route) {
     if (world)
@@ -972,6 +800,8 @@ static void view(void) {
     route = g.route;
     day = weather[route];
     day.direction = unit(day.direction);
+    lightLand("sbtread");
+    lightLand("sbcrag");
     material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
     if (route == VERTIGO)
       highPanorama();
@@ -989,22 +819,25 @@ static void view(void) {
     bandCount = 0;
     traceCourse();
     traceMountain();
+    setSun();
     castRidge(end);
     links = 0;
     memset(covers, 0, sizeof covers);
+    treeLine(end);
     castingForest = true;
     forest(end);
     castingForest = false;
     ridge(end);
     if (route == CLOUDSPIRE)
       ravine(end);
-    if (route <= TIDEFALL)
-      flowers(end);
     clouds(end);
     staticCourse = false;
     makeAir();
     racer = bike(false);
     player = bike(true);
+    cw_surface_set_texture(blades, "sbblade", "bike", rigs[1].shadow->materials[0]->map);
+    cw_surface_set_texture(blades, "sbblade", "rival", rigs[0].shadow->materials[0]->map);
+    cw_surface_set(blades, "sbblade", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
     spray();
     memset(detail, 0, sizeof detail);
     memset(meadow, 0, sizeof meadow);
@@ -1222,8 +1055,8 @@ static void view(void) {
   else
     relight(&rigs[0], g.rivalCrank, t, PT(x, y, z), true);
   relight(&rigs[1], g.crank, s, PT(x, y, z), !g.fallTicks);
-  windGrass();
-  shadeGrass();
+  flattenGrass();
+  shadeMeadow();
   for (int i = 0; i < PATCHES; ++i)
     skyReflection(i, fabsf(s - (patchId[i] + .5f) * METRES), PT(x, y, z));
   for (unsigned i = 0; i < bandCount; i++) {
@@ -1266,12 +1099,19 @@ static void shutdownGame(void *u) {
   if (eye)
     t3_release(eye);
   if (render) {
+    cw_surface_remove(blades, "sbblade");
+    t3_release(blades);
+    cw_surface_remove(trailMaterial, "sbtread");
+    t3_release(trailMaterial);
+    cw_surface_remove(cragMaterial, "sbcrag");
+    t3_release(cragMaterial);
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
     t3_release(resolve);
     t3_release(screen);
     t3_release(film);
     cw_res_release(kit);
+    cw_shading_forget(render);
     t3_renderer_destroy(render);
   }
 }

@@ -5,13 +5,10 @@ static void stoneFace(P a, P b, P c, Tint base, float beam, P outward) {
   if (dot(normal, outward) < 0)
     normal = mul(normal, -1);
   Tint tint = daylight(base, normal, beam);
-  P p[] = {a, b, c};
-  float x = fabsf(normal.x), y = fabsf(normal.y), z = fabsf(normal.z);
-  for (int i = 0; i < 3; i++) {
-    float u = x > y && x > z ? p[i].z : p[i].x;
-    float v = y > x && y > z ? p[i].z : p[i].y;
-    vertex(p[i], tint, .47f * u + .13f * v, .52f * v - .11f * u);
-  }
+  // Finer mineral structure, continuous round each face of the block.
+  vertex(a, tint, 0, 4.7f);
+  vertex(b, tint, 0, 4.7f);
+  vertex(c, tint, 0, 4.7f);
 }
 static void slab(P root, P normal, P across, float r, float angle) {
   P along = cross(normal, across);

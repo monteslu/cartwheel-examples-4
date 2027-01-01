@@ -111,9 +111,13 @@ a practice rewind.
 
 ## Pass in the slipstream
 
-![Pulling alongside the red jersey](art/pair.jpg)
+| Drop into the hollow | Pull alongside |
+| --- | --- |
+| ![Tucking into the draft](art/draft.jpg) | ![Closing in on the red jersey](art/pair.jpg) |
+| **Take the lead** | **Land in the sun** |
+| ![Passing before the crest](art/pass.jpg) | ![Landing above the valley](art/draft-landing.jpg) |
 
-[Watch the overtake and first gate](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-preview-draft-9d66bc2ceb.mp4)
+[Watch the overtake and first gate](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-draft.mp4)
 
 Hold down on the ground to tuck. You gain speed but have less steering
 authority. In Race, tuck behind the red jersey. The green bar shows
@@ -321,6 +325,10 @@ overbalancing and record the rear-wheel run.
 Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.
 Use `node tests/skybreak-play.mjs webgpu --practice` to restore twice, win the race and check that the saved best stays unchanged.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
+Use `node tests/skybreak-play.mjs webgpu --scenery` for twelve HUD-free trail views at fixed positions.
+After `node tests/skybreak-draft.mjs` on GL and WebGPU, run `node tests/skybreak-terrain.mjs` to compare
+gravel, turf and sunlight in the captures. If you edit a surface in `games/skybreak/shaders`, rebuild its
+programs with `node deps/cartwheel-sdk/linux-x64/tools/programs.mjs --table games/skybreak/programs/skybreak.txt`.
 Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record three jumps in 15 seconds.
 Set `CW_GPU_FETCH_NEW_MAX_MB=150` on the remote runner to retrieve the full recording.
 Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the 1080p60 recording, animation and helmet stills.
@@ -364,10 +372,12 @@ On Cloudspire the panorama wraps a 3D mesh. The river, foothills and snow line
 sit at different depths, so the near slopes pass more quickly in a turn.
 Seven horizontal slices sample a turbulent density field for each cloud bank. The game traces sunlight through
 the slices at route load so thin wisps catch light above the denser folds.
-Crossed foliage planes give the pines depth,
-and the wildflowers follow the slope. The riding line cuts across a continuous mountainside.
-Nearby pines and stones filter sunlight on Cloudspire. The game tests each
-patch of grass, the trail and the bikes against the same shadows.
+The riding line cuts across a continuous mountainside. Gravel and worn soil follow
+the actual distance along the trail. The shader blends them into the verge with
+irregular patches of moss. On the cliffs, three projections of gneiss meet at the
+angle of the face. Both surfaces use small variations in height to catch the sun.
+Pines have tapered trunks and individually placed branches. The angle of the
+sun determines how their shadows fall on the trail, grass and bikes.
 The uphill bank rises into rock and the downhill verge falls away into the valley.
 Across the ravine on Cloudspire, a footpath follows the opposite ridge. Trees,
 rock and turf share its contours and pass behind the mist as you descend.
@@ -385,15 +395,16 @@ The rival loads the fork before takeoff, holds the pedals still in the air
 and straightens the bike as the fork settles on landing.
 The wheels turn with the distance travelled along the slope. The rival leaves
 broken tread marks on loose soil, with gaps where the bike leaves the ground.
-Grass roots and stones sit on the rendered trail triangles. Flowers follow the
-same surface, skipping bare rock and steep faces. On Cloudspire, the grass
+Grass roots and stones sit on the rendered trail triangles. The stems and petals
+of alpine flowers bend in the same gusts as the grass. The wheels flatten
+individual tufts along either rider's line. On Cloudspire, the grass
 edge follows a continuous contour along the downhill bank. A local shadow map
 darkens the soil beneath them and extends their shadows away from the sun.
 
 Each route has its own sunlight direction, sky colour and cloud cover. The terrain
-uses the slope of its triangles to calculate direct light. On Cloudspire the game
-projects the uphill ridge along the sun direction at load time. The resulting
-shadow crosses the hollow and softens with distance from the ridge. Both riders cast shadows
+uses the slope of its triangles to calculate direct light. The game projects the
+ridgeline along the sun direction at load time. Its shadow softens with distance
+and crosses the hollow on Cloudspire. Both riders cast shadows
 onto nearby trail surfaces, including individual grass blades. The shadows use the
 current pose of the bike and rider, even in Helmet view. Distant scenery uses the
 lighting in the backdrop.
@@ -403,5 +414,7 @@ The rider and bike use the [Cyclist](https://tevy.dev/models/cyclist) and
 [The rider tools](../../scripts/skybreak-rider/README.md) fit the cyclist to the bike
 and bake the pedal animation. The cockpit, valley views, jerseys and ground textures
 were generated with OpenAI image generation.
+The fir boughs and bark use the [Groundswell leaf atlas](../groundswell/assets-src/foliage.py),
+made from [Poly Haven's CC0 scans](../groundswell/assets-src/CREDITS.md).
 The dust uses the soft particle from Trash Kingdoms. The tire and wind loop was generated with Sound.
 Lato Black Italic ships under the [SIL Open Font License](assets/fonts/LICENSE).

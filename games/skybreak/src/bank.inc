@@ -16,6 +16,7 @@ static float tuftField(float x, float y) {
   float hi = (1 - u) * tuftValue(a, b + 1) + u * tuftValue(a + 1, b + 1);
   return lo + v * (hi - lo);
 }
+#include "alpine.inc"
 static void growBank(int id, int slot) {
   if (route >= CATHEDRAL)
     return;
@@ -53,9 +54,16 @@ static void growBank(int id, int slot) {
                         .44f * tuftField(3.4f * base.x, 2.9f * base.z - .31f * base.y);
           if (patch < -.28f && rnd() < .54f)
             continue;
-          float height = (.072f + .175f * rnd()) * (1 + .53f * patch) * (1 + .12f * j);
+          float dry = turnProgress(.38f + .91f * tuftField(.82f * base.x + .23f * base.z, .53f * base.z) +
+                                   .24f * patch);
+          float height = (.059f + .157f * rnd()) * (1 + .62f * patch) * (1 + .143f * j);
           float wind = .36f * sinf(1.4f * s + base.x) + .53f * patch;
-          Tint top = t3_color_hex(route == NARROWS ? 0xf5af47 : patch > .22f ? 0xb0b759 : 0x739442);
+          Tint top = t3_color_hex(route == NARROWS ? 0xf5af47 : patch > .22f ? 0x98ac55 : 0x709140);
+          if (route != NARROWS) {
+            top.r *= .72f + .81f * dry;
+            top.g *= .92f + .18f * dry;
+            top.b *= 1.13f - .44f * dry;
+          }
           Tint sun = leafLight(lit(top, (.71f + .48f * rnd()) / (1 + .14f * j)), normal, cloudCover(base));
           Tint root = lit(sun, .093f);
           base = add(base, mul(normal, -.021f));
@@ -70,25 +78,11 @@ static void growBank(int id, int slot) {
             P half = mul(widthDir, (.0045f + .009f * rnd()) * (1 + .15f * j));
             vertex(add(foot, half), root, 0, 0);
             vertex(t3_vec3_sub(foot, half), root, 0, 0);
-            vertex(tip, lit(sun, .65f + .75f * rnd()), 0, 0);
+            leaf(tip, lit(sun, .65f + .75f * rnd()), height);
           }
         }
       }
     }
-  int count = n;
-  if (!meadow[slot]) {
-    n = MAXV;
-    meadow[slot] = (t3_mesh *)flush();
-    meadow[slot]->base.frustum_culled = false;
-  }
-  t3_geometry *geo = meadow[slot]->geometry;
-  geo->draw_count = count;
-  meadow[slot]->base.visible = count > 0;
-  t3_attribute *pos = geo->attributes[T3_ATTR_POSITION], *col = geo->attributes[T3_ATTR_COLOR];
-  memcpy(pos->array, xyz, count * sizeof *xyz);
-  memcpy(col->array, rgb, count * sizeof *rgb);
-  pos->usage = col->usage = T3_DYNAMIC_DRAW;
-  pos->version++;
-  col->version++;
-  n = 0;
+  wildflowers(id);
+  storeMeadow(&meadow[slot]);
 }

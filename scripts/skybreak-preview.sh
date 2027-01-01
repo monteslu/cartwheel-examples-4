@@ -11,6 +11,7 @@ for frame in 175 185 225 300 333 530 568 705; do
 done
 mkdir -p games/skybreak/preview
 for clip in attract recovery; do
+  [[ ${1:-} == --helmet-only ]] && break
   [[ -f "out/gate/skybreak/$clip-webgpu.mp4" ]] || continue
   ffmpeg -nostdin -loglevel error -y -i "out/gate/skybreak/$clip-webgpu.mp4" \
     -c:v libx264 -crf 23 -preset fast -threads 4 -pix_fmt yuv420p -c:a copy -movflags +faststart \

@@ -1,0 +1,46 @@
+// One material for the track, another for all exposed mountain faces.
+// Keep both across changes of route. The tread's fourth component
+// measures regrowth at the margin of the track.
+static t3_material *trailMaterial, *cragMaterial;
+static t3_vec4 trailCoord[MAXV];
+static t3_material *landMaterial(const char *name, int albedo, t3_texture *field) {
+  static const cw_surface_param params[] = {{"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},
+                                            {"field", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3},
+                                            {"grass", CW_SURFACE_VEC3},    {"haze", CW_SURFACE_VEC3}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = name, .params = params, .param_count = 6}))
+    CW_FATAL("Could not register terrain surface");
+  t3_material *m = t3_mesh_lambert_material_new(0xffffff);
+  m->fog = false;
+  m->side = T3_DOUBLE_SIDE;
+  if (!cw_surface_apply(m, name))
+    CW_FATAL("Could not apply terrain surface");
+  cw_surface_set_texture(m, name, "field", field);
+  cw_surface_set_texture(m, name, "earth", cw_res_texture(surface[albedo]));
+  cw_surface_set_texture(m, name, "sod", cw_res_texture(surface[GRASS]));
+  return m;
+}
+static void makeLand(void) {
+  // Each channel has a different random sequence. The shader samples
+  // at several scales and directions so features do not line up.
+  static uint8_t grain[256 * 256 * 4];
+  unsigned saved = seed;
+  seed = 0x85ac433b;
+  for (unsigned i = 0; i < sizeof grain; ++i)
+    grain[i] = (uint8_t)(256 * rnd());
+  seed = saved;
+  t3_texture *field = t3_data_texture_new(256, 256, grain);
+  field->generate_mipmaps = true;
+  field->min_filter = T3_LINEAR_MIPMAP_LINEAR;
+  field->mag_filter = T3_LINEAR;
+  field->wrap_s = field->wrap_t = T3_REPEAT;
+  trailMaterial = landMaterial("sbtread", SOIL, field);
+  cragMaterial = landMaterial("sbcrag", ROCK, field);
+  t3_release(field);
+}
+static void lightLand(const char *name) {
+  Tint leaf = route == NARROWS ? (Tint){1.97f, .64f, .25f} : (Tint){.92f, 1.16f, .8f};
+  Tint fog = world->fog.color;
+  cw_surface_set_global(name, "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+  cw_surface_set_global(name, "grass", (float[]){leaf.r, leaf.g, leaf.b}, 3);
+  cw_surface_set_global(name, "haze", (float[]){fog.r, fog.g, fog.b}, 3);
+}

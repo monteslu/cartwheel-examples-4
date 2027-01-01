@@ -1,0 +1,64 @@
+// Wind and cast shadows are sampled on the GPU across the entire strip.
+// Only stems under passing tyres need new positions from the simulation.
+static t3_material *blades;
+static float bend[MAXV];
+static void makeBlades(void) {
+  static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},     {"wind", CW_SURFACE_FLOAT},
+                                            {"axisU", CW_SURFACE_VEC3},   {"axisV", CW_SURFACE_VEC3},
+                                            {"player", CW_SURFACE_VEC4},  {"other", CW_SURFACE_VEC4},
+                                            {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE}};
+  if (!cw_surface_register(
+          &(cw_surface_desc){.name = "sbblade", .params = params, .param_count = 8, .moves_vertices = true}))
+    CW_FATAL("Could not register grass surface");
+  blades = t3_mesh_lambert_material_new(0xffffff);
+  blades->side = T3_DOUBLE_SIDE;
+  blades->fog = false;
+  if (!cw_surface_apply(blades, "sbblade"))
+    CW_FATAL("Could not apply grass surface");
+}
+static void shadeMeadow(void) {
+  float seconds = (g.tick + g.fallTicks + titleTicks) / 60.f;
+  cw_surface_set_float(blades, "sbblade", "wind", seconds);
+  cw_surface_set(blades, "sbblade", "axisU", (float[]){shadowX.x, shadowX.y, shadowX.z}, 3);
+  cw_surface_set(blades, "sbblade", "axisV", (float[]){shadowY.x, shadowY.y, shadowY.z}, 3);
+  for (int j = 0; j < 2; ++j) {
+    t3_mesh *mesh = rigs[j].shadow;
+    P p = rigs[j].body->position;
+    float visibility = mesh->base.visible ? mesh->materials[0]->opacity : 0;
+    cw_surface_set(blades, "sbblade", j ? "player" : "other", (float[]){p.x, p.y, p.z, visibility}, 4);
+  }
+}
+static void leaf(P a, Tint c, float flex) {
+  vertex(a, c, 0, 0);
+  bend[n - 1] = flex;
+}
+static void storeMeadow(t3_mesh **mesh) {
+  if (!*mesh) {
+    t3_geometry *geo = t3_geometry_new();
+    t3_attribute *pos = t3_attribute_new(T3_FLOAT32, NULL, MAXV, 3);
+    t3_attribute *tint = t3_attribute_new(T3_FLOAT32, NULL, MAXV, 4);
+    pos->usage = tint->usage = T3_DYNAMIC_DRAW;
+    t3_geometry_set_attribute(geo, T3_ATTR_POSITION, pos);
+    t3_geometry_set_named_attribute(geo, "plume", tint);
+    *mesh = t3_mesh_new(geo, blades);
+    (*mesh)->base.frustum_culled = false;
+    t3_object_add((t3_object *)world, *mesh);
+    t3_release(*mesh);
+    t3_release(pos);
+    t3_release(tint);
+    t3_release(geo);
+  }
+  (*mesh)->base.visible = n > 0;
+  t3_geometry *geo = (*mesh)->geometry;
+  geo->draw_count = n;
+  t3_attribute *pos = geo->attributes[T3_ATTR_POSITION];
+  t3_attribute *tint = t3_geometry_get_named_attribute(geo, "plume");
+  memcpy(pos->array, xyz, n * sizeof *xyz);
+  t3_vec4 *plumes = tint->array;
+  for (int k = 0; k < n; ++k)
+    plumes[k] = (t3_vec4){rgb[k].r, rgb[k].g, rgb[k].b, bend[k]};
+  memset(bend, 0, n * sizeof *bend);
+  pos->version++;
+  tint->version++;
+  n = 0;
+}

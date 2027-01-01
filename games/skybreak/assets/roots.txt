@@ -5,11 +5,10 @@ meadow.png
 soil.png
 vista.png
 fonts/Lato-BlackItalic.ttf
-pine.png
+firs.png
 trail.wav
 puff.png
 dawn.png
-blossoms.png
 gneiss.png
 ember.png
 tide.png

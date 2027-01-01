@@ -14,33 +14,42 @@ static const Daylight weather[ROUTES] = {
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
 };
 static Daylight day;
-// Cloudspire's sun crosses the ridge from the east. Project the silhouette
-// along each section into y - x * tan(altitude). This coordinate stays
-// constant on a light ray, including when a bike leaves the ground.
-enum { SUN_SAMPLES = 12288 };
+// Work in horizontal coordinates parallel and perpendicular to the
+// incoming rays. The same silhouette follows either bike into the air,
+// even on a course where the sun is almost behind the camera.
+static P sunward;
+static float risePerMetre, toValley;
+static void setSun(void) {
+  float length = hypotf(day.direction.x, day.direction.z);
+  sunward = PT(day.direction.x / length, 0, day.direction.z / length);
+  risePerMetre = day.direction.y / length;
+  toValley = sunward.x > 0 ? 1 : -1;
+}
+static inline float rowOf(P p) { return 512.f + toValley * (p.x * sunward.z - p.z * sunward.x); }
+static inline float runOf(P p) { return p.x * sunward.x + p.z * sunward.z; }
+enum { SHADE_ROWS = 9216, SHADE_LINKS = 65536, SUN_SAMPLES = SHADE_ROWS * 2 };
 typedef struct {
   float height, caster;
 } Skyline;
 static Skyline horizon[SUN_SAMPLES];
 static float ridgeLight(P p) {
-  float u = 2 * (32 - p.z);
-  if (route != CLOUDSPIRE || u < 0 || u >= SUN_SAMPLES - 1)
+  float u = 2 * rowOf(p);
+  if (u < 0 || u >= SUN_SAMPLES - 1)
     return 1;
   int i = (int)u;
   Skyline a = horizon[i], b = horizon[i + 1];
   float t = u - i;
-  float distance = a.caster + t * (b.caster - a.caster) - p.x;
+  float x = runOf(p);
+  float distance = a.caster + t * (b.caster - a.caster) - x;
   if (distance <= 0)
     return 1;
-  float gap = p.y - p.x * day.direction.y / day.direction.x - (a.height + t * (b.height - a.height));
+  float gap = p.y - x * risePerMetre - (a.height + t * (b.height - a.height));
   // Penumbra broadens with separation between receiver and ridge.
   float k = fminf(1, fmaxf(0, .53f + gap / (1.3f + distance * .026f)));
   return k * k * (3 - 2 * k);
 }
-// On Cloudspire sunlight travels along X at constant Z. Bucket the
-// near-field silhouettes by metre of Z, then trace the same rays for
-// the fixed ground, streaming grass and moving bikes.
-enum { SHADE_ROWS = 6144, SHADE_LINKS = 32768 };
+// Bucket the trunks, boughs and stones by metre across the sun.
+// The trail, grass and moving bikes sample the same direct light.
 typedef struct {
   P foot;
   float radius, height;
@@ -49,9 +58,8 @@ typedef struct {
 static int covers[SHADE_ROWS], links;
 static Caster occluder[SHADE_LINKS];
 static void intercept(P base, float radius, float height) {
-  if (route != CLOUDSPIRE)
-    return;
-  int a = (int)(32 - base.z - radius), b = (int)(32 - base.z + radius);
+  base = PT(runOf(base), base.y, rowOf(base));
+  int a = (int)(base.z - radius), b = (int)(base.z + radius);
   for (int i = a; i <= b; i++) {
     if ((unsigned)i >= SHADE_ROWS)
       continue;
@@ -62,7 +70,8 @@ static void intercept(P base, float radius, float height) {
   }
 }
 static float localLight(P p) {
-  int row = (int)(32 - p.z);
+  p = PT(runOf(p), p.y, rowOf(p));
+  int row = (int)p.z;
   if ((unsigned)row >= SHADE_ROWS)
     return 1;
   float visibility = 1;
@@ -71,7 +80,7 @@ static float localLight(P p) {
     float dx = c.foot.x - p.x;
     if (dx <= 0 || dx > 36)
       continue;
-    float y = p.y + dx * day.direction.y / day.direction.x - c.foot.y;
+    float y = p.y + dx * risePerMetre - c.foot.y;
     float z = fabsf(c.foot.z - p.z);
     if (c.height > 0) {
       float h = y / c.height;
@@ -101,7 +110,7 @@ static float cloudCover(P p) {
   float beam = open * open * (3 - 2 * open);
   if (route == CLOUDSPIRE)
     return localLight(p) * ridgeLight(p) * (.49f + .51f * beam);
-  return .12f + .88f * beam;
+  return localLight(p) * ridgeLight(p) * (.12f + .88f * beam);
 }
 static inline float dot(P a, P b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static inline Tint irradiance(Tint c, float direct, float height) {
