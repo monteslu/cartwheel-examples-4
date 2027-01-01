@@ -12,7 +12,7 @@ static const Daylight weather[ROUTES] = {
     {{-.57f, .81f, .13f}, {1.26f, 1.15f, .94f}, {.28f, .43f, .55f}},
     {{-.82f, .52f, -.24f}, {1.73f, .98f, .56f}, {.37f, .35f, .43f}},
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
-    {{.762f, .68f, -.265f}, {2.02f, 1.78f, 1.32f}, {.147f, .213f, .337f}},
+    {{.912f, .434f, .216f}, {2.64f, 2.272f, 1.525f}, {.128f, .193f, .298f}},
 };
 static Daylight day;
 // Work in horizontal coordinates parallel and perpendicular to the
@@ -35,14 +35,42 @@ typedef struct {
   float height, caster;
 } Skyline;
 static Skyline horizon[SUN_SAMPLES];
+// On Crownline a ray can meet both sides of the horseshoe. A single
+// highest point on that ray can be behind the rider. Keep the skyline
+// looking sunward from each stretch of terrain, including the lower arc.
+typedef struct {
+  int start, stop, index;
+} SlopeStrip;
+static SlopeStrip rimStrip[SUN_SAMPLES];
+static Skyline *rimLight;
+static inline int sunColumn(float x) { return (int)floorf(x * .25f); }
+static inline float stripLight(int row, int col, float x, float level) {
+  SlopeStrip strip = rimStrip[row];
+  col = col < strip.start ? strip.start : col;
+  if (col >= strip.stop)
+    return 1;
+  Skyline edge = rimLight[strip.index + col - strip.start];
+  float d = edge.caster - x;
+  if (d <= 0)
+    return 1;
+  // Bias near contact so grass and wheels on the same crest do not
+  // shadow themselves. Distant occluders have a wider penumbra.
+  return turnProgress(.5f + (level - edge.height + .2f) / (.84f + d * .018f));
+}
 static float ridgeLight(P p) {
   float u = 2 * rowOf(p);
   if (u < 0 || u >= SUN_SAMPLES - 1)
     return 1;
   int i = (int)u;
-  Skyline a = horizon[i], b = horizon[i + 1];
   float t = u - i;
   float x = runOf(p);
+  if (rimLight) {
+    int col = sunColumn(x) + 1;
+    float h = p.y - x * risePerMetre;
+    float a = stripLight(i, col, x, h), b = stripLight(i + 1, col, x, h);
+    return a + t * (b - a);
+  }
+  Skyline a = horizon[i], b = horizon[i + 1];
   float distance = a.caster + t * (b.caster - a.caster) - x;
   if (distance <= 0)
     return 1;
@@ -111,7 +139,12 @@ static float cloudCover(P p) {
                 .23f * sinf(.171f * z + .13f * x + .9f * sinf(.31f * x));
   float open = fminf(1, fmaxf(0, .97f + field));
   float beam = open * open * (3 - 2 * open);
-  if (route == CLOUDSPIRE || route == CROWNLINE)
+  if (route == CROWNLINE) {
+    float c = .56f * sinf(.0214f * x + .0137f * z) + .48f * cosf(.0277f * z - .0121f * x);
+    float taper = turnProgress(.91f + .77f * c + field * .31f);
+    return localLight(p) * ridgeLight(p) * (.18f + .82f * taper) * (.87f + .13f * beam);
+  }
+  if (route == CLOUDSPIRE)
     return localLight(p) * ridgeLight(p) * (.49f + .51f * beam);
   return localLight(p) * ridgeLight(p) * (.12f + .88f * beam);
 }

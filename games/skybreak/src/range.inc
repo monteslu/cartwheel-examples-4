@@ -3,37 +3,85 @@
 // sunlight and cloud shadow as the trail.
 // Rasterize the upper envelope of the same longitudinal edges that
 // form the mountain mesh. One lookup then shades every moving receiver.
-static void castFace(int side, int end) {
-  for (unsigned j = 0; j < RANGE_COLS && rangeSpan[j] <= 164; j++) {
-    P a = section(side, -20)[j];
-    for (int s = -19; s <= end; s++) {
-      P b = section(side, s)[j];
-      float u = 2 * rowOf(a), v = 2 * rowOf(b);
-      float near = runOf(a), far = runOf(b);
-      if (fabsf(v - u) < .0001f) {
-        a = b;
+static void castEdge(P a, P b, bool sizeOnly) {
+  float u = 2 * rowOf(a), v = 2 * rowOf(b);
+  float near = runOf(a), far = runOf(b);
+  if (fabsf(v - u) < .0001f)
+    return;
+  for (int i = (int)ceilf(fminf(u, v)); i <= fmaxf(u, v) && i < SUN_SAMPLES; i++) {
+    if (i < 0)
+      continue;
+    float t = (i - u) / (v - u);
+    float x = near + (far - near) * t;
+    Skyline *sample = &horizon[i];
+    if (route == CROWNLINE) {
+      int col = sunColumn(x);
+      SlopeStrip *strip = &rimStrip[i];
+      if (sizeOnly) {
+        if (col < strip->start)
+          strip->start = col;
+        if (col >= strip->stop)
+          strip->stop = col + 1;
         continue;
       }
-      for (int i = (int)ceilf(fminf(u, v)); i <= fmaxf(u, v) && i < SUN_SAMPLES; i++) {
-        if (i < 0)
-          continue;
-        float t = (i - u) / (v - u);
-        float x = near + (far - near) * t;
-        float h = a.y + (b.y - a.y) * t - x * risePerMetre;
-        if (h > horizon[i].height)
-          horizon[i] = (Skyline){h, x};
-      }
-      a = b;
+      sample = &rimLight[strip->index + col - strip->start];
+    }
+    float h = a.y + (b.y - a.y) * t - x * risePerMetre;
+    if (h > sample->height)
+      *sample = (Skyline){h, x};
+  }
+}
+static void castFace(int side, int end, bool sizeOnly) {
+  for (int s = -19; s <= end; s++) {
+    const P *a = section(side, s - 1), *b = section(side, s);
+    for (unsigned j = 0; j < RANGE_COLS && rangeSpan[j] <= 164; j++) {
+      castEdge(a[j], b[j], sizeOnly);
+      if (j && route == CROWNLINE)
+        castEdge(b[j - 1], b[j], sizeOnly);
     }
   }
 }
 static void castRidge(int end) {
-  int side = sunward.x > 0 ? 1 : -1;
+  cw_free(rimLight);
+  rimLight = NULL;
+  Skyline clear = {-1e6f, 0};
+  if (route != CROWNLINE) {
+    for (int i = 0; i < SUN_SAMPLES; i++)
+      horizon[i] = clear;
+    castFace(sunward.x > 0 ? 1 : -1, end, false);
+    return;
+  }
+
+  // Size each strip independently. Large empty regions beyond the cliff
+  // need no storage. Transverse edges cast even in bends parallel to the sun.
   for (int i = 0; i < SUN_SAMPLES; i++)
-    horizon[i] = (Skyline){-1e6f, 0};
-  castFace(side, end);
-  if (route == CROWNLINE)
-    castFace(-side, end);
+    rimStrip[i] = (SlopeStrip){100000, -100000, 0};
+  castFace(1, end, true);
+  castFace(-1, end, true);
+  int count = 0;
+  for (int i = 0; i < SUN_SAMPLES; i++) {
+    SlopeStrip *s = &rimStrip[i];
+    if (s->stop <= s->start)
+      continue;
+    s->index = count;
+    count += s->stop - s->start;
+  }
+  rimLight = cw_alloc(sizeof(Skyline) * count, CW_MEM_GAME);
+  for (int i = 0; i < count; i++)
+    rimLight[i] = clear;
+  castFace(1, end, false);
+  castFace(-1, end, false);
+  for (int i = 0; i < SUN_SAMPLES; i++) {
+    SlopeStrip s = rimStrip[i];
+    Skyline peak = clear;
+    for (int j = s.stop - s.start; j-- > 0;) {
+      Skyline *edge = &rimLight[s.index + j];
+      if (edge->height > peak.height)
+        peak = *edge;
+      else
+        *edge = peak;
+    }
+  }
 }
 // Both meshes sample the same folded surface. Use the tangents across
 // adjacent cells so the normal belongs to the corner, not a triangle.
@@ -44,6 +92,7 @@ typedef struct {
   float cover;
 } Hillside;
 static Hillside shoulderSeam[2][MAX_STATIONS];
+static Tint vergeLight[2][4 * MAX_STATIONS];
 
 static P bankNormal(P left, P right, P high, P low, P smooth, float shape) {
   P across = t3_vec3_sub(right, left), down = t3_vec3_sub(low, high);
@@ -192,6 +241,16 @@ static void bankStrip(int end) {
                     : route == ICEFALL ? (Tint){1.12f, 1.98f, 3.1f}
                                        : (Tint){.81f, .88f, .92f};
         Tint color = daylight(lit(base, wear + .21f * sod), normal, cloudCover(p));
+        if (!k && !bareRock()) {
+          // The two surfaces meet along the same quarter-station
+          // edge. Light the crease once from both neighbouring slopes.
+          float u = shoulder(s, side);
+          P in = ground(s, side * (u - .19f));
+          P axis = bankNormal(side > 0 ? in : outer, side > 0 ? outer : in, before[k], next[k], smooth, .74f);
+          color = daylight(WHITE, axis, cloudCover(p));
+          vergeLight[side > 0][f - 1 + 4 * LEAD_IN] = color;
+          sod = 1;
+        }
         b[k] = (Hillside){p, color, sod};
       }
       if (f == -19 || voidAt(route, s - .125f))

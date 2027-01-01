@@ -1,3 +1,4 @@
+import { districtLight, cloudLight, aerial } from './sbvalley.mjs';
 // Real footprints, setbacks and roof levels supply the silhouettes.
 // The louvres are integrated out once the spacing falls below a pixel.
 export const name = 'sbmetro';
@@ -19,16 +20,20 @@ export function surface({ TSL, p, base, caster }) {
   // holds the elevation of the first wall or shoulder seen by the sun.
   const height = positionWorld.y.sub(p.mapBox.z);
   const projection = positionWorld.xz.sub(p.sun.xz.mul(height.div(p.sun.y)));
-  const shadow = texture(p.shade, projection.sub(p.mapBox.xy).div(p.mapBox.w).add(.5));
-  const open = smoothstep(8, 32, shadow.g.mul(2040).sub(height)).oneMinus().toVar();
-  const direct = vec3(2.31, 1.91, 1.34).mul(sun.mul(open)).add(vec3(.102, .156, .232));
+  const projected = projection.sub(p.mapBox.xy).toVar();
+  const { ceiling } = districtLight(TSL, p.shade, projected.div(p.mapBox.w));
+  const cloud = cloudLight(TSL, projected);
+  const open = smoothstep(3.5, 12, ceiling.sub(height)).oneMinus().mul(cloud).toVar();
+  const canyon = smoothstep(.5, 21, height).mul(.48).add(.52);
+  const indirect = vec3(.079, .133, .204).mul(canyon);
+  const direct = vec3(2.12, 1.82, 1.26).mul(sun.mul(open)).add(indirect);
   const cells = abs(fract(uv).sub(0.5));
   const filter = abs(dFdx(uv)).add(abs(dFdy(uv))).mul(0.55).add(0.014);
   const glass = smoothstep(cells.sub(filter), cells.add(filter), vec2(0.427, 0.324));
   const coverage = mix(glass.x.mul(glass.y), 0.55, smoothstep(0.38, 1.1, max(filter.x, filter.y)));
   const detail = smoothstep(.2, .72, max(filter.x, filter.y)).oneMinus();
-  const blinds = sin(dot(floor(uv), vec2(257.37, 77.79)).add(paint.b.mul(256))).mul(detail);
-  const through = coverage.mul(blinds.mul(0.27).add(0.72)).mul(smoothstep(-0.02, 0, uv.y));
+  const blind = sin(dot(floor(uv), vec2(257.37, 77.79)).add(paint.b.mul(256))).mul(detail);
+  const through = coverage.mul(blind.mul(.24).add(.77)).mul(smoothstep(-.02, 0, uv.y));
   const reflected = reflect(normalize(eye).negate(), normal);
   // Windows looking down reflect the streets. At glancing angles
   // they pick up strips of sky and the bright tops of office blocks.
@@ -38,9 +43,17 @@ export function surface({ TSL, p, base, caster }) {
   const glint = pow(max(0, dot(reflected, p.sun)), 128).mul(open);
   const edge = pow(dot(normal, normalize(eye)).oneMinus(), 4);
   const glassColor = sky.mul(edge.mul(.8).add(.46)).add(vec3(3.4, 2.91, 1.73).mul(glint));
-  const wall = mix(paint.mul(direct), glassColor, clamp(through, 0, 1));
-  const range = length(eye);
-  const haze = smoothstep(90, 3460, range).mul(.339).add(smoothstep(2900, 5420, range).mul(.508));
-  const color = mix(wall, vec3(.048, .103, .177), haze);
+  // Weather darkens roof edges and the strip under the eaves. The
+  // clumps of foliage have their own negative marker in the facade UV.
+  const roof = smoothstep(-1.42, -1, uv.y).mul(smoothstep(-.02, 0, uv.y).oneMinus());
+  const margin = max(cells.x, cells.y);
+  const parapet = smoothstep(.408, .494, margin).mul(roof).mul(detail);
+  const mottled = sin(dot(positionWorld, vec3(1.24, 2.31, .79)))
+    .mul(sin(dot(positionWorld, vec3(-1.05, .45, 2.15))));
+  const nearby = smoothstep(660, 1810, length(eye)).oneMinus();
+  const patina = mottled.mul(nearby).mul(roof.mul(.084).add(.056)).add(1).sub(parapet.mul(.49));
+  const wall = mix(paint.mul(direct).mul(patina), glassColor, clamp(through, 0, 1));
+  const cosine = max(0, dot(normalize(eye).negate(), p.sun));
+  const color = aerial(TSL, wall, length(eye), cosine);
   return { output: vec4(color.mul(base.color.rgb).add(base.emissive), 1) };
 }

@@ -50,6 +50,12 @@ static void lightAir(P origin, P forward, P right, P up) {
         float beam = cloudCover(p);
         float sun = fmaxf(0, dot(day.direction, unit(t3_vec3_sub(p, origin))));
         float haze = (.00031f + .0021f * bank) * step * (.48f + .67f * beam + .7f * sun * sun);
+        // Dry high ground is clear out to the headlands. Keep the
+        // forward-scattering glow when looking into the low sun.
+        if (route == CROWNLINE) {
+          float lobe = sun * sun * sun;
+          haze *= .079f + .41f * lobe * lobe;
+        }
         float direct = beam * (.61f + .6f * sun * sun);
         pixel[0] = 255 * fminf(1, day.sky.r + day.beam.r * direct);
         pixel[1] = 255 * fminf(1, day.sky.g + day.beam.g * direct);

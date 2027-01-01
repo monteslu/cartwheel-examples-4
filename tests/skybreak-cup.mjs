@@ -8,10 +8,11 @@ import { ROOT, call, openCart } from './lib/romdev.mjs';
 const flag = key => process.argv.includes('--' + key);
 const gpu = process.argv[2] || 'gl';
 const full = flag('full');
+const valley = flag('valley');
 const survey = flag('survey');
 const line = flag('line') || survey;
-const route = flag('crown') || full || survey ? 6 : 0;
-const lens = flag('chase') ? 2 : flag('shoulder') ? 1 : 0;
+const route = flag('crown') || full || valley || survey ? 6 : 0;
+const lens = flag('chase') || valley ? 2 : flag('shoulder') ? 1 : 0;
 const dir = ROOT + '/out/gate/skybreak';
 mkdirSync(dir, { recursive: true });
 const file = (line ? 'field-' : 'cup-') + route + '-' + ['helmet', 'shoulder', 'chase'][lens];
@@ -69,6 +70,41 @@ async function recordCup() {
     }
   }
 }
+async function skip(source, from = h.frame) {
+  if (!source.length) return;
+  let next = from;
+  const entries = steps(source).map(({ frames, input }) => {
+    const frame = next;
+    next += frames;
+    const buttons = Object.keys(input.ports[0]).filter(k => input.ports[0][k]);
+    return { frame, until: next, buttons };
+  });
+  await h.timeline(entries, next);
+}
+
+// An uninterrupted input tape. Ride through the high park, the long
+// chute, the last switchback and the jump into the finish meadow.
+async function valleyPasses() {
+  // Direct video calls advance the host outside the step counter.
+  const base = h.frame;
+  const runs = [[0, 342], [1501, 1813], [3306, 3684], [3865, 4124]];
+  let at = 0;
+  for (const [i, [start, end]] of runs.entries()) {
+    await skip(race.slice(at, start), base + at);
+    const cue = steps(race.slice(start, start + 3));
+    if (i) for (const step of cue) step.input.ports[0].r = true;
+    await call('frame', { op: 'video', frames: end - start,
+      steps: [...cue, ...steps(race.slice(start + 3, end))],
+      path: dir + '/valley-' + gpu + '-' + i + '.mp4' }, h.session);
+    const state = await shot('pass-' + i);
+    assert.equal(state['game.tick'], end - 1);
+    assert.equal(state['game.phase'], 1);
+    assert.equal(state['game.camera'], (i + 2) % 3);
+    assert.equal(state['game.hidden'], 1);
+    assert.equal(state['game.cup'], 1);
+    at = end;
+  }
+}
 async function main() {
   await play(15);
   await tap({ south: true });
@@ -76,29 +112,23 @@ async function main() {
   await tap({ down: true });
   await tap({ down: true });
   for (let i = 0; i < lens; i++) await tap({ r: true });
-  if (flag('clean') || full) await tap({ l: true });
+  if (flag('clean') || full || valley) await tap({ l: true });
   const menu = await shot('menu');
   assert.equal(menu['game.cup'], 1);
   assert.equal(menu['game.route'], route);
   assert.equal(menu['game.mode'], 3);
   assert.equal(menu['game.camera'], lens);
   if (full) return recordCup();
+  if (valley) return valleyPasses();
   const beats = survey ?
-    [74, 215, 518, 1165, 1620, 1973, 1990, 2000, 2004, 2010, 2016, 2020, 2045, 2430, 2800, 3370, 3524, 3569, 3745, 3990] :
+    [74, 215, 518, 1165, 1620, 1973, 1990, 2000, 2004, 2010, 2016, 2020, 2045, 2430, 2800, 3370, 3524, 3569, 3745, 3990, 4100, 4121] :
     line ?
     [28, 45, 57, 65, 74, 84, 99, 110, 122, 129, 146, 153, 164, 174, 187, 203, 239, 294, 353, 556] :
     [0, 15, 32, 53, 74, 91, 108, 137, 151, 165, 183, 197, 213, 234, 255];
   let at = -1;
   for (const tick of beats) {
     if (line) {
-      let next = h.frame;
-      const entries = steps(race.slice(at + 1, tick + 1)).map(({ frames, input }) => {
-        const frame = next;
-        next += frames;
-        const buttons = Object.keys(input.ports[0]).filter(k => input.ports[0][k]);
-        return { frame, until: next, buttons };
-      });
-      await h.timeline(entries, next);
+      await skip(race.slice(at + 1, tick + 1));
     } else {
       await play(tick - at, { south: true, down: !flag('coast') });
     }

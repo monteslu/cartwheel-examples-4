@@ -97,6 +97,11 @@ static void makePark(void) {
     static const Knot zigzag[] = {{1296, 27}, {1299, 40}, {1313, 39}, {1320, 54}};
     static const Knot spurEnd[] = {{1320, 54}, {1340, 60}, {1342, 71}, {1369, 78},
                                    {1395, 54}, {1403, 39}, {1416, 26}};
+    static const Knot clearing[] = {{1231, 15}, {1229, 24}, {1242, 44}, {1237, 54}, {1246, 67}, {1262, 68},
+                                    {1284, 77}, {1287, 92}, {1307, 91}, {1320, 99}, {1339, 92}, {1342, 71}};
+    static const Knot belvedere[] = {{1369, 78}, {1371, 96}, {1395, 108}, {1406, 93},
+                                     {1410, 81}, {1428, 74}, {1449, 54},  {1460, 27}};
+    static const Knot gardens[] = {{1262, 68}, {1260, 59}, {1270, 46}};
 #define WALK(p, w) footpath(p, sizeof(p) / sizeof(p[0]), w)
     WALK(lookoutWalk, .88f);
     WALK(ridgeFork, .77f);
@@ -118,6 +123,9 @@ static void makePark(void) {
     WALK(spring, .69f);
     WALK(zigzag, .65f);
     WALK(spurEnd, .72f);
+    WALK(clearing, .81f);
+    WALK(belvedere, .68f);
+    WALK(gardens, .61f);
 #undef WALK
     parkMaterial = landMaterial("sbcrown", ROCK, soilNoise, walkways);
     walkways->version++;

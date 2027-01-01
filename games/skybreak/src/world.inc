@@ -59,6 +59,7 @@ static bool bareRock(void) { return route == CATHEDRAL || route == ICEFALL; }
 static P xyz[MAXV];
 static Tint rgb[MAXV];
 static t3_vec2 uv[MAXV];
+static float turnProgress(float t);
 #include "daylight.inc"
 #include "tread.inc"
 // Scene-owned batches. Exclude entire bands once the rider has passed
@@ -248,7 +249,6 @@ static float incline(float s) {
   return atan2f(elevation(route, s - 1) - elevation(route, s + 1), run(s + 1) - run(s - 1));
 }
 static int mountainSide(void) { return bankSide(route); }
-static float turnProgress(float t);
 #include "field.inc"
 // Keep the terrain, collision, loose grit and tyre contact on the same
 // cross-section, including the extra width of an outside line.
@@ -372,6 +372,8 @@ static void forest(int end) {
 #include "range.inc"
 #include "course.inc"
 static void ridge(int length) {
+  mountainRange(length);
+  bankStrip(length);
   for (int j = 0; j < 2; j++) {
     material(!bareRock() ? TRAIL : j == 0 ? SOIL : ROCK);
     for (int f = -20; f < length * 4; f++) {
@@ -391,11 +393,20 @@ static void ridge(int length) {
         turf(a, i + 1, j);
         turf(b, i + 1, j);
         shadePatch(smooth, j == 1 ? .53f : .38f);
+        if (tex == TRAIL && j == 1 && (i == -left || i == limit - 1)) {
+          Tint *v = rgb + n - 6;
+          Tint *edge = &vergeLight[i > 0][f + 4 * LEAD_IN];
+          if (i < 0) {
+            v[0] = edge[0];
+            v[2] = v[3] = edge[1];
+          } else {
+            v[1] = v[4] = edge[0];
+            v[5] = edge[1];
+          }
+        }
       }
     }
   }
-  mountainRange(length);
-  bankStrip(length);
   gullies(length);
   material(PLAIN);
   // Keep the painted jump cues and flags in their own batches.
@@ -1086,6 +1097,7 @@ static void view(void) {
     spray();
     memset(detail, 0, sizeof detail);
     memset(meadow, 0, sizeof meadow);
+    memset(rough, 0, sizeof rough);
     memset(seep, 0, sizeof seep);
     memset(contact, 0, sizeof contact);
   }
@@ -1348,6 +1360,8 @@ static void shutdownGame(void *u) {
   if (eye)
     t3_release(eye);
   if (render) {
+    cw_free(rimLight);
+    rimLight = NULL;
     freeDistrict();
     releaseGhost();
     cw_surface_remove(blades, "sbblade");

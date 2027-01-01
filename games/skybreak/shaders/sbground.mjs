@@ -42,3 +42,44 @@ export function relief({ TSL, p, base }, albedo, height, specular) {
   const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));
   return { output: vec4(mix(color.mul(base.color.rgb).add(base.emissive), p.haze.rgb, mist), 1) };
 }
+
+// The edges of the moving tread and the hillside meet in world space.
+// Keep the same projected leaves, surface height and tint on both meshes.
+export function meadow({ TSL, p }) {
+  const { positionWorld, normalize, cross, dFdx, dFdy, abs, max, dot, mix, smoothstep,
+    vec2, vec3, texture } = TSL;
+  const point = positionWorld;
+  const raw = abs(normalize(cross(dFdx(point), dFdy(point)))).toVar();
+  const planes = raw.mul(raw).mul(raw).toVar();
+  const weights = planes.div(max(0.001, planes.x.add(planes.y).add(planes.z))).toVar();
+  const noise = (st) => texture(p.field, st.div(256)).sub(0.5).toVar();
+  const q = vec2(point.x.add(point.z.mul(0.57)), point.y.sub(point.z.mul(0.73)));
+  const slope = noise(q.mul(vec2(0.048, 0.096)));
+  const block = noise(q.mul(vec2(0.39, 0.6)).add(slope.wy));
+  const chips = noise(q.mul(3.83).add(block.xz));
+  const triplanar = (map, a) => texture(map, a.yz).rgb.mul(weights.x)
+    .add(texture(map, a.zx).rgb.mul(weights.y)).add(texture(map, a.xy).rgb.mul(weights.z));
+  // Close turf needs recognisable leaves. Once the footprint reaches a
+  // clump, blend towards the measured mean of the grass under irregular
+  // swathes of dried tips, fine undergrowth and wind-scoured swards.
+  // Displace the second projection in an unrelated direction to the
+  // bedding planes. The large banks do not inherit the grass tile.
+  const pasture = vec2(point.x.mul(.802).sub(point.z.mul(.596)).add(point.y.mul(.31)),
+    point.z.mul(.802).add(point.x.mul(.596)).sub(point.y.mul(.42)));
+  const zone = noise(pasture.mul(.037).add(slope.zw.mul(.42)));
+  const sweep = noise(pasture.mul(vec2(.17, .225)).add(zone.wy.mul(1.39)));
+  const tuft = noise(pasture.mul(vec2(.92, 1.21)).add(sweep.zw.mul(1.73)));
+  const fleck = noise(pasture.mul(vec2(3.2, 4.9)).add(tuft.xy.mul(.84)));
+  const bed = triplanar(p.sod, point.mul(.236).add(sweep.zxy.mul(.85)).add(tuft.xyz.mul(.27)));
+  const mat = texture(p.sod, pasture.mul(vec2(.347, .397)).add(zone.xy).add(block.wz.mul(.68))).rgb;
+  const sward = mix(bed, mat, smoothstep(-.52, .89, sweep.x.add(tuft.y.mul(.63)))).toVar();
+  const drying = smoothstep(-.49, .52, zone.z.add(sweep.x.mul(.69)).add(tuft.z.mul(.38)));
+  const variation = zone.y.mul(.24).add(sweep.y.mul(.37)).add(tuft.x.mul(.4)).add(fleck.y.mul(.46))
+    .add(chips.z.mul(.39)).add(1);
+  const broad = vec3(.078, .113, .014).mul(variation);
+  const footprint = max(dot(dFdx(point), dFdx(point)), dot(dFdy(point), dFdy(point)));
+  const meadow = smoothstep(.00048, .0076, footprint);
+  const stems = mix(sward, broad, meadow).toVar();
+  const grass = stems.mul(mix(vec3(.57, .77, .73), vec3(1.37, 1.15, .64), drying)).mul(p.grass);
+  return { raw, slope, block, chips, triplanar, noise, q, grass: grass.toVar(), stems };
+}

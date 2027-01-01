@@ -2,6 +2,7 @@
 // may be several metres wider than the path, or vanish at a sheer face.
 static t3_mesh *meadow[PATCHES];
 #include "alpine.inc"
+#include "outfield.inc"
 static void growBank(int id, int slot) {
   if (bareRock())
     return;
@@ -70,4 +71,5 @@ static void growBank(int id, int slot) {
     }
   wildflowers(id);
   storeMeadow(&meadow[slot]);
+  outfield(id, slot);
 }

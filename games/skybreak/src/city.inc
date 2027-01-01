@@ -1,10 +1,11 @@
 // The city stays on one level beneath the entire course. Streets and
 // shadows share the same coordinate transform as the 3D architecture.
-enum { DISTRICT = 1536, SHADOW_SPAN = 8463 };
+// Keep the shadow extents in sync with the district surveys in sbsky and sbmetro.
+enum { DISTRICT = 1536, SHADOW_SPAN = TOWN_SPAN * 217 / 100 };
 static uint8_t silhouettes[DISTRICT][DISTRICT][4];
 static t3_material *citySky;
 static t3_texture *cityShade;
-static cw_res addresses, outerPlan;
+static cw_res addresses, outerPlan, streets;
 
 static void registerCity(void) {
   static const cw_surface_param skyParams[] = {
@@ -23,6 +24,7 @@ static void makeDistrict(void) {
   // Defer the city textures, shadow map and both materials
   // until this route is actually selected.
   addresses = cw_res_load("roofs.bin", CW_RES_BINARY);
+  streets = cw_res_load("blocks.bin", CW_RES_BINARY);
   outerPlan = cw_res_load("outskirts.bin", CW_RES_BINARY);
   citySky = t3_mesh_lambert_material_new(0xffffff);
   citySky->fog = false;
@@ -49,7 +51,7 @@ static void makeDistrict(void) {
   cw_surface_set(citySky, "sbsky", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
   cw_surface_set(citySky, "sbsky", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
   cw_surface_set_texture(metro, "sbmetro", "shade", cityShade);
-  cw_surface_set(metro, "sbmetro", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, SHADOW_SPAN}, 4);
+  cw_surface_set(metro, "sbmetro", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
   cw_surface_set(metro, "sbmetro", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
 }
 static void freeDistrict(void) {
@@ -62,6 +64,7 @@ static void freeDistrict(void) {
   t3_release(cityShade);
   cw_res_release(addresses);
   cw_res_release(outerPlan);
+  cw_res_release(streets);
   for (int i = 0; i < 5; ++i)
     cw_res_release(townImages[i]);
 }
@@ -79,13 +82,18 @@ static void skyline(void) {
 // Project every roof, tower wall and rock outcrop onto a common plane
 // along the actual sunlight. Red stores the occluded fraction. Green stores
 // the highest surface along that ray so a tower can shade its neighbours.
-static t3_vec2 shadowPoint(P p) {
+// The second pair of channels covers the inner 3.9 km with the same
+// number of samples. Encode sqrt(height) to keep individual storeys.
+static t3_vec2 shadowPoint(P p, float span) {
   float h = (p.y - TOWN_Y) / day.direction.y;
-  return (t3_vec2){DISTRICT * (.5f + (p.x - day.direction.x * h - TOWN_X) / SHADOW_SPAN),
-                   DISTRICT * (.5f + (p.z - day.direction.z * h - TOWN_Z) / SHADOW_SPAN)};
+  return (t3_vec2){DISTRICT * (.5f + (p.x - day.direction.x * h - TOWN_X) / span),
+                   DISTRICT * (.5f + (p.z - day.direction.z * h - TOWN_Z) / span)};
 }
-static void townShade(P a, P b, P c, int alpha) {
-  t3_vec2 p[3] = {shadowPoint(a), shadowPoint(b), shadowPoint(c)};
+static void townLayer(P a, P b, P c, int alpha, int layer, float span) {
+  t3_vec2 p[3] = {shadowPoint(a, span), shadowPoint(b, span), shadowPoint(c, span)};
+  if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) ||
+      (p[0].x >= DISTRICT && p[1].x >= DISTRICT && p[2].x >= DISTRICT))
+    return;
   float x1 = p[1].x - p[0].x, x2 = p[2].x - p[0].x, y1 = p[1].y - p[0].y, y2 = p[2].y - p[0].y;
   float det = x1 * y2 - x2 * y1;
   if (fabsf(det) < .0001f)
@@ -105,9 +113,9 @@ static void townShade(P a, P b, P c, int alpha) {
     }
     float level = a.y - TOWN_Y + dy * (row + .5f - p[0].y);
     for (int col = (int)fmaxf(0, start + .5f); col < DISTRICT && col + .5f < stop; ++col) {
-      uint8_t *s = &silhouettes[row][col][0];
+      uint8_t *s = &silhouettes[row][col][layer];
       float h = level + dx * (col + .5f - p[0].x);
-      int height = (int)fminf(255, fmaxf(0, h * .125f + .5f));
+      int height = (int)fminf(255, sqrtf(fmaxf(0, h) * 32.f) + .5f);
       if (height > s[1])
         s[1] = height;
       if (alpha > *s)
@@ -115,9 +123,13 @@ static void townShade(P a, P b, P c, int alpha) {
     }
   }
 }
+static void townShade(P a, P b, P c, int alpha) {
+  townLayer(a, b, c, alpha, 0, SHADOW_SPAN);
+  townLayer(a, b, c, alpha, 2, TOWN_SPAN);
+}
 static void townWall(P a, P b, P c, P d, Tint hue, float width, float height) {
-  townShade(a, b, c, 199);
-  townShade(a, c, d, 199);
+  townShade(a, b, c, 236);
+  townShade(a, c, d, 236);
   vertex(a, hue, 0, 0);
   vertex(b, hue, width, 0);
   vertex(c, hue, width, height);
@@ -376,6 +388,7 @@ static void landmark(int index) {
     lantern(base, mul(x, 3), mul(z, 3), 24, .02f, steel);
   }
 }
+#include "blocks.inc"
 // Setbacks on the far skyline must be broad enough to read at
 // several kilometres. A few office blocks rise above each station.
 // Convert the county survey coordinates to the wharf coordinate system.
@@ -423,10 +436,18 @@ static void beyondQuays(void) {
     float extent = 7.8f + 11.2f * rnd() + turnProgress(skyline / 271) * 4.1f;
     const unsigned wall[] = {0x566c72, 0x947566, 0xd4b988, 0xbba494, 0x484f57, 0x78898e};
     Tint color = t3_color_hex(wall[(int)(rnd() * 6)]);
-    if (skyline > 67)
+    if (skyline < 57 && peak < 40) {
+      // Continue the low terraces and rooflines beyond the last station.
+      // A narrow side street or a courtyard often separates the wings.
+      float ht = skyline * (.54f + .28f * rnd());
+      float w = extent * (.45f + .38f * rnd());
+      tower(foot, w, ht, axis, color);
+      if (extent > 14 && rnd() > .46f) {
+        P adjacent = add(foot, lateral(axis, w * 1.78f));
+        tower(adjacent, w * .73f, ht * (.57f + .67f * rnd()), axis + rnd() * .25f, color);
+      }
+    } else
       tower(foot, extent, skyline, axis, color);
-    else
-      block(foot, lateral(axis, extent), along(axis, extent * .7f), skyline, color, 2.7f, 3.9f);
   }
 }
 
@@ -482,10 +503,16 @@ static void metropolis(int end) {
     Tint hue = t3_color_hex((roof[0] << 16) + (roof[1] << 8) + roof[2]);
     if (height > 49)
       hue = t3_color_hex(rnd() < .43f ? 0x78929d : rnd() < .54f ? 0xd3c8ac : 0x88939e);
+    // Near the descent use fitted terraces instead of city-wide
+    // sampling. Keep the taller skyline and taper through the suburbs.
+    float near = hypotf((u - .734f) * TOWN_SPAN, (v - .618f) * TOWN_SPAN);
+    if (height < 24 && near < 1060 + 650 * rnd())
+      continue;
     if (!inPlaza(base))
       tower(base, size, height, angle, hue);
   }
   beyondQuays();
+  neighbourhoods();
   for (int i = 0; i < 5; i++)
     landmark(i);
   flush();

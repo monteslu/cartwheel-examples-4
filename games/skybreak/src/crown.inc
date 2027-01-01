@@ -5,8 +5,15 @@ static float crownWidth(float s, int side) {
   float basin = turnProgress((s + 18) / 32) * turnProgress((52 - s) / 19);
   float high = turnProgress((s - 52) / 37) * turnProgress((221 - s) / 54);
   float spur = tuftField(.0145f * s, side * 5.41f);
-  if (side > 0)
-    return 81 + 29 * spur + 16 * sinf(.043f * s) + 18 * basin + 42 * high;
+  if (side > 0) {
+    // There is a second, lower watershed inland. It carries the park
+    // around the south bend, across and beyond the last headwall.
+    float south = turnProgress((s - 1065) / 144);
+    float terminal = turnProgress((s - 1190) / 111);
+    float inner = 82 + 24 * spur + 16 * sinf(.043f * s) + 23 * basin + 46 * high;
+    float reach = 127 + 12 * spur + 11 * sinf(.021f * s) + 9 * terminal;
+    return inner + south * (reach - inner);
+  }
   float crest = .5f + .5f * cosf(.058f * s + .86f * sinf(.093f * s));
   float lip = downhillEdge(route, s) + .21f + .18f * crest;
   float bench = fmaxf(lip, 3.14f + 2.54f * spur + 3.4f * crest + 10 * basin + 2.6f * high);
@@ -69,6 +76,21 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     lift += (fall * .57f + valley * .37f + gentle * .18f) * fringe *
             (6.8f * knob + 7.7f * runnel - 3.74f * crease * crease + .82f * small);
     lift -= valley * fringe * (14.2f / (1 + trough * trough) + .146f * crest);
+    // Weather the tops of the outlying spurs into a separate set of
+    // convex banks. The old escarpment followed even the smallest
+    // changes in trail grade right to the edge of the park.
+    float inland = turnProgress((crest - 15) / 69);
+    float south = turnProgress((s - 1070) / 105);
+    float knoll = (s - 1293 - .54f * crest - 8 * runnel) / 53;
+    float saddle = (crest - 91 + 12 * runnel + 5 * knob) / 34;
+    float stream = (s - 1221 - .43f * crest - 7 * fold) / 18;
+    float roll = 7 * runnel + 4.6f * knob + 2.5f * fold + 1.47f * small;
+    float drainage = 18 / (1 + knoll * knoll + saddle * saddle) - 9 / (1 + stream * stream);
+    float low = -8 - .078f * crest + roll + drainage - .26f * fmaxf(0, crest - 108);
+    lift += south * inland * (low - lift);
+    // Round the high meadow on the far side of the starting chute.
+    float north = turnProgress((s - 37) / 52) * turnProgress((316 - s) / 77);
+    lift += north * inland * (.74f * roll + .11f * crest - lift * .58f);
   }
   float height = elevation(route, s) + lift;
   float y = height;

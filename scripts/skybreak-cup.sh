@@ -8,8 +8,17 @@ art=games/skybreak/art
 clip=games/skybreak/preview/cup.mp4
 mkdir -p games/skybreak/preview
 still() {
-  ffmpeg -nostdin -v error -y -i "$src/$1-gl.png" -frames:v 1 -q:v 2 -pix_fmt yuvj444p "$art/cup-$2.jpg"
+  ffmpeg -nostdin -v error -y -i "$src/$1-gl.png" -frames:v 1 -q:v 2 -pix_fmt yuvj444p "$art/$album-$2.jpg"
 }
+album=cup
+if [[ ${1:-} == valley ]]; then
+  album=valley
+  still field-6-chase-57 hollow
+  still field-6-chase-203 dive
+  still field-6-shoulder-3524 return
+  cp "$src/valley-webgpu.mp4" games/skybreak/preview/valley.mp4
+  exit 0
+fi
 still field-6-chase-74 pack
 still field-6-chase-153 air
 still cup-6-helmet-74 draft

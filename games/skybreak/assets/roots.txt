@@ -28,3 +28,4 @@ roofs.bin
 county.png
 valley.png
 outskirts.bin
+blocks.bin

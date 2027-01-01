@@ -1,6 +1,8 @@
 # Skybreak
 
-![From the bowl to the high meadows above the river](art/crownline.webp)
+![The dive toward the city after the first jump](art/valley-dive.jpg)
+
+[Watch four sections of the descent through three cameras at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-valley.mp4)
 
 **Ride Crownline** by going left once from Cloudspire on the route screen.
 Climb the far wall of the bowl and jump just before the crest. The city comes
@@ -102,9 +104,16 @@ Adding the three new routes preserves your times on the first three.
 
 ## Cup
 
+![Chasing three riders into the first hollow](art/valley-hollow.jpg)
+
+The first dive takes you into the shade. Hold your line past the rider in teal.
+Look for daylight on the lip and follow the left edge around the park.
+
+![The outside line on the last headwall](art/valley-return.jpg)
+
 ![Four riders on Crownline in Chase view](art/cup-pack.jpg)
 
-[Watch the opening passes at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-cup.mp4)
+[Watch the opening passes at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-cup.mp4) · [Watch the full Cup race at 1080p60 (v0.24.0, 486 MB)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-cup-0.24.0.mp4)
 
 You wear **#27**. Pick any of the seven mountains, then race red **#8**,
 teal **#14** and yellow **#5**. Every rival has a different pace on each
@@ -457,6 +466,9 @@ Regenerate the two input fixtures with `tests/skybreak-rules.sh --cup` and
 `node tests/skybreak-cup.mjs webgpu --full`, then
 join the segments with `scripts/skybreak-full.sh webgpu cup`.
 Run `scripts/skybreak-cup.sh` to export the four stills and the 19-second preview.
+Use `node tests/skybreak-cup.mjs webgpu --valley` to record four sections of the same
+race. Run `scripts/skybreak-full.sh webgpu valley` to check all 1,291 frames and
+join the clips, then `scripts/skybreak-cup.sh valley` to update the gallery.
 Use `node tests/skybreak-flow.mjs webgpu` for assisted jumps, three perfect gates, replay, a fall and a retry.
 Run again with `--finish` for a perfect descent and with `--video` for the opening run.
 Regenerate the steering inputs with `tests/skybreak-rules.sh --flow` and the gallery with `scripts/skybreak-flow.sh`.
@@ -536,8 +548,16 @@ Crownline places the river 1,520 metres below the start. The city and countrysid
 share one ground plane. Three aerial maps line up at the bridges and stadium.
 Run `node scripts/skybreak-roofs.mjs` after changing `quays.png` or `county.png`.
 It finds likely roofs in the inner city and suburbs, samples the colour and estimates
-the angle of each street. The game builds the skyline at those addresses. A height map
-lets tall buildings shade the streets and the walls of neighbouring towers.
+the angle of each street. Run `node scripts/skybreak-blocks.mjs` to fit the smaller
+terraces and tree crowns along the last descent. Two overlapping shadow maps
+let buildings shade the streets and the walls of neighbouring towers.
+The inner map resolves individual houses. The outer map extends to the rail yard.
+
+The high ground curves so far around the city that light can cross the ridge twice.
+The game stores the highest point between each section of the slope and the sun.
+This keeps a higher crest behind the rider from cancelling the shadow of a lower bluff ahead.
+Wind moves individual blades from the trail into the meadow. The grass thins along
+the footpaths and at the exposed cliff edge.
 The trees, walkers and footpaths use the same triangles as the slopes beneath them.
 Stones along the rim have chipped edges and irregular faces. Each sits partly
 buried in the slope.

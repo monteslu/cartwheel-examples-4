@@ -11,13 +11,17 @@ export const params = {
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
   const { attribute, positionWorld, cameraPosition, dot, normalize, sin, vec2, vec3, vec4,
-    texture, smoothstep, max, clamp, pow } = TSL;
+    texture, smoothstep, max, clamp, pow, length } = TSL;
   const blade = attribute('plume', 'vec4');
   const at = base.position;
   const flutter = sin(dot(at, vec3(2.17, 1.42, 1.29)).add(p.wind.mul(5.7)));
   const gust = sin(dot(at, vec3(0.68, 0.11, 0.39)).sub(p.wind.mul(3.42)))
     .mul(0.16).add(flutter.mul(0.054)).add(0.094);
-  const position = at.add(vec3(gust, gust.mul(gust).mul(-0.44), gust.mul(0.32)).mul(blade.w));
+  // Sink the tips into the distant sward before new strips enter view.
+  // The fixed terrain mesh supplies the colour behind those tufts.
+  const far = smoothstep(37, 62, length(cameraPosition.sub(at)));
+  const position = at.add(vec3(gust, gust.mul(gust).mul(-0.44), gust.mul(0.32)).mul(blade.w))
+    .sub(vec3(0, far.mul(blade.w).mul(1.27), 0));
   // The same normalized shadow footprint falls on the strands and
   // the ground between them. Clamp to a clear border on the mask.
   function cast(origin, map) {

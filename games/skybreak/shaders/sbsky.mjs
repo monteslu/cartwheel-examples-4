@@ -1,3 +1,4 @@
+import { districtLight, cloudLight, aerial } from './sbvalley.mjs';
 // A fixed world horizon above a map of the valley floor. Intersecting
 // the view ray with the quays keeps streets and buildings together as
 // the camera travels along either side of the bend.
@@ -60,20 +61,20 @@ export function surface({ TSL, p, base, caster }) {
   const blocks = mix(core, districts, smoothstep(0.36, 0.478, edge));
   const floor = mix(blocks, hills, smoothstep(0.364, 0.48, far));
   // The shadow spans both surveys, including the outer station district.
-  const lightMap = uv.div(2.17).add(.5);
-  const shade = texture(p.shadow, lightMap).r.mul(smoothstep(.98, 1.084, edge).oneMinus());
-  const tint = vec3(0.71, 0.647, 0.54).mul(shade).oneMinus();
-  const atmosphere = smoothstep(120, 4410, distance).mul(0.414).add(smoothstep(3330, 8860, distance).mul(0.411));
+  const { shade } = districtLight(TSL, p.shadow, uv);
+  const cloud = cloudLight(TSL, point);
+  const sun = shade.oneMinus().mul(cloud);
+  const tint = vec3(.765, .685, .54).mul(sun).add(vec3(.153, .225, .307));
+  const cosine = max(0, dot(ray, p.sun));
   // The deep green-blue river is present on both maps. Water
   // reflects a colder sky when looking out along the valley.
   const water = smoothstep(.003, .021, floor.b.sub(floor.r))
     .mul(smoothstep(.018, .033, abs(floor.g.sub(floor.b))).oneMinus())
     .mul(smoothstep(.028, .081, floor.r).oneMinus());
   const reflected = vec3(.035, .097, .123).mul(down.oneMinus()).add(floor.mul(.52));
-  const surface = mix(floor.mul(.619), reflected, water);
-  const houses = mix(surface.mul(tint), vec3(.043, .101, .169), atmosphere);
+  const surface = mix(floor.mul(.59), reflected, water);
+  const houses = aerial(TSL, surface.mul(tint), distance, cosine);
   const view = mix(sky, houses, blend).toVar();
-  const cosine = max(0, dot(ray, p.sun));
   const halo = pow(cosine, 13).mul(0.165).add(pow(cosine, 275).mul(1.6))
     .add(smoothstep(0.99994, 0.99999, cosine).mul(4.2));
   const color = view.mul(vec3(0.97, 1, 1.02)).add(vec3(1, 0.89, 0.61).mul(halo));
