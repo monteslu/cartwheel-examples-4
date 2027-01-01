@@ -1,12 +1,13 @@
 // Fines collect in muted, damp channels. The path of each channel is
 // continuous across streaming boundaries, in course metres.
-static void weatherTread(int id) {
-  memset(damp, 0, sizeof damp);
+static void weatherTread(int id, int first, int past) {
+  if (!first)
+    memset(damp, 0, sizeof damp);
   // Cache centimetre-scale height once per texel. Differences across
   // adjacent samples light the sides of the channels and loose grit.
   static float relief[CONTACT][CONTACT];
-  int lo[CONTACT], hi[CONTACT];
-  for (int j = 0; j < CONTACT; ++j) {
+  static int lo[CONTACT], hi[CONTACT];
+  for (int j = first; j < past; ++j) {
     float s = id * METRES + (j + .5f) * METRES / CONTACT;
     float left = margin(s, -1), right = margin(s, 1);
     float wet = turnProgress(.44f + .83f * tuftField(s * .36f, 13.4f + route));
@@ -36,6 +37,8 @@ static void weatherTread(int id) {
       contactMap[j][i][3] = (uint8_t)(255 * fminf(.72f, fmaxf(0, strength)));
     }
   }
+  if (past < CONTACT)
+    return;
   for (int j = 1; j < CONTACT - 1; ++j) {
     float s = id * METRES + (j + .5f) * METRES / CONTACT;
     float heading = bearing(s), slope = incline(s);

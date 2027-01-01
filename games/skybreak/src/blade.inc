@@ -58,7 +58,11 @@ static void storeMeadow(t3_mesh **mesh) {
   for (int k = 0; k < n; ++k)
     plumes[k] = (t3_vec4){rgb[k].r, rgb[k].g, rgb[k].b, bend[k]};
   memset(bend, 0, n * sizeof *bend);
-  pos->version++;
-  tint->version++;
+  if (n) {
+    t3_attribute_add_update_range(pos, 0, n);
+    t3_attribute_add_update_range(tint, 0, n);
+    pos->version++;
+    tint->version++;
+  }
   n = 0;
 }

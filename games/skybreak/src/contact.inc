@@ -135,6 +135,8 @@ static void rearPrint(int id, int slot) {
 }
 static void tyrePrint(int id, int slot) {
   rearPrint(id, slot);
+  if (!showRival())
+    return;
   int end = (int)((g.rival - id * METRES) * CONTACT / METRES);
   if (end > CONTACT)
     end = CONTACT;

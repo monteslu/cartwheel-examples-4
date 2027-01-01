@@ -63,7 +63,8 @@ const full = process.argv.includes('--full');
 const clean = full || process.argv.includes('--clean');
 const helmet = clean || process.argv.includes('--helmet');
 const gallery = process.argv.includes('--gallery');
-const scenery = process.argv.includes('--scenery');
+const lower = process.argv.includes('--lower');
+const scenery = lower || process.argv.includes('--scenery');
 const backends = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const vertigo = process.argv.includes('--vertigo');
 const maps = process.argv.includes('--maps');
@@ -73,7 +74,7 @@ const recovery = process.argv.includes('--recovery');
 const practice = process.argv.includes('--practice');
 const banks = process.argv.includes('--banks');
 if ([banks, practice, recovery, attract, gallery, scenery, vertigo, maps, views, helmet].filter(Boolean).length > 1)
-  throw new Error('Choose one of --vertigo, --scenery, --gallery, --views, --helmet, --maps, --clean, --attract, --recovery, --practice, --banks or --full.');
+  throw new Error('Choose one of --vertigo, --scenery, --lower, --gallery, --views, --helmet, --maps, --clean, --attract, --recovery, --practice, --banks or --full.');
 for (const gpu of vertigo
   ? ['webgpu']
   : backends.length
@@ -384,6 +385,17 @@ for (const gpu of vertigo
     if (scenery) {
       await play(3, { l: true });
       await play(3);
+      if (lower) {
+        await play(3, { r: true });
+        await play(3);
+        let last = 0;
+        for (const frame of [1025, 1170, 1305, 1316, 1321, 1326, 1340, 1392, 1522]) {
+          await replay(last, frame, 'lower-' + (frame - 1));
+          last = frame;
+        }
+        assert.equal((await h.state())['game.camera'], 1);
+        continue;
+      }
       let last = 0;
       for (const frame of [27, 73, 112, 153, 176, 226, 265, 334, 366, 481, 531, 706]) {
         await replay(last, frame, 'terrain-' + (frame - 1));

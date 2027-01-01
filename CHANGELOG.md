@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.21.1
+
+**Skybreak** now animates and lights both riders on the GPU. The helmet
+vents, knee guards, straps and jersey follow the rider through each pedal
+stroke, tuck and jump. Shadows follow the bent arms, frame and wheels.
+
+The game spreads the work of growing grass and shaping the dirt across
+several frames as you ride. Only the blades in reach of the wheels need
+to move for tyre contact. Freeride leaves a single set of tracks. The
+two cliff faces now meet across the bottom of the Cloudspire ravine.
+
+[Orbit the rider](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-orbit.mp4) · [Switch cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
+
 ## 0.21.0
 
 **Skybreak** adds Flow to all six routes. Press up from Race, hold Pedal

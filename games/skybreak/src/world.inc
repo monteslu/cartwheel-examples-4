@@ -412,6 +412,7 @@ static void pose(t3_object *body, float slope, float heading, float spin, float 
 // Recycle a moving belt of grass and loose rock. World-space seeds keep
 // every tussock in the same place on retries and camera switches.
 enum { PATCHES = 14, METRES = 3 };
+static bool showRival(void) { return !(g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE)); }
 #include "contact.inc"
 #include "blade.inc"
 #include "bank.inc"
@@ -420,24 +421,24 @@ enum { PATCHES = 14, METRES = 3 };
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
 #include "wind.inc"
-static void patch(int id) {
-  int slot = (id + PATCHES) % PATCHES;
-  if (detail[slot] && patchId[slot] == id &&
-      (!pressedThrough[slot] || pressedThrough[slot] <= (g.s - id * METRES) * CONTACT / METRES) &&
-      (!stamped[slot] || stamped[slot] <= (g.rival - id * METRES) * CONTACT / METRES)) {
-    tyrePrint(id, slot);
-    return;
-  }
-  patchId[slot] = id;
-  beginStrip(id);
-  stemCount[slot] = 0;
-  flexed[slot] = false;
-  weatherTread(id);
-  material(PLAIN);
-  roots(id);
-  seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
+// A new three-metre strip usually takes 7-11 frames to reach the
+// visible belt. Spread its preparation across those frames. Geometry,
+// soil, film and stems enter the scene together. Slot PATCHES holds
+// pending stems, so a replay seek can discard work without touching
+// any live blades.
+enum { PLANT_STEPS = 4, STRIP_STEPS = PLANT_STEPS + 3 };
+static struct {
+  int id, step, count;
+  unsigned random;
+} pending;
+static void cancelStrip(void) {
+  memset(bend, 0, pending.count * sizeof(*bend));
+  pending.step = pending.count = 0;
+}
+static void plant(int id, int batch) {
+  int slot = PATCHES;
   int samples = route >= CATHEDRAL ? 1150 : TUFTS;
-  for (int i = 0; i < samples && n < MAXV - 60; i++) {
+  for (int i = batch * samples / PLANT_STEPS; i < (batch + 1) * samples / PLANT_STEPS && n < MAXV - 60; i++) {
     float s = (id + rnd()) * METRES;
     if (voidAt(route, s))
       continue;
@@ -571,6 +572,8 @@ static void patch(int id) {
       }
     }
   }
+}
+static void wash(int id) {
   // Rain washes fine stone out of the rut into little fans along its edges.
   // The smallest fragments sit in the soil with darker, partially buried bases.
   int fans = 7 + (int)(rnd() * 14);
@@ -643,6 +646,53 @@ static void patch(int id) {
       }
     }
   }
+}
+static void advanceStrip(int id) {
+  if (pending.step && id != pending.id)
+    cancelStrip();
+  if (pending.step == STRIP_STEPS)
+    return;
+  unsigned saved = seed;
+  n = pending.count;
+  seed = pending.random;
+  if (!pending.step) {
+    pending.id = id;
+    stemCount[PATCHES] = 0;
+    beginStrip(id);
+    weatherTread(id, 0, CONTACT / 2);
+  } else if (pending.step == 1) {
+    weatherTread(id, CONTACT / 2, CONTACT);
+    material(PLAIN);
+    roots(id);
+    seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
+  } else if (pending.step < 2 + PLANT_STEPS)
+    plant(id, pending.step - 2);
+  else
+    wash(id);
+  pending.step++;
+  pending.random = seed;
+  pending.count = n;
+  n = 0;
+  seed = saved;
+}
+static void patch(int id) {
+  int slot = (id + PATCHES) % PATCHES;
+  if (detail[slot] && patchId[slot] == id &&
+      (!pressedThrough[slot] || pressedThrough[slot] <= .5f + (g.s - id * METRES) * CONTACT / METRES) &&
+      (!stamped[slot] || (showRival() && stamped[slot] <= (g.rival - id * METRES) * CONTACT / METRES))) {
+    tyrePrint(id, slot);
+    return;
+  }
+  // A reset, rewind or long frame can bring any strip into view.
+  // Finish it immediately with the same seeds and sample order.
+  while (pending.id != id || pending.step < STRIP_STEPS)
+    advanceStrip(id);
+  n = pending.count;
+  pending.count = pending.step = 0;
+  patchId[slot] = id;
+  flexed[slot] = false;
+  stemCount[slot] = stemCount[PATCHES];
+  memcpy(stems[slot], stems[PATCHES], stemCount[slot] * sizeof(GrassStem));
   storeMeadow(&detail[slot]);
   finishStrip(id, slot);
   seepStrip(id, slot);
@@ -727,7 +777,37 @@ static void spurPoint(float s, int j) {
   } else
     vertex(a, c, 1, 1);
 }
+// The watershed is offset down the valley and sampled every two
+// stations. Join its last rock edge to the foot of the main cliff
+// in order along Z. Sharing each boundary edge exactly once avoids
+// both T-junctions and glimpses of the distant skyline through the gulch.
+static void valleyFloor(int end) {
+  int k = -100, s = -20;
+  P a = spur(k, 3.4f), b = section(-1, s)[RANGE_COLS - 1];
+  while (k + 2 < end && spur(k + 2, 3.4f).z > b.z) {
+    k += 2;
+    a = spur(k, 3.4f);
+  }
+  material(ROCK);
+  while (k + 2 <= end && s < end) {
+    P c = spur(k + 2, 3.4f), d = section(-1, s + 1)[RANGE_COLS - 1];
+    bool left = c.z > d.z;
+    P p = left ? c : d;
+    Tint shade = {.088f, .114f, .147f};
+    vertex(a, shade, 0, 1);
+    vertex(b, shade, 0, 1);
+    vertex(p, shade, 0, 1);
+    if (left) {
+      k += 2;
+      a = c;
+    } else {
+      s++;
+      b = d;
+    }
+  }
+}
 static void ravine(int end) {
+  valleyFloor(end);
   memset(canopy, 0, sizeof canopy);
   material(PINE);
   seed = 2403921;
@@ -796,6 +876,7 @@ static void view(void) {
       releaseKit();
       t3_release(world);
     }
+    cancelStrip();
     world = t3_scene_new();
     world->fog = t3_fog_linear(
         ((unsigned[]){0x517484, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
@@ -815,6 +896,12 @@ static void view(void) {
             WHITE);
     if (route != VERTIGO)
       sky = flush();
+    // The distant projection supplies parallax, never occlusion. Its
+    // nearest hills should stay behind the geometry of the ravine.
+    if (route == CLOUDSPIRE) {
+      sky->render_order = -1;
+      ((t3_mesh *)sky)->materials[0]->depth_write = false;
+    }
     sky->matrix_auto_update = route != CLOUDSPIRE;
     t3_object_set_rotation(sky, -1.04f, 0, 0);
     int end = length(route) + 60;
@@ -850,6 +937,7 @@ static void view(void) {
   }
   for (int j = -2; j < PATCHES - 2; j++)
     patch((int)(g.s / METRES) + j);
+  advanceStrip((int)(g.s / METRES) + PATCHES - 2);
   float s = g.s, t = g.rival;
   P p = ground(s, g.x), a = ground(t, rivalLine(t, s));
   // Load the front suspension, extend through takeoff, then absorb
@@ -1053,7 +1141,7 @@ static void view(void) {
     bank = 0;
   }
   t3_object_set_position(eye, x, y, z);
-  racer->visible = !(g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
+  racer->visible = showRival();
   if (!racer->visible)
     rigs[0].shadow->base.visible = rigs[0].ambient->base.visible = false;
   else

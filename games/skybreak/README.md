@@ -102,7 +102,7 @@ when you retry or switch routes.
 [Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
 
 ![Riding through the lower turns in Shoulder view](art/shoulder.webp)
-[Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-shoulder-1c22c4764b.mp4)
+[Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-shoulder.mp4)
 
 ![Shoulder view on Cloudspire](art/shoulder.jpg)
 
@@ -372,6 +372,9 @@ the WebGPU capture to refresh the Shoulder loop and lower mountain stills.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
 Run `node tests/skybreak-rider.mjs` after the two views runs to compare the helmet,
 number, shorts and hub on the actual rendered bikes.
+Use `node tests/skybreak-play.mjs --lower` for the lower Cloudspire turns on both backends.
+Run `node tests/skybreak-ravine.mjs` on those frames to check the join between the two cliffs.
+
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
 Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two

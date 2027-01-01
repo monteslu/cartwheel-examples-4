@@ -62,6 +62,10 @@ static P outcrop(Section local, float s, int side, float distance) {
   P p = local.centre;
   float z = -p.z + route * 181;
   float x = distance;
+  // Fan the last four intervals into the ravine floor at the same
+  // depth as the toe of the facing slope.
+  if (route == CLOUDSPIRE && side < 0 && x > 256)
+    x = 256 + .24f * (x - 256);
   float strata = .57f * sinf(.235f * z + .53f * x) + .28f * sinf(.72f * z - .88f * x) +
                  .15f * cosf(1.62f * z + .71f * x);
   float fold = .48f * sinf(.081f * z - .135f * x + .62f * strata) + .31f * cosf(.179f * z + .21f * x) +
