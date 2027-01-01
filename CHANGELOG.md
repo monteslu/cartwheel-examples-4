@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.42.0
+
+**Skybreak** gives Crownline a new skyline. Light filters through a
+layer of cumulus above the valley. Look across the drop for seams in
+the cliffs, paths on the far ridge and trees bent by the wind. The
+terrain now shares vertices along each strip, leaving room for a
+denser ridge and deeper shadows in the rock.
+
+The new 15-second ride follows the outer fork through a whip, a pump
+and a second jump. It cycles through all three cameras without
+interrupting the ride. The same inputs run in the replay test.
+
 ## 0.41.0
 
 **Skybreak** lets you land on the rear wheel in Trail. Balance with

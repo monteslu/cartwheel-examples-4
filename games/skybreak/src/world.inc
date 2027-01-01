@@ -86,10 +86,15 @@ typedef struct {
 static Band bands[512];
 static unsigned bandCount, signsBegin, signsEnd;
 static bool staticCourse;
-static t3_object *flush(void) {
+static t3_object *batchMesh(const uint16_t *index, int size) {
   if (!n)
     return NULL;
   t3_geometry *geo = t3_geometry_new();
+  if (size) {
+    t3_attribute *faces = t3_attribute_new(T3_UINT16, index, size, 1);
+    t3_geometry_set_index(geo, faces);
+    t3_release(faces);
+  }
   bool terrain = tex == TRAIL || tex == PARK || tex == ROCK || tex == GRASS;
   t3_material *mat = tex == PARK    ? t3_retain(parkMaterial)
                      : tex == METRO ? t3_retain(metro)
@@ -148,6 +153,30 @@ static t3_object *flush(void) {
   t3_release(geo);
   n = 0;
   return (t3_object *)mesh;
+}
+static t3_object *flush(void) { return batchMesh(NULL, 0); }
+
+// The limestone faces share positions, surface colour and trail UVs
+// across rows. Keep the same diagonals used by the tree and shadow
+// queries. Repeat just the boundary row when a draw fills up.
+enum { GRID_LIMIT = 22000 };
+static void flushGrid(int width, int side) {
+  if (!n)
+    return;
+  static uint16_t faces[6 * GRID_LIMIT];
+  int count = 0;
+  for (int row = 0; row + width < n; row += width) {
+    for (int j = 0; j + 1 < width; j++) {
+      int l = row + j + (side < 0), r = row + j + (side > 0);
+      faces[count++] = l;
+      faces[count++] = r;
+      faces[count++] = l + width;
+      faces[count++] = l + width;
+      faces[count++] = r;
+      faces[count++] = r + width;
+    }
+  }
+  batchMesh(faces, count);
 }
 static void material(int i) {
   flush();

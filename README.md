@@ -16,24 +16,34 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Holding the front wheel up above the city](games/skybreak/art/balance-manual.jpg)
+![Whipping the bike over the outside line on Crownline](games/skybreak/art/highland-ledge.jpg)
 
-[Ride the cliff in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.41.0/skybreak-preview-balance.mp4) · [Watch the station drop](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4)
+[Watch the outside line in all three views, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.42.0/skybreak-preview-highland.mp4)
 
 Choose **Play** during the first demo to start on Crownline in **Trail**.
 Hold Pedal to follow the red jersey. Tap Camera to switch between
 Helmet, Shoulder and Chase.
+
+**Take the outside line.** After the first big drop, watch for the
+trail to split. Steer left while the two ruts are still close, jump
+just as the red jersey lifts off, then straighten up before the bend.
+
+![Looking down past the bars towards the river](games/skybreak/art/highland-drop.jpg)
+
+[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
+
+<details>
+<summary>More Skybreak screenshots and gameplay videos</summary>
+
+![Holding the front wheel up above the city](games/skybreak/art/balance-manual.jpg)
+
+[Ride the cliff in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.41.0/skybreak-preview-balance.mp4) · [Watch the station drop](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4)
 
 **See how long you can stay on one wheel.** Hold Jump as you land,
 ease off as the front wheel rises, then tap to keep it up. Let it
 roll back onto the trail before the next bend.
 
 ![Looking over the edge mid-manual](games/skybreak/art/balance-edge.jpg)
-
-[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
-
-<details>
-<summary>More Skybreak screenshots and gameplay videos</summary>
 
 ![Looking down Crownline towards the railway](games/skybreak/art/outlook-drop.jpg)
 

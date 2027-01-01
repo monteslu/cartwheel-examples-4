@@ -102,6 +102,41 @@ static P bankNormal(P left, P right, P high, P low, P smooth, float shape) {
 static Tint blendSun(Tint a, Tint b, float t) {
   return (Tint){a.r + t * (b.r - a.r), a.g + t * (b.g - a.g), a.b + t * (b.b - a.b)};
 }
+// Measure the visible sky around a fold from the real terrain samples.
+// Each spoke keeps its highest obstruction above the tangent plane.
+// The finite radius leaves broad valleys open while darkening a rock
+// cleft, the base of a buttress or the sheltered side of a grassy rib.
+static float skyAngle(P p, P normal, P q) {
+  P r = t3_vec3_sub(q, p);
+  float d = sqrtf(dot(r, r) + .01f);
+  return fmaxf(0, dot(r, normal) / d - .056f) / (1 + d * .0068f);
+}
+static Tint faceLight(Tint pigment, P normal, float sun, float blocked) {
+  float openness = fmaxf(.18f, 1 - blocked * .408f);
+  float incidence = sun * fmaxf(0, dot(normal, day.direction));
+  Tint litFace = irradiance(pigment, incidence, normal.y);
+  Tint bounced = irradiance(pigment, 0, normal.y);
+  float shade = 1 - openness;
+  return (Tint){litFace.r - bounced.r * shade, litFace.g - bounced.g * shade * .98f,
+                litFace.b - bounced.b * shade * .87f};
+}
+static float rangeShelter(int side, int s, int j, int end, P normal) {
+  P *row = section(side, s);
+  P p = row[j];
+  float blocked = 0;
+  for (int sign = -1; sign <= 1; sign += 2) {
+    float along = 0, across = 0;
+    for (int k = 1; k <= 16; k *= 4) {
+      int a = s + sign * k, b = j + sign * k;
+      if (a >= -20 && a <= end)
+        along = fmaxf(along, skyAngle(p, normal, section(side, a)[j]));
+      if (b >= 0 && b < RANGE_COLS)
+        across = fmaxf(across, skyAngle(p, normal, row[b]));
+    }
+    blocked += along + across;
+  }
+  return blocked;
+}
 static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) {
   P *row = section(side, s);
   P p = row[j];
@@ -133,6 +168,8 @@ static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) 
     c = blendSun((Tint){1.32f + .28f * oxide, 1.28f + .18f * oxide, 1.19f - .11f * oxide}, c, sod);
   }
   Tint color = lit(c, .55f + .78f * roll + .23f * sod);
+  if (route == CROWNLINE)
+    return (Hillside){p, faceLight(color, nrm, cloudCover(p), rangeShelter(side, s, j, end, nrm)), sod};
   return (Hillside){p, daylight(color, nrm, cloudCover(p)), sod};
 }
 static void ridgeCorner(Hillside a, int side, int s, int j) {
@@ -187,16 +224,15 @@ static void mountainRange(int end) {
       shoulderSeam[side > 0][s + LEAD_IN] = b[0];
       if (s == -20)
         continue;
-      for (int j = 0; j < RANGE_COLS - 1; j++) {
-        int l = j + (side < 0), r = j + (side > 0);
-        ridgeCorner(a[l], side, s - 1, l);
-        ridgeCorner(a[r], side, s - 1, r);
-        ridgeCorner(b[l], side, s, l);
-        ridgeCorner(b[l], side, s, l);
-        ridgeCorner(a[r], side, s - 1, r);
-        ridgeCorner(b[r], side, s, r);
-      }
+      if (n + RANGE_COLS > GRID_LIMIT)
+        flushGrid(RANGE_COLS, side);
+      if (!n)
+        for (int j = 0; j < RANGE_COLS; j++)
+          ridgeCorner(a[j], side, s - 1, j);
+      for (int j = 0; j < RANGE_COLS; j++)
+        ridgeCorner(b[j], side, s, j);
     }
+    flushGrid(RANGE_COLS, side);
   }
 }
 // The bank has four rows per coarse station. Interpolate light and
@@ -253,18 +289,19 @@ static void bankStrip(int end) {
         }
         b[k] = (Hillside){p, color, sod};
       }
-      if (f == -19 || washout(s - .125f))
+      if (f == -19 || washout(s - .125f)) {
+        flushGrid(7, side);
         continue;
-      for (int k = 0; k < 6; k++) {
-        int l = k + (side < 0), r = k + (side > 0);
-        bankVertex(a[l]);
-        bankVertex(a[r]);
-        bankVertex(b[l]);
-        bankVertex(b[l]);
-        bankVertex(a[r]);
-        bankVertex(b[r]);
       }
+      if (n + 7 > GRID_LIMIT)
+        flushGrid(7, side);
+      if (!n)
+        for (int k = 0; k < 7; k++)
+          bankVertex(a[k]);
+      for (int k = 0; k < 7; k++)
+        bankVertex(b[k]);
     }
+    flushGrid(7, side);
   }
 }
 #include "cut.inc"

@@ -26,7 +26,7 @@ export function paintCrag(ctx, park) {
     .mul(chips.x.mul(0.44).add(block.x.mul(0.31)).add(1));
   const growth = cover.x.add(block.z.mul(0.46)).add(chips.y.mul(0.39)).add(lichen.z.mul(0.26))
     .add(raw.y.sub(0.67).mul(0.24)).sub(dot(stone, vec3(0.13, 0.23, 0.07)));
-  const living = smoothstep(0.27, 0.56, growth).mul(smoothstep(0, 0.16, cover.x)).toVar();
+  let living = smoothstep(0.27, 0.56, growth).mul(smoothstep(0, 0.16, cover.x)).toVar();
   let albedo = mix(gneiss, grass, living).toVar();
   let ledges;
   if (park) {
@@ -80,6 +80,12 @@ export function paintCrag(ctx, park) {
     const face = beds.x.mul(1.59).add(pillars.z.mul(3.92)).sub(hollow.mul(.46))
       .add(planes.w.mul(1.74)).add(fractures.x.mul(.69)).add(seam.z.mul(.127))
       .sub(split.mul(.86)).sub(dark.mul(.23)).toVar();
+    // Erosion exposes angular limestone in steep meadows. Protect
+    // the running surface and the worn path across a switchback.
+    const scar = fold.y.add(slope.z.mul(.81)).add(pillars.w.mul(.46)).add(planes.y.mul(.54));
+    const caps = smoothstep(.54,.79,raw.y.add(scar.mul(.28)));
+    const frost = smoothstep(.027, .31, mark.r);
+    living = living.mul(mix(caps, 1, frost)).toVar();
     ledges = { height: face, amount: living.oneMinus() };
     // Use the same projected height field as the buildings below.
     // A lip can shadow the opposing cliff hundreds of metres away.
@@ -91,7 +97,17 @@ export function paintCrag(ctx, park) {
     const eaves = smoothstep(6, 28, ceiling.sub(h));
     const bright = smoothstep(.21, 1.04, attribute('sunfall', 'vec3').r);
     const occlusion = eaves.mul(bright).mul(vec3(.79, .72, .53)).oneMinus();
-    albedo = mix(limestone.mul(occlusion), field, living).toVar();
+    // Shadow beneath jointed plates and the green-black mineral
+    // stains left by water seeping down their vertical edges.
+    const cleft = dark.mul(.43).add(hollow.mul(.28)).add(split.mul(.18));
+    const damp = smoothstep(.19, .56, pillars.w.add(beds.x.mul(.71)).add(fractures.y.mul(.32)));
+    const streaks = mix(vec3(1.09,1.045,.98), vec3(.49,.627,.614), damp);
+    // Bounced light in the shadow of the valley comes from the
+    // opposite banks. Strata facing the sky receive most of it.
+    const shelf = smoothstep(-.26,.29,fold.w.add(beds.x.mul(.52)).sub(dark.mul(.33)));
+    const bounce = vec3(.63, .47, .294).mul(shelf.mul(.8).add(.39)).mul(bright.oneMinus()).add(1);
+    const blocks = limestone.mul(bounce).mul(occlusion).mul(streaks).mul(cleft.mul(.63).oneMinus());
+    albedo = mix(blocks, field, living).toVar();
   }
   const height = mix(stone.g.mul(0.38).div(cover.y).add(chips.w.mul(0.041)), stems.g.mul(0.051), living);
   return relief(ctx, albedo, height, 0.023, ledges);

@@ -1,23 +1,33 @@
 # Skybreak
 
-![Holding the front wheel up above the city](art/balance-manual.jpg)
+![Whipping the bike over the outside line on Crownline](art/highland-ledge.jpg)
 
-[Ride the cliff in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.41.0/skybreak-preview-balance.mp4) · [Watch the station drop](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4)
+[Watch the outside line in all three views, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.42.0/skybreak-preview-highland.mp4)
 
 Choose **Play** during the first demo to start on Crownline in **Trail**.
 Hold Pedal to follow the red jersey. Tap Camera to switch between
 Helmet, Shoulder and Chase.
+
+**Take the outside line.** After the first big drop, watch for the
+trail to split. Steer left while the two ruts are still close, jump
+just as the red jersey lifts off, then straighten up before the bend.
+
+![Looking down past the bars towards the river](art/highland-drop.jpg)
+
+[Trail](#trail) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+
+<details>
+<summary>More rides, camera views and trick videos</summary>
+
+![Holding the front wheel up above the city](art/balance-manual.jpg)
+
+[Ride the cliff in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.41.0/skybreak-preview-balance.mp4) · [Watch the station drop](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4)
 
 **See how long you can stay on one wheel.** Hold Jump as you land,
 ease off as the front wheel rises, then tap to keep it up. Let it
 roll back onto the trail before the next bend.
 
 ![Looking over the edge mid-manual](art/balance-edge.jpg)
-
-[Trail](#trail) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
-
-<details>
-<summary>More rides, camera views and trick videos</summary>
 
 ![Looking down Crownline towards the railway](art/outlook-drop.jpg)
 
@@ -203,6 +213,24 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### Outside line
+
+![The guide takes off above the skyline](art/highland-lift.jpg)
+
+On Crownline the first fork opens up about 18 seconds into a steady
+pedal down the trail. Turn left as the second rut appears. With steering
+assist on, let the bars settle when your front tyre finds the outside
+line. You can follow it all the way around the bend.
+
+![Both lines high above the city](art/highland-fork.jpg)
+
+Try a whip to the right as you clear the lip. Let go of Brake and
+straighten up. Tap Down near touchdown to pump the landing, then
+jump again at the next little crest. Change cameras with a tap while
+you ride. Each camera keeps looking where you steer the right stick.
+
+![The two trails meet on a right bend](art/highland-bend.jpg)
 
 #### Manuals
 
@@ -992,6 +1020,21 @@ phase changes with the direction of the sun.
 The angled ring east of the moon is a distant orbital station.
 The sky shader projects its rails and docking bays into the same
 view as the moon before the clouds drift across both.
+
+The outer fork test checks that the bike takes off to the left,
+lands a whip and pump on the shelf, then returns to the main rut.
+With `--switch`, the test taps Camera three times during the ride.
+To reproduce the gallery, run these commands on a rendering host.
+
+```sh
+node tests/skybreak-highland.mjs webgpu --switch
+node tests/skybreak-highland.mjs webgpu --switch --video
+node tests/skybreak-highland.mjs webgpu --chase
+node tests/skybreak-balance.mjs gl --link --shoulder --clean
+bash scripts/skybreak-highland.sh
+```
+
+![Looking across the city towards the high paths](art/highland-high.jpg)
 
 The balance tests ride a manual to a clean set-down, go too far back
 on the next attempt and recover. The linked line checks the whip, pump,

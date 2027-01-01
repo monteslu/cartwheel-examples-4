@@ -46,46 +46,80 @@ typedef struct {
   float size, width;
   unsigned seed;
 } Broadleaf;
+// Trees in a sheltered hollow can spread in every direction. The
+// wind shears the crowns on open ground and leaves a rough, low
+// fan of foliage downwind. Bark and leaves replay the same forks.
 static void hardwood(Broadleaf tree, bool bark) {
   seed = tree.seed;
+  P foot = tree.foot;
   float h = tree.size, w = tree.width;
-  float open = .27f + .21f * rnd(), angle = 6.28f * rnd();
-  P bend = lateral(angle, h * (.032f + .145f * rnd())), foot = tree.foot;
+  float windward = tuftField(foot.x * .031f + 2.01f, foot.z * .029f);
+  float gale = turnProgress(.36f + .34f * rnd() + .72f * windward);
+  float kind = rnd();
+  float upright = turnProgress(4.4f * (kind - .67f));
+  float broad = turnProgress(3.1f * (.46f - kind));
+  float open = .21f + .27f * rnd() + .11f * upright;
+  w *= 1 + .14f * broad - .36f * upright;
+  float angle = 6.28f * rnd();
+  P wind = mul(lateral(.46f + .66f * windward, .22f * h), gale);
+  P bend = add(lateral(angle, h * (.018f + .081f * rnd())), mul(wind, .53f));
   P fork = add(add(foot, bend), PT(0, open * h, 0));
-  if (bark)
-    rod(add(foot, PT(0, -.17f * h, 0)), fork, .033f * h, .021f * h, 0x513c29, 6);
-  float warmth = rnd(), exposure = cloudCover(add(fork, PT(0, .36f * h, 0)));
-  Tint hue = {.62f + .62f * warmth, .68f + .24f * warmth, .53f + .38f * rnd()};
-  int arms = 7 + (int)(7 * rnd());
+  P knee = add(add(foot, mul(bend, .38f)), PT(0, .4f * open * h, 0));
+  unsigned wood = kind > .76f ? 0x968374 : kind < .35f ? 0x534234 : 0x625143;
+  if (bark) {
+    rod(add(foot, PT(0, -.19f * h, 0)), knee, h * .037f, h * .024f, wood, 7);
+    rod(knee, fork, h * .024f, h * .017f, wood, 6);
+  }
+  float warmth = rnd(), exposure = cloudCover(add(fork, PT(0, .37f * h, 0)));
+  Tint hue = {.57f + .62f * warmth + .24f * upright, .67f + .29f * warmth + .22f * upright,
+              .63f + .49f * rnd() - .22f * warmth};
+  int arms = 8 + (int)(7 * rnd());
   for (int i = 0; i < arms; i++) {
     float layer = (i + .5f) / arms;
-    angle += 1.93f + rnd();
-    float spread = w * (.61f + .67f * rnd()) * sqrtf(1 - layer * layer);
-    P end = add(add(fork, lateral(angle, spread)),
-                PT(0, h * (.14f + (.82f - open) * layer) + w * (.32f * rnd() - .16f), 0));
-    P elbow = add(mul(add(fork, end), .5f), PT(0, h * (.14f * rnd() - .055f), 0));
+    angle += 1.69f + 1.31f * rnd();
+    float spread = w * (.5f + .74f * rnd()) * sqrtf(1 - layer * layer);
+    float height = h * (.115f + (.862f - open) * layer) + w * (.42f * rnd() - .19f);
+    P out = lateral(angle, spread);
+    P end = add(add(fork, out), add(mul(wind, layer), PT(0, height, 0)));
+    P elbow = add(mul(add(fork, end), .5f),
+                  add(lateral(angle + 1.41f, w * (rnd() - .5f) * .43f), PT(0, h * (.23f * rnd() - .09f), 0)));
+    P curl = add(mul(end, .76f), mul(elbow, .24f));
+    float radius = w * (.388f + .231f * rnd()) * (1 + .27f * upright);
+    float tilt = .88f - .21f * broad - .13f * gale + .32f * upright;
+    float phase = rnd() * 6.28f;
     if (bark) {
-      rod(fork, elbow, h * .012f, h * .006f, 0x604737, 4);
-      rod(elbow, end, h * .006f, 0, 0x766148, 3);
-      continue;
+      rod(fork, elbow, h * .012f, h * .0066f, wood, 4);
+      rod(elbow, end, h * .0066f, h * .002f, wood, 3);
     }
-    // Keep the branching pattern identical in the wood and leaf passes.
-    unsigned next = seed;
-    float radius = w * (.39f + .25f * rnd()), phase = rnd() * 6.28f;
-    for (int k = 0; k < 19; k++) {
-      float t = phase + 2.4f * k + .37f * rnd(), y = (k + rnd()) / 9.5f - 1;
-      float x = sqrtf(1 - y * y);
-      P n = add(lateral(t, x), PT(0, y, 0));
-      P dir = unit(add(n, lateral(angle, .58f)));
-      P pos = add(end, mul(n, radius * (.51f + .46f * rnd())));
-      float size = radius * (.37f + .42f * rnd());
-      P side = along(t, size), up = mul(add(cross(n, along(t, 1)), PT(0, .42f, 0)), size);
-      float sun = exposure * (.59f + .7f * layer) * (.62f + .4f * rnd());
-      Tint light = leafLight(hue, dir, sun);
-      float u = rnd() < .63f ? .125f : (rnd() < .5f ? .625f : .875f);
-      deciduousSpray(pos, side, up, u, lit(light, .55f), lit(light, 1.34f));
+    for (int k = 0; k < 4; k++) {
+      float t = phase + 2.4f * k + .49f * rnd();
+      P dir = unit(add(lateral(t, 1), PT(0, 1.37f * rnd() - .54f, 0)));
+      float arm = radius * (.36f + .56f * rnd());
+      P tip = add(end, add(mul(dir, arm), mul(wind, .22f * rnd())));
+      float density = .36f + .29f * rnd();
+      if (bark) {
+        rod(curl, tip, h * .0032f, 0, wood, 3);
+        continue;
+      }
+      unsigned next = seed;
+      float light = exposure * (.41f + .71f * layer) * (.72f + .54f * rnd());
+      Tint spray = lit(hue, .67f + .6f * rnd());
+      for (int f = 0; f < 7; f++) {
+        float yaw = t + f * 2.4f + .66f * rnd(), y = 2 * (f + rnd()) / 7 - 1;
+        P n = add(lateral(yaw, sqrtf(fmaxf(0, 1 - y * y))), PT(0, y * tilt, 0));
+        P pos = add(tip, mul(n, radius * (.14f + .37f * rnd())));
+        float size = radius * density * (.53f + .58f * rnd());
+        P axis = along(yaw, size);
+        P up = mul(add(cross(n, along(yaw, 1)), PT(0, .15f + .43f * rnd(), 0)), size);
+        P normal = unit(add(add(n, mul(dir, .72f)), lateral(angle, .42f)));
+        Tint glow = leafLight(spray, normal, light);
+        float u = kind < .35f ? .125f : kind > .67f ? .625f : .875f;
+        if (rnd() < .24f)
+          u = rnd() < .5f ? .125f : .625f;
+        deciduousSpray(pos, axis, up, u, lit(glow, .48f), lit(glow, 1.36f));
+      }
+      seed = next;
     }
-    seed = next;
   }
 }
 // People on the far paths supply a scale cue even on a HUD-free run.

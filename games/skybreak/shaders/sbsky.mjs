@@ -26,7 +26,7 @@ function moon(TSL, ray, sun, atlas) {
   // A 240-pixel lunar disc in the centre of the cloud map's alpha
   // channel keeps both the phase and the fine texture at wide angles.
   const offset = TSL.vec2(dot(point, east), dot(point, north).negate());
-  const lunar = offset.mul(TSL.vec2(120 / 6144, 120 / 640)).add(.5);
+  const lunar = offset.mul(TSL.vec2(120 / 8192, 120 / 1280)).add(.5);
   const dust = TSL.texture(atlas, clamp(lunar, .04, .96)).a;
   const rim = smoothstep(.87, 1.04, radius).oneMinus();
   return vec3(.477, .434, .358).mul(rim).mul(dust).mul(sqrt(phase));
@@ -133,27 +133,37 @@ export function surface({ TSL, p, base, caster }) {
   const city = texture(p.estuary, vec2(u, h)).rgb;
   const fields = texture(p.lowlands, vec2(v, h)).rgb;
   const horizon = mix(city, fields, smoothstep(-0.145, 0.145, level.y));
-  // The cloud map holds integrated light, not painted sky colour.
-  // Shade the sunlit shoulder and skylit belly independently. Air
-  // between the mountain and the more distant banks softens both.
-  const cosine = max(0, dot(ray, p.sun)).toVar();
-  const az = atan(ray.x, ray.z.negate()).mul(.159154943).add(.5);
-  // Higher elevations see the nearer, faster-moving cells. An
-  // explicit footprint keeps the azimuth seam out of the mip chain.
-  const drift = p.wind.mul(.0000509).mul(lat.mul(1.73).add(.42));
-  const cloudUV = vec2(az.sub(drift), clamp(lat.mul(1.52789).oneMinus(), .004, .996));
-  const deck = texture(p.clouds, cloudUV).level(.23).rgb.toVar();
-  const column = smoothstep(.004, .127, lat).mul(smoothstep(.59,.644,lat).oneMinus());
-  const extinction = column.mul(.76).add(.24).mul(smoothstep(.002, .021, lat));
-  const direct = vec3(1.08, .91, .703).mul(deck.g);
-  const diffuse = vec3(.19, .211, .243).mul(deck.b);
-  const shaded = vec3(.073, .127, .195).mul(deck.r);
-  const lining = pow(cosine, 16).mul(.74).add(1);
-  const upper = mix(vec3(.033, .207, .43), vec3(.018, .125, .313), smoothstep(.15, .985, ray.y));
-  const blue = mix(vec3(.209,.399,.522), upper, smoothstep(-.118, .341, ray.y));
+  // Intersect the moving air mass at its condensation level, in
+  // metres. A nearby cloud moves against the moon when we drop down
+  // a face. As the ray flattens, the wind has less angular effect.
+  const cosine = clamp(dot(ray, p.sun), 0, 1).toVar();
+  const up = max(0, ray.y);
+  const height = max(1000, cameraPosition.y.negate().add(3270));
+  const drift = cameraPosition.xz.sub(vec2(5.4, -2.65).mul(p.wind));
+  const bearing = ray.xz.mul(height).add(drift.mul(up)).toVar();
+  const az = atan(bearing.x, bearing.y.negate()).mul(.159154943).add(.5);
+  const altitudeInDeck = atan(up.mul(3270), max(.001, length(bearing))).toVar();
+  // The 8192 x 1280 integral covers the first 56.25 degrees. Hold
+  // the last empty row above it. An explicit LOD avoids a seam in
+  // the derivatives at the back of the panorama.
+  const cloudUV = vec2(az, clamp(altitudeInDeck.mul(1.01859164).oneMinus(), .002, .998));
+  const deck = texture(p.clouds, cloudUV).level(.36).rgb.toVar();
+  const extinction = smoothstep(.036, .254, up).mul(.79).add(.13);
+  const direct = vec3(1.01, .922, .801).mul(deck.g);
+  const diffuse = vec3(.242, .274, .314).mul(deck.b);
+  const shaded = vec3(.087, .116, .162).mul(deck.r);
+  const lining = pow(cosine, 11).mul(.67).add(1);
+  // More light scatters into shallow rays over the distant plain.
+  // The tight solar disc and broader aureole sit behind the vapour.
+  const upper = mix(vec3(.022, .184, .393), vec3(.011, .123, .304), smoothstep(.25, 1, up));
+  const daylight = mix(upper, vec3(.317, .503, .627), TSL.exp(up.mul(-10.4)));
+  const aureole = pow(cosine, 12).mul(.225).add(pow(cosine, 187).mul(.31))
+    .add(smoothstep(.999926, .999986, cosine).mul(3.7));
+  const blue = daylight.add(vec3(1.08, .936, .786).mul(aureole));
   const scatter = direct.mul(lining).add(diffuse).add(shaded);
   const open = blue.add(moon(TSL,ray,p.sun,p.clouds)).add(orbital(TSL,ray,p.sun));
-  const clear = open.mul(deck.r.mul(extinction).oneMinus()).add(scatter.mul(extinction));
+  const clouded = open.mul(deck.r.mul(extinction).oneMinus()).add(scatter.mul(extinction));
+  const clear = mix(clouded, vec3(.321, .451, .515), TSL.exp(up.mul(-10)).mul(.21));
   const tintFar = vec3(0.07, 0.129, 0.197);
   // Coloured haze over the last rows of fields. The air is deeper
   // where we see along the plane, thinning above the distant hills.

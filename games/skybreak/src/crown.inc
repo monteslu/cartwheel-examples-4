@@ -101,6 +101,15 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     // Round the high meadow on the far side of the starting chute.
     float north = turnProgress((s - 37) / 52) * turnProgress((316 - s) / 77);
     lift += north * inland * (.74f * roll + .11f * crest - lift * .58f);
+    // Slumped turf below the exposed shelf. Folds run down to the
+    // nearest drainage rather than circling the line of the trail.
+    float bowls = tuftField(.026f * s - .021f * u + .29f * runnel, .014f * u + .37f * knob);
+    float gullies = tuftField(.075f * s + .014f * u, .034f * u + .41f * bowls);
+    float banked = turnProgress((crest - 11) / 31);
+    float wet = 1 - turnProgress(5.9f * fabsf(bowls + .22f * gullies));
+    float granite = turnProgress(.244f + .97f * knob + .27f * small);
+    lift += banked * (3.4f * bowls + 2.62f * granite + 1.57f * gullies - 1.81f * wet);
+    lift += turnProgress((crest - 8) / 11) * (.46f * small - .26f * wet);
   }
   float height = elevation(route, s) + lift;
   float y = height;

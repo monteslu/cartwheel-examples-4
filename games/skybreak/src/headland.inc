@@ -13,10 +13,11 @@ static const Divide promontory[] = {
     {2727, -2776, -731, 125}, {3156, -3003, -1036, 137}, {3658, -3284, -1267, 124}, {4305, -3371, -1603, 154},
 };
 enum {
-  NORTH_STEPS = 28,
+  NORTH_DETAIL = 2,
+  NORTH_STEPS = 28 * NORTH_DETAIL,
   NORTH_LAST = NORTH_STEPS * (sizeof promontory / sizeof promontory[0] - 1),
-  NORTH_SOD = 11,
-  NORTH_WALL = NORTH_SOD + 84,
+  NORTH_SOD = 11 * NORTH_DETAIL,
+  NORTH_WALL = NORTH_SOD + 119,
   NORTH_FOOT = 8,
   NORTH_SIDE = NORTH_WALL + NORTH_FOOT
 };
@@ -28,6 +29,31 @@ static Divide divideAt(float sample) {
          d = promontory[i + 1 + ((i + 1) * NORTH_STEPS < NORTH_LAST)];
   return (Divide){laneCurve(a.x, b.x, c.x, d.x, f), laneCurve(a.z, b.z, c.z, d.z, f),
                   laneCurve(a.y, b.y, c.y, d.y, f), laneCurve(a.rim, b.rim, c.rim, d.rim, f)};
+}
+// Beds meet along the bisectors of irregularly spaced joints.
+// Return one fractured plate, with a bevel on the broken edge.
+// Evaluate this in distances on the face, outside either trail.
+typedef struct {
+  float height, edge;
+} Plate;
+static Plate splitStone(float u, float v) {
+  int x = (int)floorf(u), y = (int)floorf(v);
+  float first = 8, second = 8, block = 0;
+  for (int j = y - 1; j <= y + 1; j++) {
+    for (int i = x - 1; i <= x + 1; i++) {
+      float a = u - i - .5f - .42f * tuftValue(i, j);
+      float b = v - j - .5f - .41f * tuftValue(i - 633, j + 17);
+      float d = a * a + b * b;
+      if (d < first) {
+        second = first;
+        first = d;
+        block = tuftValue(i + 51, j + 245) + a * .31f + b * .16f;
+      } else if (d < second)
+        second = d;
+    }
+  }
+  float edge = 1 - turnProgress(4.35f * (second - first));
+  return (Plate){block * (1 - .7f * edge) - .79f * first, edge};
 }
 static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   int side = j < 0 ? -1 : 1;
@@ -50,6 +76,27 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   p.y += back * (17 * spur + 8 * hollow + 4.1f * tor + 10 * heart);
 
   p.y += 4.1f * tor + 1.66f * bed + 1.9f * fold + 2.7f * heart - 6.4f * u * u * u * u;
+  // The far spur rises into a sequence of fault blocks. Their lips
+  // run obliquely across the watershed. The turf thins where a bed
+  // breaks at the skyline and deepens again on its sheltered back.
+  float flankU = side * u * at.rim;
+  float chain = tuftField(.0029f * arc + .0017f * flankU, .014f * flankU + .43f * hollow);
+  float tilt = .0144f * arc - .0057f * flankU + .56f * chain;
+  float cap = tuftField(tilt, .0172f * flankU + .32f * fold);
+  float step = turnProgress(2.77f * (cap + .14f * bed + .22f * chain + .061f));
+  float scar = 1 - turnProgress(5.8f * fabsf(cap - .083f - .17f * tor));
+  float summit = turnProgress((.76f + .82f * heart) * (.77f + .95f * chain + .3f * tor));
+  float crags = fmaxf(0, (step - .14f) * (1 + .7f * tor) + .55f * cap + .75f * heart);
+  float stratum = tuftField(.032f * arc - .024f * flankU, .061f * flankU + .48f * cap);
+  float plateau = turnProgress((arc - 279) / 1120);
+  // Leave the watershed passable. The hardest spurs surface along
+  // the side of the uplift, away from the central path.
+  float crown = turnProgress((fabsf(flankU) - 15) / 40);
+  float uplift = turnProgress((arc - 1785) / 574) * (.28f + .72f * crown);
+  float stony = plateau * (.12f + .88f * uplift);
+  float exposed = turnProgress(.73f * step + .44f * scar + .38f * stratum + .31f * cap);
+  p.y += (1.21f + 4 * stony) * (step + .42f * cap - .55f + .32f * stratum);
+  p.y += plateau * 9 * chain + stony * (14 * summit * crags + 2.2f * bed - 3.9f * scar);
   float alt = fmaxf(p.y - TOWN_Y, 1);
   float floor = fminf(alt * .46f, 73 + 24 * tuftField(arc * .0045f, side * .45f));
   float depth = v * v * (.314f + .686f * v) * (alt - floor);
@@ -80,8 +127,8 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float fracture = tuftField(arc * .0173f - depth * .0051f + .51f * block, dip * .0076f + .42f * shear);
   float pocket = turnProgress(2.51f * (block + .23f * fracture + .28f * shear + .067f));
   float joint = turnProgress(1.04f - 4.27f * fabsf(fracture - .124f + .104f * line));
-  float nose = turnProgress(depth / 59) * (1 - .78f * talus);
-  float cut = nose * (33 * pocket + 19 * shear + 12 * block - 9 * joint + 5.9f * fracture);
+  float nose = turnProgress(depth / 79) * (1 - .78f * talus);
+  float cut = nose * (21 * pocket + 12 * shear + 9 * block - 6 * joint + 5.6f * fracture);
   float strut = turnProgress(.66f + .67f * flank - .36f * line);
   cut *= .32f + .81f * strut;
   // A long scarp dissolves into individual blocks and fans of scree.
@@ -89,7 +136,30 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float weather = 14 * shelf + 11 * bench + 7 * line + 3.9f * gash + 3.6f * ledge;
   float reach =
       6.9f * tanhf(depth * .156f) + .061f * depth + fan + cut + t * (10 + weather + 8 * fault) +
-      apron * ((1 - .63f * talus) * (43 * flank + 24 * fault + 17 * spine - 13 * throat) - rib * at.rim);
+      apron * ((1 - .63f * talus) * (32 * flank + 18 * fault + 14 * spine - 10 * throat) - rib * at.rim);
+  // Younger joints cut across the inclined beds. Leave small,
+  // sun-facing ledges above the vertical seams and a broader
+  // apron where falling debris fills the foot of the wall.
+  float crack = tuftField(.033f * arc + .0028f * depth + .46f * fault, .0124f * depth + .41f * line);
+  float seam = turnProgress(1 - 5.2f * fabsf(crack + .119f * gash + .085f * shelf));
+  float bedding = tuftField(.004f * arc - .0029f * depth, .061f * dip + .31f * ledge);
+  float lip = turnProgress(3.39f * (bedding - .14f + .34f * line));
+  float rift = turnProgress((depth - 2) / 24) * (1 - talus);
+  float plinth = tuftField(.022f * arc + .007f * dip + .39f * pocket, .019f * depth + .55f * spine);
+  float crumbling = turnProgress(.51f + .54f * spine + .61f * plinth - .26f * shelf);
+  reach +=
+      rift * ((2.8f + 4.9f * crumbling) * crack - 4.8f * seam + 4.4f * lip + 3 * bedding + 4.6f * plinth);
+  // Older strata run in tall ribs while softer material below
+  // them breaks into short horizontal benches. The lower apron
+  // leans out into the valley in place of an undercut.
+  float cross = arc + 18 * shear + 9 * line + .14f * depth;
+  Plate upper = splitStone(.0137f * cross, .0057f * dip + .18f * block);
+  Plate lower = splitStone(.0063f * arc - .15f * fault, .024f * dip + .073f * ledge);
+  float worn = turnProgress(.44f + 1.1f * flank + .71f * line + .27f * spine);
+  float exposure = turnProgress((depth - 6) / 39.f) * (1 - .92f * talus);
+  float ridge = (12 * upper.height - 9 * upper.edge) * (.32f + .89f * worn);
+  float slab = (7.6f * lower.height - 5.3f * lower.edge) * (1 - .81f * worn);
+  reach += exposure * (ridge + slab) + .038f * depth;
   // Spread the final rockfall into a low, wooded slope. Keep this
   // separate from the fault displacement above so each drainage can
   // flatten towards the road and the lower triangles stay in order.
@@ -101,6 +171,7 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   p = add(p, mul(right, side * reach));
   p.y -= depth + base * (1.61f - .61f * base) * (floor + 5) - delta * (29 * debris + 14 * runoff);
   float pasture = turnProgress((1 - u) * 6.4f + .63f + .51f * bed - .17f * depth);
+  pasture *= 1 - .88f * exposed * stony * summit;
   float scrub = turnProgress((talus + .52f * ledge + .19f * line - .32f) * 1.95f);
   float heath = turnProgress((shelf + .69f * line + .47f * ledge - .51f) * 1.9f) * apron;
   float brush = fmaxf(.71f * scrub, heath * .57f);
@@ -114,6 +185,10 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   mineral = fmaxf(.24f, mineral + (.96f + .114f * bed - mineral) * pasture);
   mineral *= (1 - .27f * throat * apron) * (1 - .21f * heath) * (1 - .51f * talus);
   mineral *= 1 + (.29f * pocket - .23f * joint - .051f) * nose;
+  mineral *= 1 - rift * (.34f * seam - .09f * lip - .11f * crack);
+  float fractureShadow = (.62f * upper.edge - .37f * upper.height) * worn +
+                         (.5f * lower.edge - .29f * lower.height) * (1 - worn);
+  mineral *= 1 + exposure * (.28f - fractureShadow);
   mineral *= 1 - base * (.24f + .14f * debris);
   return (Hillside){p, lit(hue, mineral), pasture};
 }
@@ -143,7 +218,7 @@ static void moorPaths(void) {
 #undef NORTH_PATH
 }
 static void headlandVertex(Hillside point, int i, int j) {
-  Knot atlas = moorAtlas(i, j - NORTH_SIDE);
+  Knot atlas = moorAtlas(i / (float)NORTH_DETAIL, (j - NORTH_SIDE) / (float)NORTH_DETAIL);
   if (abs(j - NORTH_SIDE) >= NORTH_WALL)
     atlas = (Knot){-24, -160};
   vertex(point.p, point.light, point.cover, 1);
@@ -152,15 +227,16 @@ static void headlandVertex(Hillside point, int i, int j) {
 // Small clumps of oaks catch the light. A few rise clear of the
 // skyline in long views. Plant them in the rendered turf triangles.
 static void moorStand(Hillside *prev, Hillside *here, int i, Broadleaf *trees, int *count) {
-  float cover = .67f * tuftField(.067f * i, .62f) + .33f * tuftField(.153f * i, -.76f);
-  if (i < 27 || i > 518 || cover < -.22f)
+  float s = i / (float)NORTH_DETAIL;
+  float cover = .67f * tuftField(.067f * s, .62f) + .33f * tuftField(.153f * s, -.76f);
+  if (s < 27 || s > 518 || cover < -.22f)
     return;
   for (int k = 0; k < 4 && *count < 666; k++) {
     float j = .42f + .49f * (rnd() + rnd());
-    float side = tuftField(.038f * i, 7.26f) > 0 ? -1 : 1;
+    float side = tuftField(.038f * s, 7.26f) > 0 ? -1 : 1;
     if (rnd() < .24f)
       side = -side;
-    int idx = (int)floorf(NORTH_SIDE + 7.14f * j * side);
+    int idx = (int)floorf(NORTH_SIDE + (7.14f * NORTH_DETAIL) * j * side);
     if (idx <= NORTH_SIDE - NORTH_SOD || idx >= NORTH_SIDE + NORTH_SOD - 1)
       continue;
     float u = rnd(), v = rnd();
@@ -168,7 +244,7 @@ static void moorStand(Hillside *prev, Hillside *here, int i, Broadleaf *trees, i
       u = 1 - u;
       v = 1 - v;
     }
-    Knot t = moorAtlas(i - 1 + v, idx - NORTH_SIDE + u);
+    Knot t = moorAtlas((i - 1 + v) / NORTH_DETAIL, (idx - NORTH_SIDE + u) / NORTH_DETAIL);
     if (onPath(t.s, t.d) || rnd() > (.353f + .57f * cover))
       continue;
     P p = add(mul(prev[idx].p, 1 - u - v), add(mul(prev[idx + 1].p, u), mul(here[idx].p, v)));
@@ -180,8 +256,8 @@ static void moorStand(Hillside *prev, Hillside *here, int i, Broadleaf *trees, i
     P right = PT(-along.z, 0, along.x);
     P shift = mul(day.direction, -.63f * h / day.direction.y);
     float dist = hypotf(b.x - a.x, b.z - a.z);
-    Knot shadow = moorAtlas(i - 1 + v + dot(shift, along) / dist,
-                            idx - NORTH_SIDE + u + dot(shift, right) * NORTH_SOD / a.rim);
+    Knot shadow = moorAtlas((i - 1 + v + dot(shift, along) / dist) / NORTH_DETAIL,
+                            (idx - NORTH_SIDE + u + dot(shift, right) * NORTH_SOD / a.rim) / NORTH_DETAIL);
     parkMark(shadow.s, shadow.d, .69f * h, 1, .91f);
   }
 }
@@ -258,11 +334,11 @@ static void foothills(TreeLine *slope) {
     }
   flush();
 }
-// Use a rolling window to keep memory independent of ridge length.
-// The same triangles cast the long afternoon shadow on the suburbs.
+// Keep the neighbouring crests until all four horizons have been
+// traced. Only the final shading and the indexed surface stay resident.
 static void northRidge(void) {
   enum { W = NORTH_SIDE * 2 + 1 };
-  Hillside rows[3][W], prev[W];
+  Hillside(*rows)[W] = cw_alloc((NORTH_LAST + 1) * sizeof *rows, CW_MEM_GAME);
   unsigned saved = seed;
   seed = 0xc6e48279;
   moorPaths();
@@ -272,46 +348,78 @@ static void northRidge(void) {
   material(PARK);
   Divide last = divideAt(0);
   float arc = 0;
-  for (int i = -1; i <= NORTH_LAST + 1; ++i) {
-    float line = fmaxf(0, fminf(i, NORTH_LAST));
-    Divide a = divideAt(line - .5f), b = divideAt(line + .5f), at = divideAt(line);
+  for (int i = 0; i <= NORTH_LAST; ++i) {
+    Divide a = divideAt(i - .5f), b = divideAt(i + .5f), at = divideAt(i);
     arc += hypotf(at.x - last.x, at.z - last.z);
     last = at;
     P right = unit(PT(a.z - b.z, 0, b.x - a.x));
-    Hillside *next = rows[(i + 1) % 3], *here = rows[(i + 3) % 3], *before = rows[(i + 2) % 3];
     for (int j = 0; j < W; j++)
-      next[j] = headlandPoint(at, right, j - NORTH_SIDE, arc);
-    if (i < 1)
-      continue;
+      rows[i][j] = headlandPoint(at, right, j - NORTH_SIDE, arc);
+  }
+  // Erode overhangs along the wall as well as down the face. For
+  // each pass read the previous row before its in-place update.
+  for (int pass = 0; pass < 3; ++pass) {
+    P previous[W];
+    for (int j = 0; j < W; ++j)
+      previous[j] = rows[0][j].p;
+    for (int i = 1; i < NORTH_LAST; ++i) {
+      P left = rows[i][0].p;
+      for (int j = 1; j < W - 1; ++j) {
+        P point = rows[i][j].p;
+        int depth = abs(j - NORTH_SIDE) - NORTH_SOD;
+        float wall = turnProgress((depth + 2) / 13.f);
+        float along = .21f + .091f * wall;
+        float across = .17f - .091f * wall;
+        P eroded =
+            add(mul(add(previous[j], rows[i + 1][j].p), along), mul(add(left, rows[i][j + 1].p), across));
+        rows[i][j].p = add(mul(point, .24f), eroded);
+        left = previous[j] = point;
+      }
+    }
+  }
+  for (int i = 0; i <= NORTH_LAST; ++i) {
+    Hillside *here = rows[i], *prev = rows[i - (i > 0)], *next = rows[i + (i < NORTH_LAST)];
     for (int j = 0; j < W; j++) {
       Hillside *h = here + j;
       P normal =
-          bankNormal(here[j - (j > 0)].p, here[j + (j + 1 < W)].p, before[j].p, next[j].p, PT(0, 1, 0), .97f);
-      h->light = daylight(h->light, normal, .29f + .71f * cloudCover(h->p));
+          bankNormal(here[j - (j > 0)].p, here[j + (j + 1 < W)].p, prev[j].p, next[j].p, PT(0, 1, 0), .97f);
+      float blocked = 0;
+      for (int sign = -1; sign <= 1; sign += 2) {
+        float along = 0, across = 0;
+        for (int k = 1; k <= 27; k *= 3) {
+          int a = i + sign * k, b = j + sign * k;
+          if (a >= 0 && a <= NORTH_LAST)
+            along = fmaxf(along, skyAngle(h->p, normal, rows[a][j].p));
+          if (b >= 0 && b < W)
+            across = fmaxf(across, skyAngle(h->p, normal, here[b].p));
+        }
+        blocked += along + across;
+      }
+      h->light = faceLight(h->light, normal, .12f + .88f * cloudCover(h->p), blocked);
     }
     for (int j = 0; j <= NORTH_FOOT; j++) {
-      slope[i - 1].foot[0][j] = here[NORTH_FOOT - j].p;
-      slope[i - 1].foot[1][j] = here[NORTH_SIDE + NORTH_WALL + j].p;
+      slope[i].foot[0][j] = here[NORTH_FOOT - j].p;
+      slope[i].foot[1][j] = here[NORTH_SIDE + NORTH_WALL + j].p;
     }
-    if (i > 1) {
-      moorStand(prev, here, i - 1, trees, &treeCount);
-      for (int j = 1; j < W; j++) {
-        Hillside a = prev[j - 1], b = prev[j], c = here[j - 1], d = here[j];
-        headlandVertex(a, i - 2, j - 1);
-        headlandVertex(b, i - 2, j);
-        headlandVertex(c, i - 1, j - 1);
-        headlandVertex(c, i - 1, j - 1);
-        headlandVertex(b, i - 2, j);
-        headlandVertex(d, i - 1, j);
-        townShade(a.p, b.p, c.p, 150);
-        townShade(c.p, b.p, d.p, 150);
-      }
+    if (!i)
+      continue;
+    if (!(i % NORTH_DETAIL))
+      moorStand(prev, here, i, trees, &treeCount);
+    if (n + W > GRID_LIMIT)
+      flushGrid(W, 1);
+    if (!n)
+      for (int j = 0; j < W; ++j)
+        headlandVertex(prev[j], i - 1, j);
+    for (int j = 0; j < W; ++j)
+      headlandVertex(here[j], i, j);
+    for (int j = 1; j < W; j++) {
+      Hillside a = prev[j - 1], b = prev[j], c = here[j - 1], d = here[j];
+      townShade(a.p, b.p, c.p, 150);
+      townShade(c.p, b.p, d.p, 150);
     }
-    if (i % (MAXV / (6 * (W - 1))) == 0)
-      flush();
-    memcpy(prev, here, sizeof prev);
   }
-  flush();
+  flushGrid(W, 1);
+  cw_free(rows);
   moorLeaves(trees, treeCount);
   foothills(slope);
   cw_free(slope);
