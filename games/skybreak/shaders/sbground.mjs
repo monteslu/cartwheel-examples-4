@@ -24,9 +24,15 @@ export function relief({ TSL, p, base }, albedo, height, specular) {
   const det = dot(dx, s);
   const bound = max(abs(det), 0.0000001);
   const gradient = s.mul(dFdx(height)).add(t.mul(dFdy(height))).mul(det.div(bound.mul(bound)));
-  const normal = normalize(N.sub(gradient.mul(0.66))).toVar();
+  // At a grazing angle a single pixel can cover metres of a cliff.
+  // Attenuate subpixel relief before derivatives break into bright quads.
+  const view = normalize(ray).toVar();
+  const footprint = max(dot(dx, dx), dot(dy, dy));
+  const detail = smoothstep(0.065, 0.31, dot(view, N))
+    .mul(smoothstep(0.0016, 0.024, footprint).oneMinus());
+  const normal = normalize(N.sub(gradient.mul(detail.mul(0.66)))).toVar();
   const diffuse = dot(normal, p.sun).sub(dot(N, p.sun));
-  const half = normalize(normalize(ray).add(p.sun));
+  const half = normalize(view.add(p.sun));
   const glint = pow(max(0, dot(normal, half)), 32).mul(specular);
   const sunlit = smoothstep(0.19, 0.92, light.r);
   const direct = clamp(diffuse.mul(0.92), -0.51, 0.62).mul(sunlit).add(1);

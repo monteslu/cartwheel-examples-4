@@ -27,7 +27,7 @@ try {
     await call('frame',{op:'video',frames:900,steps:steps(tape.slice(0,900)),path:dir+'/ridge-'+gpu+'.mp4'},h.session);
   }else{
     let prev=0;
-    for(const frame of [15,55,108,152,179,195,232,296,362,450]){
+    for(const frame of [15,55,108,152,179,195,232,262,296,362,450]){
       let cursor=h.frame;
       const entries=steps(tape.slice(prev,frame)).map(({frames,input})=>{
         const start=cursor;

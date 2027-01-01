@@ -1,18 +1,16 @@
 // Continue the near bank out into talus, ribs and peaks. The first row
 // shares its vertices with flank(). Keep the distant faces in the same
 // sunlight and cloud shadow as the trail.
-static const float rangeSpan[] = {9,  10.3f, 12,  14,  16.5f, 20,  24,  29,  35,  43,  53,
-                                  66, 83,    104, 131, 164,   204, 256, 320, 410, 540, 720};
 // Rasterize the upper envelope of the same longitudinal edges that
 // form the mountain mesh. One lookup then shades every moving receiver.
 static void castRidge(int end) {
   int side = sunward.x > 0 ? 1 : -1;
   for (int i = 0; i < SUN_SAMPLES; i++)
     horizon[i] = (Skyline){-1e6f, 0};
-  for (unsigned j = 0; j < sizeof rangeSpan / sizeof rangeSpan[0] && rangeSpan[j] <= 164; j++) {
-    P a = outcrop(-20, side, rangeSpan[j]);
+  for (unsigned j = 0; j < RANGE_COLS && rangeSpan[j] <= 164; j++) {
+    P a = section(side, -20)[j];
     for (int s = -19; s <= end; s++) {
-      P b = outcrop(s, side, rangeSpan[j]);
+      P b = section(side, s)[j];
       float u = 2 * rowOf(a), v = 2 * rowOf(b);
       float near = runOf(a), far = runOf(b);
       if (fabsf(v - u) < .0001f) {
@@ -51,15 +49,17 @@ static void treeLine(int end) {
     seed = 81421 + route * 193;
     for (int side = -1; side <= 1; side += 2)
       for (int s = 0; s < end; s++) {
-        for (int j = 1; j < 14; j++) {
+        for (int j = 1; rangeSpan[j] < 104; j++) {
+          // A denser mesh should not create a denser forest.
+          if (j > 4 && rnd() > 2.35f / (2.4f + .093f * rangeSpan[j]))
+            continue;
           float d = rangeSpan[j];
           float stand = .48f * sinf(.164f * s + .21f * d + side) + .34f * cosf(.076f * s - .15f * d) +
                         .18f * cosf(.48f * s + .72f * d);
           if (stand < .19f || rnd() > .14f + stand * .5f)
             continue;
           int l = j + (side < 0), r = j + (side > 0);
-          P a = outcrop(s, side, rangeSpan[l]), b = outcrop(s, side, rangeSpan[r]),
-            c = outcrop(s + 1, side, rangeSpan[l]);
+          P a = section(side, s)[l], b = section(side, s)[r], c = section(side, s + 1)[l];
           P across = t3_vec3_sub(b, a), down = t3_vec3_sub(c, a);
           if (t3_vec3_normalize(cross(across, down)).y < .48f)
             continue;
@@ -72,19 +72,12 @@ static void treeLine(int end) {
   }
 }
 static void mountainRange(int end) {
-  enum { N = sizeof rangeSpan / sizeof rangeSpan[0] };
   material(ROCK);
   for (int side = -1; side <= 1; side += 2) {
-    P rows[2][N];
-    for (int s = -20; s <= end; s++) {
-      P *a = rows[(s + 21) % 2], *b = rows[(s + 20) % 2];
-      b[0] = seam[side > 0][s + LEAD_IN];
-      for (int j = 1; j < N; j++)
-        b[j] = outcrop(s, side, rangeSpan[j]);
-      if (s == -20)
-        continue;
+    for (int s = -19; s <= end; s++) {
+      P *a = section(side, s - 1), *b = section(side, s);
       float prev = pasture(s - 1, side), field = pasture(s, side);
-      for (int j = 0; j < N - 1; j++) {
+      for (int j = 0; j < RANGE_COLS - 1; j++) {
         int l = j + (side < 0), r = j + (side > 0);
         rangeVertex(a[l], prev, rangeSpan[l], side);
         rangeVertex(a[r], prev, rangeSpan[r], side);

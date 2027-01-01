@@ -32,7 +32,7 @@ On main, choose Freeride to link bank carves, spins and timed landings for a med
 
 ![Overtaking rider eight above the second washout](games/skybreak/art/helmet-568.jpg)
 
-[Full race with three cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-cloudspire-0.15.0.mp4) · [Opening 15 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-cloudspire-92f721038a.mp4) · [Controls, routes and build instructions](games/skybreak/README.md)
+[Full race with three cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-cloudspire-0.15.0.mp4) · [Opening 15 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4) · [Controls, routes and build instructions](games/skybreak/README.md)
 
 
 ## Foreshore

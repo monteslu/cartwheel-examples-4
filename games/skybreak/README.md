@@ -2,7 +2,7 @@
 
 ![A first-person ride through the hollow and past rider eight at the second jump](art/cloudspire.webp)
 
-[Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-cloudspire-92f721038a.mp4)
+[Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4)
 [Watch the complete Cloudspire race across all three cameras (0.20.0, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-cloudspire-0.20.0.mp4)
 
 Choose Freeride for a solo trick run, or race the rider in red to the checkered banner. The fastest winning time on each route is saved.
@@ -29,7 +29,7 @@ short turns through red sandstone. Icefall plunges into a glacial valley.
 
 ### Saint Vertigo
 
-[Watch the opening descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-vertigo-ac63066437.mp4)
+[Watch the opening descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-vertigo.mp4)
 
 Drop into the grass bowl and follow the red jersey up the far wall.
 The first gap is just beyond the crest. Aim for the narrow grassy spine
@@ -237,7 +237,7 @@ drift, then ease off the steering as the trail unwinds.
 Watch the flags beyond the crest and line up early. Some stretches on Saint Vertigo
 narrow to just 1.16 metres across.
 
-**Ride the uphill bank.** In the development build after v0.16.0, steer into
+**Ride the uphill bank.** Steer into
 the hillside to climb above the dirt. Keep pedalling and ease off the stick
 to roll back down. The opening bank gives you about a metre of height.
 The uphill side is on the left on The Narrows and Icefall. The exposed edge
@@ -331,7 +331,8 @@ gravel, turf and sunlight in the captures. If you edit a surface in `games/skybr
 programs with `node deps/cartwheel-sdk/linux-x64/tools/programs.mjs --table games/skybreak/programs/skybreak.txt`.
 Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record three jumps in 15 seconds.
 Set `CW_GPU_FETCH_NEW_MAX_MB=150` on the remote runner to retrieve the full recording.
-Run `scripts/skybreak-preview.sh` with FFmpeg to refresh the 1080p60 recording, animation and helmet stills.
+Run `scripts/skybreak-preview.sh --helmet-only` with FFmpeg to refresh the 1080p60 recording, animation
+and helmet stills. Omit the flag to include the attract and recovery clips.
 To capture an entire race, use `node tests/skybreak-play.mjs webgpu --full` with
 `CW_GPU_FETCH_NEW_MAX_MB=550`. The run changes cameras at 15, 27.67 and 40 seconds
 and checks all 23 gates, eight jumps and first place. Run `scripts/skybreak-full.sh webgpu`
@@ -362,9 +363,11 @@ Both riders turn their heads toward the exit and shift their weight above the gr
 The visor, goggles and chin guard follow the head through the turn.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The 3D pass uses four samples per pixel and resolves in linear colour before the HUD is drawn.
-At speed, twelve extra samples of the rendered frame soften the passing grass.
-The camera estimates where each viewing ray meets the local slope. The effect
-fades toward the centre of the trail and beyond the downhill edge.
+The camera estimates where each viewing ray meets the local slope. At speed it
+takes thirteen samples along the projected motion of the grass in one pass.
+The effect fades toward the centre of the trail and beyond the downhill edge.
+Exposure follows the light on the next stretch of dirt. Highlights roll off
+gradually to keep the snow line visible from the shade of the hollow.
 The bars and brake cables frame the rotating 3D front wheel in Helmet view.
 Dirt clings to the recesses between tread blocks as the fork compresses and rebounds.
 Each valley uses its own aerial backdrop beneath banks of clouds placed in 3D.
@@ -382,6 +385,8 @@ The uphill bank rises into rock and the downhill verge falls away into the valle
 Across the ravine on Cloudspire, a footpath follows the opposite ridge. Trees,
 rock and turf share its contours and pass behind the mist as you descend.
 At each washout the surface folds down into a gully between the takeoff and landing.
+A shared set of cross sections anchors the rock faces, trees and ridge shadows.
+The game smooths isolated spikes above the trail as it builds the upper slopes.
 The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.

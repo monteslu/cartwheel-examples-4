@@ -20,3 +20,6 @@ lambert+ds+l0000+xsbtread
 lambert+ds+l0000+xsbcrag
 # extend: ../shaders/sbblade.mjs
 lambert+ds+l0000+xsbblade
+
+# extend: ../shaders/sbfilm.mjs
+lambert+ds+l0000+xsbfilm

@@ -249,6 +249,11 @@ static P ground(float s, float x) {
   p.y += bankRise(s, x * mountainSide());
   return p;
 }
+static float turnProgress(float t) {
+  t = fmaxf(0, fminf(1, t));
+  return t * t * (3 - 2 * t);
+}
+#include "field.inc"
 #include "mountain.inc"
 static void turf(float s, int i, int layer) {
   float rim = edge(route, s);
@@ -394,10 +399,6 @@ static void ridge(int length) {
 #include "mist.inc"
 #include "spray.inc"
 #include "shadows.inc"
-static float turnProgress(float t) {
-  t = fmaxf(0, fminf(1, t));
-  return t * t * (3 - 2 * t);
-}
 #include "cyclist.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean) {
   t3_quat q = t3_quat_from_axis_angle(PT(0, 1, 0), heading);
@@ -770,13 +771,9 @@ static void view(void) {
     options.samples = 4;
     options.type = T3_HALF_FLOAT_TYPE;
     film = t3_render_target_new(w, h, &options);
-    // Align the render target with the background texture coordinates.
-    film->texture->offset.y = 1;
-    film->texture->repeat.y = -1;
     resolve = t3_scene_new();
     screen = t3_orthographic_camera_new(-1, 1, 1, -1, 0, 2);
     t3_object_set_position((t3_object *)screen, 0, 0, 1);
-    t3_scene_set_background_texture(resolve, film->texture);
     setupExposure();
     eye = t3_perspective_camera_new(69, 1920.f / 1080, .05f, 6000);
     const char *names[] = {"vista.png", "meadow.png",  "soil.png",   "firs.png",   "puff.png",
@@ -818,7 +815,7 @@ static void view(void) {
     staticCourse = true;
     bandCount = 0;
     traceCourse();
-    traceMountain();
+    traceMountain(end);
     setSun();
     castRidge(end);
     links = 0;
@@ -1107,6 +1104,7 @@ static void shutdownGame(void *u) {
     t3_release(cragMaterial);
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
+    cw_surface_remove(lens->materials[0], "sbfilm");
     t3_release(resolve);
     t3_release(screen);
     t3_release(film);
