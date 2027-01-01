@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.41.0
+
+**Skybreak** lets you land on the rear wheel in Trail. Balance with
+Jump, then set the front tyre down to carry speed into the next bend.
+Link a whip, a pump and a manual in one landing. Each of the seven
+routes remembers your longest manual separately for assisted and
+direct steering.
+
+The new gloves, sleeves and brake levers move with the bars in Helmet
+view. You can hear when each wheel touches down. The guide leaves you
+room to start again after a stop. WebGPU compatibility devices now
+resolve the HDR picture from a larger frame, fixing a black screen
+on players that cannot multisample that format.
+
 ## 0.40.0
 
 **Skybreak** adds a lookout view to Trail. Hold Brake until you stop,

@@ -8,7 +8,7 @@ static void makeControls(void) {
   static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},
                                             {"sky", CW_SURFACE_VEC3},
                                             {"beam", CW_SURFACE_VEC3},
-                                            {"pressure", CW_SURFACE_VEC3},
+                                            {"pressure", CW_SURFACE_VEC4},
                                             {"grain", CW_SURFACE_TEXTURE}};
   if (!cw_surface_register(
           &(cw_surface_desc){.name = "sbpilot", .params = params, .param_count = 5, .moves_vertices = true}))
@@ -80,7 +80,7 @@ static void pullLevers(float turn, float roll, float lift) {
   stem = add(eye->base.position, t3_vec3_apply_quat(mul(stem, barScale), eye->base.quaternion));
   t3_object_set_position(controls, stem.x, stem.y, stem.z);
   t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), -roll));
-  q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(0, 1, 0), -.52f * turn));
+  q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(0, 1, 0), -.58f * turn));
   q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(1, 0, 0), .093f * g.frontLift - .087f * compress));
   t3_object_set_quaternion(controls, q);
   float sun = cloudCover(player->position);
@@ -88,6 +88,7 @@ static void pullLevers(float turn, float roll, float lift) {
                  (float[]){day.beam.r * sun, day.beam.g * sun, day.beam.b * sun}, 3);
   cw_surface_set(controlsMaterial, "sbpilot", "pressure",
                  (float[]){pull * (g.height ? 0 : .78f), pull,
-                           compress - .45f * g.frontLift - .56f * fminf(1, g.height)},
-                 3);
+                           compress - .45f * g.frontLift - .56f * fminf(1, g.height),
+                           g.trail ? (float)g.jersey : 0},
+                 4);
 }

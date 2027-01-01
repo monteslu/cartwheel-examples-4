@@ -16,13 +16,28 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Looking down Crownline towards the railway](games/skybreak/art/outlook-drop.jpg)
+![Holding the front wheel up above the city](games/skybreak/art/balance-manual.jpg)
 
-[Ride the three jumps above the station at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4) · [Watch the pass](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
+[Ride the cliff in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.41.0/skybreak-preview-balance.mp4) · [Watch the station drop](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4)
 
 Choose **Play** during the first demo to start on Crownline in **Trail**.
 Hold Pedal to follow the red jersey. Tap Camera to switch between
 Helmet, Shoulder and Chase.
+
+**See how long you can stay on one wheel.** Hold Jump as you land,
+ease off as the front wheel rises, then tap to keep it up. Let it
+roll back onto the trail before the next bend.
+
+![Looking over the edge mid-manual](games/skybreak/art/balance-edge.jpg)
+
+[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
+
+<details>
+<summary>More Skybreak screenshots and gameplay videos</summary>
+
+![Looking down Crownline towards the railway](games/skybreak/art/outlook-drop.jpg)
+
+[Ride the three jumps above the station at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4) · [Watch the pass](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
 
 ![Red and white trains passing below the trail](games/skybreak/art/outlook-trains.jpg)
 
@@ -30,11 +45,6 @@ Helmet, Shoulder and Chase.
 tap Jump. Pan with the right stick or the direction buttons. Each tap
 of Pedal changes the magnification from 1× to 3× to 7× and back.
 Use Display for a clear view. Release Brake to ride on.
-
-[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
-
-<details>
-<summary>More Skybreak screenshots and gameplay videos</summary>
 
 ![Racing for the crest on Crownline](games/skybreak/art/breakaway-lead.jpg)
 

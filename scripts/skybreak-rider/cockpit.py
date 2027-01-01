@@ -36,7 +36,7 @@ def unit(x):
     return x / np.maximum(1e-8, np.linalg.norm(x, axis=-1, keepdims=True))
 
 
-def loft(p, mat, motion=None, closed=True):
+def loft(p, mat, motion=None, closed=True, outward=None):
     global count
     u, v, _ = p.shape
     a = np.gradient(p, axis=0)
@@ -46,7 +46,9 @@ def loft(p, mat, motion=None, closed=True):
     n = unit(np.cross(a, b))
     centre = p.mean(axis=1, keepdims=True)
     flip = np.sum(n * (p - centre)) < 0
-    if not closed:
+    if outward is not None:
+        flip = np.sum(n * (p - outward)) < 0
+    elif not closed:
         flip = np.sum(n[..., 1]) < 0
     if flip:
         n = -n
@@ -257,6 +259,16 @@ def glove():
              ref=(0, .83, -.57), power=.98)
         tube([(x+4, 55, z+4, .32), (x+6, 59, z-8, .55), (x+5, 56.4, z-14, .48),
               (x+4, 48, z-23, .17)], thread, 7, 3)
+        if not external:
+            # Tapered protective cap sits over the seam at each of the
+            # bent knuckles. The shorter fingers curl closer to the grip.
+            pad = (0x333237,.23,.034,.61)
+            tube([(x-.7,55.1,z-15,1,.32),(x-.77,58.9,z-11,7.32,1.46),
+                  (x-.8,59.4,z-6,7.03,1.62),(x-.56,58.8,z-2,6.31,1.53),
+                  (x-.45,56.45,z+2,5.4,.84),(x-.3,54.47,z+4,1,.3)],
+                 pad,12,3,ref=(0,1,-.35),power=.64)
+            tube([(x-7,57.1,z-4,.17),(x-5,59.98,z-5,.48),(x-1,60.76,z-6,.74),
+                  (x+4.8,60.2,z-7,.42),(x+6,59.4,z-8,.14)],rubber,7,3)
     # Index fingertip folds over the brake. Its base stays anchored at
     # the first knuckle while the upper joints follow the lever.
     tube([(296, 30, 46, 12), (293, 40, 28, 13), (291, 47, 12, 13.1), (289, 45, -7, 11.8),
@@ -281,7 +293,7 @@ def glove():
               (331+25*offset, 36, 78, .39)], suede, 7, 4)
     tube([(290, 25, 39, .5, .5), (295, 39, 43, 3, 1), (305, 45.5, 46, 5.8, 1.8),
           (322, 46, 57, 7.1, 1.6), (339, 43, 59, 5.3, 1.35), (351, 41, 56, 4, 1.25),
-          (365, 34, 48, .62, .28)], reflector, 12, 4, power=.45)
+          (365, 34, 48, .62, .28)], reflector if external else (0xcac8bf, .16, 0, .75), 12, 4, power=.45)
     # Lace the reflective strip to its dark backing. Each stitch
     # sinks back into the fabric at the ends.
     tube([(295, 37, 43, 2, 1), (305, 44, 46, 7.2, 1.7),
@@ -311,18 +323,59 @@ def glove():
               (335, 8, 106, 35, 27), (335, 8, 109, 23, 18),
               (335, 8, 108, .8, .8)], suede, 28, 3, power=.85)
         return
-    # Loose sleeve bunched up over the wrist.
+    # Follow the ulna from the wrist to the wider edge of the elbow
+    # guard. The fabric gathers against both cuffs, with tension across
+    # the middle. Panel boundaries follow the displaced cloth.
     def folds(p, c):
         x, y, z = np.moveaxis(p, -1, 0)
-        amplitude = 2.24 * np.sin(.16*z + .044*y - .06*x + side)
-        warp = np.sin(.20*z - .026*y + .087*x - side) + .56 * np.sin(.38*z - .071*x)
-        return p + unit(p - c) * (np.clip((z-107)/12, 0, 1) * (amplitude + 1.36*warp))[..., None]
-    tube([(333, 8, 92, 33, 23), (334, 8, 99, 36, 23), (335, 6, 105, 40, 28),
-          (335, 6, 116, 39, 29), (337, 4, 124, 44, 35), (345, 0, 148, 47, 38),
-          (356, -4, 175, 50, 42), (373, -18, 216, 55, 47),
-          (382, -27, 239, 56, 48), (388, -38, 264, 54, 48)], orange, 32, 6, adjust=folds)
-    tube([(335, 6, 111, 39, 30), (335, 6, 112, 40, 31),
-          (335, 6, 114, 39, 30)], red, 32, adjust=folds)
+        gather = np.exp(-((z - 137)/27)**2) + .89*np.exp(-((z - 213)/28)**2)
+        pleat = z - .21*y + .34*x + side*13 + 7.1*np.sin(.042*x + .032*y - .03*z)
+        crimp = np.cos(.221*pleat + 2*np.sin(.076*z + side))
+        tension = np.sin(.193*z + .044*y - .06*x + side)
+        crest = (1.2 - 4.8*np.maximum(0,crimp)**3)*gather
+        warp = np.sin(.20*z - .026*y + .087*x - side) + .56*np.sin(.38*z - .071*x)
+        amount = (crest + .64*warp + 1.82*tension) * np.clip((z-106)/16,0,1)
+        return p + unit(p - c)*amount[..., None]
+
+    # .098 on cloth marks the panels dyed in the earned team colour.
+    textile = (0x173d4a, .102, .098, 1)
+    insert = (0x202939, .159, 0, .92)
+    binding = (0x55838b, .11, 0, .9)
+    seam = (0x151b23, .031, 0, .97)
+    tape = (0xd75017, .126, 0, .96)
+    keys = [(333, 8, 92, 30, 21), (334, 8, 99, 33, 22), (335, 6, 105, 35, 25),
+            (336, 6, 116, 36, 26), (337, 4, 124, 39, 31), (344, 0, 148, 42, 34),
+            (354, -4, 175, 45, 39), (365, -11, 195, 47, 41), (373, -18, 216, 50, 44),
+            (382, -27, 239, 51, 45), (388, -38, 264, 49, 45)]
+    sections = curve(keys, 7)
+    c = sections[:, None, :3]
+    direction = unit(np.gradient(c, axis=0))
+    u = unit(np.cross(direction, (0,1,0)))
+    v = np.cross(u,direction)
+    axis = (sections[:,2:3,None] - 164) * .0055 + .34
+    def ribbon(start, stop, count, finish, relief=0):
+        q = np.linspace(0,1,count)[None,:,None]
+        theta = axis + start + (stop-start)*q
+        raise_mm = relief*np.sin(np.pi*q)**.5
+        p = c + u*np.cos(theta)*(sections[:,None,3:4]+raise_mm)
+        p += v*np.sin(theta)*(sections[:,None,4:5]+raise_mm)
+        loft(folds(p,c), finish, closed=False, outward=c)
+    # Avoid closed caps where the cuffs cover the ends. Disjoint
+    # fabric pieces share an edge along each lengthwise seam.
+    ribbon(-.53, -.39, 5, tape, .4)
+    ribbon(-.39, -.33, 4, seam, .82)
+    ribbon(-.33, .78, 11, insert)
+    ribbon(.78, .82, 3, binding, .92)
+    ribbon(.82, .88, 3, seam, .44)
+    ribbon(.88, 2.41, 17, textile)
+    ribbon(2.41, 2.58, 6, tape, .41)
+    ribbon(2.58, 2.63, 3, seam, .76)
+    ribbon(2.63, 3.38, 8, textile)
+    ribbon(3.38, 2*np.pi-.53, 15, insert)
+    tube([(335, 6, 101, 36, 26), (335, 6, 105, 38, 28),
+          (336, 6, 115, 38, 28), (336, 6, 116, 35, 26)], seam, 32, 3, power=.86)
+    tube([(335, 6, 107, 38, 28), (336, 6, 109, 39, 28.75),
+          (336, 6, 110, 38, 28)], tape, 32, power=.86)
 
     # The rider can turn and look down to the side. Continue the arm
     # past the elbow and behind the eye, into the shoulder of the jersey.

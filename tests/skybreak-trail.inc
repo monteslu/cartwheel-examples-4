@@ -62,6 +62,24 @@ static void checkTrail(void) {
     for (int j = 0; j < 90; ++j)
       advance(&r, 0, true, false, false);
     assert(r.s > stopped + .2f);
+    // Pull away after the guide has waited at the lookout. Include
+    // both camera stops on the steep face above the railway junction.
+    for (int stop = 0; stop < (k == CROWNLINE ? 4 : 2); ++stop) {
+      const int until[] = {815, 2927, 5160, 5340};
+      reset(&r, k, true);
+      startTrail(&r);
+      for (int tick = 0; tick < until[stop]; ++tick)
+        advance(&r, 0, true, false, false);
+      for (int tick = 0; tick < 700; ++tick)
+        advance(&r, 0, false, true, false);
+      assert(!r.bike.speed);
+      for (int tick = 0; tick < 345; ++tick) {
+        advance(&r, 0, true, false, false);
+        float run = courseRun(k, r.rival) - courseRun(k, r.s);
+        float rise = elevation(k, r.rival) - elevation(k, r.s);
+        assert(run > 0 && hypotf(run, rise) > 3);
+      }
+    }
     // The upper bank is rideable and the exposed edge is still fatal.
     reset(&r, k, true);
     startTrail(&r);

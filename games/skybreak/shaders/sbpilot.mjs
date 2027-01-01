@@ -2,7 +2,7 @@
 // flexes with it. The long hydraulic hoses flex under fork compression.
 export const name = 'sbpilot';
 export const params = {
-  sun: 'vec3', sky: 'vec3', beam: 'vec3', pressure: 'vec3',
+  sun: 'vec3', sky: 'vec3', beam: 'vec3', pressure: 'vec4',
   grain: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
 };
 
@@ -40,7 +40,18 @@ export function surface({ TSL, p, base, caster }) {
   const weave = sin(sample.x.add(sample.y).mul(2060)).mul(sin(sample.x.sub(sample.y).mul(1850)));
   const thread = weave.mul(carbon).mul(.26);
   const scuff = smoothstep(.24, .46, grain.x.add(detail.w.mul(.31)));
-  const rough = mix(.042, .23, soft).mul(gloss.mul(.6).oneMinus());
+  // In soft parts the metal channel identifies the dyed panel.
+  // Weave in object space so the threads stay under the same seam.
+  const cloth = smoothstep(.83, .96, soft);
+  const panel = smoothstep(.076, .09, metal).mul(smoothstep(.109, .126, metal).oneMinus()).mul(cloth);
+  const red = vec3(.434, .011, .026);
+  const gold = vec3(.693, .339, .019);
+  const yarn = mix(red, gold, smoothstep(1, 2, p.pressure.w));
+  const dyed = mix(attribute('pigment', 'vec3'), yarn, panel.mul(smoothstep(0, 1, p.pressure.w)));
+  const twill = sample.x.mul(2813).add(sample.y.mul(1426)).add(grain.b.mul(.7));
+  const visible = smoothstep(1.12, 3.1, TSL.fwidth(twill)).oneMinus();
+  const knit = sin(twill).mul(cloth).mul(visible).mul(.093);
+  const rough = mix(.042, .18, soft).mul(gloss.mul(.6).oneMinus());
   const normal = normalize(n.add(detail.xyz.mul(rough)).add(grain.zxy.mul(rough.mul(.48)))).toVar();
   const top = normal.y.mul(.5).add(.5);
   const env = mix(vec3(.18, .163, .097), p.sky, top);
@@ -52,17 +63,18 @@ export function surface({ TSL, p, base, caster }) {
   const skyline = smoothstep(-.12, .155, mirror.y);
   const reflection = mix(vec3(.038, .036, .019), mix(p.sky, vec3(.32, .312, .30), .67), skyline);
   const sheen = mix(.01, .123, metal).add(gloss.mul(.079)).add(fresnel.mul(.59));
-  const fleck = detail.r.mul(.58).add(grain.g.mul(.32)).add(thread);
+  const fleck = detail.r.mul(.45).add(grain.g.mul(.29)).add(thread).add(knit);
   // Fine dust gathers in creases in the fabric and at the edges of
   // the metalwork. Oil and wear leave a tighter line of reflected sky.
   const dry = smoothstep(.116, .486, grain.b.add(.24).mul(detail.z.add(.68))).mul(.23);
   const dirt = vec3(.134, .088, .047).mul(dry).mul(soft.add(.16));
   const grainLine = pow(max(0, mirror.y.sub(.23).abs().mul(3.95).oneMinus()), 3);
   const clearCoat = grainLine.mul(gloss).mul(air).mul(.088);
-  const pigment = attribute('pigment', 'vec3').mul(fleck.add(1)).add(scuff.mul(.041)).add(dirt);
+  const pigment = dyed.mul(fleck.add(1)).add(scuff.mul(.027)).add(dirt.mul(.76));
+  const rim = p.sky.mul(.169).add(p.beam.mul(.046).mul(direct)).mul(cloth).mul(fresnel);
   const light = env.add(p.beam.mul(direct).mul(air));
   const shine = p.beam.mul(spec).mul(air).mul(1.26).add(reflection.mul(sheen));
-  const color = pigment.mul(light).add(shine.mul(soft.mul(.74).oneMinus()).add(clearCoat)).mul(air);
+  const color = pigment.mul(light).add(rim).add(shine.mul(soft.mul(.74).oneMinus()).add(clearCoat)).mul(air);
   // Zero marks bike coverage in the lens pass. Depth is still opaque.
   return { position, output: vec4(color, 0) };
 }

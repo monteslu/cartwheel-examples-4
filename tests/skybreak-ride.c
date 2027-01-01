@@ -178,6 +178,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-trail.inc"
 #include "skybreak-direct.inc"
 #include "skybreak-breakaway.inc"
+#include "skybreak-balance.inc"
 
 int main(int argc, char **argv) {
   if (argc == 1) {
@@ -188,6 +189,7 @@ int main(int argc, char **argv) {
     checkTrail();
     checkDirect();
     checkBreakaway();
+    checkBalance();
     flipLine(false);
   }
   if (argc > 1 && !strcmp(argv[1], "--direct")) {

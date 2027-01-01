@@ -1,7 +1,7 @@
 // Suspension, loose grit and the freehub are independent of the wind bed.
 // Synthesize the short mechanical transients once, then vary pitch and pan
 // from the contact velocity. There is no asset IO in the physics loop.
-enum { TYRES, HUB, GRIT, WHOOSH, PAWL, FOLEY_COUNT };
+enum { TYRES, HUB, GRIT, WHOOSH, PAWL, REAR_TYRE, FORK, CHAIN, FOLEY_COUNT };
 static cw_sound sounds[FOLEY_COUNT];
 // Keep the rush of air, freewheel and contact noise on independent
 // loops. Backing off the pedals uncovers the ratchet. Dropping into
@@ -41,18 +41,25 @@ static void mountainSound(float speed, float gain, bool coast) {
   float lift = turnProgress(g.height * 3.3f);
   float close = cameraMode == HELMET ? 1 : cameraMode == SHOULDER ? .88f : .77f;
   float wake = 1 - .61f * g.draft - .17f * g.tuck;
+  if (g.trail) {
+    // Rocks and bends shelter the helmet. A slight crosswind shifts
+    // the rush between the ears when the rider comes into the open.
+    float gust = tuftField(g.s * .133f, g.tick * .0023f + g.x * .071f);
+    wake *= 1 + .22f * gust;
+  }
   float rush = (.065f + .48f * wind * wind + .14f * lift) * wake * close;
   float hub = (.018f + .14f * (coast || lift > .4f)) * (.51f + .49f * wind) * (1 - .72f * g.brakePull);
   rushGain += .121f * (gain * rush - rushGain);
   hubGain += .24f * (gain * hub * rollingGain - hubGain);
   cw_voice_set_pitch(headwind, .73f + .46f * wind - .15f * g.draft);
   cw_voice_set_volume(headwind, rushGain);
-  cw_voice_set_pan(headwind, -.15f * g.lean);
+  cw_voice_set_pan(headwind, -.15f * g.lean + .14f * g.lookX);
   cw_voice_set_pitch(freewheel, .61f + .79f * wind);
   cw_voice_set_volume(freewheel, hubGain);
   cw_voice_set_pan(freewheel, .15f * g.lean);
   cw_voice_set_pitch(trail, .64f + .77f * fminf(1, speed / 43));
-  cw_voice_set_volume(trail, gain * rollingGain * (.18f + wind * .59f) * (1 - .97f * lift));
+  cw_voice_set_volume(trail, gain * rollingGain * (.18f + wind * .59f) * (1 - .97f * lift) *
+                                 (1 - .36f * g.frontLift));
 }
 static void finishCrowd(void) {
   int end = g.sprint ? sprintStart(g.route, g.sprint) + SPRINT_LENGTH : length(g.route);
@@ -91,6 +98,37 @@ static void makeFoley(void) {
         float bounce = fmaxf(0, t - .023f);
         float tick = (r - air) * (.72f * expf(-380 * t) + .38f * expf(-405 * bounce) * (bounce > 0));
         y = tick + .43f * sinf(4820 * t) * expf(-121 * t) + .29f * sinf(1670 * bounce) * expf(-128 * bounce);
+        break;
+      }
+      case REAR_TYRE:
+      case FORK: {
+        // Compress rubber and brush gravel on the first contact, then
+        // hear the damper passing oil. The two axles have independent
+        // onsets and resonances when the rider lands on one wheel.
+        bool rear = effect == REAR_TYRE;
+        dirt += .109f * (air - dirt);
+        float hz = rear ? 602 : 765;
+        float body = (1 - expf(-673 * t)) * expf(-(rear ? 51 : 67) * t);
+        float tread = sinf(hz * t - 679 * t * t) + .34f * sinf(hz * 1.87f * t);
+        float thump = (.45f * tread + .68f * dirt + .61f * bass) * body;
+        float u = fmaxf(0, t - (rear ? .032f : .014f));
+        float click = (air - .96f * dirt) * expf(-185 * u) * (u > 0);
+        float oil = (1 - expf(-33 * u)) * expf(-17 * u);
+        float whistle = sinf(2490 * u - 3170 * u * u);
+        y = thump + .371f * click + oil * ((air - dirt) * .45f + .041f * whistle);
+        break;
+      }
+      case CHAIN: {
+        // Short, irregular bursts of chain on rubber. A few grains
+        // continue to tap the guard beyond the initial impact.
+        float a = fmaxf(0, t - .025f), b = fmaxf(0, t - .061f), c = fmaxf(0, t - .082f),
+              d = fmaxf(0, t - .146f);
+        float envelope = .94f * expf(-193 * t) + .71f * expf(-275 * a) * (a > 0) +
+                         .52f * expf(-198 * b) * (b > 0) + .42f * expf(-277 * c) * (c > 0) +
+                         .22f * expf(-319 * d) * (d > 0);
+        ring += .771f + r * .076f;
+        y = (.55f * air + .38f * sinf(ring) + .21f * sinf(3829 * t)) * envelope +
+            .31f * gravel * r * expf(-11 * t);
         break;
       }
       case TYRES: {
@@ -157,13 +195,22 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     // landing. Use the closing velocity normal to the slope.
     float load = g.trail ? turnProgress(g.contactSpeed / 6.5f) : .78f;
     float contact = (.13f + .54f * load) * (g.pumped ? .87f : 1);
-    hitSound(TYRES, contact, 1.16f + .003f * roadSpeed() - .24f * load, pan);
-    hitSound(GRIT, .043f + .11f * load, rate, -pan);
+    if (g.trail) {
+      float tone = .93f + .011f * roadSpeed() - .156f * load;
+      hitSound(REAR_TYRE, .092f + .31f * load, tone, pan * .45f);
+      hitSound(CHAIN, .037f + .138f * load, .97f + .18f * tanhf(g.slide) + .13f * load, .34f);
+      if (!g.rear)
+        hitSound(FORK, .085f + .2f * load, tone * .953f, -pan);
+      hitSound(GRIT, .026f + .064f * load, rate, -pan);
+    } else {
+      hitSound(TYRES, contact, 1.16f + .003f * roadSpeed() - .24f * load, pan);
+      hitSound(GRIT, .043f + .11f * load, rate, -pan);
+    }
   }
   if (g.bankHeight > .32f && oldBank <= .32f)
     hitSound(GRIT, .46f, rate, pan);
   else if (brake && g.tick % 24 == 1 && !g.height && roadSpeed() > 1.1f)
-    hitSound(GRIT, .46f * turnProgress(roadSpeed() / 9), rate, pan);
+    hitSound(GRIT, (g.trail ? .203f : .46f) * turnProgress(roadSpeed() / 9), rate, pan);
   if (g.driftTicks == 5 && brake)
     hitSound(GRIT, .57f, .73f, -pan);
   if (g.driftBoost == 42) {
@@ -174,7 +221,7 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(GRIT, .67f, .75f, pan);
   if ((g.flipNotice == 54 && g.spot == 1) || g.whipNotice == 45 || g.pumped == 48 ||
       (g.notice == 52 && g.result))
-    hitSound(WHOOSH, .47f, rate, pan);
+    hitSound(WHOOSH, g.trail ? .112f : .47f, rate, pan);
   if (g.copycat && g.responseTicks == 56) {
     if (g.response)
       hitSound(HUB, .64f, 1.14f + .095f * fminf(6, g.run) + .28f * (g.response == 2), pan);

@@ -1,12 +1,27 @@
 # Skybreak
 
-![Looking down Crownline towards the railway](art/outlook-drop.jpg)
+![Holding the front wheel up above the city](art/balance-manual.jpg)
 
-[Ride the three jumps above the station at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4) · [Watch the pass](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
+[Ride the cliff in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.41.0/skybreak-preview-balance.mp4) · [Watch the station drop](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4)
 
 Choose **Play** during the first demo to start on Crownline in **Trail**.
 Hold Pedal to follow the red jersey. Tap Camera to switch between
 Helmet, Shoulder and Chase.
+
+**See how long you can stay on one wheel.** Hold Jump as you land,
+ease off as the front wheel rises, then tap to keep it up. Let it
+roll back onto the trail before the next bend.
+
+![Looking over the edge mid-manual](art/balance-edge.jpg)
+
+[Trail](#trail) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+
+<details>
+<summary>More rides, camera views and trick videos</summary>
+
+![Looking down Crownline towards the railway](art/outlook-drop.jpg)
+
+[Ride the three jumps above the station at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4) · [Watch the pass](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
 
 ![Red and white trains passing below the trail](art/outlook-trains.jpg)
 
@@ -14,11 +29,6 @@ Helmet, Shoulder and Chase.
 tap Jump. Pan with the right stick or the direction buttons. Each tap
 of Pedal changes the magnification from 1× to 3× to 7× and back.
 Use Display for a clear view. Release Brake to ride on.
-
-[Trail](#trail) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
-
-<details>
-<summary>More rides, camera views and trick videos</summary>
 
 ![Racing for the crest on Crownline](art/breakaway-lead.jpg)
 
@@ -182,6 +192,7 @@ the race washouts. You can still go over the edge.
 | Pick up speed | Hold Down on a straight to tuck. |
 | Challenge the guide | Tap Up when the red jersey is a few metres ahead. |
 | Bunny hop | Tap Jump as the ground rolls away. |
+| Land in a [manual](#manuals) in Trail | Hold Jump through touchdown. Release to lower the front wheel. |
 | Whip | Hold Brake and steer in the air. Let go of both while the bar is still orange. |
 | Pump a landing | Tap Down as you descend. Keep the wheels in line with the trail. |
 
@@ -192,6 +203,31 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### Manuals
+
+On the first jump, wait for the red jersey to leave the ground.
+Jump as you reach the lip. Hold Jump again before you land.
+When the rear tyre touches dirt you’ll hear a thud, the bars will
+come up and a balance gauge will replace the airtime readout.
+
+![Following the guide over the crest](art/balance-flight.jpg)
+
+Let go for a beat as the marker approaches orange. Tap Jump again
+to lift the front wheel. Try to keep the marker in blue. Ride at least
+four metres, then release to set the tyre down and get a little speed
+back. Hold too long and you lose speed. Brake cancels the attempt.
+
+For a triple, whip in the air, straighten the bike, pump with Down
+and hold Jump through the landing. The first drop leaves room to
+carry the manual for more than 45 metres.
+
+![Whip, pump and a 48.5 metre manual](art/balance-combo.jpg)
+
+Each route has separate best distances for assisted and direct
+steering. Practice runs leave those records alone.
+
+![Riding up the inside bank after setting the front wheel down](art/balance-bank.jpg)
 
 #### Lookout
 
@@ -956,6 +992,20 @@ phase changes with the direction of the sun.
 The angled ring east of the moon is a distant orbital station.
 The sky shader projects its rails and docking bays into the same
 view as the moon before the clouds drift across both.
+
+The balance tests ride a manual to a clean set-down, go too far back
+on the next attempt and recover. The linked line checks the whip, pump,
+manual and bank in a single run. Use the finish test to check the record
+after a reload.
+
+```sh
+node tests/skybreak-balance.mjs gl --finish
+node tests/skybreak-balance.mjs gl --link
+node tests/skybreak-balance.mjs webgpu --shoulder --clean --video
+node tests/skybreak-balance.mjs webgpu --link --pan --clean --video
+node tests/skybreak-balance.mjs webgpu --link --pan --clean --shoulder
+bash scripts/skybreak-balance.sh
+```
 
 The lookout tests park the bike, pan to the railway or sky and cycle
 the zoom. They check the bike’s position at each step and ride away

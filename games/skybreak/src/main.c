@@ -19,6 +19,7 @@
 static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
+static int bestBalance, newManual;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
 static int titleTicks, demo, showcase = -1, replay, longLens;
@@ -100,6 +101,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
 #include "launch.inc"
 #include "direct.inc"
 #include "jersey.inc"
+#include "balance.inc"
 #include "outlook.inc"
 #include "rush.inc"
 #include "flow.inc"
@@ -257,7 +259,9 @@ static void draw(void *u, double dt) {
     label(heavy, str, 1751, 80, 37, 0, CW_WHITE);
     snprintf(str, sizeof str, "%d m LEFT", (int)ceilf(remaining));
     label(heavy, g.practice ? "PRACTICE" : str, 1751, 122, 23, 1, AQUA);
-    if (g.bike.airTicks && g.bike.span >= TRICK_FLIGHT) {
+    if (g.rear || (!g.bike.airTicks && (g.washout || g.setDown)))
+      manualHud();
+    else if (g.bike.airTicks && g.bike.span >= TRICK_FLIGHT) {
       // Keep the middle of the view clear. The remaining bar drains
       // at the actual flight rate, including over a falling landing.
       box(1685, 201, 370, 74, INK);
@@ -265,6 +269,8 @@ static void draw(void *u, double dt) {
       bool straighten = fabsf(g.kick) > .21f && (g.peakKick > .72f || left < 28);
       if (straighten)
         prompt("Release  {brake}", 1685, 180, 32);
+      else if (g.holdJump && left < 31)
+        label(heavy, "REAR WHEEL", 1685, 191, 28, 1, AQUA);
       else if (g.pumpReady)
         label(heavy, "LOADED", 1685, 191, 30, 1, AQUA);
       else if (g.lift < 0)
@@ -294,7 +300,10 @@ static void draw(void *u, double dt) {
     }
     if (g.linked && !g.bike.airTicks) {
       // Keep the streak clear of the landing distance.
-      int y = g.landing ? 265 : 195;
+      int y = g.rear                                  ? 335
+              : g.setDown && g.manualEntry != MANUAL  ? 312
+              : (g.landing || g.setDown || g.washout) ? 284
+                                                      : 195;
       box(1685, y, 370, 58, INK);
       snprintf(str, sizeof str, "%d IN A ROW", g.streak);
       label(heavy, str, 1685, y, 30, 1, APRICOT);
@@ -690,7 +699,7 @@ static void fixed(void *u, double dt) {
       g.copycat = g.flow && copySelected;
       if (g.copycat)
         g.rival = 8.47f;
-      newBest = newStreak = 0;
+      newBest = newStreak = newManual = 0;
       oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
       currentLine = (Recording){0};
       readLap(&personal, records, g.route);
@@ -722,6 +731,7 @@ static void fixed(void *u, double dt) {
     }
     if (tap[8] && !g.scope)
       pump(&g);
+    g.holdJump = g.trail && held[4] && !g.scope;
     g.pulling = held[9] && !g.scope;
     g.crouch = held[8] && !g.scope;
     float oldMargin = g.direct ? marginAtWheel() : 0;
@@ -730,8 +740,16 @@ static void fixed(void *u, double dt) {
     recordCrossing(&currentLine, &g);
     if (held[3] && g.drift)
       g.lockedDistance += turnProgress(fabsf(g.drift) * 1.85f) * (wheelDistance(g.s) - wheelDistance(oldS));
+    // The saddle is coming up fast. Give a little under half a second
+    // to let go of Jump before a fully held input tips the bike back.
+    if (g.trail && g.rear && !g.overBalance && raised < MANUAL_WARNING && g.frontLift >= MANUAL_WARNING)
+      cw_input_rumble(0, .07f, .39f, 74);
     if (raised > 0 && !g.frontLift && !g.height && g.phase == RACING) {
-      hitSound(TYRES, g.overBalance ? .62f : .32f, 1.18f, .06f);
+      if (g.trail) {
+        hitSound(FORK, g.overBalance ? .49f : .21f, .98f + .14f * (1 - g.overBalance), .05f);
+        hitSound(CHAIN, g.overBalance ? .26f : .058f, 1.27f, .19f);
+      } else
+        hitSound(TYRES, g.overBalance ? .62f : .32f, 1.18f, .06f);
       cw_input_rumble(0, g.overBalance ? .43f : .22f, .13f, 72);
     }
     rideSound(height, oldBank, oldGap, held[3]);
@@ -763,7 +781,12 @@ static void fixed(void *u, double dt) {
       trailBest = trailRecord(records, &g);
       trailFastest = trailTime(records, &g);
       bool jersey = awardJersey(records, &g);
-      if (newBest || newStreak || jersey)
+      if (g.setDown == MANUAL_NOTICE) {
+        newManual = storeManual(records, &g);
+        bestBalance = manualRecord(records, &g);
+        hitSound(PAWL, newManual ? .46f : .34f, newManual ? 1.35f : 1.07f, 0);
+      }
+      if (newBest || newStreak || jersey || (newManual && g.setDown == MANUAL_NOTICE))
         cw_shell_save_commit();
     } else if (storeCopy(records, &g)) {
       newBest = 1;
@@ -907,6 +930,14 @@ static void init(void *u) {
   cw_debug_f32("game.kick", &g.kick);
   cw_debug_i32("game.sideways", &g.sideways);
   cw_debug_i32("game.manuals", &g.manuals);
+  cw_debug_i32("game.manualEntry", &g.manualEntry);
+  cw_debug_i32("game.rear", &g.rear);
+  cw_debug_i32("game.washout", &g.washout);
+  cw_debug_i32("game.bestBalance", &bestBalance);
+  cw_debug_i32("game.newManual", &newManual);
+  cw_debug_f32("game.balance", &g.manualDistance);
+  cw_debug_f32("game.bestManual", &g.bestManual);
+  cw_debug_f32("game.lastManual", &g.lastManual);
   cw_debug_i32("game.overBalance", &g.overBalance);
   cw_debug_i32("game.carves", &g.carves);
   cw_debug_i32("game.pumped", &g.pumped);

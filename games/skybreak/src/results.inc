@@ -142,6 +142,10 @@ static void trailResult(void) {
     snprintf(s, sizeof s, "BREAKAWAYS    %d / %d", g.duel.wins, g.duel.attempts);
     railTitle(heavy, s, 1193, 791, 25, .7f, CW_WHITE);
   }
+  if (g.manuals) {
+    snprintf(s, sizeof s, "MANUAL   %.1f m", g.bestManual);
+    railTitle(heavy, s, g.duel.attempts ? 1534 : 1193, 791, 24, .36f, APRICOT);
+  }
   snprintf(s, sizeof s, "%d:%05.2f", g.tick / 3600, g.tick % 3600 / 60.f);
   resultValue("TIME", s, 1194, 420, CW_WHITE);
   snprintf(s, sizeof s, "%d km/h", (int)roundf(3.6f * g.fastest));

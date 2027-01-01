@@ -37,7 +37,6 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
     barLift -= flight * (33 - 12 * tanhf(g.lift));
   } else
     barTurn = barRoll = barLift = 0;
-  pullLevers(barTurn, barRoll, barLift);
   // The fork drops away under the rider on steep ground. Looking up
   // over the lip reveals the tread again before the fork unloads.
   float dip = -.049f + .034f * g.frontLift + .034f * rise + .027f * tanhf(2 * (pitch - slope));
@@ -47,16 +46,23 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
     float loft = turnProgress(g.height / 1.3f);
     float extension = turnProgress((g.lift + 3) / 3.f);
     float drop = turnProgress((slope + .13f) / .64f) * turnProgress((g.s - 84) / 15);
+    // On rear contact the hips move behind the saddle. The angle to
+    // the fork crown changes less than the angle to the tread.
+    dip += .056f * g.frontLift;
+    barLift -= 24 * g.frontLift;
     dip += loft * (.039f * extension - .032f * drop);
     dip -= .021f * drop * turnProgress((g.height + .25f) / .76f);
   }
-  // Use the wheel's true diameter and width. Set it forward of the
-  // bar so the tread stays narrow against the distant landing.
-  P hub = PT(.43f * barTurn, -.574f + 1.88f * dip + .00086f * barLift, -.791f);
+  pullLevers(barTurn, barRoll, barLift);
+  // Roll about the fork crown. As the frame leans, the bottom of
+  // the fork swings out beneath the stem. The tyre and handlebar
+  // then turn through the same steering angle.
+  float axle = .386f * barTurn - .225f * sinf(barRoll);
+  P hub = PT(axle, -.574f + 1.88f * dip + .00086f * barLift, -.791f);
   hub = add(eye->base.position, t3_vec3_apply_quat(hub, eye->base.quaternion));
   t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
   t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), -barRoll));
-  q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(0, 1, 0), -barTurn));
+  q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(0, 1, 0), -.58f * barTurn));
   t3_object_set_quaternion(helmetWheel, t3_quat_multiply(q, rigs[1].front->quaternion));
 }
 

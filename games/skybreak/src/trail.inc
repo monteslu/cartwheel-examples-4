@@ -139,6 +139,13 @@ static void guideTrail(Ride *r, float travel) {
   float desired = fminf(travel, r->bike.speed) + 1.16f * (target - lead);
   float wanted = fminf(approach(k, s, g), fmaxf(0, desired));
   float change = fminf(6.5f, fmaxf(-9.8f, 3.5f * (wanted - r->guide.speed)));
+  // Starting on a steep descent can add more speed than pedalling.
+  // Look a second ahead and let the lead rider release the brake as
+  // the gap closes. Do not cap the acceleration below gravity here.
+  float closing = r->bike.speed - r->guide.speed;
+  float risk = ease(4.4f - lead + 1.04f * closing, .1f, 2.85f);
+  float driveOut = fminf(11.88f, 3.5f * closing + 2.84f * (5.3f - lead) + 9.81f * fmaxf(0, g.down));
+  change += risk * fmaxf(0, driveOut - change);
   // Hop the first crest at low speed. Further down, show the line
   // from the last shoulder above the platforms into the chute. Let a
   // natural takeoff from the preceding shelf carry over the first lip.
@@ -196,6 +203,7 @@ static float cornerLoad(const Ride *r, Gradient slope) {
   float velocity = r->bike.airTicks ? r->bike.horizontal : r->bike.speed * slope.forward;
   return 13.5f * tanhf(yaw * velocity / 19.f);
 }
+#include "manual.inc"
 static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   int k = r->route, uphill = bankSide(k);
   float s = r->s;
@@ -208,6 +216,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->linked)
     --r->linked;
   bool air = w->airTicks > 0;
+  if (r->rear)
+    jump = false;
   if (r->whipNotice)
     --r->whipNotice;
   if (r->sideways)
@@ -226,10 +236,10 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->kick = 0;
     r->peakKick = 0;
   }
-  float tuck = r->crouch && !brake && !air ? 1 : 0;
+  float tuck = r->crouch && !brake && !air && !r->rear ? 1 : 0;
   r->tuck += (tuck - r->tuck) * .11f;
   r->lean += (steer - r->lean) * .129f;
-  if (!air && pedal && !brake)
+  if (!air && pedal && !brake && !r->rear)
     r->crank += fminf(.156f, .015f * w->speed);
   // With assist a neutral stick follows the rut. Either setting can
   // leave it, including onto the slope above or over the outer edge.
@@ -241,6 +251,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   float face = 10 * (bankRise(s, offset + .05f) - bankRise(s, offset - .05f));
   float grip = ease(w->speed, .04f, 2.1f);
   float slide;
+  steer *= 1 - .42f * r->frontLift;
   if (r->direct) {
     float corner = cornerLoad(r, slope);
     float lever = 17.4f - 3.7f * r->tuck;
@@ -259,7 +270,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (!air && bank > 0)
     w->speed = sqrtf(fmaxf(0, w->speed * w->speed - 19.62f * (rise - bankRise(s, offset))));
   float rough = ease(fminf(fabsf(r->x), fabsf(r->x - fork)), .42f, 1.4f);
-  float drive = trailDrive(r, slope, pedal, brake, rough);
+  float drive = trailDrive(r, slope, pedal && !r->rear, brake, rough);
   if (r->duel.time)
     drive = pursue(r, drive, brake);
   // Load the rear tyre against the concave side of the lip. On a
@@ -277,6 +288,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->contactSpeed = impact;
   r->speed = (r->s - s) * 60;
   float distance = (r->s - s) * slope.metres;
+  int entry = MANUAL;
   r->height = w->height;
   r->lift = 0;
   if (w->airTicks) {
@@ -309,16 +321,20 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
         ++r->whips;
         r->whipNotice = 45;
       }
+      entry = whipped ? (loaded ? WHIP_PUMP : WHIP) : loaded ? PUMP : MANUAL;
       if (loaded) {
         w->speed += fminf(.89f, impact * .19f);
         r->pumped = 48;
         ++r->pumps;
       }
     }
-    r->forkVelocity += fminf(4, .42f * impact);
+    r->forkVelocity += fminf(4, .42f * impact) * (1 - .83f * ease(r->frontLift, .045f, .27f));
   }
   if (!w->airTicks)
     r->pumpReady = 0;
+  trailManual(r, slope, brake, impact > 0, distance);
+  if (impact > 0 && r->rear)
+    r->manualEntry = entry;
   r->fastest = fmaxf(r->fastest, w->speed);
   float load = !w->airTicks ? r->brakePull * .056f * grip : 0;
   r->forkVelocity += (237 * (load - r->compression) - 19 * r->forkVelocity) / 60;

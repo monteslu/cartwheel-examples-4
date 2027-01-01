@@ -274,14 +274,19 @@ static void routePanel(void) {
     for (int j = 0; j < ROUTES; j++)
       won += jerseyRank(records, j, g.direct) > 0;
     snprintf(text, sizeof text, "%d / %d", won, ROUTES);
-    box(331, 818, 526, 146, C(0x061522dc));
+    box(331, 793, 526, 196, C(0x061522dc));
     railTitle(heavy,
               rank == 2 ? "GOLD JERSEY"
               : rank    ? "RED JERSEY"
                         : "BREAKAWAY",
-              98, 788, 30, 1, rank == 2 ? C(0xffcb55ff) : CW_WHITE);
-    railTitle(heavy, text, 473, 788, 29, 1, AQUA);
-    keyLine("{up}   On trail, race the red jersey", 98, 828, 28, CW_WHITE);
+              98, 737, 30, 1, rank == 2 ? C(0xffcb55ff) : CW_WHITE);
+    railTitle(heavy, text, 473, 737, 29, 1, AQUA);
+    keyLine("{up}   Race the red jersey", 98, 782, 28, CW_WHITE);
+    if (bestBalance) {
+      snprintf(text, sizeof text, "BEST MANUAL    %.1f m", .1f * bestBalance);
+      railTitle(heavy, text, 98, 842, 28, .61f, AQUA);
+    } else
+      keyLine("Hold {jump} through landing for a manual", 98, 842, 24, MIST);
   }
   if (mode == FLOW_MODE) {
     if (g.copycat) {
@@ -331,7 +336,7 @@ static void ridingGuide(void) {
   if (g.trail) {
     if (g.direct)
       descent[1] = "Lean into bends. Orange marks the drop.";
-    left[3] = "{jump}   Bunny hop";
+    left[3] = "{jump}   Tap to hop. Hold for a manual.";
     left[4] = "{down}   Tuck behind the leader";
     descent[5] = "{brake} + {jump}   Zoom in when stopped";
     descent[3] = "{up}   Start a 20-second Breakaway";

@@ -1,3 +1,4 @@
+#include "cartwheel/gpu.h"
 // Static batches use the course coordinate system (forward is -Z).
 #include "cartwheel/platform.h"
 #include "cartwheel/render3d.h"
@@ -25,6 +26,16 @@ static t3_renderer *render;
 static t3_camera *eye, *screen;
 static t3_scene *resolve;
 static t3_render_target *film;
+// A WebGPU compatibility device cannot multisample a floating-point
+// attachment. Draw at twice the linear resolution instead. Sampling
+// the middle of each four-texel group resolves the HDR colour before
+// the lens pass tone maps it. Keep native 4x MSAA on GL and core WebGPU.
+static bool canMultisampleHDR(void) {
+  return cw_gpu_backend() != CW_GPU_WEBGPU || cw_gpu_adapter_info()->core;
+}
+static int filmScale(int width, int height) {
+  return !canMultisampleHDR() && width <= 2048 && height <= 1152 ? 2 : 1;
+}
 static t3_scene *world;
 static t3_object *parent, *player, *sky;
 enum {
@@ -1177,9 +1188,10 @@ static void view(void) {
     // Average subpixel blade and spoke coverage in linear colour before
     // conversion to the display. Only the HUD draws after exposure.
     t3_render_target_options options = t3_render_target_options_default();
-    options.samples = 4;
+    options.samples = canMultisampleHDR() ? 4 : 0;
     options.type = T3_HALF_FLOAT_TYPE;
-    film = t3_render_target_new(w, h, &options);
+    int scale = filmScale(w, h);
+    film = t3_render_target_new(w * scale, h * scale, &options);
     resolve = t3_scene_new();
     screen = t3_orthographic_camera_new(-1, 1, 1, -1, 0, 2);
     t3_object_set_position((t3_object *)screen, 0, 0, 1);
@@ -1639,7 +1651,8 @@ static void view(void) {
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);
   sunlightPass();
-  t3_render_target_set_size(film, w, h);
+  int filmSize = filmScale(w, h);
+  t3_render_target_set_size(film, w * filmSize, h * filmSize);
   t3_renderer_set_render_target(render, film);
   t3_renderer_render(render, world, eye);
   t3_renderer_set_render_target(render, NULL);

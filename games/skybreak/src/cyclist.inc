@@ -132,9 +132,10 @@ static t3_object *bike(int j) {
   *rig = (Rig){0};
   rig->sunScene = t3_scene_new();
   t3_render_target_options opts = t3_render_target_options_default();
-  opts.samples = 4;
+  opts.samples = canMultisampleHDR() ? 4 : 0;
   opts.type = T3_HALF_FLOAT_TYPE;
-  rig->depth = t3_render_target_new(RES, RES, &opts);
+  int shadowSize = opts.samples ? RES : 2 * RES;
+  rig->depth = t3_render_target_new(shadowSize, shadowSize, &opts);
   parent = rig->body = body;
   partMesh(rig, &cursor, SUIT);
   partMesh(rig, &cursor, jerseys[j]);
