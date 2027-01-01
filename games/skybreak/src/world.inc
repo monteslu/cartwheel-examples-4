@@ -484,7 +484,11 @@ static void pose(t3_object *body, float slope, float heading, float spin, float 
 // Recycle a moving belt of grass and loose rock. World-space seeds keep
 // every tussock in the same place on retries and camera switches.
 enum { PATCHES = 14, METRES = 3 };
-static bool showRival(void) { return !(g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE)); }
+static bool showRival(void) {
+  if (!demo && cw_shell_screen_now() == CW_SHELL_TITLE)
+    return false;
+  return !(g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
+}
 #include "contact.inc"
 #include "blade.inc"
 #include "bank.inc"
@@ -1249,7 +1253,7 @@ static void view(void) {
         float ease = turnProgress(titleTicks / 300.f);
         back = 3.24f - .94f * ease;
         above = 2.04f - .46f * ease;
-        offset = -2.33f + .63f * ease;
+        offset = mountainSide() * (-2.33f + .63f * ease);
       }
       eyePos = add(bikePos, lateral(angle, offset));
       eyePos = add(eyePos, along(angle, above * sinf(slope) - back * cosf(slope)));
@@ -1261,7 +1265,7 @@ static void view(void) {
       facing = angle + .16f * (bearing(s + 6) - angle) - offset * .16f;
       facing += mountainSide() * reveal * (close ? .28f : .105f);
       if (intro)
-        facing = angle + .075f;
+        facing = angle + .075f * mountainSide();
       pitch = sight + (intro ? 0 : .84f * aim);
     }
   }

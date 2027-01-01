@@ -1,7 +1,7 @@
 // Suspension, loose grit and the freehub are independent of the wind bed.
 // Synthesize the short mechanical transients once, then vary pitch and pan
 // from the contact velocity. There is no asset IO in the physics loop.
-enum { TYRES, HUB, GRIT, WHOOSH, FOLEY_COUNT };
+enum { TYRES, HUB, GRIT, WHOOSH, PAWL, FOLEY_COUNT };
 static cw_sound sounds[FOLEY_COUNT];
 static void makeFoley(void) {
   enum { RATE = 24000, SAMPLES = RATE / 2 };
@@ -22,6 +22,13 @@ static void makeFoley(void) {
         gravel = r;
       float y = 0;
       switch (effect) {
+      case PAWL: {
+        // One shifter detent and its spring return.
+        float bounce = fmaxf(0, t - .023f);
+        float tick = (r - air) * (.72f * expf(-380 * t) + .38f * expf(-405 * bounce) * (bounce > 0));
+        y = tick + .43f * sinf(4820 * t) * expf(-121 * t) + .29f * sinf(1670 * bounce) * expf(-128 * bounce);
+        break;
+      }
       case TYRES: {
         // Front tyre, rear tyre, then the frame ringing down.
         float back = fmaxf(0, t - .051f);

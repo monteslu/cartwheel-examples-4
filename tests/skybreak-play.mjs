@@ -119,7 +119,22 @@ for (const gpu of vertigo
         await play(780);
         assert.equal((await h.state())['game.demo'], 0);
         await play(300);
-        assert.equal((await h.state())['game.demo'], 1);
+        const second = await h.state();
+        assert.equal(second['game.demo'], 1);
+        assert.equal(second['game.route'], 6);
+        assert.equal(second['game.cup'], 1);
+        await play(115);
+        await shot('demo-cup');
+        await play(3, { south: true });
+        await play(6);
+        const choice = await h.state();
+        assert.equal(choice['shell.screen'], 3);
+        assert.equal(choice['game.route'], 6);
+        assert.equal(choice['game.mode'], 3);
+        assert.equal(choice['game.tick'], 0);
+        await play(3, { east: true });
+        await play(5);
+        assert.equal((await h.state())['shell.screen'], 1);
       }
     }
     await play(3, attract && gpu === 'webgpu' ? { start: true } : { south: true });

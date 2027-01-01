@@ -20,7 +20,7 @@ static Ride g, checkpoint;
 static int waitingToRide, mode;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
-static int titleTicks, demo, replay, longLens;
+static int titleTicks, demo, showcase, replay, longLens;
 static float orbitYaw, orbitRange;
 
 #include "ghost.inc"
@@ -67,6 +67,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
   cw_r2d_round_rect(cw_rect_make(x - w / 2, y - h / 2, w, h), 4, 6, color);
 }
 #include "podium.inc"
+#include "launch.inc"
 #include "flow.inc"
 #include "rewind.inc"
 #include "replay.inc"
@@ -153,76 +154,16 @@ static void draw(void *u, double dt) {
   char str[96];
   int k = g.route;
   if (title && demo) {
-    box(215, 963, 310, 82, INK);
-    box(66, 963, 12, 82, ORANGE);
-    label(heavy, "SKYBREAK", 213, 963, 48, -1, CW_WHITE);
-    label(heavy, "DEMO", 144, 895, 28, 5, CW_WHITE);
-    box(1640, 963, 430, 82, INK);
-    prompt("{ui_accept}  Play", 1640, 941, 40);
+    demoBanner();
   } else if (!playing) {
     // Shell menus own the foreground.
   } else if (replay) {
     replayPanel();
   } else if (g.phase == SELECT) {
-    box(1660, 396, 410, 72, INK);
-    prompt(cameraMode == HELMET     ? "{camera}  Helmet"
-           : cameraMode == SHOULDER ? "{camera}  Shoulder"
-                                    : "{camera}  Chase",
-           1660, 378, 31);
-    box(1660, 480, 410, 72, INK);
-    prompt(hideDisplay ? "{display}  HUD off" : "{display}  HUD on", 1660, 462, 31);
-    box(1660, 564, 410, 72, INK);
-    prompt("Hold  {display}  for replay", 1660, 547, 28);
-    box(367, 419, 628, 305, INK);
-    box(60, 419, 14, 305, ORANGE);
-    label(heavy, "SKYBREAK", 367, 338, 105, -4, CW_WHITE);
-    prompt(mode == CUP_MODE        ? "{up} {down}   CUP"
-           : mode == FLOW_MODE     ? "{up} {down}   FLOW"
-           : mode == FREERIDE_MODE ? "{up} {down}   FREERIDE"
-                                   : "{up} {down}   RACE",
-           367, 420, 33);
-    snprintf(str, sizeof str, "%d / %d    %s    %d m", k + 1, ROUTES, name[k], length(k));
-    label(heavy, str, 367, 481, 37, 0, CW_WHITE);
-    prompt("{left} {right}  Route      {pedal}  Ride", 367, 524, 31);
-    snprintf(str, sizeof str, "%d m  VERTICAL DROP", (int)roundf(elevation(k, 0) - elevation(k, length(k))));
-    box(1660, 306, 410, 78, INK);
-    label(heavy, str, 1660, 306, 32, 1, CW_WHITE);
-    if (mode == CUP_MODE)
-      cupSelect();
-    else if (mode == FLOW_MODE) {
-      box(367, 681, 628, 181, INK);
-      label(heavy, "FOLLOW THE RED JERSEY", 367, 624, 30, 1, C(0x91ffdaff));
-      prompt("Hold  {pedal}  to ride and auto jump", 367, 653, 28);
-      label(sans, "Steer into green for a perfect gate", 367, 709, 27, 0, CW_WHITE);
-      snprintf(str, sizeof str, "BEST   %d / %d", best[recordIndex(k, FLOW_MODE)], length(k) / 45 - 1);
-      label(heavy, str, 367, 747, 27, 2, C(0xffbd70ff));
-    } else if (mode == FREERIDE_MODE) {
-      box(367, 665, 628, 153, INK);
-      label(heavy, "CARVE   /   SPIN   /   WHIP", 367, 625, 29, 2, C(0xffaf57ff));
-      label(sans, "Link moves within 4 seconds for up to 5x", 367, 664, 27, 0, CW_WHITE);
-      snprintf(str, sizeof str, "BEST  %d    /    GOLD  %d", best[recordIndex(k, FREERIDE_MODE)],
-               900 * (length(k) / 45));
-      label(heavy, str, 367, 705, 28, 1, C(0x98ffdaff));
-    } else {
-      if (ghostAvailable) {
-        box(1660, 648, 410, 72, INK);
-        prompt(ghostEnabled ? "{brake}  Ghost on" : "{brake}  Ghost off", 1660, 630, 31);
-      }
-      box(367, 675, 628, 167, INK);
-      if (best[recordIndex(k, RACE_MODE)])
-        snprintf(str, sizeof str, "BEST    %.2f s", best[recordIndex(k, RACE_MODE)] / 60.f);
-      else
-        snprintf(str, sizeof str, "BEAT THE RED JERSEY");
-      label(heavy, str, 367, 625, 31, 1, CW_WHITE);
-      prompt("{up}  Flow with auto jumps     {down}  Freeride", 367, 651, 26);
-      prompt("{down} {down}  Cup     /     Race three riders", 367, 704, 26);
-    }
-    box(960, 925, 815, 72, INK);
-    prompt("{brake} + {left} {right}  Drift on dirt    /    Whip in air", 960, 908, 28);
-    box(960, 1017, 1650, 72, INK);
-    prompt("{pedal}  Pedal       {brake}  Brake       {jump}  Jump   /   Tap again to spin       {down}  "
-           "Tuck / pump       {up}  Manual",
-           960, 999, 30);
+    if (guide)
+      ridingGuide();
+    else
+      routePanel();
   } else if (reviewing) {
     reviewBar();
   } else if (waitingToRide) {
@@ -288,7 +229,8 @@ static void draw(void *u, double dt) {
       label(heavy, str, 1364, 72, 26, 1, deltaSeconds > .008f ? C(0xffbf64ff) : C(0x74eaffff));
       box(715 + 490 * ghost.s / length(k), 75, 7, 14, C(0x74eaffff));
     }
-    jumpGuide(k);
+    if (cw_shell_prompts_shown())
+      jumpGuide(k);
     if (outsideGate(k, g.marker) && g.marker * 45 - g.s < 39 && !g.height) {
       box(244, 210, 386, 78, INK);
       label(heavy, g.x < -1.5f ? "AIM FOR TEAL" : "LEFT FOR BOOST", 244, 209, 30, 1, C(0x52ffebff));
@@ -432,19 +374,32 @@ static void draw(void *u, double dt) {
   }
   if (!title || !demo)
     cw_shell_draw();
+  if (title && !demo) {
+    cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
+    titleMark();
+    cw_r2d_end();
+  }
 }
+// A full idle loop shows each mountain once. Accepting the demo
+// opens its own route and mode, always at the start line.
+static const int preview[] = {CLOUDSPIRE, CROWNLINE, TIDEFALL, CATHEDRAL, VERTIGO, ICEFALL, NARROWS};
+static void titlePose(void) { reset(&g, preview[showcase], false); }
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
   reviewing = replay = replayHeld = 0;
-  mode = titleTicks = demo = waitingToRide = 0;
+  guide = titleTicks = demo = waitingToRide = 0;
   cw_voice_set_volume(trail, 0);
-  reset(&g, CLOUDSPIRE, false);
+  mode = showcase % 2 ? CUP_MODE : RACE_MODE;
+  selectRoute(preview[showcase]);
+  showcase = 0;
 }
 static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
   (void)u;
   if (screen == CW_SHELL_TITLE) {
-    box(size.x * .5f, 354, 380, 7, ORANGE);
+    // Keep the snow and rider exposed on either side of the type.
+    skyBand(176, 925, 0, 1080, C(0x03152300), C(0x06152194));
+    skyBand(925, 1515, 0, 1080, C(0x06152194), C(0x03152300));
   } else {
     box(size.x * .5f, size.y * .5f, size.x, size.y, C(0x07142190));
   }
@@ -458,7 +413,7 @@ static void menu(cw_shell_screen s, void *u) {
     return;
   }
   if (!titleTicks)
-    reset(&g, CLOUDSPIRE, false);
+    titlePose();
   // Navigation cancels the demonstration and starts a fresh idle timer.
   // Leave acceptance to the shell so the controller that started the
   // game retains its normal menu and pause behaviour.
@@ -468,7 +423,7 @@ static void menu(cw_shell_screen s, void *u) {
         cw_action_just_pressed(i, cw_action_find("ui_start")) ||
         cw_action_just_pressed(i, cw_action_find("ui_back"))) {
       if (demo)
-        reset(&g, CLOUDSPIRE, false);
+        titlePose();
       titleTicks = demo = 0;
       cw_voice_set_volume(trail, 0);
       return;
@@ -477,7 +432,10 @@ static void menu(cw_shell_screen s, void *u) {
   if (++titleTicks == 300) {
     // The prompt always enters Play, even if Settings was highlighted.
     cw_shell_to_title();
-    reset(&g, CLOUDSPIRE, true);
+    reset(&g, preview[showcase], true);
+    if (showcase % 2)
+      startCup(&g);
+    seedTracks();
     demo = 1;
   }
   if (!demo)
@@ -489,7 +447,8 @@ static void menu(cw_shell_screen s, void *u) {
   cw_voice_set_volume(trail, .3f * fminf(1, fminf(g.tick, 1080 - g.tick) / 45.f));
   if (g.tick >= 1080 || g.phase != RACING) {
     demo = titleTicks = 0;
-    reset(&g, CLOUDSPIRE, false);
+    showcase = (showcase + 1) % ROUTES;
+    titlePose();
     cw_voice_set_volume(trail, 0);
   }
 }
@@ -513,6 +472,24 @@ static void fixed(void *u, double dt) {
   for (int i = 0; i < 10; i++) {
     tap[i] = cw_action_just_pressed(0, button[i]);
     held[i] = cw_action_pressed(0, button[i]);
+  }
+  if (g.phase == SELECT && (tap[2] || tap[5] || tap[4]))
+    hitSound(PAWL, .54f, tap[2] ? 1.13f : tap[5] ? .67f : .86f, 0);
+  else if (g.phase == SELECT && !guide) {
+    if (tap[0] != tap[1])
+      hitSound(PAWL, .45f, tap[0] ? .93f : 1.08f, tap[0] ? -.31f : .31f);
+    else if (tap[8] != tap[9] || tap[7] || tap[6] ||
+             (tap[3] && mode == RACE_MODE && hasGhost(records, g.route)))
+      hitSound(PAWL, .41f, tap[8] ? 1.22f : 1.43f, 0);
+  }
+  if (g.phase == SELECT && guide) {
+    if (tap[4] || tap[5] || tap[2])
+      guide = 0;
+    return;
+  }
+  if (g.phase == SELECT && tap[4] && !tap[2]) {
+    guide = 1;
+    return;
   }
   if (replayInput(tap, held))
     return;
@@ -618,8 +595,7 @@ static void init(void *u) {
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
   cw_prompt_set_font(sans);
-  cw_shell_init(&(cw_shell_desc){.title = "SKYBREAK",
-                                 .subtitle = "DOWNHILL    /    MTB",
+  cw_shell_init(&(cw_shell_desc){.title = "",
                                  .selection = CW_SHELL_SELECT_INVERSE,
                                  .draw_background = background,
                                  .max_players = 1,
@@ -655,6 +631,7 @@ static void init(void *u) {
   cw_debug_f32("game.ghostHeight", &ghost.height);
   cw_debug_f32("game.delta", &deltaSeconds);
   cw_debug_i32("game.mode", &mode);
+  cw_debug_i32("game.guide", &guide);
   cw_debug_i32("game.flow", &g.flow);
   cw_debug_i32("game.flowBest", &best[recordIndex(CLOUDSPIRE, FLOW_MODE)]);
   cw_debug_i32("game.centres", &g.centres);

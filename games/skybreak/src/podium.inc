@@ -63,20 +63,6 @@ static void cupTable(float x, float y) {
     label(heavy, text, x + 108, v, 27, 1, CW_WHITE);
   }
 }
-static void cupSelect(void) {
-  char text[80];
-  box(367, 685, 628, 194, INK);
-  label(heavy, "FOUR RIDERS   /   SEVEN DESCENTS", 367, 620, 29, 1, C(0xffbd70ff));
-  prompt("Hold  {down}  to draft     /     Auto jump", 367, 646, 28);
-  if (roundBest)
-    snprintf(text, sizeof text, "%s    %.2f s    /    %d PTS", places[cupPlace(g.route, roundBest) - 1],
-             roundBest / 60.f, cupPoints(cupPlace(g.route, roundBest)));
-  else
-    snprintf(text, sizeof text, "FINISH    10   /   6   /   3   /   1  PTS");
-  label(heavy, text, 367, 718, 26, 1, CW_WHITE);
-  label(sans, "Your best time on each course counts", 367, 755, 24, 0, C(0xc7e5f4ff));
-  cupTable(1660, 752);
-}
 static void cupHud(void) {
   char text[86];
   int target = 0;

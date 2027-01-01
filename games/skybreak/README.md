@@ -25,16 +25,18 @@ The first bend comes quickly. Try a few short taps to steer, then let go as the 
 
 | Route | Course distance | Vertical drop | Gates | Required jumps |
 | --- | ---: | ---: | ---: | ---: |
-| Cloudspire | 1,080 m | 2,700 m | 23 | 8 |
-| The Narrows | 1,800 m | 5,400 m | 39 | 16 |
-| Saint Vertigo | 2,700 m | 10,800 m | 59 | 30 |
-| Tidefall | 1,350 m | 3,600 m | 29 | 11 |
-| Red Cathedral | 1,620 m | 5,940 m | 35 | 16 |
-| Icefall | 2,160 m | 9,900 m | 47 | 25 |
-| Crownline | 1,440 m | 1,260 m | 31 | 14 |
+| Cloudspire | 4,471 m | 2,700 m | 23 | 8 |
+| The Narrows | 6,798 m | 5,400 m | 39 | 16 |
+| Saint Vertigo | 13,093 m | 10,800 m | 59 | 30 |
+| Tidefall | 4,627 m | 3,600 m | 29 | 11 |
+| Red Cathedral | 7,257 m | 5,940 m | 35 | 16 |
+| Icefall | 11,784 m | 9,900 m | 47 | 25 |
+| Crownline | 3,744 m | 1,260 m | 31 | 14 |
 
-The top right counter measures the vertical drop still ahead. The gap to your rival follows
-the trail surface through climbs and dives. The progress bar tracks the course markers. The speedometer includes vertical travel, so expect
+The course distance follows the centre of the trail over each climb and dive.
+Orange marks on the profile show where the wheels need to leave the ground.
+The top right counter in Race measures the vertical drop still ahead. The gap to
+your rival follows the trail surface. The progress bar tracks the course markers. The speedometer includes vertical travel, so expect
 arcade speeds of hundreds of kilometres per hour on the steepest pitches.
 
 A daylight moon and a faint orbital ring hang over Cloudspire. The first drop reveals a glacial
@@ -103,6 +105,8 @@ on the other side, then cut left before the next bend.
 Adding the three new routes preserves your times on the first three.
 
 ## Cup
+
+![Crownline from the start line in Cup mode](art/four-riders.jpg)
 
 ![Chasing three riders into the first hollow](art/valley-hollow.jpg)
 
@@ -351,17 +355,23 @@ bike an extra burst. Combine it with a spin for 700 points before multipliers.
 ![Skybreak title overlooking Cloudspire](art/launch.jpg)
 
 Choose **Play** to pick a route or **Settings** to adjust options. Leave the title idle for
-five seconds and the game rides Cloudspire for 18 seconds, cycling through Chase, Helmet
-and Shoulder. Choose Play during the demo to go straight to route selection. Demo rides
-leave your times and camera preferences alone.
+five seconds and the game rides Cloudspire for 18 seconds, cycling through Chase,
+Helmet and Shoulder. The next demo is the four-rider Cup on Crownline.
+Each of the seven mountains gets a turn. Choose Play during a demo to open that
+route and mode at the start line. Your records and camera settings stay intact.
 
-[Watch the title and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-attract-97d2f3c2da.mp4)
+[Watch the title and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-attract.mp4)
 
 ![Helmet view during the Cloudspire demo](art/demo.jpg)
 
 ![Route selection on Cloudspire](art/routes.jpg)
 
-Select a route with the directional pad or left stick. Follow the controller glyphs on the route screen.
+Move left or right to choose a route and up or down to choose a mode.
+Press Jump on this screen for the riding guide. Use Camera to preview your view
+and Display to ride with the instruments off.
+
+![The riding guide with the active controller layout](art/guide.jpg)
+
 Hold Ride to pedal. Nudge the left stick for small corrections, push it further for
 a sharper turn, or tap the directional pad for full steering. Brake before a tight bend.
 The fork compresses under braking and rebounds after landing.
@@ -474,6 +484,10 @@ Run again with `--finish` for a perfect descent and with `--video` for the openi
 Regenerate the steering inputs with `tests/skybreak-rules.sh --flow` and the gallery with `scripts/skybreak-flow.sh`.
 Use `node tests/skybreak-style.mjs webgpu --video --finish` to check scoring, record the trick and verify separate records.
 Use `node tests/skybreak-play.mjs --banks` to check both sides and `scripts/skybreak-banks.sh` to join the two rides.
+Use `node tests/skybreak-routes.mjs webgpu` and `node tests/skybreak-routes.mjs gl`
+to select every mountain, check all cameras and open and close the riding guide.
+Run `scripts/skybreak-routes.sh` after the WebGPU selector and attract rides for the menu photos and video.
+
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.
 Use `node tests/skybreak-rewind.mjs webgpu` to test stepping back and forth,
 clearing the missed gate and resetting the history. Add `--video` to record it.

@@ -49,7 +49,7 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ![Choosing the outside line above the river](games/skybreak/art/outside-split.jpg)
 
-[Ride both banks](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-banks.mp4) · [Watch the title and idle demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-attract-97d2f3c2da.mp4) · [Watch the camera switch and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
+[Ride both banks](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-banks.mp4) · [Watch the title and idle demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-attract.mp4) · [Watch the camera switch and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
 
 ![Overtaking rider eight above the second washout](games/skybreak/art/helmet-568.jpg)
 

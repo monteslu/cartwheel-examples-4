@@ -331,10 +331,15 @@ int main(int argc, char **argv) {
     advance(&hit, -side, true, false, false);
     assert(hit.phase == FALL);
   }
-  Ride demo;
-  reset(&demo, CLOUDSPIRE, true);
-  for (int n = 0; n < 1080; ++n) demoStep(&demo);
-  assert(demo.phase == RACING && demo.cleared >= 3);
+  for (int k = 0; k < ROUTES; ++k) {
+    for (int cup = 0; cup <= 1; ++cup) {
+      Ride demo;
+      reset(&demo, k, true);
+      if (cup) startCup(&demo);
+      for (int n = 0; n < 1080; ++n) demoStep(&demo);
+      assert(demo.phase == RACING && demo.cleared >= 3 && demo.gates >= 7);
+    }
+  }
   // Proportional input and suspension recovery are deterministic at 60 Hz.
   Ride soft, hard;
   reset(&soft, CLOUDSPIRE, true);
