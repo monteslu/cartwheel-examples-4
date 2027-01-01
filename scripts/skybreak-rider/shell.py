@@ -100,10 +100,13 @@ def helmet():
     def lens(u, v, inset=0):
         a = 2.53 * (u-.5)
         brim = .014 * cos(a) + .025 * np.exp(-40*a*a) * (1-v)
-        return ((.122-inset)*sin(a), 1.648+brim+.066*v, -.013+(.164-inset)*cos(a))
+        return ((.122-inset)*sin(a), 1.648+brim+.066*v, -.013+(.167-inset - 2.52*(brim+.066*v-.047)**2)*cos(a))
 
     panel(lambda u,v: lens(1.04*u-.02,1.19*v-.095,.004), rubber, 36, 8)
+    lens_start = len(points)
     panel(lens, lambda u,v: (.04 + .58*v**6, .17 + .78*v**3, .29 + 1.02*v*v), 36, 12)
+
+    lens_end = len(points)
 
     # Face guard curves out from the ears below the goggles.
     def jaw(u, v):
@@ -147,4 +150,8 @@ def helmet():
     panel(peak, carbon, 18, 5)
     panel(lambda u,v: np.add(peak(u,v),(0,.006,0)), copper, 22, 6)
     panel(lambda u, v: np.add(peak(u, 1), (0, 0.006 * v, 0)), copper, 18, 1)
-    return tuple(map(np.array, (points, normals, triangles, colors)))
+    optical = np.zeros(len(points))
+    optical[lens_start:lens_end] = 1
+    optical_uv = np.column_stack((optical, np.zeros_like(optical)))
+    optical_uv[lens_start:lens_end, 1] = np.repeat(np.arange(13)/12, 37)
+    return tuple(map(np.array, (points, normals, triangles, colors, optical_uv)))

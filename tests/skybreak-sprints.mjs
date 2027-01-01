@@ -14,12 +14,16 @@ const original = cartPath('skybreak');
 const upgrade = flag('upgrade');
 const full = flag('all');
 const crown = !full && flag('crown');
-const video = flag('video');
+const reel = flag('reel');
+const video = flag('video') || reel;
+const podium = flag('podium');
+const survey = flag('survey');
 const pace = flag('pace');
 const read = id => readFileSync(join(ROOT, 'tests/skybreak-' + id + '.inputs'), 'utf8').trim().split(/\s+/);
 const runs = read('sprints');
 const cup = read('cup')[0];
 const count = full ? 28 : flag('mountain') ? 4 : 1;
+if (reel) assert.ok(crown && count === 1 && !podium, 'Use --crown --reel by itself');
 if (pace) assert.ok(crown && count === 1 && !video, 'Use --crown --pace on the first section');
 const cache = mkdtempSync(join(dir, 'sprint-save-'));
 const scratch = join(cache, 'skybreak.wasc');
@@ -131,7 +135,25 @@ async function drive(stage) {
     }
     for (let i = start; i < start + count; i++) {
       const tape = '.' + runs[i];
-      if (video) {
+      if (reel) {
+        // Real button edges in a single continuous capture. The first
+        // angle includes times. Hide them for the two other lenses.
+        const hold = (frames, buttons = {}) => ({ frames, input: { ports: [buttons] } });
+        const rideIn = tape.slice(0, -158);
+        await ride(rideIn);
+        const input = [...steps(tape.slice(rideIn.length)), hold(112), hold(3, { r: true, l: true }),
+          hold(72), hold(3, { r: true }), hold(88), hold(3, { r: true }), hold(79),
+          hold(3, { l: true }), hold(81)];
+        await call('frame', {
+          op: 'video', frames: input.reduce((n, part) => n + part.frames, 0), steps: input,
+          path: join(dir, 'finish-line-' + gpu + '.mp4'),
+        }, h.session);
+        const state = await shot('ride-out-' + i);
+        assert.equal(state['game.finishShot'], 0);
+        assert.equal(state['game.finishHidden'], 0);
+        assert.equal(state['game.podiumTime'], 444);
+        assert.equal(state['game.camera'], 1);
+      } else if (video) {
         await call('frame', { op: 'video', frames: tape.length + 146,
           steps: [{ frames: 66, input: { ports: [{}] } }, ...steps(tape), { frames: 80, input: { ports: [{}] } }],
           path: join(dir, 'sprint-' + i + '-' + gpu + '.mp4') }, h.session);
@@ -144,7 +166,7 @@ async function drive(stage) {
         await shot('arch-' + i);
         await ride(tape.slice(-33));
       } else await ride(tape);
-      const finish = await shot('finish-' + i, !full || i % 4 === 0 || i === 27);
+      const finish = await shot('finish-' + i, !full || survey || i % 4 === 0 || i === 27);
       assert.equal(finish['game.route'], Math.floor(i / 4));
       assert.equal(finish['game.sprint'], 1 + i % 4);
       assert.equal(finish['game.phase'], 2);
@@ -157,6 +179,43 @@ async function drive(stage) {
       assert.equal(finish['game.sprintMedal'], 3);
       assert.equal(finish['game.newBest'], 1);
       assert.equal(finish['game.sprintTotal'], i - start + 1);
+      if (survey && i % 4 === 0) {
+        await play(322);
+        const s = await shot('coast-' + i);
+        assert.equal(s['game.tick'], finish['game.tick']);
+        assert.equal(s['game.podiumTime'], 322);
+        assert.equal(s['game.sprintTotal'], finish['game.sprintTotal']);
+      }
+      if (podium) {
+        await play(78);
+        const settled = await shot('roll-' + i);
+        assert.equal(settled['game.tick'], finish['game.tick']);
+        assert.equal(settled['game.finishShot'], 0);
+        assert.ok(settled['game.podiumTime'] >= 78);
+        for (const view of [1, 2, 0]) {
+          await tap('r');
+          const s = await shot('look-' + i + '-' + view);
+          assert.equal(s['game.finishShot'], view);
+          assert.equal(s['game.camera'], finish['game.camera']);
+          assert.equal(s['game.tick'], finish['game.tick']);
+        }
+        await tap('l');
+        await play(224);
+        const plain = await shot('plain-' + i);
+        assert.equal(plain['game.finishHidden'], 1);
+        assert.equal(plain['game.hidden'], finish['game.hidden']);
+        await tap('l');
+        await play(25, { l: true });
+        const replay = await shot('review-' + i);
+        assert.equal(replay['game.replay'], 1);
+        assert.ok(replay['game.tick'] < finish['game.tick']);
+        await tap('south');
+        const restored = await shot('restore-' + i);
+        assert.equal(restored['game.replay'], 0);
+        assert.equal(restored['game.finishHidden'], 0);
+        for (const key of ['tick', 'camera', 'phase', 'distance', 'gates', 'sprintTime', 'sprintBest', 'sprintTotal', 'newBest'])
+          assert.equal(restored['game.' + key], finish['game.' + key], key);
+      }
       if (i + 1 < start + count) {
         await tap('west');
         assert.equal((await h.state())['game.phase'], 0);

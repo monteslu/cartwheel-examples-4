@@ -958,6 +958,7 @@ static void ravine(int end) {
 #include "air.inc"
 #include "exposure.inc"
 #include "sight.inc"
+#include "runout.inc"
 static void opponent(int j) {
   Rig *rig = &rigs[j];
   t3_object *racer = rig->body;
@@ -1320,12 +1321,18 @@ static void view(void) {
     facing += (direction + away * 1.52f - facing) * pull;
     pitch += (.74f + .2f * f - pitch) * pull;
   }
-  float zoom = replay && longLens ? 1.58f : 1;
+  float zoom = resultView ? finishZoom() : replay && longLens ? 1.58f : 1;
   if (eye->zoom != zoom) {
     eye->zoom = zoom;
     t3_camera_update_projection_matrix(eye);
   }
-  if (replay) {
+  if (resultView) {
+    P lens = finishCamera(s, angle, &facing, &pitch);
+    x = lens.x;
+    y = lens.y;
+    z = lens.z;
+    bank = 0;
+  } else if (replay) {
     // Orbit in the plane of the grade. Raise the lens as it crosses
     // the uphill bank and sight the waist, even in a spin or whip.
     float inclineAngle = incline(s);
@@ -1349,6 +1356,13 @@ static void view(void) {
       opponent(j);
   relight(&rigs[1], g.crank, s, !g.fallTicks);
   rideGhost();
+  if (!bareRock()) {
+    float swing = .08f * g.slide + .61f * g.drift;
+    float load = g.fallTicks ? 0 : 1 - turnProgress(g.height / .31f);
+    cw_surface_set(trailMaterial, "sbtread", "contact",
+                   (float[]){g.x, wheelDistance(g.s), load, 1 - turnProgress(g.frontLift / .24f)}, 4);
+    cw_surface_set(trailMaterial, "sbtread", "roll", (float[]){sinf(swing), cosf(swing), 0, 0}, 4);
+  }
   flattenGrass();
   shadeMeadow();
   for (int i = 0; i < PATCHES; ++i)

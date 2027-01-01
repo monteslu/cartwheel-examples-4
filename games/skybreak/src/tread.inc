@@ -5,11 +5,15 @@ static t3_material *trailMaterial, *cragMaterial, *parkMaterial;
 static t3_texture *soilNoise;
 static t3_vec4 trailCoord[MAXV];
 static t3_material *landMaterial(const char *name, int albedo, t3_texture *field, t3_texture *paths) {
-  static const cw_surface_param params[] = {{"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},
-                                            {"field", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3},
-                                            {"grass", CW_SURFACE_VEC3},    {"haze", CW_SURFACE_VEC4},
-                                            {"paths", CW_SURFACE_TEXTURE}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = name, .params = params, .param_count = paths ? 7 : 6}))
+  static const cw_surface_param params[] = {
+      {"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},  {"field", CW_SURFACE_TEXTURE},
+      {"sun", CW_SURFACE_VEC3},      {"grass", CW_SURFACE_VEC3},   {"haze", CW_SURFACE_VEC4},
+      {"paths", CW_SURFACE_TEXTURE}, {"contact", CW_SURFACE_VEC4}, {"roll", CW_SURFACE_VEC4}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = name,
+                                              .params = params,
+                                              .param_count = paths            ? 7
+                                                             : albedo == SOIL ? 9
+                                                                              : 6}))
     CW_FATAL("Could not register terrain surface");
   t3_material *m = t3_mesh_lambert_material_new(0xffffff);
   m->fog = false;

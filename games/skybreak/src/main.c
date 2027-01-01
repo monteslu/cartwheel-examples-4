@@ -22,6 +22,9 @@ enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
 static int titleTicks, demo, showcase, replay, longLens;
 static float orbitYaw, orbitRange;
+static int podiumTime, finishShot, finishHidden;
+static bool atLine(void) { return g.phase == FIRST || g.phase == SECOND; }
+static bool resultView;
 
 #include "ghost.inc"
 #include "pacer.inc"
@@ -103,6 +106,7 @@ static const char *medal(int routeId, int points) {
     return "BRONZE";
   return "FINISH";
 }
+#include "results.inc"
 // Place the takeoff and landing windows on the same instrument. The
 // moving pin tracks distance to the lip, then vertical velocity in flight.
 static void timingBar(float progress, float opening, bool loaded) {
@@ -171,7 +175,16 @@ static void draw(void *u, double dt) {
   }
   refreshCup();
   ghostClock();
-  view();
+  resultView = !title && !replay && atLine();
+  if (resultView) {
+    cameraMode = CHASE;
+    hideDisplay = 1;
+    Ride result = g;
+    coastThrough();
+    view();
+    g = result;
+  } else
+    view();
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
   char str[96];
   int k = g.route;
@@ -329,36 +342,24 @@ static void draw(void *u, double dt) {
         snprintf(str, sizeof str, g.sprint ? "MISSED    +0.50 s" : "GATE MISSED");
       label(heavy, str, 960, 162, 45, 1, CW_WHITE);
     }
-  } else if (g.sprint && g.phase == FIRST) {
-    sprintResult();
-  } else if (g.cup && (g.phase == FIRST || g.phase == SECOND)) {
-    cupResult();
-  } else if (g.phase == FIRST || g.phase == SECOND || (g.phase == FALL && g.fallTicks >= 64)) {
-    bool resume = g.phase == FALL && checkpoint.tick;
+  } else if (resultView) {
+    resultPanel();
+  } else if (g.phase == FALL && g.fallTicks >= 64) {
+    bool resume = checkpoint.tick;
     box(960, 471, resume ? 1000 : 780, 302, INK);
-    label(heavy,
-          g.phase == FIRST  ? (g.flow       ? "FLOW COMPLETE"
-                               : g.freeride ? "RUN COMPLETE"
-                                            : "FIRST PLACE")
-          : g.phase == FALL ? (g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE")
-                            : "RIVAL WINS",
-          960, 395, 78, -2, CW_WHITE);
-    snprintf(str, sizeof str, "%s    /    %.2f s    /    %d gates", name[k], g.tick / 60.f, g.gates);
-    if (g.flow) {
+    label(heavy, g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE", 960, 395, 78, -2, CW_WHITE);
+    if (g.flow)
       snprintf(str, sizeof str, "%s    /    %d OF %d PERFECT", name[k], g.centres, length(k) / 45 - 1);
-    } else if (g.freeride) {
-      if (g.phase == FIRST)
-        snprintf(str, sizeof str, "%s    /    %d PTS    /    %d GATES", medal(k, g.points), g.points,
-                 g.gates);
-      else
-        snprintf(str, sizeof str, "%d PTS    /    %d GATES", g.points, g.gates);
-    }
+    else if (g.freeride)
+      snprintf(str, sizeof str, "%d PTS    /    %d GATES", g.points, g.gates);
+    else
+      snprintf(str, sizeof str, "%s    /    %.2f s    /    %d gates", name[k], g.tick / 60.f, g.gates);
     label(heavy, str, 960, 484, 36, 0, C(0xffaf57ff));
     if (latest >= oldest && g.tick > oldest) {
       box(960, 797, 542, 78, INK);
       prompt("Hold  {display}  for replay", 960, 778, 31);
     }
-    if (g.phase == FALL && latest >= oldest) {
+    if (latest >= oldest) {
       box(960, 681, 580, 82, INK);
       prompt("{brake}  Rewind to practise", 960, 681, 33);
     }
@@ -366,41 +367,9 @@ static void draw(void *u, double dt) {
       prompt("{jump}  Checkpoint        {pedal}  Restart        {back}  Routes", 960, 560, 35);
     else
       prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
-    if (!g.flow && !g.freeride && g.route == CROWNLINE && g.phase != FALL) {
-      box(960, 674, 780, 76, INK);
-      snprintf(str, sizeof str, "%d / 6   OUTSIDE GATES       %d / 14   JUMPS", g.outsideGates, g.cleared);
-      label(heavy, str, 960, 674, 30, 1, C(0x70ffedff));
-    }
-    if (g.flow && g.phase == FIRST) {
-      box(960, 674, 1066, 76, INK);
-      snprintf(str, sizeof str, "STREAK  %d    /    %d JUMPS    /    %.2f s    /    BEST  %d", g.longest,
-               g.cleared, g.tick / 60.f, best[recordIndex(k, FLOW_MODE)]);
-      label(heavy, str, 960, 674, 30, 1, CW_WHITE);
-    }
-    if (g.freeride && g.phase == FIRST) {
-      box(960, 674, 1380, 76, INK);
-      snprintf(str, sizeof str,
-               "%d CARVES   /   %d DRIFTS   /   %d SPINS   /   %d WHIPS   /   %d MANUALS   /   BEST  %d",
-               g.carves, g.drifts, g.tricks, g.whips, g.manuals, best[recordIndex(k, FREERIDE_MODE)]);
-      label(heavy, str, 960, 674, 30, 1, CW_WHITE);
-    }
-    if (g.phase == FIRST && !g.practice && !g.flow && !g.freeride) {
-      box(960, 258, 740, 78, INK);
-      if (newBest && oldBest)
-        snprintf(str, sizeof str, "NEW BEST    /    %.2f s FASTER", (oldBest - g.tick) / 60.f);
-      else if (newBest && ghostAvailable)
-        snprintf(str, sizeof str, "NEW BEST    /    GHOST SAVED");
-      else if (!personal.finish && ghostAvailable && oldBest == g.tick)
-        snprintf(str, sizeof str, "MATCHED BEST    /    GHOST SAVED");
-      else
-        snprintf(str, sizeof str, "PERSONAL BEST    /    %.2f s", best[recordIndex(k, RACE_MODE)] / 60.f);
-      label(heavy, str, 960, 258, 33, 1, C(0x74eaffff));
-    }
-    if (g.practice)
-      label(heavy, "PRACTICE   /   NO RECORD", 960, 336, 24, 2, C(0xffaf57ff));
   }
   cw_r2d_end();
-  if (title || replay) {
+  if (title || replay || resultView) {
     cameraMode = raceCamera;
     hideDisplay = raceHidden;
   }
@@ -526,12 +495,22 @@ static void fixed(void *u, double dt) {
     guide = 1;
     return;
   }
+  if (!replay && atLine() && podiumTime < 600)
+    ++podiumTime;
+  // Wait for release to distinguish a stats toggle from a long press.
+  if (!replay && atLine() && !held[7] && replayHeld > 0 && replayHeld < 22)
+    finishHidden ^= 1;
   if (replayInput(tap, held))
     return;
-  if (tap[7])
-    hideDisplay = !hideDisplay;
-  if (tap[6])
-    cameraMode = (cameraMode + 1) % VIEWS;
+  if (atLine()) {
+    if (tap[6])
+      finishShot = (finishShot + 1) % 3;
+  } else {
+    if (tap[7])
+      hideDisplay = !hideDisplay;
+    if (tap[6])
+      cameraMode = (cameraMode + 1) % VIEWS;
+  }
   if (tap[5] && g.phase == SELECT)
     cw_shell_to_title();
   else if (tap[5]) {
@@ -573,6 +552,7 @@ static void fixed(void *u, double dt) {
       selectRoute(nextRound());
     } else if (tap[2]) {
       stopBeds();
+      podiumTime = finishHidden = finishShot = 0;
       checkpoint = (Ride){0};
       reset(&g, g.route, true);
       if (mode == CUP_MODE)
@@ -721,6 +701,9 @@ static void init(void *u) {
   cw_debug_i32("game.crownBest", &best[recordIndex(CROWNLINE, RACE_MODE)]);
   cw_debug_i32("game.crownFlow", &best[recordIndex(CROWNLINE, FLOW_MODE)]);
   cw_debug_i32("game.checkpoint", &checkpoint.tick);
+  cw_debug_i32("game.podiumTime", &podiumTime);
+  cw_debug_i32("game.finishShot", &finishShot);
+  cw_debug_i32("game.finishHidden", &finishHidden);
   cw_debug_i32("game.replay", &replay);
   cw_debug_i32("game.lens", &longLens);
   cw_debug_i32("game.replayRun", &replayRun);

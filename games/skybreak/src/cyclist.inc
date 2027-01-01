@@ -202,7 +202,7 @@ static void relight(Rig *rig, float phase, float s, bool visible) {
   if (fabsf(s - g.s) > 100)
     return;
   float transmission = cloudCover(origin);
-  if (visible && rig->body->visible && fabsf(s - g.s) < 28) {
+  if (visible && rig->body->visible && fabsf(s - g.s) < 28 && (rig != &rigs[1] || bareRock())) {
     float air = rig != &rigs[1] ? fmaxf(0, 1 - fabsf(rivalAir(route, s))) : g.height;
     tyreShadow(rig->ambient, &rig->tyreLift, origin, s, air, rig != &rigs[1] ? 0 : g.frontLift,
                rig != &rigs[1] ? 0 : g.slide + 7.625f * g.drift);

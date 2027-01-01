@@ -5,6 +5,7 @@ from PIL import Image
 from numpy import array as A, cos, sin, pi
 from numpy.linalg import norm
 from guards import guards
+from cockpit import riding_position
 from shell import helmet as build_helmet
 
 g = json.load(open("cyclist.json"))
@@ -28,6 +29,16 @@ shirt = (
     & ((col[:, 2] > col[:, 0] * 1.35) | (col.min(1) > 134))
 )
 faces = A(m["idx"]).reshape(-1, 3)
+# The actual handlebar mesh carries the gloves, knuckle guards and curled
+# fingers. End each forearm under the cuff and keep the rest fully rigged.
+wrist_depth = np.full(len(points), -2.)
+for side in ("_L", "_R"):
+    wrist = j["hand" + side]
+    arm = wrist - j["forearm" + side]
+    arm /= norm(arm)
+    d = np.where(norm(points - wrist, axis=1) < .285, (points - wrist) @ arm, -2.)
+    wrist_depth = np.maximum(wrist_depth, d)
+faces = faces[wrist_depth[faces].mean(1) < .008]
 panel = shirt[faces].sum(1) >= 2
 # Extra space at the waist and shoulders for loose downhill kit.
 cloth = shirt[:, None] * np.clip((y[:, None] - 0.96) * 13, 0, 1)
@@ -143,7 +154,7 @@ def pose(t, brace, manual=0):
         T["toe" + side] = T[f]
         shoulder = "shoulder" + side
         T[shoulder] = T["chest"]
-        wrist = A([sign * 0.349, 1.096, 0.396])
+        wrist = A([sign * .334, 1.034, .407])
         chain(
             ["upperarm", "forearm", "hand"],
             at(shoulder, "upperarm" + side),
@@ -173,6 +184,11 @@ def pose(t, brace, manual=0):
     P = np.einsum("nij,nj->ni", R, points) + np.einsum(
         "nk,nkj->nj", w, off[A(m["JOINTS_0"])]
     )
+    # Round the last two rings into the glove. Its cuff moves with the
+    # bar while the elbow flexes in each posture.
+    radius = np.clip((wrist_depth + .033) / .04, 0, 1)
+    grip = np.column_stack((np.sign(x) * .334, np.full_like(x, 1.034), np.full_like(x, .407)))
+    P += radius[:, None] * .62 * (grip - P)
     N = np.einsum("nij,nj->ni", R, normals)
     # The source jaw shares weights with the throat. Keep it seated
     # inside the rigid chin bar even when the neck is fully extended.
@@ -264,14 +280,47 @@ kit[shorts] = fabric[shorts, None] * A([.066, .089, .116])
 # keep their original texture coordinates all the way up to the hem.
 cloth_mask = shorts[np.unique(faces[~panel].flatten())].astype("u1")
 subset(~panel, uv, kit)
-# Project the rear and side panels onto the torso before articulation.
-u = np.clip(0.5 + x / 0.385, 0.012, 0.988)
-v = np.clip((1.586 - y) / 0.68, 0.012, 0.988)
-u = np.where(abs(x) > 0.18, 0.05 + 0.36 * (abs(x) - 0.18), u)
-v = np.where(abs(x) > 0.18, 0.8 - (y - 1.32) * 0.65, v)
-v = np.where(z > 0.035, 0.82 + 0.14 * np.clip((y - 1) / 0.45, 0, 1), v)
-v = np.where((y > 1.51) | (abs(x) > 0.18), np.clip(v, 0.02, 0.94), v)
-subset(panel, np.stack([u, v], 1), np.full(points.shape, 1.43))
+# A panel seam is a split in UVs, never a discontinuity inside a
+# triangle. Unfold the chest and back separately, reversing X at the
+# front so that the plate reads correctly from the finish camera.
+tri = faces[panel]
+centre = points[tri].mean(axis=1)
+zones = (centre[:, 2] > -.006).astype(int)
+for sign, side in [(1, "_L"), (-1, "_R")]:
+    shoulder = j["upperarm" + side]
+    elbow = j["forearm" + side]
+    axis = unit(elbow - shoulder)
+    sleeve = ((centre - shoulder) @ axis > .025) & (sign * centre[:, 0] > .174)
+    zones[sleeve] = 2 if sign == 1 else 3
+pairs, jersey_indices = np.unique(np.stack([tri, np.broadcast_to(zones[:, None], tri.shape)], axis=-1).reshape(-1, 2),
+                                  axis=0, return_inverse=True)
+keys, zone = pairs.T
+cloth_uv = np.empty((len(keys), 2))
+for i in range(4):
+    use = zone == i
+    sample = points[keys[use]]
+    if i < 2:
+        u = .5 + sample[:, 0] * (1 if i == 0 else -1) / .39
+        v = (1.586 - sample[:, 1]) / .68
+        if i == 1:
+            # The shorter front plate sits high on the sternum and
+            # leaves room for the side seams to wrap under the arms.
+            u = .5 - sample[:, 0] / .309
+            v = .432 + (1.39 - sample[:, 1]) / .418
+            v = np.where(v > .78, .78 + .32 * (v - .78), v)
+    else:
+        side = "_L" if i == 2 else "_R"
+        shoulder = j["upperarm" + side]
+        axis = unit(j["forearm" + side] - shoulder)
+        top = unit(np.cross(axis, [0., 0., 1.])) * (-1 if i == 2 else 1)
+        edge = unit(np.cross(top, axis))
+        # Run the piping parallel to the cuff and keep the seam under the arm.
+        wrap = np.arctan2((sample - shoulder) @ edge, (sample - shoulder) @ top)
+        u = .50 + .13 * wrap
+        v = .654 + .172 * (sample - shoulder) @ axis / .256
+    cloth_uv[use] = np.stack([u, v], axis=1)
+turn_masks.append(np.rint(255 * head_weight[keys]).astype("u1"))
+save(A(P)[:, keys], A(N)[:, keys], np.clip(cloth_uv, .005, .995), jersey_indices, np.full((len(keys), 3), 1.43))
 for group in ["body", "wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]:
     for mapped in [True, False]:
         ps = []
@@ -298,6 +347,27 @@ for group in ["body", "wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]:
             p = A(mesh["POSITION"]) @ mat[:3, :3].T + mat[:3, 3]
             n = A(mesh["NORMAL"]) @ np.linalg.inv(mat[:3, :3])
             n /= np.maximum(0.0001, norm(n, axis=1)[:, None])
+            if name.startswith("handlebar"):
+                # Retain the steerer and the lower fork. Replace the stock
+                # bar, brake levers and cable bends with the cockpit model.
+                triangles = A(mesh["idx"]).reshape(-1, 3)
+                if mesh["map"]:
+                    # The stock hoses cross the top tube. Keep just the
+                    # anodised compression adjusters on the crown.
+                    centres = p[triangles].mean(axis=1)
+                    keep = triangles[(centres[:, 1] > .874) & (centres[:, 1] < .902)
+                                     & (abs(centres[:, 0]) < .07) & (centres[:, 2] > .54)]
+                else:
+                    keep = triangles[p[triangles, 1].max(1) < .986]
+                if not len(keep):
+                    continue
+                use, remap = np.unique(keep.ravel(), return_inverse=True)
+                indices.extend(remap.ravel() + len(uv))
+                uv.extend(A(mesh.get("TEXCOORD_0", np.zeros((len(p), 2))))[use])
+                ps.extend(p[use])
+                ns.extend(n[use])
+                cols.extend([mesh["col"][:3]] * len(use))
+                continue
             if group != "body":
                 p -= M(b["joints"][group])[:3, 3]
             indices.extend(A(mesh["idx"]) + len(uv))
@@ -305,15 +375,22 @@ for group in ["body", "wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]:
             ps.extend(p)
             ns.extend(n)
             cols.extend([mesh["col"][:3]] * len(p))
+        if group == "body" and not mapped:
+            p, n, idx, colors = riding_position()
+            indices.extend(idx.ravel() + len(uv))
+            uv.extend(np.zeros((len(p), 2)))
+            ps.extend(p)
+            ns.extend(n)
+            cols.extend(colors)
         if len(ps):
             save([A(ps)], [A(ns)], uv, indices, A(cols))
         print(group, mapped, len(ps))
 
-shell, normal, idx, color = build_helmet()
+shell, normal, idx, color, lens = build_helmet()
 save(
     [shell @ r.T + offset for r, offset in head_poses],
     [normal @ r.T for r, _ in head_poses],
-    np.zeros((len(shell), 2)),
+    lens,
     idx,
     color,
 )

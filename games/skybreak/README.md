@@ -275,6 +275,22 @@ when you retry or switch routes.
 
 ![Chase view on the lower mountain](art/chase-lower.jpg)
 
+## Finish cameras
+
+[Watch the final jump and all three finish cameras at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.26.0/skybreak-preview-finish.mp4)
+
+![Rider 27 rolling through the finish](art/finish-rider.jpg)
+
+The clock stops at the line. Press Camera to switch between a tracking
+shot, a high view from behind and a close-up from the front. Tap Display
+to hide the results and centre the bike. Tap again to bring back the times.
+
+![The side view with the results hidden](art/finish-side.jpg)
+
+Pedal retries immediately. In Sprint and Cup, press Jump to select the
+next section or round. The next ride uses your original camera and HUD
+settings. Hold Display to watch the approach in slow motion.
+
 ## Watch your line
 
 ![Over Cloudspire in replay](art/telephoto.jpg)
@@ -517,6 +533,19 @@ with `tests/skybreak-rules.sh --sprints`. Run
 `node tests/skybreak-sprints.mjs webgpu --crown` with and without `--video`,
 then use `scripts/skybreak-sprints.sh` for the stills and video.
 
+To see each finish on the seven courses, add `--survey` to the `--all`
+run. The following checks switch all three lenses, hide and restore the
+results and return from a replay with the same time and score.
+
+```sh
+node tests/skybreak-sprints.mjs gl --crown --podium
+node tests/skybreak-sprints.mjs webgpu --crown --podium
+node tests/skybreak-sprints.mjs webgpu --crown --reel
+node tests/skybreak-play.mjs gl webgpu --views
+node tests/skybreak-rider.mjs --finish
+scripts/skybreak-finish.sh
+```
+
 Use `node tests/skybreak-cup.mjs gl --crown --chase --line --clean` for the pack
 and `node tests/skybreak-cup.mjs gl --crown --clean` for the helmet view.
 Use `node tests/skybreak-cup.mjs gl --survey --clean --shoulder` for the return pass
@@ -655,7 +684,13 @@ with speed and eases upright in flight. The handlebars and front wheel move
 together as the fork compresses and the rider looks through the turn.
 All riders turn their heads toward the exit and shift their weight above the grips.
 The visor, goggles and chin guard follow the head through the turn.
+The gloves curl around the same grips and levers seen in Helmet view.
+The jersey has separate panels at the front, back and shoulders. Cloth grain
+stays attached to the fabric as the rider shifts over the bike. The curved
+goggles sample the course panorama as the head and camera move.
 Each rider blends 24 samples per crank revolution across three stances on the GPU.
+At the finish, the camera follows a copy of the final pose through a short
+rollout. The clock, saved result and replay history stay at the line.
 An orthographic camera looks down the line of sunlight at each rider. Its depth map
 lets the helmet shade the neck and the legs shade the frame. The same silhouette
 falls across the dirt and grass. The knee and elbow cups bend with the limbs.

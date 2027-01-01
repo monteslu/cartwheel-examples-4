@@ -14,7 +14,7 @@ static void registerKit(void) {
       {"beam", CW_SURFACE_VEC3},     {"crossU", CW_SURFACE_VEC3},    {"crossV", CW_SURFACE_VEC3},
       {"finish", CW_SURFACE_VEC4},   {"colour", CW_SURFACE_TEXTURE}, {"depth", CW_SURFACE_TEXTURE},
       {"poses", CW_SURFACE_TEXTURE}, {"pedal", CW_SURFACE_VEC4},     {"neck", CW_SURFACE_VEC3},
-      {"lean", CW_SURFACE_VEC4}};
+      {"lean", CW_SURFACE_VEC4},     {"grain", CW_SURFACE_TEXTURE},  {"horizon", CW_SURFACE_TEXTURE}};
   const char *names[] = {"sbrider", "sbgear", "sbform", "sbsolid"};
   for (int i = 0; i < 4; ++i)
     if (!cw_surface_register(&(cw_surface_desc){.name = names[i],
@@ -146,11 +146,17 @@ static void shadeKit(Rig *rig, int part, bool tyre) {
                     hard    ? .32f
                     : cloth ? .06f
                             : .09f,
-                    tyre};
+                    tyre         ? 1
+                    : part == 13 ? -1
+                                 : 0};
   int tex = tyre ? SOIL : m->map;
   cw_surface_set(mat, name, "finish", finish, 4);
   cw_surface_set_texture(mat, name, "colour", tex == PLAIN ? enamel : cw_res_texture(surface[tex]));
   cw_surface_set_texture(mat, name, "depth", rig->depth->texture);
+  cw_surface_set_texture(mat, name, "grain", soilNoise);
+  static const int reflection[] = {DAWN, EMBER, VISTA, REEF, MESA, FROST};
+  cw_res backdrop = route == CROWNLINE ? townImages[0] : surface[reflection[route]];
+  cw_surface_set_texture(mat, name, "horizon", cw_res_texture(backdrop));
   if (tyre)
     return;
   t3_material *silhouette = riderMaterial(moving, true);

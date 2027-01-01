@@ -10,6 +10,8 @@ export const paint = {
   ...light,
   sky: 'vec3', beam: 'vec3', crossU: 'vec3', crossV: 'vec3',
   finish: 'vec4',
+  grain: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
+  horizon: { texture: true, srgb: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   colour: { texture: true, srgb: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
   depth: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
 };
@@ -55,11 +57,24 @@ export function material(ctx, moving, shade) {
   const z = dot(relative, p.sun).mul(.22).add(.5);
   if (!shade) return { position: rig.position, output: vec4(z, z, z, 1) };
 
-  const normal = normalize(varying(modelWorldMatrix.mul(vec4(rig.normal, 0)).xyz)).toVar();
+  // Use bind-space coordinates for the grain. The surface stays sewn
+  // into the jersey through a crank revolution or a change of posture.
+  const coords = attribute('paintUV', 'vec2');
+  const bind = varying(TSL.positionGeometry).toVar();
+  const grainUV = vec2(bind.x.add(bind.z.mul(.432)), bind.y.sub(bind.z.mul(.873)));
+  const grit = texture(p.grain, grainUV.mul(.716)).sub(.5).toVar();
+  const weave = texture(p.grain, grainUV.mul(vec2(1.84, 3.32))).sub(.5).toVar();
+  const fleck = texture(p.grain, grainUV.mul(.172).add(grit.xz.mul(.009))).sub(.5).toVar();
+  const micro = weave.rgb.mul(.093).add(grit.rgb.mul(.062));
+  const shell = max(0, p.finish.w.negate());
+  const glass = shell.mul(coords.x);
+  const thread = smoothstep(.068, .19, p.finish.x).oneMinus();
+  const bodyNormal = normalize(varying(modelWorldMatrix.mul(vec4(rig.normal, 0)).xyz)).toVar();
+  const normal = normalize(bodyNormal.add(micro.mul(thread.add(.53)).mul(glass.oneMinus()))).toVar();
   const eye = normalize(cameraPosition.sub(positionWorld));
   const cosine = dot(normal, p.sun);
   const sky = normal.y.mul(.46).add(.54);
-  const bounce = mix(vec3(.15, .17, .11), p.sky, sky);
+  const bounce = mix(vec3(.138, .146, .096), p.sky.mul(1.21), sky);
   // The same depth map that projects the rider onto grass also shades
   // the frame below the rider and the legs behind the spinning cranks.
   const centre = vec2(dot(relative, p.crossU), dot(relative, p.crossV)).mul(.22).add(.5);
@@ -77,7 +92,7 @@ export function material(ctx, moving, shade) {
   const pigment = attribute('pigment', 'vec3');
   // Select channels directly on the texel. Nested channel selections
   // on a vec3 view can fail during Tint's SPIR-V lowering.
-  const texel = texture(p.colour, attribute('paintUV', 'vec2'));
+  const texel = texture(p.colour, coords);
   const albedo = texel.rgb;
   const light = bounce.add(p.beam.mul(direct).mul(max(0, cosine)));
   const reflection = vec3(1, .94, .86).mul(shine).mul(direct).mul(p.beam.g);
@@ -97,6 +112,27 @@ export function material(ctx, moving, shade) {
     coverage = mix(albedo, paint, enamel.mul(clamp(coating.negate(), 0, 1)));
   }
   const dirt = surf.mul(vec3(.42, .69, 1.02)).add(vec3(.055, .104, .16)).mul(coating);
-  const result = coverage.mul(mix(surf, dirt, p.finish.w));
-  return { position: rig.position, output: vec4(result, 1) };
+  const basePaint = coverage.mul(mix(surf, dirt, max(0, p.finish.w)));
+  // Reflected light is independent of the dye underneath. The curve
+  // of the goggles turns the distant valley over the bridge of the nose.
+  const mirror = bodyNormal.mul(dot(bodyNormal, eye).mul(2)).sub(eye).toVar();
+  const reflectedUV = vec2(mirror.x.mul(.406).add(mirror.z.mul(.081)).add(.5),
+    TSL.tanh(mirror.y.mul(1.51)).mul(-.394).add(.442));
+  const scene = texture(p.horizon, reflectedUV).level(2.1).rgb.toVar();
+  const skyline = smoothstep(-.21, .24, mirror.y);
+  const environment = mix(vec3(.058, .081, .036), p.sky.mul(1.36), skyline);
+  const glint = pow(clamp(dot(p.sun, mirror), 0, 1), 228).mul(direct);
+  const gradient = smoothstep(.01, .94, coords.y);
+  const glassTint = mix(vec3(.043, .218, .35), vec3(.74, .44, .137), fresnel);
+  const lens = scene.mul(glassTint).mul(.82)
+    .add(mix(vec3(.002, .009, .018), vec3(.071, .167, .216), gradient))
+    .add(environment.mul(.063)).add(glint.mul(p.beam).mul(1.78));
+  const polish = smoothstep(.22, .63, p.finish.x);
+  const glancing = environment.mul(fresnel.mul(.43).add(.025)).mul(polish.add(.12));
+  const spec = reflection.mul(.11).add(glint.mul(p.beam).mul(polish).mul(.54));
+  const nap = grit.x.mul(.22).add(weave.z.mul(.48)).add(fleck.w.mul(.137)).mul(thread);
+  const gritMask = smoothstep(.31, .49, grit.w.add(fleck.y.mul(.38)));
+  const dust = vec3(.039, .029, .018).mul(gritMask).mul(fleck.z.add(.52)).mul(pigment.g.add(.17));
+  const coated = basePaint.mul(nap.add(1)).add(glancing).add(spec).add(dust);
+  return { position: rig.position, output: vec4(mix(coated, lens, glass), 1) };
 }

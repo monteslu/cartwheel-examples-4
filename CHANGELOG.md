@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.26.0
+
+**Skybreak** follows the bike through the finish in all five modes.
+Press Camera to change the angle, tap Display to hide the times or
+hold it for a slow-motion replay. Retry immediately with Pedal. Finish
+a sprint or Cup round and press Jump to move on. Your riding camera
+and HUD settings stay the same for the next start.
+
+Crownline now bends around a second ridge above a river city. Watch
+ferries pass under five bridges on the descent. New footpaths run
+between the trees and a lower crest opens the view across the valley.
+
+The rider wears fitted gloves around the grips and brake levers, with
+separate chest, back and sleeve panels. The goggles reflect the valley.
+Tyres shade the ground beneath them even as you climb the bank.
+Grass follows steep banks without stretching into streaks.
+
 ## 0.25.0
 
 **Skybreak** adds 28 short sprints. Press up twice from Race. Choose a

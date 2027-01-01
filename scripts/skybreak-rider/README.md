@@ -5,7 +5,7 @@ The [Cyclist](https://tevy.dev/models/cyclist) and
 [Mountain bicycle](https://tevy.dev/models/mountain-bicycle) are by tevy,
 both released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-To change the pose, use a scratch directory with a copy of `unpack.mjs`, `guards.py`, `shell.py`, `occlusion.py` and
+To change the pose, use a scratch directory with a copy of `unpack.mjs`, `guards.py`, `shell.py`, `cockpit.py`, `occlusion.py` and
 `pose.py`. Download the version 1 LOD0 files from the model pages above as
 `cyclist.glb` and `mtb.glb`. The bake was tested with Python 3.12, NumPy, Pillow and embreex 4.4.0.post1.
 These are the Node packages used to decode the meshes and KTX2 maps.
@@ -27,7 +27,9 @@ six rider poses and treats the bike separately to keep a moving leg from
 leaving a permanent shadow on the crank. Always start with the fresh pose
 output so the shadow is applied only once.
 The custom jersey uses a separate texture. The bake splits its triangles
-from the rest of the body and assigns UVs before posing. The hips, feet
+from the rest of the body before posing. Chest, back and sleeve seams split
+the texture coordinates while sharing identical motion. The front plate
+sits higher than the back number in a racing crouch. The hips, feet
 and grips constrain the skeleton. Two-link inverse kinematics positions
 the elbows and knees. The bake has three 24-sample crank revolutions for
 pedalling, bracing, and balancing a manual behind the saddle. Slope, lean,
@@ -36,6 +38,8 @@ The pedals and wheels animate independently. Keep the order of the
 parts in sync with `games/skybreak/src/cyclist.inc`.
 The penultimate mesh is the full-face shell, visor, goggle strap and chin guard.
 It uses the same head transform as the skinned rider in every crank sample.
+The first UV component marks the glass and the second its height on the lens.
+The material samples the course panorama along the reflected view ray.
 The last mesh holds the socks and fitted knee and elbow guards. The two cuffs
 follow the adjacent bones and the shell turns with the joint between them.
 The bake uses the same triangle order for every sample so the three stances can blend.
@@ -61,6 +65,11 @@ The shorts add room on the outside of the thigh and preserve clearance
 inside the saddle. Each pose checks the leg radius inside the ribbed socks.
 
 ## Helmet camera
+
+The pose bake uses the same grip, glove and lever profiles as the helmet
+camera. In the outside views the hands stay fixed to the bar, the wrists sit
+inside the cuffs and the hoses run down the fork. Those views use fewer
+cross sections and omit the helmet camera's partial fork.
 
 Rebuild the 3D handlebar, gloves and fork with the same Python environment.
 

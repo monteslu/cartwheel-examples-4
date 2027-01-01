@@ -3,7 +3,8 @@
 // a switchback. All distances passed by the mesh are in metres.
 export const name = 'sbtread';
 import { meadow, relief } from './sbground.mjs';
-export { params } from './sbground.mjs';
+import { params as landParams } from './sbground.mjs';
+export const params = { ...landParams, contact: 'vec4', roll: 'vec4' };
 
 export function surface(ctx) {
   const { TSL, p, caster } = ctx;
@@ -35,7 +36,21 @@ export function surface(ctx) {
   const clay = grit.mul(mix(vec3(1.79, 1.85, 1.77), vec3(0.86, 0.94, 0.74), wear))
     .mul(mix(vec3(1, 1, 1), vec3(0.65, 1.23, 0.6), veil))
     .mul(folds.z.mul(0.27).add(broad.y.mul(0.41)).add(sand.z.mul(0.29)).add(1.04));
-  const albedo = mix(clay, cover, grass).toVar();
+  // Ambient occlusion belongs to the rut itself, even in a banked
+  // turn or on a slope too steep for a floating transparent decal.
+  const r = q.sub(p.contact.xy);
+  const cross = r.x.mul(p.roll.y).sub(r.y.mul(p.roll.x));
+  const along = r.x.mul(p.roll.x).add(r.y.mul(p.roll.y));
+  const tread = cross.mul(cross).mul(147);
+  const tyre = (offset) => {
+    const d = along.sub(offset);
+    return TSL.exp(tread.add(d.mul(d).mul(28)).negate());
+  };
+  const centre = along.sub(.17);
+  const occlude = TSL.exp(cross.mul(cross).mul(-6.1).sub(centre.mul(centre).mul(1.47)));
+  const near = tyre(-.433).add(tyre(.799).mul(p.contact.w));
+  const ambient = occlude.mul(.385).add(near.mul(.664)).mul(p.contact.z);
+  const albedo = mix(clay, cover, grass).mul(TSL.max(.094, ambient.oneMinus())).toVar();
 
   const reliefClay = grit.r.mul(.029).add(sand.w.mul(.0024)).add(scuffs.x.mul(.009)).add(folds.z.mul(.021));
   return relief(ctx, albedo, mix(reliefClay, stems.g.mul(.051), grass), .033);

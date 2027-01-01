@@ -7,7 +7,6 @@ import struct
 import sys
 from pathlib import Path
 import numpy as np
-from occlusion import visibility
 
 # sRGB, smoothness, metal, cloth
 carbon = (0x242528, .49, .21, 0)
@@ -30,6 +29,7 @@ brass = (0x996533, .77, .53, 0)
 verts, normals, indices, finish, travel = [], [], [], [], []
 side = 1
 count = 0
+external = False
 
 
 def unit(x):
@@ -89,6 +89,9 @@ def superellipse(angle, power):
 
 
 def tube(keys, mat, sides=16, steps=1, ref=(0, 1, 0), power=1, motion=None, adjust=None):
+    if external:
+        sides = max(6, (sides * 5 + 4) // 8)
+        steps = max(1, (steps + 1) // 2)
     sections = curve(keys, steps)
     c = sections[:, None, :3]
     tangent = unit(np.gradient(c, axis=0))
@@ -142,12 +145,14 @@ def bar():
         bolt(21, 16, z, 1.09)
     for t, y in ((34, 0), (40, -.12)):
         sleeve(t, 1.6, y, 0, 17.55, gun)
-    tube([(0, -33, 49, 17, 10), (29, -34, 46, 10, 9), (54, -34, 45, 22, 11),
-          (71, -34, 45, 12, 11)], alloy, 24, 3, power=.68)
-    stud(55, -32, 45, [(-122, 15), (-32, 15), (-28, 16), (-12, 16)], brass)
-    stud(55, -32, 45, [(-11, 19), (10, 19), (14, 16), (16, 15), (17, 11)], dark, 24)
-    stud(55, -32, 45, [(12, 14), (17, 14), (19, 13), (20, 12), (21, 9)], blue, 24)
-    bolt(55, -8, 45, 1.3)
+    # The external model has a complete fork below the head tube.
+    if not external:
+        tube([(0, -33, 49, 17, 10), (29, -34, 46, 10, 9), (54, -34, 45, 22, 11),
+              (71, -34, 45, 12, 11)], alloy, 24, 3, power=.68)
+        stud(55, -32, 45, [(-122, 15), (-32, 15), (-28, 16), (-12, 16)], brass)
+        stud(55, -32, 45, [(-11, 19), (10, 19), (14, 16), (16, 15), (17, 11)], dark, 24)
+        stud(55, -32, 45, [(12, 14), (17, 14), (19, 13), (20, 12), (21, 9)], blue, 24)
+        bolt(55, -8, 45, 1.3)
     # Knurled grip, lock rings and end plug.
     tube([(251, 21, 17, 12), (254, 21, 17.4, 14.7), (267, 21, 19.5, 15),
           (374, 23, 34.9, 15.9), (387, 23, 36.7, 16), (390, 23, 37, 14)], rubber, 28)
@@ -203,6 +208,15 @@ def hydraulic():
         end = [(112, 25 + q - .37*d, -68 + d, 2.49), (66, 26 + q - .37*d, -99 + d, 2.58),
                (28 + q, 8 - .48*d, -109 + d, 2.44), (8 + 2*q, -23 - .67*d, -96 + d, 2.48),
                (1 + q, -64, -84 + d, 2.46), (-9, -124, -23, 2.48), (-50, -156, 34, 2.46)]
+        if external:
+            # Reach the cable port and fork crown in the external frame.
+            end = end[:-2] + [(-8, -88, -66 + d, 2.45),
+                              (-14, -116, -48 + d, 2.46),
+                              (-26, -144, -44 + d, 2.39)]
+            if side == -1 and line == 0:
+                end += [(-78, -173, -84, 2.48), (-87, -245, -115, 2.44),
+                        (-81, -342, -149, 2.46), (-70, -444, -206, 2.41),
+                        (-59, -540, -247, 2.46), (-49, -607, -281, 2.36)]
         def bend(p):
             arch = np.clip((-p[..., 2] - 37 + d) / (61 if line else 59), 0, 1)
             return np.concatenate((np.zeros_like(p), (arch * (7 + q * .56))[..., None]), axis=-1)
@@ -291,6 +305,12 @@ def glove():
          rubber, 10, 3, power=.55)
     tube([(352, 38.5, 87, .65), (353, 38.9, 91, 1.35), (353, 38.4, 96, .68)],
          orange, 8, 3)
+    if external:
+        # The articulated forearm ends inside the wrist cuff.
+        tube([(335, 9, 96, 36, 22), (335, 8, 103, 37, 27),
+              (335, 8, 106, 35, 27), (335, 8, 109, 23, 18),
+              (335, 8, 108, .8, .8)], suede, 28, 3, power=.85)
+        return
     # Loose sleeve bunched up over the wrist.
     def folds(p, c):
         x, y, z = np.moveaxis(p, -1, 0)
@@ -304,7 +324,25 @@ def glove():
           (335, 6, 114, 39, 30)], red, 32, adjust=folds)
 
 
+def riding_position():
+    """External bar, hydraulic lines and padded gloves in the bike's frame."""
+    global external, side
+    assert not verts, "Build a single bike per bake"
+    external = True
+    stem()
+    for side in (-1, 1):
+        bar()
+        hydraulic()
+        glove()
+    # The bake uses metres and positive Z forward until serialization.
+    p = np.vstack(verts) * [.001, .001, -.001] + [0, 1.026, .502]
+    n = np.vstack(normals) * [1, 1, -1]
+    color = np.vstack(finish)[:, :3] / 255.
+    return p, n, np.vstack(indices), 1.38 * np.maximum(.012, color ** 2.14)
+
+
 def save(path):
+    from occlusion import visibility
     points, n, faces = np.vstack(verts), np.vstack(normals), np.vstack(indices)
     assert count < 65536 and np.isfinite(points).all()
     occ = visibility((points * .003).astype('f'), n, faces.astype('i'), 96)

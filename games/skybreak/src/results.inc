@@ -1,0 +1,188 @@
+// The three finish cameras frame the rider on the left. Use the same
+// typography and control glyphs here as on the starting line.
+static void resultTitle(const char *text, float y, float size, cw_color paint) {
+  cw_text_style style = {.size = size, .letter_spacing = -size * .026f};
+  float fit = fminf(1, 643 / cw_font_measure(heavy, text, &style).width);
+  railTitle(heavy, text, 1187, y, size * fit, fit * style.letter_spacing, paint);
+}
+static void resultLine(float y) { cw_r2d_line(V(1193, y), V(1838, y), 1.7f, C(0x90b5cb62)); }
+static void resultValue(const char *key, const char *value, float x, float y, cw_color paint) {
+  railTitle(sans, key, x, y, 26, 2, MIST);
+  railTitle(heavy, value, x - 1, y + 49, 43, -.8f, paint);
+}
+static void resultNumber(const char *key, int value, float x, float y) {
+  char count[24];
+  snprintf(count, sizeof count, "%d", value);
+  resultValue(key, count, x, y, CW_WHITE);
+}
+static void resultHeader(const char *outcome, cw_color ink) {
+  skyBand(841, 1190, 0, 1080, C(0x06142300), C(0x071726ef));
+  skyBand(1190, 1920, 0, 1080, C(0x071726ef), C(0x05111efe));
+  wordmark(1196, 98);
+  static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT"};
+  label(heavy, events[mode], 1722, 99, 32, 3, APRICOT);
+  resultLine(157);
+  char subtitle[72];
+  if (g.sprint)
+    snprintf(subtitle, sizeof subtitle, "%s    /    %s", name[g.route], sprintName[g.route][g.sprint - 1]);
+  else
+    snprintf(subtitle, sizeof subtitle, "%s    /    %d m", name[g.route],
+             (int)roundf(wheelDistance(length(g.route))));
+  railTitle(sans, subtitle, 1195, 213, 34, .6f, MIST);
+  resultTitle(outcome, 303, 96, ink);
+}
+static void resultActions(void) {
+  resultLine(818);
+  if (g.sprint || g.cup) {
+    keyLine(g.sprint ? "{jump}  Next sprint" : "{jump}  Next round", 1194, 887, 34, CW_WHITE);
+    keyLine("{pedal}  Retry", 1471, 887, 34, CW_WHITE);
+    keyLine("{back}  Routes", 1668, 887, 34, CW_WHITE);
+  } else {
+    keyLine("{pedal}  Retry", 1194, 887, 37, CW_WHITE);
+    keyLine("{back}  Routes", 1489, 887, 37, CW_WHITE);
+  }
+  keyLine("{camera}  Angle     {display}  Stats     Hold {display}  Replay", 1194, 974, 30, MIST);
+}
+static void sprintResult(void) {
+  char text[88];
+  resultHeader(g.practice ? "PRACTICE" : awardName[sprintRank], g.practice ? CW_WHITE : awardInk(sprintRank));
+  snprintf(text, sizeof text, "%.2f s", sprintClock / 60.f);
+  resultValue("TIME", text, 1194, 420, CW_WHITE);
+  snprintf(text, sizeof text, "%.2f s", pacer.finish / 60.f);
+  resultValue("GOLD", text, 1420, 420, awardInk(3));
+  snprintf(text, sizeof text, "%+.2f s", (sprintClock - pacer.finish) / 60.f);
+  resultValue("GAP", text, 1645, 420, sprintClock <= pacer.finish ? AQUA : APRICOT);
+  resultLine(532);
+  snprintf(text, sizeof text, "%d / %d", g.gates, SPRINT_GATES);
+  resultValue("GATES", text, 1194, 586, CW_WHITE);
+  snprintf(text, sizeof text, "+%.2f s", (sprintClock - g.tick) / 60.f);
+  resultValue("PENALTY", text, 1420, 586, g.gates == SPRINT_GATES ? CW_WHITE : APRICOT);
+  snprintf(text, sizeof text, "%02d / %02d", sprintTotal, ROUTES * SPRINTS);
+  resultValue("SPRINTS", text, 1645, 586, CW_WHITE);
+  if (g.practice)
+    snprintf(text, sizeof text, "PRACTICE    /    NO RECORD");
+  else if (newBest && oldBest)
+    snprintf(text, sizeof text, "NEW BEST    /    %.2f s FASTER", (oldBest - sprintClock) / 60.f);
+  else if (newBest)
+    snprintf(text, sizeof text, "FIRST FINISH    /    TIME SAVED");
+  else
+    snprintf(text, sizeof text, "PERSONAL BEST    /    %.2f s", sprintBest / 60.f);
+  railTitle(heavy, text, 1193, 749, 34, .7f, AQUA);
+}
+static void cupResult(void) {
+  char text[88];
+  int k = g.route;
+  bool champion = series.rounds == ROUTES && seriesPlace == 1 && !g.practice;
+  if (champion)
+    snprintf(text, sizeof text, "CUP CHAMPION");
+  else if (g.practice)
+    snprintf(text, sizeof text, "PRACTICE");
+  else
+    snprintf(text, sizeof text, "%s    +%d PTS", places[g.place - 1], cupPoints(g.place));
+  resultHeader(text, champion || g.place == 1 ? awardInk(3) : CW_WHITE);
+  railTitle(sans, "FINISH", 1194, 413, 27, 2, MIST);
+  snprintf(text, sizeof text, "CUP    %d / %d", series.rounds, ROUTES);
+  railTitle(sans, text, 1545, 413, 27, 2, MIST);
+  for (int row = 0; row < FIELD; ++row) {
+    int id = 0, t = g.tick;
+    for (int j = 0; j < OPPONENTS; ++j) {
+      int other = cupFinish(k, j);
+      if (cupPlace(k, other) - 1 + (other >= g.tick) == row) {
+        id = j + 1;
+        t = other;
+        break;
+      }
+    }
+    float y = 467 + 52 * row;
+    for (int col = 0; col < 2; col++) {
+      float x = 1194 + 351 * col;
+      int rider = col ? series.order[row] : id;
+      if (!rider)
+        skyBand(x, x + 293, y - 24, y + 24, C(0x285266db), C(0x28526687));
+      box(x + 3, y, 6, 32, silk(rider));
+      snprintf(text, sizeof text, "#%s", numbers[rider]);
+      railTitle(heavy, text, x + 23, y, 33, 0, silk(rider));
+      if (col)
+        snprintf(text, sizeof text, "%d PTS", series.points[rider]);
+      else
+        snprintf(text, sizeof text, "%.2f s", t / 60.f);
+      railTitle(heavy, text, x + 130, y, 32, -.4f, CW_WHITE);
+    }
+  }
+  if (g.practice)
+    snprintf(text, sizeof text, "PRACTICE    /    NO POINTS");
+  else if (newBest)
+    snprintf(text, sizeof text, "#27   YOU    /    TIME SAVED");
+  else
+    snprintf(text, sizeof text, "#27   YOU    /    BEST    %.2f s", roundBest / 60.f);
+  railTitle(heavy, text, 1193, 701, 29, .5f, CW_WHITE);
+  snprintf(text, sizeof text, "NEXT    /    %s", name[nextRound()]);
+  railTitle(heavy, text, 1193, 759, 34, .7f, AQUA);
+}
+static void rideResult(void) {
+  int k = g.route;
+  char text[96];
+  const char *result = g.flow              ? "FLOW COMPLETE"
+                       : g.phase == SECOND ? "RIVAL WINS"
+                       : g.freeride        ? medal(k, g.points)
+                                           : "FIRST PLACE";
+  resultHeader(result, g.phase == FIRST ? !strcmp(result, "GOLD") ? awardInk(3) : CW_WHITE : APRICOT);
+  snprintf(text, sizeof text, "%.2f s", g.tick / 60.f);
+  resultValue("TIME", text, 1194, 420, CW_WHITE);
+  snprintf(text, sizeof text, "%d / %d", g.flow ? g.centres : g.gates, length(k) / 45 - 1);
+  resultValue(g.flow ? "PERFECT" : "GATES", text, 1420, 420, CW_WHITE);
+  if (g.freeride)
+    resultNumber("POINTS", g.points, 1645, 420);
+  else
+    resultNumber("JUMPS", g.cleared, 1645, 420);
+  resultLine(532);
+  if (g.flow) {
+    resultNumber("STREAK", g.longest, 1194, 586);
+    resultNumber("BEST", best[recordIndex(k, FLOW_MODE)], 1420, 586);
+    resultNumber("GATES", g.gates, 1645, 586);
+  } else if (g.freeride) {
+    resultNumber("CARVES", g.carves, 1194, 578);
+    resultNumber("DRIFTS", g.drifts, 1325, 578);
+    resultNumber("SPINS", g.tricks, 1450, 578);
+    resultNumber("WHIPS", g.whips, 1571, 578);
+    resultNumber("MANUALS", g.manuals, 1692, 578);
+  } else {
+    float gap = fabsf(wheelDistance(g.s) - wheelDistance(g.rival));
+    snprintf(text, sizeof text, "%.1f m", gap);
+    resultValue(g.phase == FIRST ? "LEAD" : "BEHIND", text, 1194, 586, g.phase == FIRST ? AQUA : APRICOT);
+    if (k == CROWNLINE) {
+      snprintf(text, sizeof text, "%d / 6", g.outsideGates);
+      resultValue("OUTSIDE", text, 1420, 586, CW_WHITE);
+    } else
+      resultNumber("SPINS", g.tricks, 1420, 586);
+    resultNumber("WHIPS", g.whips, 1645, 586);
+  }
+  if (g.practice)
+    snprintf(text, sizeof text, "PRACTICE    /    NO RECORD");
+  else if (g.flow)
+    snprintf(text, sizeof text, "%d GATES CENTRED IN A ROW", g.longest);
+  else if (g.freeride)
+    snprintf(text, sizeof text, "PERSONAL BEST    /    %d PTS", best[recordIndex(k, FREERIDE_MODE)]);
+  else if (g.phase == SECOND)
+    snprintf(text, sizeof text, "CHAIN GATES TO CATCH THE RIVAL");
+  else if (newBest && oldBest)
+    snprintf(text, sizeof text, "NEW BEST    /    %.2f s FASTER", (oldBest - g.tick) / 60.f);
+  else if (newBest && ghostAvailable)
+    snprintf(text, sizeof text, "NEW BEST    /    GHOST SAVED");
+  else if (!personal.finish && ghostAvailable && oldBest == g.tick)
+    snprintf(text, sizeof text, "MATCHED BEST    /    GHOST SAVED");
+  else
+    snprintf(text, sizeof text, "PERSONAL BEST    /    %.2f s", best[recordIndex(k, RACE_MODE)] / 60.f);
+  railTitle(heavy, text, 1193, 749, 32, .6f, AQUA);
+}
+static void resultPanel(void) {
+  if (finishHidden)
+    return;
+  if (g.sprint)
+    sprintResult();
+  else if (g.cup)
+    cupResult();
+  else
+    rideResult();
+  resultActions();
+}

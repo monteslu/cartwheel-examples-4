@@ -56,3 +56,31 @@ for (const key of Object.keys(gl)) {
   }
   console.log(key, 'GL', gl[key].light.toFixed(2), 'WebGPU', web[key].light.toFixed(2));
 }
+
+// The close-up on First dive exposes the chest and both brake levers.
+// The back number alone still passes with the stock hand pose or with
+// the front UVs stretched down the length of the shirt.
+if (process.argv.includes('--finish')) {
+  for (const gpu of ['gl', 'webgpu']) {
+    const shot = step => readPng(ROOT + '/out/gate/skybreak/sprint-' + step + '-' + gpu + '.png');
+    const front = shot('look-24-2');
+    const chest = landmark(front, 570, 420, 117, 67);
+    assert.ok(chest.contrast > 38 && chest.white > .012, 'Missing front number');
+    const lens = landmark(front, 536, 268, 91, 19);
+    assert.ok(lens.light > 77 && lens.contrast > 11, 'Missing lens reflections');
+    for (const [x, y] of [[320, 535], [680, 580]]) {
+      // The orange tabs on the index fingers wrap over the levers.
+      let count = 0;
+      for (let j = y; j < y + 60; ++j) for (let i = x; i < x + 82; ++i) {
+        const at = (j * front.w + i) * 3;
+        const r = front.rgb[at];
+        count += r > 172 && r > 1.6 * front.rgb[at + 1] && front.rgb[at + 2] < 90;
+      }
+      assert.ok(count > 33, 'Missing glove at ' + x);
+    }
+    const panel = f => landmark(f, 1190, 45, 620, 904).dark;
+    assert.ok(panel(front) > .79, 'Missing results');
+    assert.ok(panel(shot('plain-24')) < .48, 'Results still visible');
+    console.log('Finish controls, goggles and kit', gpu, 'ok');
+  }
+}

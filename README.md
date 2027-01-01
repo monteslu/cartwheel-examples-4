@@ -30,7 +30,12 @@ landing to push ahead of the gold rider.
 
 [Watch the 11.83-second run with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-sprint.mp4) · [Full bitrate (v0.25.0, 93 MB)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-sprint-0.25.0.mp4) · [All 28 sprints](games/skybreak/README.md#sprint)
 
-![Clearing the first gap in Sprint on Crownline](games/skybreak/art/sprint-lip.jpg)
+![The finish on First dive](games/skybreak/art/sprint-gold.jpg)
+
+[Watch the final jump and all three finish cameras at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.26.0/skybreak-preview-finish.mp4)
+
+At the finish, press Camera for a different angle. Tap Display to hide
+the stats or hold it to [replay the last six seconds](games/skybreak/README.md#watch-your-line).
 
 **Four riders, seven mountains.** Press down twice from Race to enter the
 [Skybreak Cup](games/skybreak/README.md#cup). Tuck behind another bike, catch the draft

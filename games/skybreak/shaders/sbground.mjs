@@ -70,8 +70,12 @@ export function meadow({ TSL, p }) {
   const sweep = noise(pasture.mul(vec2(.17, .225)).add(zone.wy.mul(1.39)));
   const tuft = noise(pasture.mul(vec2(.92, 1.21)).add(sweep.zw.mul(1.73)));
   const fleck = noise(pasture.mul(vec2(3.2, 4.9)).add(tuft.xy.mul(.84)));
-  const bed = triplanar(p.sod, point.mul(.236).add(sweep.zxy.mul(.85)).add(tuft.xyz.mul(.27)));
-  const mat = texture(p.sod, pasture.mul(vec2(.347, .397)).add(zone.xy).add(block.wz.mul(.68))).rgb;
+  // Keep the two turf samples well conditioned at a cliff edge. A
+  // single oblique projection collapses into a streak on a steep bank,
+  // especially where the low-frequency warp folds back on itself.
+  const bed = triplanar(p.sod, point.mul(.236).add(sweep.zxy.mul(.39)).add(tuft.xyz.mul(.058)));
+  const mat = triplanar(p.sod, point.mul(vec3(-.347, .397, .379))
+    .add(zone.xzy).add(block.wzy.mul(.213)).add(sweep.yxz.mul(.52)));
   const sward = mix(bed, mat, smoothstep(-.52, .89, sweep.x.add(tuft.y.mul(.63)))).toVar();
   const drying = smoothstep(-.49, .52, zone.z.add(sweep.x.mul(.69)).add(tuft.z.mul(.38)));
   const variation = zone.y.mul(.24).add(sweep.y.mul(.37)).add(tuft.x.mul(.4)).add(fleck.y.mul(.46))
