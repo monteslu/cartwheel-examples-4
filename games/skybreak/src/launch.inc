@@ -251,21 +251,27 @@ static void ridingGuide(void) {
   wordmark(210, 191);
   railTitle(heavy, "Riding guide", 1210, 190, 56, -1, CW_WHITE);
   cw_r2d_line(V(211, 267), V(1707, 267), 2, C(0x72919e88));
-  const char *left[] = {"{pedal}   Pedal",          "{left|right}   Steer",         "{brake}   Brake",
-                        "{jump}   Jump at the lip", "{down}   Tuck behind a rival", "{camera}   Change view",
-                        "{display}   Toggle HUD"};
+  const char *left[] = {"{pedal}   Pedal",
+                        "{left|right}   Steer",
+                        "{brake}   Brake",
+                        "{jump}   Jump at the lip",
+                        "{down}   Tuck behind a rival",
+                        "{camera}   Change view",
+                        "{display}   Toggle HUD",
+                        "Hold {display}   Watch your replay"};
   const char *right[] = {"{jump}   Tap again in the air to spin",
                          "{brake} + {left|right}   Drift on dirt",
                          "{brake} + {left|right}   Whip in the air",
                          "{down}   Tap just before landing to pump",
                          "{up}   Hold for a manual",
-                         "Hold {display}   Watch your replay",
+                         "Hold {up} + tap {jump}   Backflip while rising",
+                         "Release {up} in the green to land",
                          "Hold {brake} after a crash to rewind"};
   railTitle(heavy, "Ride", 213, 335, 45, 0, APRICOT);
   railTitle(heavy, "Tricks & replay", 888, 335, 45, 0, APRICOT);
-  for (int j = 0; j < 7; j++) {
-    keyLine(left[j], 211, 410 + 63 * j, 32, CW_WHITE);
-    keyLine(right[j], 886, 410 + 63 * j, 32, CW_WHITE);
+  for (int j = 0; j < 8; j++) {
+    keyLine(left[j], 211, 404 + 55 * j, 32, CW_WHITE);
+    keyLine(right[j], 886, 404 + 55 * j, 32, CW_WHITE);
   }
   cw_r2d_line(V(211, 843), V(1707, 843), 2, C(0x72919e88));
   keyLine("{back}   Return", 211, 901, 31, CW_WHITE);

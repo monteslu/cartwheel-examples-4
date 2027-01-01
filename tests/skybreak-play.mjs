@@ -377,6 +377,8 @@ for (const gpu of vertigo
       if (clean) {
         assert.equal(state['game.hidden'], 1);
         await play(2, { l: true, south: true });
+        assert.equal((await h.state())['game.hidden'], 1);
+        await play(1, { south: true });
         assert.equal((await h.state())['game.hidden'], 0);
       }
       continue;

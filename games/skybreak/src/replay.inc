@@ -3,7 +3,7 @@
 // oldest restorable frame, and leave the rival's line untouched.
 static Ride liveBike, liveSave;
 static ContactSample liveTrack[FIELD][TRAIL_TICKS];
-static int replayHUD, replayRun, replayHalf, replayHeld, replayHidden;
+static int replayHUD, replayRun, replayHalf, replayHeld;
 static int replayEnd(void) {
   // A crash has no on-trail pose beyond the last pre-impact tick.
   return liveBike.phase == FALL ? latest : liveBike.tick;
@@ -21,18 +21,30 @@ static void watchFrame(int tick) {
 }
 static bool replayInput(const bool *tap, const bool *held) {
   if (!replay) {
-    if (g.phase == SELECT || waitingToRide || reviewing || !held[7]) {
+    if (g.phase == SELECT || waitingToRide || reviewing) {
       replayHeld = 0;
       return false;
     }
-    if (tap[7])
-      replayHidden = hideDisplay;
+    // Do not flash the instruments for 21 frames when the player
+    // holds Display to enter replay from a clean view. A short press
+    // only becomes a toggle on release. Ignore a held menu button.
+    if (!held[7]) {
+      if (replayHeld > 0 && replayHeld < 22) {
+        if (atLine())
+          finishHidden ^= 1;
+        else
+          hideDisplay ^= 1;
+      }
+      replayHeld = 0;
+      return false;
+    }
+    if (!replayHeld && !tap[7])
+      return false;
     if (++replayHeld != 22 || g.tick <= oldest)
       return false;
     liveBike = g;
     liveSave = checkpoint;
     memcpy(liveTrack, track, sizeof track);
-    hideDisplay = replayHidden;
     replay = replayHUD = 1;
     replayHeld = replayRun = replayHalf = longLens = 0;
     orbitYaw = .88f * bankSide(g.route);

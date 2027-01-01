@@ -14,7 +14,7 @@ typedef struct {
   int rounds, points[FIELD], wins[FIELD], seconds[FIELD], order[FIELD];
 } Standings;
 enum { SELECT, RACING, FIRST, SECOND, FALL };
-enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT, OUTSIDE };
+enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT, OUTSIDE, FLIP, FLIP_PUMP };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
@@ -26,6 +26,7 @@ typedef struct {
   int pumpReady, pumped, carves, bankTicks, bankSector;
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
   int whips, whipNotice, sideways;
+  int flip, flipStart, spot, flips, flipNotice;
   int outsideGates, outsideBoost, splitTick;
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
   int crouch, passes, passNotice, passSide;
@@ -62,6 +63,8 @@ float gate(int route, int i);
 float gateTolerance(void);
 void reset(Ride *r, int route, bool racing);
 void pump(Ride *r);
+float flipTurn(int elapsed, int span);
+int releaseWindow(const Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
 void startCup(Ride *r);
 int sprintStart(int route, int number);

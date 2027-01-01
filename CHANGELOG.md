@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0
+
+**Skybreak** adds backflips on all seven mountains. Hold up and tap
+Jump on the way up. Release up in the green or when the controller
+pulses. Tap down on the way down to pump the landing. In Freeride a
+backflip and pump across a gap are worth 1,000 points before the combo.
+
+A side view follows the rotation and returns to your riding camera.
+Your best Race ghost repeats the flip after a reload. Holding Display
+for replay keeps the instruments hidden until the replay controls appear.
+
 ## 0.26.0
 
 **Skybreak** follows the bike through the finish in all five modes.

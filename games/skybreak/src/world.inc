@@ -508,6 +508,7 @@ static void ridge(int length) {
 #include "cyclist.inc"
 #include "controls.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean);
+#include "flip.inc"
 #include "ghostbike.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean) {
   t3_quat q = t3_quat_from_axis_angle(PT(0, 1, 0), heading);
@@ -1262,6 +1263,8 @@ static void view(void) {
       P delta = difference(axle, t3_vec3_apply_quat(rear, player->quaternion));
       t3_object_set_position(player, px + delta.x, py + delta.y, pz + delta.z);
     }
+    if (g.flip)
+      somersault(player, flipTurn(g.tick - g.flipStart, g.flip), g.spot);
     if (player->visible) {
       bool close = cameraMode == SHOULDER;
       float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
@@ -1321,7 +1324,7 @@ static void view(void) {
     facing += (direction + away * 1.52f - facing) * pull;
     pitch += (.74f + .2f * f - pitch) * pull;
   }
-  float zoom = resultView ? finishZoom() : replay && longLens ? 1.58f : 1;
+  float zoom = resultView ? finishZoom() : replay && longLens ? 1.58f : flipView() ? 1.43f : 1;
   if (eye->zoom != zoom) {
     eye->zoom = zoom;
     t3_camera_update_projection_matrix(eye);
@@ -1332,12 +1335,18 @@ static void view(void) {
     y = lens.y;
     z = lens.z;
     bank = 0;
+  } else if (flipView()) {
+    P lens = flipCamera(s, angle, &facing, &pitch);
+    x = lens.x;
+    y = lens.y;
+    z = lens.z;
+    bank = 0;
   } else if (replay) {
     // Orbit in the plane of the grade. Raise the lens as it crosses
     // the uphill bank and sight the waist, even in a spin or whip.
     float inclineAngle = incline(s);
     P normal = uphillNormal(s, inclineAngle);
-    P target = add(player->position, mul(normal, .94f));
+    P target = g.flip ? flipCentre(player) : add(player->position, mul(normal, .94f));
     P back = add(along(angle, -cosf(inclineAngle)), PT(0, sinf(inclineAngle), 0));
     P arm = add(mul(back, cosf(orbitYaw)), lateral(angle, sinf(orbitYaw)));
     float uphill = fmaxf(0, mountainSide() * sinf(orbitYaw));

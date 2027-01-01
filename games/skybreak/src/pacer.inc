@@ -15,7 +15,7 @@ static void chartSprint(Pacer *p, int k, int number) {
   p->route = k;
   p->number = number;
   for (;;) {
-    p->tape[r.tick] = (GhostPose){r.s, r.x, r.height, r.slide, 0};
+    p->tape[r.tick] = (GhostPose){r.s, r.x, r.height, r.slide, 0, 0};
     if (r.phase == FIRST && r.gates == SPRINT_GATES) {
       p->finish = r.tick;
       return;

@@ -1,5 +1,13 @@
 # Skybreak
 
+![Following the red jersey across Crownline’s fourth gate](art/flip-city.jpg)
+
+[Watch two backflips and the slow-motion replay at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.27.0/skybreak-preview-backflip.mp4)
+
+**Try a [backflip](#backflip) in Flow.** Press up once from Race, then hold Pedal.
+When the bike jumps, hold up and tap Jump. Release up as the bar enters green.
+Tap down to pump the landing.
+
 ![Following the red jersey over the lip above the river](art/river-park.jpg)
 
 [Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.26.0/skybreak-preview-river-15ce204540.mp4)
@@ -345,6 +353,29 @@ Release Brake and steer the other way when the arrow appears.
 Catching the slide back on the trail gives a burst of speed once between gates. Holding too long scrubs off speed.
 The dark mark shows where your back wheel slid.
 
+## Backflip
+
+![Inverted between the city and the next stretch of trail](art/flip-ridge.jpg)
+
+1. Jump at the red line. In Flow, Cup and Sprint you can let the bike jump for you.
+2. While climbing, hold up and tap Jump again. A side camera follows the bike.
+3. Watch the pin or feel for the short pulse. Release up in the green.
+4. Steer toward the middle of the dirt. Tap down on the descent to load the fork.
+
+![The release window over the first Cloudspire gap](art/flip-release.jpg)
+
+Opening early or holding too long costs speed and breaks the combo.
+You can keep steering during the rotation. The camera returns to the view
+you picked after the landing. Hold Display to replay the jump from another angle.
+
+![A pumped backflip earns 2,000 points after the first gate](art/flip-pump.jpg)
+
+A clean backflip across the entire gap is worth 800 points in Freeride.
+Add the pump to make it 1,000 before the combo multiplier. In Race your
+personal ghost keeps the takeoff timing and duration of the flip at each gate.
+
+![Following a saved backflip over the crest](art/flip-ghost.jpg)
+
 ## Whip over a gap
 
 ![Throwing the rear wheel sideways above the flags](art/whip-air.jpg)
@@ -357,8 +388,8 @@ steering so the wheels line up with the trail. You can also countersteer
 briefly while braking to bring the rear wheel back faster.
 
 A straight landing gives you a speed boost. Land sideways and the rear
-tyre skids, costing speed and breaking the combo. Choose a whip or a 360
-on each jump. Both can be combined with a pump.
+tyre skids, costing speed and breaking the combo. Choose a whip, a 360 or a backflip
+on each jump. All three can be combined with a pump.
 
 ## Balance on the rear wheel
 
@@ -391,6 +422,7 @@ Each consecutive move increases the multiplier up to 5x.
 | Land across a washout | 150 |
 | Add a 360 to the landing | +350 |
 | Add a whip to the landing | +450 |
+| Add a backflip to the landing | +650 |
 | Pump a clean landing | +200 |
 
 The bank counts once per gate interval. Steer high, then drop back onto
@@ -586,6 +618,16 @@ clearing the missed gate and resetting the history. Add `--video` to record it.
 Use `node tests/skybreak-replay.mjs webgpu --video` to check the orbit camera, lenses and replay exit.
 Use `node tests/skybreak-draft.mjs webgpu --video` to check the pass, gate and landing.
 Use `node tests/skybreak-drift.mjs webgpu --video` to compare a catch and an uncaught slide.
+Use `node tests/skybreak-flips.mjs webgpu` to check early and late releases,
+a catch with a pump and the return to Shoulder view.
+Run `node tests/skybreak-airtime.mjs webgpu` for all fourteen backflips,
+the race result and the saved ghost after a power cycle. Add `--upgrade` with
+the v0.26.0 cart in `build/skybreak-before-flips/skybreak.wasc` to keep an
+earlier sprint record through both loads. Generate the input tape with
+`tests/skybreak-rules.sh --flips`. Use `node tests/skybreak-airtime.mjs webgpu --clip`
+for the live ride, rewind and half-speed replay, then export the stills
+and video with `scripts/skybreak-backflip.sh`.
+
 Use `node tests/skybreak-manual.mjs webgpu --video` to test both set-downs and
 overbalancing and record the rear-wheel run.
 Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.

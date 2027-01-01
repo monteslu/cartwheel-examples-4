@@ -173,10 +173,18 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-cup.inc"
 #include "skybreak-sprints.inc"
 
+#include "skybreak-flips.inc"
+
 int main(int argc, char **argv) {
   if (argc == 1) {
     checkCup(0);
     checkSprints(0);
+    checkFlips();
+    flipLine(false);
+  }
+  if (argc > 1 && !strcmp(argv[1], "--flips")) {
+    flipLine(true);
+    return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "--sprints")) {
     checkSprints(1);

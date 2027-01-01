@@ -16,6 +16,13 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Backflip above Crownline with the red jersey just ahead](games/skybreak/art/flip-city.jpg)
+
+[Watch two backflips and the slow-motion replay at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.27.0/skybreak-preview-backflip.mp4)
+
+Try a [backflip](games/skybreak/README.md#backflip) in Flow. Hold up and tap
+Jump as the bike rises. Release up in the green and tap down to pump the landing.
+
 ![Following the red jersey over the lip above the river](games/skybreak/art/river-park.jpg)
 
 [Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.26.0/skybreak-preview-river-15ce204540.mp4)

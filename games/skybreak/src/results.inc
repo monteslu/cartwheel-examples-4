@@ -142,10 +142,11 @@ static void rideResult(void) {
     resultNumber("GATES", g.gates, 1645, 586);
   } else if (g.freeride) {
     resultNumber("CARVES", g.carves, 1194, 578);
-    resultNumber("DRIFTS", g.drifts, 1325, 578);
-    resultNumber("SPINS", g.tricks, 1450, 578);
-    resultNumber("WHIPS", g.whips, 1571, 578);
-    resultNumber("MANUALS", g.manuals, 1692, 578);
+    resultNumber("DRIFTS", g.drifts, 1312, 578);
+    resultNumber("SPINS", g.tricks, 1418, 578);
+    resultNumber("FLIPS", g.flips, 1515, 578);
+    resultNumber("WHIPS", g.whips, 1601, 578);
+    resultNumber("MANUALS", g.manuals, 1710, 578);
   } else {
     float gap = fabsf(wheelDistance(g.s) - wheelDistance(g.rival));
     snprintf(text, sizeof text, "%.1f m", gap);
@@ -155,7 +156,8 @@ static void rideResult(void) {
       resultValue("OUTSIDE", text, 1420, 586, CW_WHITE);
     } else
       resultNumber("SPINS", g.tricks, 1420, 586);
-    resultNumber("WHIPS", g.whips, 1645, 586);
+    resultNumber("WHIPS", g.whips, 1601, 586);
+    resultNumber("FLIPS", g.flips, 1730, 586);
   }
   if (g.practice)
     snprintf(text, sizeof text, "PRACTICE    /    NO RECORD");

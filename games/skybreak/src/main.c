@@ -119,6 +119,25 @@ static void timingBar(float progress, float opening, bool loaded) {
 static void jumpGuide(int k) {
   float half = gap(k, g.marker), distance = 45 * g.marker - g.s;
   if (g.height > 0) {
+    if (g.flip) {
+      box(248, 218, 394, 108, INK);
+      if (g.spot < 0)
+        label(heavy, g.spot == -1 ? "EARLY" : "LATE", 248, 204, 32, 2, ORANGE);
+      else if (g.spot == 1) {
+        if (g.pumpReady)
+          label(heavy, "LOADED", 248, 204, 32, 2, AQUA);
+        else
+          prompt("{down}  PUMP", 248, 204, 36);
+      } else if (releaseWindow(&g) == 1)
+        prompt("RELEASE   {up}", 248, 204, 35);
+      else
+        prompt("HOLD   {up}", 248, 204, 35);
+      box(248, 250, 340, 9, C(0x48627aff));
+      box(299, 250, 170, 9, AQUA);
+      box(401, 250, 34, 9, ORANGE);
+      box(78 + 340.f * (g.tick - g.flipStart) / g.flip, 250, 7, 24, CW_WHITE);
+      return;
+    }
     if (!jumpOverGap(&g))
       return;
     box(248, 218, 394, 108, INK);
@@ -131,7 +150,8 @@ static void jumpGuide(int k) {
     else if (g.lift < 0)
       prompt("{down}  PUMP", 248, 204, 36);
     else if (!g.spin)
-      prompt("{jump}  SPIN", 248, 204, 36);
+      prompt(g.pulling ? "{jump}  BACKFLIP" : "{jump} SPIN    {up} + {jump} FLIP", 248, 204,
+             g.pulling ? 34 : 26);
     else
       label(heavy, "ROTATING", 248, 204, 29, 2, CW_WHITE);
     timingBar((5 - g.lift) / 10, .5f, g.pumpReady);
@@ -176,6 +196,8 @@ static void draw(void *u, double dt) {
   refreshCup();
   ghostClock();
   resultView = !title && !replay && atLine();
+  if (flipView())
+    cameraMode = CHASE;
   if (resultView) {
     cameraMode = CHASE;
     hideDisplay = 1;
@@ -278,7 +300,20 @@ static void draw(void *u, double dt) {
       box(244, 210, 386, 78, INK);
       label(heavy, g.x < -1.5f ? "AIM FOR TEAL" : "LEFT FOR BOOST", 244, 209, 30, 1, C(0x52ffebff));
     }
-    if (g.sideways) {
+    if (g.flip) {
+      box(960, 157, 384, 74, INK);
+      label(heavy, "BACKFLIP", 960, 157, 37, 2, g.spot == 1 ? AQUA : CW_WHITE);
+    } else if (g.flipNotice && g.spot < 0) {
+      box(960, 156, 632, 74, INK);
+      label(heavy,
+            g.spot == -1   ? "EARLY   /   HOLD LONGER"
+            : g.spot == -2 ? "LATE   /   RELEASE SOONER"
+                           : "WIDE   /   AIM FOR THE RUT",
+            960, 156, 33, 1, ORANGE);
+    } else if (g.flipNotice && !g.freeride) {
+      box(960, 157, 488, 76, INK);
+      label(heavy, g.pumped ? "BACKFLIP   /   PUMP" : "BACKFLIP   /   BOOST", 960, 157, 35, 1, AQUA);
+    } else if (g.sideways) {
       box(960, 156, 488, 74, INK);
       label(heavy, "SKID  /  SPEED LOST", 960, 156, 33, 1, ORANGE);
     } else if (g.driftCatch) {
@@ -310,8 +345,9 @@ static void draw(void *u, double dt) {
     } else if (g.setDown && !g.freeride) {
       label(heavy, "MANUAL   /   BOOST", 960, 157, 38, 1, C(0x94ffceff));
     } else if (g.freeride && g.showAward && !g.spin) {
-      const char *moves[] = {"BANK CARVE", "AIR",  "360",         "PUMP",  "GATE",   "360 + PUMP",
-                             "MANUAL",     "WHIP", "WHIP + PUMP", "DRIFT", "OUTSIDE"};
+      const char *moves[] = {"BANK CARVE", "AIR",      "360",        "PUMP",        "GATE",
+                             "360 + PUMP", "MANUAL",   "WHIP",       "WHIP + PUMP", "DRIFT",
+                             "OUTSIDE",    "BACKFLIP", "FLIP + PUMP"};
       snprintf(str, sizeof str, "%s    +%d", moves[g.lastMove], g.award);
       box(960, 156, 486, 68, INK);
       label(heavy, str, 960, 156, 34, 1, C(0x98ffdaff));
@@ -369,7 +405,7 @@ static void draw(void *u, double dt) {
       prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
   }
   cw_r2d_end();
-  if (title || replay || resultView) {
+  if (title || replay || resultView || flipView()) {
     cameraMode = raceCamera;
     hideDisplay = raceHidden;
   }
@@ -497,16 +533,13 @@ static void fixed(void *u, double dt) {
   }
   if (!replay && atLine() && podiumTime < 600)
     ++podiumTime;
-  // Wait for release to distinguish a stats toggle from a long press.
-  if (!replay && atLine() && !held[7] && replayHeld > 0 && replayHeld < 22)
-    finishHidden ^= 1;
   if (replayInput(tap, held))
     return;
   if (atLine()) {
     if (tap[6])
       finishShot = (finishShot + 1) % 3;
   } else {
-    if (tap[7])
+    if (tap[7] && (g.phase == SELECT || waitingToRide || reviewing))
       hideDisplay = !hideDisplay;
     if (tap[6])
       cameraMode = (cameraMode + 1) % VIEWS;
@@ -593,7 +626,12 @@ static void fixed(void *u, double dt) {
     saveCheckpoint(&checkpoint, &g);
     recordTrail(held[3], height > 0 && !g.height);
     if (height > 0 && !g.height && g.phase == RACING)
-      cw_input_rumble(0, g.pumped ? .62f : g.landing ? .48f : .25f, g.pumped ? .32f : .18f, 95);
+      cw_input_rumble(0,
+                      g.pumped       ? .62f
+                      : g.flipNotice ? .57f
+                      : g.landing    ? .48f
+                                     : .25f,
+                      g.pumped ? .32f : .18f, 95);
     if (g.phase == FIRST && !g.practice && g.flow && g.centres > best[recordIndex(g.route, FLOW_MODE)]) {
       best[recordIndex(g.route, FLOW_MODE)] = g.centres;
       cw_shell_save_commit();
@@ -685,6 +723,12 @@ static void init(void *u) {
   cw_debug_f32("game.drift", &g.drift);
   cw_debug_i32("game.driftCatch", &g.driftCatch);
   cw_debug_i32("game.whips", &g.whips);
+  cw_debug_i32("game.flip", &g.flip);
+  cw_debug_i32("game.spot", &g.spot);
+  cw_debug_i32("game.flips", &g.flips);
+  cw_debug_i32("game.flipStart", &g.flipStart);
+  cw_debug_i32("game.flipNotice", &g.flipNotice);
+  cw_debug_f32("game.ghostFlip", &ghost.flip);
   cw_debug_f32("game.kick", &g.kick);
   cw_debug_i32("game.sideways", &g.sideways);
   cw_debug_i32("game.manuals", &g.manuals);

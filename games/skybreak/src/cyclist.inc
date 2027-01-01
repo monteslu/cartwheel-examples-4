@@ -230,6 +230,16 @@ static void relight(Rig *rig, float phase, float s, bool visible) {
   }
 
   float tuck = rig == &rigs[1] ? turnProgress(g.frontLift / .83f) : 0;
+  if (rig == &rigs[1] && g.flip) {
+    // Draw the heels and shoulders back on takeoff, tuck through
+    // inversion, then extend the arms to absorb the landing.
+    float t = flipTurn(g.tick - g.flipStart, g.flip);
+    float spin = sinf(3.141593f * t);
+    brace += (1 - brace) * spin;
+    tuck = fmaxf(tuck, .81f * turnProgress(t / .18f) * turnProgress((.53f - t) / .31f));
+    if (g.spot == 1)
+      brace *= 1 - .75f * turnProgress((t - .64f) / .32f);
+  }
   float stance = brace + (2 - brace) * tuck;
   float low = fminf(1, stance), rear = fmaxf(0, stance - 1);
   P neck = PT(.012f * sinf(phase), 1.589f - .110f * low - .148f * rear + .008f * cosf(2 * phase),

@@ -6,10 +6,10 @@
   "title": "launch.jpg",
   "screenshots": [
     { "path": "river-park.jpg", "label": "Follow the red jersey down Crownline above the river" },
-    { "path": "whip-air.jpg", "label": "Whip the bike over Cloudspire" },
-    { "path": "sprint-line.jpg", "label": "Beat the gold time on First dive" },
+    { "path": "flip-city.jpg", "label": "Catch a backflip high above the city" },
+    { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
     { "path": "ridge-195.jpg", "label": "Drop onto the spine of Saint Vertigo" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
-    { "path": "frost.jpg", "label": "Race the glacier at Icefall" }
+    { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }
   ]
 }

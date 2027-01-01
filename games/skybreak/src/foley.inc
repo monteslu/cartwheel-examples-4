@@ -131,6 +131,13 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
   float rate = .86f + .015f * g.speed;
   if (!height && g.height)
     hitSound(HUB, .35f, rate, pan);
+  if (g.flip && g.tick == g.flipStart + 1)
+    hitSound(WHOOSH, .48f, .89f, pan);
+  if (g.flip && g.tick - g.flipStart == (2 * g.flip + 4) / 5) {
+    // A tactile cue marks the opening of the release window.
+    cw_input_rumble(0, .09f, .42f, 56);
+    hitSound(PAWL, .51f, 1.22f, pan);
+  }
   if (height && !g.height) {
     hitSound(TYRES, g.pumped ? .75f : .56f, .77f + .01f * g.speed, pan);
     hitSound(GRIT, .34f, rate, -pan);
@@ -145,7 +152,8 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
   }
   if (g.sideways == 42)
     hitSound(GRIT, .67f, .75f, pan);
-  if (g.whipNotice == 45 || g.pumped == 48 || (g.notice == 52 && g.result))
+  if ((g.flipNotice == 54 && g.spot == 1) || g.whipNotice == 45 || g.pumped == 48 ||
+      (g.notice == 52 && g.result))
     hitSound(WHOOSH, .47f, rate, pan);
   if (g.flow && g.notice == 52 && g.streak) {
     hitSound(HUB, .52f, 1.25f + .09f * fminf(6, g.streak), pan);

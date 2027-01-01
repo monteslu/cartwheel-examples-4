@@ -70,6 +70,8 @@ static void rideGhost(void) {
   float lean = .23f * tanhf(ghost.slide * .4f);
   float roll = -bankAngle(s) - lean + .36f * sinf(ghost.spin * 3.141593f);
   pose(paceBike.body, slope - .26f * ghost.height, -bearingG - .078f * ghost.slide, ghost.spin, roll);
+  if (ghost.flip)
+    somersault(paceBike.body, ghost.flip, 1);
   float phase = fmodf(s * .49f, 6.2831853f);
   pedal(&paceBike, phase, wheelDistance(s));
   for (int i = 0; i < 2; i++)

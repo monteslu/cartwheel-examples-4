@@ -3,7 +3,7 @@
 static void checkSprints(int output) {
   RecordBook book = {0};
   Pacer pace = {0};
-  assert(sizeof(RecordBook) == 5156);
+  assert(offsetof(RecordBook, flips) == 5156 && sizeof(RecordBook) == 6052);
   for (int k = 0; k < ROUTES; ++k) {
     book.cup[k] = cupFinish(k, 0);
     book.best[recordIndex(k, RACE_MODE)] = 3210;

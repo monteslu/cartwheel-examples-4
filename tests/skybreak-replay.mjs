@@ -33,7 +33,11 @@ try {
   await play(16, { ...ride, north: true, right: true });
   await play(9, ride);
   await play(4, { ...ride, down: true });
-  await play(22, { ...ride, l: true });
+  await play(21, { ...ride, l: true });
+  const waiting = await h.state();
+  assert.equal(waiting['game.hidden'], 0);
+  assert.equal(waiting['game.replay'], 0);
+  await play(1, { ...ride, l: true });
   const live = await shot('review');
   assert.equal(live['game.replay'], 1);
   assert.equal(live['game.points'], 1700);

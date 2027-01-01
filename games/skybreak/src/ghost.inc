@@ -11,7 +11,10 @@ typedef struct {
   uint8_t tricks[ROUTES][TRICK_BYTES];
   unsigned cup[ROUTES];
   uint16_t sprints[ROUTES][SPRINTS];
+  // One start offset from the gate and one duration per jump.
+  uint16_t flips[ROUTES][64];
 } RecordBook;
+_Static_assert(offsetof(RecordBook, flips) == 5156, "Keep v0.25 sprint times");
 _Static_assert(offsetof(RecordBook, sprints) == 5100, "Preserve earlier races and Cup rounds");
 _Static_assert(offsetof(RecordBook, cup) == 5072, "Save prefix must match v0.23");
 
@@ -19,6 +22,7 @@ typedef struct {
   int count, last;
   uint16_t sample[LONGEST_LINE];
   uint8_t tricks[TRICK_BYTES];
+  uint16_t flips[64];
 } Recording;
 
 typedef struct {
@@ -29,11 +33,12 @@ typedef struct {
 typedef struct {
   Crossing marks[LONGEST_LINE + 1];
   uint8_t tricks[TRICK_BYTES];
+  uint16_t flips[64];
   int count, finish;
 } GhostLap;
 
 typedef struct {
-  float s, x, height, slide, spin;
+  float s, x, height, slide, spin, flip;
 } GhostPose;
 
 static int firstSample(int course) {
@@ -58,6 +63,12 @@ static void recordCrossing(Recording *r, const Ride *bike) {
   if (bike->sprint || bike->cup || bike->practice || bike->freeride || bike->flow || r->count < 0)
     return;
   int gateNo = (int)((bike->s + 22.5f) / 45);
+  if (bike->flip && gateNo > 0 && gateNo < 64 && gateNo == bike->marker - 1) {
+    // Wait for the split. Takeoff can precede it by several frames.
+    int offset = bike->flipStart - bike->splitTick + 128;
+    if (offset >= 0 && offset < 256)
+      r->flips[gateNo] = (uint16_t)((bike->flip << 8) | offset);
+  }
   if (gateNo < 64 && (bike->spin || fabsf(bike->kick) > .56f)) {
     unsigned trick = bike->spin ? (bike->spin < 0 ? 1 : 2) : 3;
     int shift = 2 * (gateNo % 4);
@@ -108,6 +119,7 @@ static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
   if (r->last == bike->tick && r->count == length(k) / STEP_M && offset + r->count <= ALL_LINES) {
     memcpy(book->lines + offset, r->sample, r->count * sizeof(uint16_t));
     memcpy(book->tricks[k], r->tricks, TRICK_BYTES);
+    memcpy(book->flips[k], r->flips, sizeof r->flips);
     book->time[k] = bike->tick;
   }
   return true;
@@ -135,6 +147,7 @@ static bool readLap(GhostLap *lap, const RecordBook *book, int k) {
     return false;
   memcpy(lap->tricks, book->tricks[k], TRICK_BYTES);
   lap->count = count;
+  memcpy(lap->flips, book->flips[k], sizeof lap->flips);
   lap->finish = tick;
   return true;
 }
@@ -174,7 +187,17 @@ static GhostPose ghostAt(const GhostLap *lap, int tick) {
     spin =
         stunt == 3 ? .14f * sinf(phase * 3.141593f) : (stunt == 1 ? -1 : 1) * phase * phase * (3 - 2 * phase);
   }
-  return (GhostPose){s, x, fminf(.87f, fmaxf(0, y)), slide, spin};
+  float flip = 0;
+  unsigned stamp = lap->flips[gateNo];
+  if (stamp && gateNo * (45 / STEP_M) <= lap->count) {
+    int start = lap->marks[gateNo * (45 / STEP_M)].tick + (int)(stamp & 255) - 128;
+    int span = stamp >> 8;
+    if (tick > start && tick < start + span) {
+      flip = flipTurn(tick - start, span);
+      spin = 0;
+    }
+  }
+  return (GhostPose){s, x, fminf(.87f, fmaxf(0, y)), slide, spin, flip};
 }
 
 // Gate splits compare the two exact crossing ticks. Between them,

@@ -1,0 +1,42 @@
+// Angular momentum belongs to the whole rig. Place the pivot between
+// the bottom bracket and the rider's hips, then recover the world-space
+// frame origin. Rotating around the rear tyre here would throw the rider
+// through the trail when the bike turns upside down.
+static P flipCentre(t3_object *bike) {
+  return add(bike->position, t3_vec3_apply_quat(PT(0, .97f, -.153f), bike->quaternion));
+}
+static void somersault(t3_object *bike, float fraction, int spot) {
+  P pivot = flipCentre(bike);
+  float pitch = 6.2831853f * fraction;
+  // Extending too soon arrests the tuck. Holding through the last
+  // quarter drives the front down. Resolve at contact with the fork.
+  if (spot == -1)
+    pitch -= .396f * sinf(3.141593f * turnProgress((fraction - .38f) / .62f));
+  if (spot == -2)
+    pitch += .27f * sinf(3.141593f * turnProgress((fraction - .92f) / .08f));
+  t3_quat turn = t3_quat_from_axis_angle(PT(1, 0, 0), pitch);
+  t3_object_set_quaternion(bike, t3_quat_multiply(bike->quaternion, turn));
+  P at = add(bike->position, difference(pivot, flipCentre(bike)));
+  t3_object_set_position(bike, at.x, at.y, at.z);
+}
+// A side view holds the horizon steady through inversion. Track the
+// rider's hips, leaving enough room to see the landing as they unfold.
+// Replays have their own lens and never interrupt the orbit.
+static bool flipView(void) { return g.phase == RACING && !replay && !demo && (g.flip || g.flipNotice > 42); }
+static P flipCamera(float s, float angle, float *facing, float *pitch) {
+  float u = g.flip ? (g.tick - g.flipStart) / (float)g.flip : 1 + (54 - g.flipNotice) / 36.f;
+  float slope = incline(s);
+  P down = add(along(angle, cosf(slope)), PT(0, -sinf(slope), 0));
+  P up = uphillNormal(s, slope);
+  P target = flipCentre(player);
+  float wrap = 1.32f - .59f * turnProgress((u - .33f) / 1.1f);
+  float reach = 3.93f + .84f * u;
+  P side = lateral(angle, mountainSide() * sinf(wrap));
+  P arm = add(mul(down, -cosf(wrap)), side);
+  P eyePoint = add(target, add(mul(arm, reach), mul(up, 1.52f + .63f * u)));
+  P aim = add(target, mul(down, .47f + .45f * u));
+  P ray = difference(aim, eyePoint);
+  *facing = atan2f(ray.x, -ray.z);
+  *pitch = atan2f(-ray.y, hypotf(ray.x, ray.z));
+  return eyePoint;
+}
