@@ -333,6 +333,7 @@ static void ridingGuide(void) {
       descent[1] = "Lean into bends. Orange marks the drop.";
     left[3] = "{jump}   Bunny hop";
     left[4] = "{down}   Tuck behind the leader";
+    descent[5] = "{brake} + {jump}   Zoom in when stopped";
     descent[3] = "{up}   Start a 20-second Breakaway";
     descent[4] = "Pull alongside. Lead for two seconds.";
   }

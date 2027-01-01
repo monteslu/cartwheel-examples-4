@@ -3,12 +3,17 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { openCart, ROOT, call, cartPath } from './lib/romdev.mjs';
+import { readPng } from './lib/png.mjs';
 import { checkWorld } from './lib/skybreak-frame.mjs';
 
 const gpu = process.argv[2] || 'gl';
 const flag = k => process.argv.includes('--' + k);
 const camera = flag('chase') ? 2 : flag('shoulder') ? 1 : 0;
-const root = ROOT + '/out/gate/skybreak/';
+const root =
+  ROOT +
+  (flag('summits') || flag('orbit') || flag('depot') || flag('outlook') || flag('rail')
+    ? '/out/skybreak-valley/'
+    : '/out/gate/skybreak/');
 mkdirSync(root, { recursive: true });
 const section = [
   'chain',
@@ -22,9 +27,18 @@ const section = [
   'grove',
   'station',
   'plunge',
+  'outlook',
+  'depot',
+  'orbit',
+  'rail',
 ].find(flag);
 const rideName = section || ['whip', 'skid', 'tour', 'hop', 'quays'].find(flag);
-const key = 'trail-' + (rideName ? rideName + '-' : '') + ['helmet', 'shoulder', 'chase'][camera] + '-';
+const key =
+  'trail-' +
+  (flag('summits') ? 'summits-' : '') +
+  (rideName ? rideName + '-' : '') +
+  ['helmet', 'shoulder', 'chase'][camera] +
+  '-';
 const upgrade = flag('upgrade');
 const full = flag('finish') || upgrade;
 const cartridge = cartPath('skybreak');
@@ -40,7 +54,15 @@ async function tap(button) {
 async function shot(name) {
   const path = root + key + name + '-' + gpu + '.png';
   await cart.shot(path);
-  if (name !== 'guide') checkWorld(path);
+  if (section === 'orbit' && name >= 667 && name <= 970) {
+    const { w, h, rgb } = readPng(path);
+    assert.deepEqual([w, h], [1920, 1080]);
+    let sky = 0;
+    for (let i = 0; i < rgb.length; i += 447) {
+      if (rgb[i + 2] > 108 && rgb[i + 2] > rgb[i] + 12) sky++;
+    }
+    assert.ok(sky > 1250, 'Expected daylight sky in ' + name);
+  } else if (name !== 'guide') checkWorld(path);
   const r = await cart.state();
   const s = Object.fromEntries(
     Object.keys(r)
@@ -62,6 +84,7 @@ async function shot(name) {
       'trailJumps',
       'trailPumps',
       'crownTrail',
+      ...(flag('orbit') || flag('outlook') || flag('depot') ? ['scope', 'pan', 'tilt', 'x'] : []),
     ].map(k => Math.round(100 * s[k]) / 100),
   );
   return s;
@@ -86,6 +109,57 @@ async function main() {
   }
   const steps = [];
   const pedal = { south: true };
+  if (flag('summits')) {
+    // Park the bike with steering assist off. Look out from each
+    // mountainside and return to exactly the same momentum and line.
+    const brake = { north: true };
+    await tap('north');
+    for (let route = 0; route < 7; route++) {
+      await tap('right');
+      await play(103, pedal);
+      await play(262, brake);
+      const stopped = await shot('stop-' + route);
+      assert.equal(stopped.route, route);
+      assert.equal(stopped.direct, 1);
+      assert.equal(stopped.velocity, 0);
+      await play(3, { ...brake, west: true });
+      const direction = route === 1 || route === 5 ? { right: true } : { left: true };
+      await play(10, { ...brake, ...direction, down: true });
+      await play(32, { ...brake, ...direction });
+      const view = await shot('wide-' + route);
+      assert.equal(view.scope, 1);
+      await play(3, { ...brake, south: true });
+      await play(10, brake);
+      const middle = await shot('three-' + route);
+      assert.equal(middle.scope, 2);
+      await play(3, { ...brake, south: true });
+      await play(18, { ...brake, up: true });
+      const lens = await shot('seven-' + route);
+      assert.equal(lens.scope, 3);
+      assert.ok(lens.tilt < middle.tilt);
+      for (const sample of [view, middle, lens]) {
+        assert.equal(sample.x, stopped.x);
+        assert.equal(sample.distance, stopped.distance);
+        assert.equal(sample.duelAttempts, 0);
+        assert.equal(sample.velocity, 0);
+      }
+      await play(3, { ...brake, south: true });
+      await play(14, { ...brake, up: true });
+      const distant = await shot('valley-' + route);
+      assert.equal(distant.scope, 1);
+      await play(3, { ...brake, south: true });
+      await play(3, brake);
+      const horizon = await shot('ridge-' + route);
+      assert.equal(horizon.scope, 2);
+      assert.equal(horizon.distance, stopped.distance);
+      await play(96, pedal);
+      const riding = await shot('resume-' + route);
+      assert.equal(riding.scope, 0);
+      assert.ok(riding.velocity > 1 && riding.distance > stopped.distance);
+      await tap('east');
+    }
+    return;
+  }
   if (flag('look')) {
     await play(475, pedal);
     await play(234, { north: true });
@@ -121,6 +195,10 @@ async function main() {
   const windows = {
     chain: [945],
     plunge: [4700],
+    rail: [4700],
+    outlook: [5160],
+    depot: [5340],
+    orbit: [420],
     grove: [2680],
     crossing: [
       2190, 2275, 2315, 2359, 2382, 2399, 2407, 2414, 2419, 2426, 2431, 2439, 2445, 2450, 2456, 2461, 2471,
@@ -166,7 +244,8 @@ async function main() {
     const frames = to - at;
     at = to;
     if (flag('video')) {
-      steps.push({ frames, input: { ports: [buttons] } });
+      assert.ok(frames >= 0);
+      if (frames) steps.push({ frames, input: { ports: [buttons] } });
       return;
     }
     await play(frames, buttons);
@@ -286,7 +365,103 @@ async function main() {
       assert.equal(third.streak, 3);
       assert.equal(third.trailPumps, 3);
     }
-  } else if (section === 'plunge') {
+  } else if (section === 'orbit') {
+    // Follow the moon to the ring at the first overlook. Tilt and
+    // yaw move more slowly when the field of view is narrower.
+    const brake = { north: true },
+      scan = { ...brake, west: true },
+      zoom = { ...brake, south: true };
+    const stop = await stateAt(655, brake);
+    await stateAt(658, scan);
+    await stateAt(667, { ...brake, up: true, left: true });
+    await stateAt(682, { ...brake, left: true });
+    const moon = await stateAt(685, zoom);
+    await stateAt(697, brake);
+    const lunar = await stateAt(700, zoom);
+    await stateAt(775, brake);
+    await stateAt(780, zoom);
+    await stateAt(804, brake);
+    await stateAt(807, { ...brake, right: true, up: true });
+    await stateAt(835, { ...brake, right: true });
+    const ring = await stateAt(838, zoom);
+    await stateAt(905, brake);
+    const ridge = await stateAt(908, zoom);
+    await stateAt(970, brake);
+    await stateAt(974, scan);
+    const back = await stateAt(1084);
+    if (stop) {
+      assert.equal(stop.velocity, 0);
+      assert.equal(moon.scope, 2);
+      assert.equal(lunar.scope, 3);
+      assert.equal(ring.scope, 2);
+      assert.equal(ridge.scope, 3);
+      assert.ok(moon.pan < -0.52 && ring.pan > 0.13 && ring.tilt < moon.tilt);
+      assert.equal(stop.distance, ridge.distance);
+      assert.equal(ridge.duelAttempts, 0);
+      assert.ok(back.velocity > 0 && !back.scope);
+    }
+  } else if (section === 'depot') {
+    const brake = { north: true },
+      scan = { ...brake, west: true },
+      zoom = { ...brake, south: true };
+    await stateAt(5340);
+    const stopped = await stateAt(5560, brake);
+    await stateAt(5563, scan);
+    await stateAt(5567, { ...brake, left: true, down: true });
+    await stateAt(5604, { ...brake, left: true });
+    await stateAt(5607, zoom);
+    const middle = await stateAt(5635, brake);
+    await stateAt(5638, zoom);
+    const close = await stateAt(5654, brake);
+    for (const t of [5700, 5745, 5790, 5835, 5880, 5925, 5970, 6015]) await stateAt(t, brake);
+    await stateAt(6020, zoom);
+    await stateAt(6032, brake);
+    const rolling = await stateAt(6240);
+    if (stopped) {
+      assert.equal(stopped.velocity, 0);
+      assert.equal(middle.scope, 2);
+      assert.equal(close.scope, 3);
+      assert.equal(close.x, stopped.x);
+      assert.equal(rolling.scope, 0);
+      assert.ok(rolling.velocity > 1 && rolling.distance > stopped.distance);
+    }
+  } else if (section === 'outlook') {
+    const brake = { north: true },
+      scan = { ...brake, west: true },
+      zoom = { ...brake, south: true };
+    await stateAt(5160);
+    const stopped = await stateAt(5380, brake);
+    const wide = await stateAt(5383, scan);
+    await stateAt(5385, { ...brake, left: true, down: true });
+    const station = await stateAt(5401, { ...brake, left: true });
+    await stateAt(5404, zoom);
+    const middle = await stateAt(5416, brake);
+    await stateAt(5419, zoom);
+    const close = await stateAt(5431, brake);
+    for (const t of [5468, 5524, 5580, 5636, 5692, 5748, 5804, 5860]) await stateAt(t, brake);
+    const spin = await stateAt(5902, { ...brake, axes: { rx: -0.75, ry: 0.28 } });
+    await stateAt(5926, brake);
+    const window = await stateAt(5929, zoom);
+    const off = await stateAt(5932, scan);
+    const riding = await stateAt(6060);
+    if (stopped) {
+      assert.equal(stopped.velocity, 0);
+      assert.equal(wide.scope, 1);
+      assert.equal(middle.scope, 2);
+      assert.equal(close.scope, 3);
+      assert.ok(station.pan < -0.4 && station.tilt > 0.68);
+      assert.ok(spin.pan < close.pan - 0.067 && spin.tilt > close.tilt + 0.01);
+      assert.equal(window.scope, 1);
+      assert.equal(off.scope, 0);
+      for (const v of [wide, station, middle, close, spin, window, off]) {
+        assert.equal(v.distance, stopped.distance);
+        assert.equal(v.x, stopped.x);
+        assert.equal(v.duelAttempts, 0);
+        assert.equal(v.trailJumps, stopped.trailJumps);
+      }
+      assert.ok(riding.velocity > 3 && riding.distance > stopped.distance && riding.camera === camera);
+    }
+  } else if (section === 'plunge' || section === 'rail') {
     // Jump on the lip above the station, whip, catch and pump.
     // A second hop on the steepening face and a third above the
     // railway link the whole descent into a single streak.
@@ -315,7 +490,11 @@ async function main() {
     await stateAt(5235);
     await stateAt(5247);
     const third = await stateAt(5263, load);
-    for (const t of [5286, 5325, 5360, 5395, 5428, 5470, 5515, 5564, 5600]) await stateAt(t, load);
+    if (section === 'rail') {
+      for (const t of [5286, 5325, 5360, 5395, 5428, 5470])
+        await stateAt(t, { ...load, axes: { rx: -0.59, ry: 0.27 } });
+      for (const t of [5496, 5515, 5542, 5564, 5600]) await stateAt(t, load);
+    } else for (const t of [5286, 5325, 5360, 5395, 5428, 5470, 5515, 5564, 5600]) await stateAt(t, load);
     if (first) {
       for (const cue of guide) {
         assert.ok(cue.rival > cue.distance + 1 && cue.guideHeight > 0.56);
@@ -447,12 +626,12 @@ async function main() {
     const ride = await shot('ride');
     assert.equal(ride.tick, at);
     assert.equal(ride.hidden, +!flag('hud'));
-    if (section === 'chain' || section === 'plunge') assert.equal(ride.longest, 3);
+    if (['chain', 'plunge', 'rail'].includes(section)) assert.equal(ride.longest, 3);
     if (section === 'grove') {
       assert.equal(ride.whips, 2);
       assert.equal(ride.longest, 3);
     }
-    if (section === 'plunge' || section === 'grove') assert.equal(ride.trailPumps, 3);
+    if (['plunge', 'grove', 'rail'].includes(section)) assert.equal(ride.trailPumps, 3);
     if (flag('tour')) assert.equal(ride.camera, 2);
     if (flag('hop') || flag('whip') || flag('quays')) assert.equal(ride.trailPumps, 1);
     if (flag('whip')) assert.equal(ride.whips, 1);

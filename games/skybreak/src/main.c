@@ -67,6 +67,7 @@ static void ghostClock(void) {
   deltaSeconds = ghostActive ? raceDelta(&personal, &g) : 0;
 }
 
+static float viewPower(int level) { return level == 3 ? 7 : level == 2 ? 3 : 1; }
 #include "world.inc"
 static float roadSpeed(void) {
   return hypotf(g.trail ? g.bike.speed : g.speed * paceScale(g.route, g.s), g.slide);
@@ -99,6 +100,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
 #include "launch.inc"
 #include "direct.inc"
 #include "jersey.inc"
+#include "outlook.inc"
 #include "rush.inc"
 #include "flow.inc"
 #include "rewind.inc"
@@ -235,7 +237,13 @@ static void draw(void *u, double dt) {
     label(heavy, retryApproach ? "RUN-IN    /    PRACTICE" : "CHECKPOINT    /    PRACTICE", 960, 876, 29, 2,
           C(0xffaf57ff));
     prompt("{pedal}  Resume       {back}  Routes", 960, 927, 35);
+  } else if (g.phase == RACING && !hideDisplay && g.scope) {
+    outlookStrip();
   } else if (g.phase == RACING && !hideDisplay && g.trail) {
+    if (canLookOut()) {
+      box(960, 985, 610, 72, INK);
+      prompt("Hold  {brake}  and tap  {jump}  for a closer look", 960, 970, 28);
+    }
     float remaining = wheelDistance(length(k)) - wheelDistance(g.s);
     if (g.direct)
       directMap();
@@ -707,17 +715,18 @@ static void fixed(void *u, double dt) {
     // Ease into corrections near centre. Digital input still gives full lock.
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
-    if (g.trail && tap[9] && challenge(&g)) {
+    outlookInput(held, tap, look);
+    if (g.trail && !g.scope && tap[9] && challenge(&g)) {
       hitSound(PAWL, .42f, 1.55f, 0);
       cw_input_rumble(0, .08f, .26f, 65);
     }
-    if (tap[8])
+    if (tap[8] && !g.scope)
       pump(&g);
-    g.pulling = held[9];
-    g.crouch = held[8];
+    g.pulling = held[9] && !g.scope;
+    g.crouch = held[8] && !g.scope;
     float oldMargin = g.direct ? marginAtWheel() : 0;
     float oldS = g.s;
-    advance(&g, steer, held[2], held[3], tap[4]);
+    advance(&g, g.scope ? 0 : steer, held[2] && !g.scope, held[3], tap[4] && !g.scope);
     recordCrossing(&currentLine, &g);
     if (held[3] && g.drift)
       g.lockedDistance += turnProgress(fabsf(g.drift) * 1.85f) * (wheelDistance(g.s) - wheelDistance(oldS));
@@ -849,6 +858,9 @@ static void init(void *u) {
   cw_debug_i32("game.trailFastest", &trailFastest);
   cw_debug_f32("game.lookX", &g.lookX);
   cw_debug_f32("game.lookY", &g.lookY);
+  cw_debug_i32("game.scope", &g.scope);
+  cw_debug_f32("game.pan", &g.pan);
+  cw_debug_f32("game.tilt", &g.tilt);
   cw_debug_i32("game.trailJumps", &g.jumps);
   cw_debug_i32("game.trailPumps", &g.pumps);
   cw_debug_i32("game.newStreak", &newStreak);

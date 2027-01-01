@@ -397,6 +397,7 @@ static void forest(int end) {
 #include "range.inc"
 #include "headland.inc"
 #include "river.inc"
+#include "rail.inc"
 #include "course.inc"
 // Build each short finish once with its feet on the sloped trail.
 // The riders can still see the finish with the instruments off.
@@ -1269,8 +1270,10 @@ static void view(void) {
       metropolis(end);
     clouds(end);
     staticCourse = false;
-    if (route == CROWNLINE)
+    if (route == CROWNLINE) {
       launchFerries();
+      buildExpress();
+    }
     shortFinishes();
     makeAir();
     riderCount = 2;
@@ -1374,7 +1377,8 @@ static void view(void) {
   float y = p.y + 1.62f + .43f * grade + g.height;
   pitch += .39f * g.compression - .36f * climb;
   y -= .43f * g.compression + .22f * g.tuck;
-  player->visible = falling || cameraMode != HELMET;
+  bool observing = g.scope && g.phase == RACING && !replay && !resultView;
+  player->visible = falling || (cameraMode != HELMET && !observing);
   // Keep casting the bike shadow in helmet view, even with the mesh hidden.
   {
     float wheel = wheelDistance(s) + (falling ? fallTravel() : 0);
@@ -1492,7 +1496,8 @@ static void view(void) {
       pitch = sight + (intro ? 0 : .84f * aim);
     }
   }
-  float zoom = falling              ? fallZoom()
+  float zoom = observing            ? viewPower(g.scope)
+               : falling            ? fallZoom()
                : resultView         ? finishZoom()
                : replay && longLens ? 1.58f
                : flipView()         ? 1.43f
@@ -1537,7 +1542,16 @@ static void view(void) {
     pitch = atan2f(-ray.y, hypotf(ray.x, ray.z));
     bank = 0;
   }
-  bool glance = g.phase == RACING && !replay && !flipView() && !resultView && (g.lookX || g.lookY);
+  if (observing) {
+    facing = angle + g.pan;
+    pitch = g.tilt;
+    x = p.x;
+    y = p.y + 1.82f;
+    z = p.z;
+    bank = 0;
+  }
+  bool glance =
+      !observing && g.phase == RACING && !replay && !flipView() && !resultView && (g.lookX || g.lookY);
   if (glance && cameraMode != HELMET) {
     P lens = lookAcross(PT(x, y, z), s, angle, &facing, &pitch);
     x = lens.x;
@@ -1561,6 +1575,15 @@ static void view(void) {
   }
   flattenGrass();
   shadeMeadow();
+  // The resolve pass uses coverage for close focus only while
+  // looking through the stationary rider's long lens.
+  float focus = observing && g.scope > 1 ? 1 : 0;
+  cw_surface_set_float(blades, "sbblade", "focus", focus);
+  cw_surface_set_float(trailMaterial, "sbtread", "focus", focus);
+  cw_surface_set_float(cragMaterial, "sbcrag", "focus", focus);
+  if (parkMaterial)
+    cw_surface_set_float(parkMaterial, "sbcrown", "focus", focus);
+  cw_surface_set_float(lens->materials[0], "sbfilm", "aperture", focus * (g.scope == 3 ? 15 : 4.5f));
   for (int i = 0; i < PATCHES; ++i)
     skyReflection(i, fabsf(s - (patchId[i] + .5f) * METRES));
   for (int i = 0; i < SPRINTS; ++i)
@@ -1595,6 +1618,7 @@ static void view(void) {
   t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
   if (route == CROWNLINE) {
     riverTraffic();
+    expressTraffic();
     t3_object_set_position(sky, x, y, z);
   } else {
     if (route != CLOUDSPIRE)
@@ -1604,7 +1628,7 @@ static void view(void) {
   }
   t3_object_set_quaternion(
       eye, t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), bank)));
-  controls->visible = helmetWheel->visible = !falling && cameraMode == HELMET;
+  controls->visible = helmetWheel->visible = !observing && !falling && cameraMode == HELMET;
   if (helmetWheel->visible && !glance)
     cockpit(angle, facing, pitch, incline(s));
   P right = t3_vec3_apply_quat(PT(1, 0, 0), eye->base.quaternion);

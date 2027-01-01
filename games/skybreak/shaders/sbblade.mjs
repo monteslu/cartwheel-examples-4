@@ -3,7 +3,7 @@
 export const name = 'sbblade';
 const mask = { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: false };
 export const params = {
-  sun: 'vec3', wind: 'float', axisU: 'vec3', axisV: 'vec3',
+  sun: 'vec3', wind: 'float', focus:'float', axisU: 'vec3', axisV: 'vec3',
   player: 'vec4', other: 'vec4', bike: mask, rival: mask,
   third: 'vec4', fourth: 'vec4', aqua: mask, gold: mask,
 };
@@ -45,5 +45,7 @@ export function surface({ TSL, p, base, caster }) {
   const transmission = smoothstep(0, 0.13, blade.w).mul(rim);
   const edge = vec3(1, 0.88, 0.34).mul(transmission).add(1);
   const color = blade.xyz.mul(edge).mul(shade);
-  return { position, output: vec4(color.mul(base.color.rgb).add(base.emissive), 1) };
+  const range = length(cameraPosition.sub(positionWorld));
+  const mask = p.focus.mul(smoothstep(0, 25, range).oneMinus()).oneMinus();
+  return { position, output: vec4(color.mul(base.color.rgb).add(base.emissive), mask) };
 }

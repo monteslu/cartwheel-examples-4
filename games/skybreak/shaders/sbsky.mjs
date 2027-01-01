@@ -54,15 +54,55 @@ function orbital(TSL, ray, sun) {
     return smoothstep(half.sub(pixel), half.add(pixel), abs(radius.sub(r))).oneMinus()
       .mul(min(1, TSL.float(width).div(pixel)));
   };
-  const face = major.mul(x).add(minor.mul(y.mul(.263))).add(centre.mul(y.mul(.965)));
-  const side = dot(face, sun);
-  const lit = smoothstep(-.39, .85, side).mul(.69).add(.31);
-  const bay = smoothstep(.11, .19, abs(y.add(.32))).oneMinus().mul(smoothstep(.2, .8, x));
-  const dock = smoothstep(.037, .13, abs(x.add(.71))).oneMinus().mul(smoothstep(.2, .55, y));
-  const hull = rail(1, .027).mul(.84).add(rail(.898, .012).mul(.68))
-    .add(rail(.954, .092).mul(bay.add(dock).mul(.79)));
-  const glow = hull.mul(lit).mul(smoothstep(.972, .988, z));
-  return vec3(.249, .218, .177).mul(glow);
+  // Clip the work to a small cone. Keep derivatives outside it so a
+  // subpixel strut stays visible at the edge of the solar array.
+  const halfTurn = TSL.atan(y,x).mul(.159154943);
+  const glow = TSL.Fn(() => {
+    const flux = TSL.float(0).toVar();
+    TSL.If(z.greaterThan(.96).and(radius.lessThan(1.32)).and(radius.greaterThan(.68)), () => {
+      // Near and outer faces light independently. A shallow offset
+      // towards the viewer gives the outer band a darker underside.
+      const face = major.mul(x).add(minor.mul(y.mul(.263))).add(centre.mul(y.mul(.965)));
+      const side = dot(face, sun).toVar();
+      const lit = smoothstep(-.43, .94, side).mul(.81).add(.19);
+      const far = smoothstep(.33, .85, side.negate()).mul(.31);
+      const theta = halfTurn.mul(6.2831853);
+      const angle = theta.add(TSL.sin(theta.mul(5)).mul(.073))
+        .add(TSL.sin(theta.mul(13)).mul(.018)).toVar();
+      const frequency = angle.mul(5.252113);
+      const panel = TSL.fract(frequency);
+      const seams = smoothstep(.055,.12,abs(panel.sub(.5))).mul(.39).add(.63);
+      const sector = TSL.sin(TSL.floor(frequency).mul(37.29));
+      const cladding = TSL.mix(1,seams.mul(sector.mul(.32).add(.91)),
+        smoothstep(.026,.118,pixel).oneMinus());
+      const outer = rail(1,.025).mul(cladding).mul(lit);
+      const lip = rail(1.029,.005).mul(lit.mul(.68).add(.54));
+      const inner = rail(.886,.011).mul(far.add(.48)).mul(cladding);
+      const trench = rail(.974,.007).mul(.27);
+      const station = outer.add(lip).add(trench).add(inner).toVar();
+      // Transit spars, the wide ports on opposite sides and radiator
+      // panels in small groups. The angular filter is in arc lengths.
+      const arc = (v, r) => {
+        const w = max(pixel,r);
+        return smoothstep(w.sub(pixel),w.add(pixel),abs(v)).oneMinus()
+          .mul(min(1,TSL.float(r).div(pixel)));
+      };
+      const port = arc(y.add(.32),.122).mul(smoothstep(.22,.81,x));
+      const tender = arc(x.add(.71),.083).mul(smoothstep(.2,.55,y));
+      const arm = arc(x.sub(.31),.043).mul(smoothstep(.46,.77,y));
+      const frame = arc(panel.sub(.5).mul(.19),.006);
+      const pier = frame.mul(.43).add(port.mul(.52)).add(tender.mul(.78)).add(arm);
+      const link = rail(.942,.057).mul(pier);
+      const dock = rail(1.045,.029).mul(port.add(arm)).mul(.65)
+        .add(rail(.864,.047).mul(arm.mul(.76).add(tender.mul(.45))));
+      const panelFrame = arc(y.add(.352),.053).mul(smoothstep(.14,.39,x));
+      const spur = rail(1.081,.081).mul(panelFrame).mul(.63);
+      const arrays = rail(1.139,.016).add(rail(1.093,.013)).mul(port).mul(.79);
+      flux.assign(station.add(link.add(dock).mul(lit.add(.11))).add(spur).add(arrays));
+    });
+    return flux;
+  })();
+  return vec3(.231,.21,.178).mul(glow);
 }
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
@@ -145,7 +185,13 @@ export function surface({ TSL, p, base, caster }) {
   const blend = smoothstep(0.331, 0.49, max(extent.x, extent.y)).oneMinus().mul(smoothstep(0.003, 0.025, down));
   const districts = texture(p.county, rural).rgb;
   const core = texture(p.quays, grid).rgb;
-  const blocks = mix(core, districts, smoothstep(0.36, 0.478, edge));
+  // Retain the contrast at the edges of roads and courtyards under
+  // a long lens. Fade into the original anisotropic sample at speed.
+  const footprint = length(TSL.dFdx(point)).add(length(TSL.dFdy(point)));
+  const detail = smoothstep(1.24,5.74,footprint).oneMinus();
+  const low = texture(p.quays, grid).level(1.47).rgb;
+  const relief = clamp(core.sub(low),vec3(-.044),vec3(.14)).mul(detail).mul(.71);
+  const blocks = mix(max(core.add(relief),vec3(.012)), districts, smoothstep(0.36, 0.478, edge));
   const floor = mix(blocks, hills, smoothstep(0.364, 0.48, far));
   // The shadow spans both surveys, including the outer station district.
   const { shade } = districtLight(TSL, p.shadow, uv);
@@ -154,9 +200,18 @@ export function surface({ TSL, p, base, caster }) {
   const tint = vec3(1.27, 1.14, .867).mul(sun).add(vec3(.371, .427, .52));
   // The deep green-blue river is present on both maps. Water
   // reflects a colder sky when looking out along the valley.
+  // Roof slates and deep shadows can also be blue. Restrict the
+  // waterfront to a corridor fitted to the ferry soundings in river.inc,
+  // with one separate basin for the water in the riverside park.
+  const sy = clamp(uv.y.mul(2), -1, 1).toVar();
+  const path = [.242209, .982154, -.65236, -2.402038, .564075, 2.02763, -.228688, -.45882, .206788]
+    .reduce((v, c) => v.mul(sy).add(c), float(0));
+  const river = smoothstep(.046, .071, abs(grid.x.sub(path))).oneMinus();
+  const pond = length(grid.sub(vec2(.63,.767)).mul(vec2(12.7,16.5)));
+  const basin = max(river, smoothstep(.71,1.18,pond).oneMinus());
   const water = smoothstep(.003, .021, floor.b.sub(floor.r))
     .mul(smoothstep(.018, .033, abs(floor.g.sub(floor.b))).oneMinus())
-    .mul(smoothstep(.028, .081, floor.r).oneMinus());
+    .mul(smoothstep(.028, .081, floor.r).oneMinus()).mul(mix(basin,1,smoothstep(.44,.51,edge)));
   // Walk a reflected ray up through the height map of the actual
   // waterfront. Only water in the central survey needs this work.
   // A filtered hit near the edge of a roof leaves the next bank

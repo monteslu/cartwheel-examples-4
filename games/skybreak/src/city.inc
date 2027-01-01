@@ -30,13 +30,13 @@ static void registerCity(void) {
       {"county", CW_SURFACE_TEXTURE},   {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
       {"mapBox", CW_SURFACE_VEC4},      {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE},
       {"rooftops", CW_SURFACE_TEXTURE}, {"wind", CW_SURFACE_FLOAT}};
-  static const cw_surface_param urban[] = {{"sun", CW_SURFACE_VEC3},
-                                           {"mapBox", CW_SURFACE_VEC4},
-                                           {"shade", CW_SURFACE_TEXTURE},
-                                           {"rooftops", CW_SURFACE_TEXTURE}};
+  static const cw_surface_param urban[] = {{"sun", CW_SURFACE_VEC3},      {"mapBox", CW_SURFACE_VEC4},
+                                           {"shade", CW_SURFACE_TEXTURE}, {"plan", CW_SURFACE_TEXTURE},
+                                           {"grit", CW_SURFACE_TEXTURE},  {"rooftops", CW_SURFACE_TEXTURE}};
   if (!cw_surface_register(&(cw_surface_desc){
           .name = "sbsky", .params = skyParams, .param_count = sizeof skyParams / sizeof skyParams[0]}) ||
-      !cw_surface_register(&(cw_surface_desc){.name = "sbmetro", .params = urban, .param_count = 4}))
+      !cw_surface_register(&(cw_surface_desc){
+          .name = "sbmetro", .params = urban, .param_count = sizeof urban / sizeof urban[0]}))
     CW_FATAL("Could not register the city surfaces");
 }
 static void makeDistrict(void) {
@@ -92,6 +92,8 @@ static void makeDistrict(void) {
   cw_surface_set(citySky, "sbsky", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
   cw_surface_set(citySky, "sbsky", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
   cw_surface_set_texture(metro, "sbmetro", "shade", cityShade);
+  cw_surface_set_texture(metro, "sbmetro", "plan", cw_res_texture(townImages[2]));
+  cw_surface_set_texture(metro, "sbmetro", "grit", cw_res_texture(surface[SOIL]));
   cw_surface_set(metro, "sbmetro", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
   cw_surface_set(metro, "sbmetro", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
 }
@@ -346,7 +348,12 @@ static const P landmarks[] = {{-392, TOWN_Y, -1650},  {1126, TOWN_Y, -1638}, {16
                               {-1692, TOWN_Y, -2832}, {-1670, TOWN_Y, -850}, {-742, TOWN_Y, -1240},
                               {-612, TOWN_Y, -796},   {985, TOWN_Y, -1882}};
 enum { SPIRES = sizeof landmarks / sizeof landmarks[0] };
+static bool stationReserve(P p);
+static void terminus(void);
+static void surveyLine(void);
 static bool inPlaza(P p) {
+  if (stationReserve(p))
+    return true;
   for (int i = 0; i < SPIRES; i++)
     if (hypotf(p.x - landmarks[i].x, p.z - landmarks[i].z) < (i == 1 ? 78 : 70))
       return true;
@@ -606,7 +613,7 @@ static void riverTowns(void) {
     float x = (a * .44792f - b * .00065f) / det;
     float z = (b * .45074f - a * .00084f) / det;
     P base = PT(TOWN_X + x * TOWN_SPAN, TOWN_Y, TOWN_Z + z * TOWN_SPAN);
-    if (underCliff(base, 21))
+    if (underCliff(base, 21) || stationReserve(base))
       continue;
     float reach = turnProgress((.408f - hypotf(u, v)) / .083f);
     seed = 0x42bccd47u ^ 0x917bf095u * (unsigned)(i + 41);
@@ -639,6 +646,7 @@ static void metropolis(int end) {
   memset(silhouettes, 0, sizeof silhouettes);
   memset(escarpment, 0, sizeof escarpment);
   memset(rooftops->pixels, 0, TERRACE * TERRACE * 4);
+  surveyLine();
   northRidge();
   crossings();
   for (int i = -19; i <= end; i++) {
@@ -699,6 +707,7 @@ static void metropolis(int end) {
   riverTowns();
   beyondQuays();
   neighbourhoods();
+  terminus();
   for (int i = 0; i < SPIRES; i++)
     landmark(i);
   flush();

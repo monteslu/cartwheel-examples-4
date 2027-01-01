@@ -50,6 +50,8 @@ typedef struct {
   int crouch, passes, passNotice, passSide;
   float tuck, draft;
   float brakePull, lookX, lookY;
+  int scope;
+  float pan, tilt;
   float lockedDistance, drift, kick, peakKick;
   float frontLift, manualDistance;
   float bankHeight, bankRoll, compression, forkVelocity;

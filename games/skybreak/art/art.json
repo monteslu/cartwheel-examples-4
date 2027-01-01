@@ -5,9 +5,9 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
+    { "path": "outlook-drop.jpg", "label": "Look over the edge on the station drop" },
     { "path": "breakaway-lead.jpg", "label": "Pass the guide over the crest in Breakaway" },
     { "path": "grove-ridge.jpg", "label": "Ride through the wildflowers on Crownline" },
-    { "path": "plunge-station.jpg", "label": "Follow the red jersey down to the railway" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }

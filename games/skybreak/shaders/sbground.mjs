@@ -5,7 +5,7 @@ export const params = {
   field: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
   sun: 'vec3',
   grass: 'vec3',
-  haze: 'vec4',
+  haze: 'vec4', focus: 'float',
 };
 
 // Convert a displacement in metres into a gradient on the actual
@@ -51,7 +51,8 @@ export function relief({ TSL, p, base }, albedo, height, specular, ledges = null
   // Slight aerial perspective on the far wall, before the cloud banks.
   const depth = distance.mul(p.haze.w);
   const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));
-  return { output: vec4(mix(color.mul(base.color.rgb).add(base.emissive), p.haze.rgb, mist), 1) };
+  const mask = p.focus.mul(smoothstep(0, 25, distance).oneMinus()).oneMinus();
+  return { output: vec4(mix(color.mul(base.color.rgb).add(base.emissive), p.haze.rgb, mist), mask) };
 }
 
 // The edges of the moving tread and the hillside meet in world space.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.40.0
+
+**Skybreak** adds a lookout view to Trail. Hold Brake until you stop,
+then tap Jump. Use Pedal for 3× and 7×. From the edge of Crownline
+you can follow two trains through the junction, watch the shadows
+move across their carriages and pick out the docking bays on the
+orbital station. Release Brake to get back on the bike.
+
 ## 0.39.0
 
 **Skybreak** adds Breakaway to all seven mountains. Tap Up in Trail,

@@ -4,10 +4,11 @@ static t3_material *blades;
 static float bend[MAXV];
 static void makeBlades(void) {
   static const cw_surface_param params[] = {
-      {"sun", CW_SURFACE_VEC3},     {"wind", CW_SURFACE_FLOAT},    {"axisU", CW_SURFACE_VEC3},
-      {"axisV", CW_SURFACE_VEC3},   {"player", CW_SURFACE_VEC4},   {"other", CW_SURFACE_VEC4},
-      {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE}, {"third", CW_SURFACE_VEC4},
-      {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},  {"gold", CW_SURFACE_TEXTURE}};
+      {"sun", CW_SURFACE_VEC3},    {"wind", CW_SURFACE_FLOAT},   {"focus", CW_SURFACE_FLOAT},
+      {"axisU", CW_SURFACE_VEC3},  {"axisV", CW_SURFACE_VEC3},   {"player", CW_SURFACE_VEC4},
+      {"other", CW_SURFACE_VEC4},  {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE},
+      {"third", CW_SURFACE_VEC4},  {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},
+      {"gold", CW_SURFACE_TEXTURE}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbblade",
                                               .params = params,
                                               .param_count = sizeof params / sizeof params[0],

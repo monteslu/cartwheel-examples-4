@@ -1,5 +1,25 @@
 # Skybreak
 
+![Looking down Crownline towards the railway](art/outlook-drop.jpg)
+
+[Ride the three jumps above the station at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4) · [Watch the pass](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
+
+Choose **Play** during the first demo to start on Crownline in **Trail**.
+Hold Pedal to follow the red jersey. Tap Camera to switch between
+Helmet, Shoulder and Chase.
+
+![Red and white trains passing below the trail](art/outlook-trains.jpg)
+
+**Stop and look over the edge.** Hold Brake until the bike stops, then
+tap Jump. Pan with the right stick or the direction buttons. Each tap
+of Pedal changes the magnification from 1× to 3× to 7× and back.
+Use Display for a clear view. Release Brake to ride on.
+
+[Trail](#trail) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+
+<details>
+<summary>More rides, camera views and trick videos</summary>
+
 ![Racing for the crest on Crownline](art/breakaway-lead.jpg)
 
 [Watch the pass in Shoulder view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
@@ -116,6 +136,8 @@ Go left for the teal flags after the second gate to pass the red jersey.
 [Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4)
 [Watch the complete Cloudspire race across all three cameras (0.21.1, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-cloudspire-0.21.1.mp4)
 
+</details>
+
 **Try Flow for assisted jumps.** Press up once on the route screen, then hold Pedal to follow
 the red jersey. Race starts selected and leaves the jumps up to you. Press down from Race
 for a solo trick run in Freeride. **Press down twice from Race to enter the Cup.**
@@ -155,6 +177,7 @@ the race washouts. You can still go over the edge.
 | Follow the rut with steering assist | Hold Pedal and let go of the steering. |
 | Ride the high line | Lean uphill. Ease off to roll back into the rut. |
 | Stop on the ridge | Hold Brake. Keep it held on a slope. |
+| Use the [lookout](#lookout) | Once stopped, keep Brake held and tap Jump. Use Pedal to zoom. |
 | Look down into the valley | Turn the right stick in any of the three views. Release it to face downhill. |
 | Pick up speed | Hold Down on a straight to tuck. |
 | Challenge the guide | Tap Up when the red jersey is a few metres ahead. |
@@ -169,6 +192,27 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### Lookout
+
+Brake on the lip of the first climb on Crownline. Once the prompt
+appears, keep Brake held and tap Jump. Aim to the left of the trail
+and up to find the moon. Follow the cloud tops to the right to see
+the orbital station. Pan at 1×, then tap Pedal twice to see the detail.
+
+![The daylight moon at seven times magnification](art/outlook-moon.jpg)
+
+![The orbital station above the cloud tops](art/outlook-orbit.jpg)
+
+Keep riding to the station drop and stop above the switchback.
+Look down and left. The outbound red train passes the white one
+as it slows for the platform. Watch how the cars follow the curve
+beyond the signal bridge.
+
+![The glass roofs from the cliff edge](art/outlook-hall.jpg)
+
+Tap Jump to lower the lens and stay stopped, or release Brake to
+pick up speed again. The clock keeps running while you look around.
 
 #### Station drop
 
@@ -912,6 +956,20 @@ phase changes with the direction of the sun.
 The angled ring east of the moon is a distant orbital station.
 The sky shader projects its rails and docking bays into the same
 view as the moon before the clouds drift across both.
+
+The lookout tests park the bike, pan to the railway or sky and cycle
+the zoom. They check the bike’s position at each step and ride away
+in the original camera. The rail test links three landings at speed.
+
+```sh
+node tests/skybreak-trail.mjs gl --summits --clean
+node tests/skybreak-trail.mjs gl --depot --shoulder
+for part in rail outlook depot orbit; do
+  node tests/skybreak-trail.mjs webgpu --"$part" --clean
+  node tests/skybreak-trail.mjs webgpu --"$part" --video
+done
+bash scripts/skybreak-outlook.sh
+```
 
 The Breakaway test runs a close pass, a loss on Direct and a save reload.
 Use `--upgrade` to earn red, restart and upgrade to gold. Use `--finish`

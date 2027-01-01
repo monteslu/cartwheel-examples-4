@@ -5,18 +5,19 @@ static t3_material *trailMaterial, *cragMaterial, *parkMaterial;
 static t3_texture *soilNoise;
 static t3_vec4 trailCoord[MAXV];
 static t3_material *landMaterial(const char *name, int albedo, t3_texture *field, t3_texture *paths) {
-  static const cw_surface_param params[] = {
-      {"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},  {"field", CW_SURFACE_TEXTURE},
-      {"sun", CW_SURFACE_VEC3},      {"grass", CW_SURFACE_VEC3},   {"haze", CW_SURFACE_VEC4},
-      {"paths", CW_SURFACE_TEXTURE}, {"contact", CW_SURFACE_VEC4}, {"roll", CW_SURFACE_VEC4}};
-  static cw_surface_param crown[9];
+  static const cw_surface_param params[] = {{"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},
+                                            {"field", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3},
+                                            {"grass", CW_SURFACE_VEC3},    {"haze", CW_SURFACE_VEC4},
+                                            {"focus", CW_SURFACE_FLOAT},   {"paths", CW_SURFACE_TEXTURE},
+                                            {"contact", CW_SURFACE_VEC4},  {"roll", CW_SURFACE_VEC4}};
+  static cw_surface_param crown[10];
   if (paths) {
-    memcpy(crown, params, 7 * sizeof *params);
-    crown[7] = (cw_surface_param){"shade", CW_SURFACE_TEXTURE};
-    crown[8] = (cw_surface_param){"mapBox", CW_SURFACE_VEC4};
+    memcpy(crown, params, 8 * sizeof *params);
+    crown[8] = (cw_surface_param){"shade", CW_SURFACE_TEXTURE};
+    crown[9] = (cw_surface_param){"mapBox", CW_SURFACE_VEC4};
   }
   if (!cw_surface_register(&(cw_surface_desc){
-          .name = name, .params = paths ? crown : params, .param_count = paths || albedo == SOIL ? 9 : 6}))
+          .name = name, .params = paths ? crown : params, .param_count = paths || albedo == SOIL ? 10 : 7}))
     CW_FATAL("Could not register terrain surface");
   t3_material *m = t3_mesh_lambert_material_new(0xffffff);
   m->fog = false;

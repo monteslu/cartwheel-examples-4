@@ -16,6 +16,26 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Looking down Crownline towards the railway](games/skybreak/art/outlook-drop.jpg)
+
+[Ride the three jumps above the station at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.40.0/skybreak-preview-outlook.mp4) · [Watch the pass](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
+
+Choose **Play** during the first demo to start on Crownline in **Trail**.
+Hold Pedal to follow the red jersey. Tap Camera to switch between
+Helmet, Shoulder and Chase.
+
+![Red and white trains passing below the trail](games/skybreak/art/outlook-trains.jpg)
+
+**Stop and look over the edge.** Hold Brake until the bike stops, then
+tap Jump. Pan with the right stick or the direction buttons. Each tap
+of Pedal changes the magnification from 1× to 3× to 7× and back.
+Use Display for a clear view. Release Brake to ride on.
+
+[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
+
+<details>
+<summary>More Skybreak screenshots and gameplay videos</summary>
+
 ![Racing for the crest on Crownline](games/skybreak/art/breakaway-lead.jpg)
 
 [Watch the pass in Shoulder view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
@@ -167,6 +187,7 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 [Full race with three cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-cloudspire-0.21.1.mp4) · [Opening 15 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4) · [Controls, routes and build instructions](games/skybreak/README.md)
 
+</details>
 
 ## Foreshore
 

@@ -4,8 +4,9 @@
 enum { GRID_X = 48, GRID_Y = 30 };
 static t3_mesh *lens;
 static void setupExposure(void) {
-  static const cw_surface_param params[] = {{"film", CW_SURFACE_TEXTURE}, {"exposure", CW_SURFACE_FLOAT}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = "sbfilm", .params = params, .param_count = 2}))
+  static const cw_surface_param params[] = {
+      {"film", CW_SURFACE_TEXTURE}, {"exposure", CW_SURFACE_FLOAT}, {"aperture", CW_SURFACE_FLOAT}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = "sbfilm", .params = params, .param_count = 3}))
     CW_FATAL("Cannot register Skybreak camera");
   t3_geometry *geo = t3_plane_geometry_new(2, 2, GRID_X, GRID_Y);
   t3_attribute *rays = t3_attribute_new(T3_FLOAT32, NULL, (GRID_X + 1) * (GRID_Y + 1), 4);
