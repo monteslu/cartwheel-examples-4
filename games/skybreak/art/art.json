@@ -6,9 +6,9 @@
   "title": "launch.jpg",
   "screenshots": [
     { "path": "waterfront-takeoff.jpg", "label": "Leap above the river on Crownline" },
-    { "path": "links-stadium.jpg", "label": "Land a double above the stadium" },
+    { "path": "direct-hop.jpg", "label": "Jump over the first fork on Crownline" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
-    { "path": "waterfront-drop.jpg", "label": "Lean out over the cliff in Helmet" },
+    { "path": "direct-rim.jpg", "label": "Ride the outside line with Direct steering" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }
   ]

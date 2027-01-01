@@ -4,6 +4,14 @@
 
 [Look over the cliff at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.35.0/skybreak-preview-waterfront.mp4) · [Link three landings](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4)
 
+[Watch the rider climb the bank and take the outside fork](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.36.0/skybreak-preview-direct.mp4)
+
+For **[Direct steering](#direct-steering)**, choose Trail and press Brake
+before you start. Ride up the right bank, then turn left at the split.
+Three jumps take you back to the main line.
+
+![The cliff side of the fork above the river](art/direct-rim.jpg)
+
 Leave the title up for five seconds. Choose **Play** as the demo starts
 and hold Pedal to ride [Crownline in Trail](#trail).
 Follow the red jersey over the first crest. The track splits near the
@@ -98,12 +106,12 @@ short turns through red sandstone. Icefall plunges into a glacial valley.
 ### Trail
 
 Follow the red jersey, or stop at the edge and take a look around.
-The guide waits a few bike lengths ahead. The path runs right over
+The guide rides a few bike lengths ahead. The path runs right over
 the race washouts. You can still go over the edge.
 
 | To ride | What to do |
 | --- | --- |
-| Follow the rut | Hold Pedal and let go of the steering. |
+| Follow the rut with steering assist | Hold Pedal and let go of the steering. |
 | Ride the high line | Lean uphill. Ease off to roll back into the rut. |
 | Stop on the ridge | Hold Brake. Keep it held on a slope. |
 | Look down into the valley | Turn the right stick in any of the three views. Release it to face downhill. |
@@ -119,6 +127,30 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### Direct steering
+
+Press **Brake** on the Trail route screen to switch between Assisted
+and Direct. In Direct the bike carries its momentum into each bend.
+Ease the stick towards the inside of the turn before you reach it.
+A few short taps work on the D-pad. Ease off the tuck in tight turns.
+
+![Rolling back down from the right bank](art/direct-bank.jpg)
+
+The map shows the next 26 metres. The blue dot marks your front wheel.
+White marks the rut. The orange line follows the drop, even when the trail
+forks. If it turns red, steer away from the edge. A controller with
+rumble gives a short pulse as you enter the last 60 centimetres.
+
+![Approaching the first fork with steering assist off](art/direct-split.jpg)
+
+| [Take the left fork](art/direct-hop.jpg) | [Pump the third landing](art/direct-pump.jpg) |
+| --- | --- |
+| ![Jumping over the trail in Shoulder](art/direct-hop.jpg) | ![Heading back to the rut](art/direct-pump.jpg) |
+
+Each route keeps a separate fastest time and longest streak for each
+steering setting. Press Down after a fall to practise the last turn.
+A practice run leaves your bests alone.
 
 #### The river bend
 
@@ -792,6 +824,22 @@ and colour at each point. The river traces reflections across this map.
 Windows sample nearby roofs for reflected light and sky visibility.
 The alpha channel of the cloud map stores a small lunar surface. Its
 phase changes with the direction of the sun.
+
+Check Direct steering, recovery, the finish and the saved records.
+The long test plays the same steering taps as the native run and loads
+its records from a temporary save. For a migration check, place the
+previous cartridge at `build/skybreak-before-direct/skybreak.wasc`
+and use `--upgrade` in place of `--finish`.
+
+```sh
+tests/skybreak-rules.sh --direct | cmp tests/skybreak-direct.inputs -
+node tests/skybreak-direct.mjs webgpu
+node tests/skybreak-direct.mjs gl --finish
+node tests/skybreak-direct.mjs webgpu --rim
+node tests/skybreak-direct.mjs webgpu --rim --video
+node tests/skybreak-direct.mjs webgpu --rim --shoulder --clean
+scripts/skybreak-direct.sh
+```
 
 Reproduce the helmet view over the water and measure the first jump on both renderers.
 

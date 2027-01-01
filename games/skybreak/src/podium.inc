@@ -10,10 +10,13 @@ static cw_color silk(int rider) {
 }
 static void selectRoute(int k) {
   reset(&g, k, false);
-  trailBest = records->trailStreak[k];
   g.copycat = mode == FLOW_MODE && copySelected;
-  if (mode == TRAIL_MODE)
+  if (mode == TRAIL_MODE) {
     startTrail(&g);
+    g.direct = directSelected;
+  }
+  trailBest = trailRecord(records, &g);
+  trailFastest = trailTime(records, &g);
   if (mode == CUP_MODE)
     startCup(&g);
   if (mode == SPRINT_MODE)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.0
+
+**Skybreak** adds Direct steering to Trail on all seven mountains.
+Press Brake before the start to turn off steering assist. Lean into
+each bend and watch the cliff side of the map for an edge warning.
+Direct and Assisted each keep your fastest time and longest streak.
+
 ## 0.35.0
 
 **Skybreak** brings the lead rider closer on Crownline’s first jump.

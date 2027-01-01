@@ -176,6 +176,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-flips.inc"
 #include "skybreak-copycat.inc"
 #include "skybreak-trail.inc"
+#include "skybreak-direct.inc"
 
 int main(int argc, char **argv) {
   if (argc == 1) {
@@ -184,7 +185,12 @@ int main(int argc, char **argv) {
     checkFlips();
     checkCopycat();
     checkTrail();
+    checkDirect();
     flipLine(false);
+  }
+  if (argc > 1 && !strcmp(argv[1], "--direct")) {
+    directDescent(CROWNLINE, true);
+    return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "--copycat")) {
     for (int k = 0; k < ROUTES; k++)

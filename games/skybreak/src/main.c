@@ -17,7 +17,7 @@
 #define V cw_v2
 #include <stdlib.h>
 static Ride g, checkpoint;
-static int waitingToRide, mode, newStreak, trailBest;
+static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
@@ -97,6 +97,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
 }
 #include "podium.inc"
 #include "launch.inc"
+#include "direct.inc"
 #include "rush.inc"
 #include "flow.inc"
 #include "rewind.inc"
@@ -235,6 +236,8 @@ static void draw(void *u, double dt) {
     prompt("{pedal}  Resume       {back}  Routes", 960, 927, 35);
   } else if (g.phase == RACING && !hideDisplay && g.trail) {
     float remaining = wheelDistance(length(k)) - wheelDistance(g.s);
+    if (g.direct)
+      directMap();
     box(1685, 99, 370, 104, INK);
     snprintf(str, sizeof str, "%02d", (int)roundf(roadSpeed() * 3.6f));
     label(heavy, str, 1568, 86, roadSpeed() >= 27.65f ? 56 : 67, -1, CW_WHITE);
@@ -482,7 +485,7 @@ static void begin(int players, void *u) {
   guide = titleTicks = demo = waitingToRide = 0;
   stopBeds();
   selectedSprint = 1;
-  copySelected = 0;
+  copySelected = directSelected = 0;
   mode = showcase < 0 ? RACE_MODE : preview[showcase].mode;
   selectRoute(showcase < 0 ? CLOUDSPIRE : preview[showcase].route);
   showcase = -1;
@@ -578,7 +581,7 @@ static void fixed(void *u, double dt) {
     if (tap[0] != tap[1])
       hitSound(PAWL, .45f, tap[0] ? .93f : 1.08f, tap[0] ? -.31f : .31f);
     else if (tap[8] != tap[9] || tap[7] || tap[6] ||
-             (tap[3] && (mode == SPRINT_MODE || mode == FLOW_MODE ||
+             (tap[3] && (mode == SPRINT_MODE || mode == FLOW_MODE || mode == TRAIL_MODE ||
                          (mode == RACE_MODE && hasGhost(records, g.route)))))
       hitSound(PAWL, .41f, tap[8] ? 1.22f : 1.43f, 0);
   }
@@ -644,6 +647,10 @@ static void fixed(void *u, double dt) {
       copySelected = !copySelected;
       selectRoute(g.route);
     }
+    if (g.phase == SELECT && mode == TRAIL_MODE && tap[3] && !tap[2]) {
+      directSelected = !directSelected;
+      selectRoute(g.route);
+    }
     if (g.phase == SELECT && mode == SPRINT_MODE && tap[3] && !tap[2]) {
       selectedSprint = selectedSprint % SPRINTS + 1;
       selectRoute(g.route);
@@ -663,8 +670,10 @@ static void fixed(void *u, double dt) {
         startCup(&g);
       if (mode == SPRINT_MODE)
         startSprint(&g, selectedSprint);
-      if (mode == TRAIL_MODE)
+      if (mode == TRAIL_MODE) {
         startTrail(&g);
+        g.direct = directSelected;
+      }
       g.freeride = mode == FREERIDE_MODE;
       g.flow = mode == FLOW_MODE;
       g.copycat = g.flow && copySelected;
@@ -699,6 +708,7 @@ static void fixed(void *u, double dt) {
       pump(&g);
     g.pulling = held[9];
     g.crouch = held[8];
+    float oldMargin = g.direct ? marginAtWheel() : 0;
     float oldS = g.s;
     advance(&g, steer, held[2], held[3], tap[4]);
     recordCrossing(&currentLine, &g);
@@ -709,6 +719,10 @@ static void fixed(void *u, double dt) {
       cw_input_rumble(0, g.overBalance ? .43f : .22f, .13f, 72);
     }
     rideSound(height, oldBank, oldGap, held[3]);
+    // One pulse on entering the exposed strip. Check the live run
+    // only, so seeking a replay cannot fire the controller.
+    if (g.direct && g.phase == RACING && !g.height && oldMargin >= .61f && marginAtWheel() < .61f)
+      cw_input_rumble(0, .14f, .48f, 82);
     saveCheckpoint(&checkpoint, &g);
     recordTrail(held[3], height > 0 && !g.height);
     if (g.phase == FALL) {
@@ -730,7 +744,8 @@ static void fixed(void *u, double dt) {
     if (g.trail) {
       newBest = storeTrail(records, &g);
       newStreak = storeTrailStreak(records, &g);
-      trailBest = records->trailStreak[g.route];
+      trailBest = trailRecord(records, &g);
+      trailFastest = trailTime(records, &g);
       if (newBest || newStreak)
         cw_shell_save_commit();
     } else if (storeCopy(records, &g)) {
@@ -812,6 +827,8 @@ static void init(void *u) {
   cw_debug_f32("game.delta", &deltaSeconds);
   cw_debug_i32("game.mode", &mode);
   cw_debug_i32("game.trail", &g.trail);
+  cw_debug_i32("game.direct", &g.direct);
+  cw_debug_i32("game.trailFastest", &trailFastest);
   cw_debug_f32("game.lookX", &g.lookX);
   cw_debug_f32("game.lookY", &g.lookY);
   cw_debug_i32("game.trailJumps", &g.jumps);
@@ -867,6 +884,7 @@ static void init(void *u) {
   cw_debug_f32("game.distance", &g.s);
   cw_debug_f32("game.speed", &g.speed);
   cw_debug_f32("game.x", &g.x);
+  cw_debug_f32("game.slide", &g.slide);
   cw_debug_f32("game.lean", &g.lean);
   cw_debug_f32("game.fork", &g.compression);
   cw_debug_i32("game.cloudspireBest", &best[recordIndex(CLOUDSPIRE, RACE_MODE)]);

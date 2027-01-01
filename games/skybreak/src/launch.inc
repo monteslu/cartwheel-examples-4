@@ -179,10 +179,10 @@ static void modeList(int k) {
     return;
   }
   if (mode == TRAIL_MODE) {
-    railTitle(heavy, "Singletrack", 347, 630, 37, -.6f, CW_WHITE);
-    railTitle(sans, "Follow the red rider.", 347, 688, 29, 0, MIST);
-    keyLine("Hold  {down}  to tuck.", 347, 730, 29, MIST);
-    int bestTime = records->trail[k];
+    railTitle(heavy, g.direct ? "Direct steering" : "Assisted steering", 347, 630, 36, -.6f, CW_WHITE);
+    railTitle(sans, g.direct ? "Lean into bends." : "Follow the red rider.", 347, 688, 29, 0, MIST);
+    keyLine(g.direct ? "{brake}  Turn assist on" : "{brake}  Turn assist off", 347, 730, 29, MIST);
+    int bestTime = trailFastest;
     if (bestTime)
       snprintf(text, sizeof text, "BEST   %d:%05.2f", bestTime / 3600, bestTime % 3600 / 60.f);
     else
@@ -313,6 +313,8 @@ static void ridingGuide(void) {
       "Link pumps or whips to build a streak.",         "Let go to straighten before landing.",
       "Tap {down} as you land to pump the bike.",       "Hold {brake} after a fall to rewind."};
   if (g.trail) {
+    if (g.direct)
+      descent[1] = "Lean into bends. Orange marks the drop.";
     left[3] = "{jump}   Bunny hop";
     left[4] = "{down}   Tuck";
   }

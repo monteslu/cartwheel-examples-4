@@ -20,6 +20,14 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 [Look over the cliff at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.35.0/skybreak-preview-waterfront.mp4) · [Link three landings](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4)
 
+[Watch the rider climb the bank and take the outside fork](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.36.0/skybreak-preview-direct.mp4)
+
+For **[Direct steering](games/skybreak/README.md#direct-steering)**, choose Trail and press Brake
+before you start. Ride up the right bank, then turn left at the split.
+Three jumps take you back to the main line.
+
+![The cliff side of the fork above the river](games/skybreak/art/direct-rim.jpg)
+
 Leave the title up for five seconds. Choose **Play** as the demo starts
 and hold Pedal to ride [Crownline in Trail](games/skybreak/README.md#trail).
 Follow the red jersey over the first crest. The track splits near the

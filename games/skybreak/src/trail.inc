@@ -174,6 +174,16 @@ static float trailDrive(const Ride *r, Gradient g, bool pedal, bool brake, float
   float roll = push - rolling - drag - fmaxf(trim, brake ? 12.7f : 0);
   return fminf(roll, fmaxf(-5.7f, -control) - 9.81f * g.down);
 }
+// A bend rotates the local frame under both tyres. In Direct steering
+// the rider must lean into it. The gradient determines horizontal speed.
+// Limit the share that reaches the bars on a pitched or banked surface.
+static float cornerLoad(const Ride *r, Gradient slope) {
+  float step = fmaxf(.54f, .132f * r->speed);
+  float angle = courseHeading(r->route, r->s + step) - courseHeading(r->route, r->s - step);
+  float yaw = angle * r->speed / (2 * step);
+  float velocity = r->bike.airTicks ? r->bike.horizontal : r->bike.speed * slope.forward;
+  return 13.5f * tanhf(yaw * velocity / 19.f);
+}
 static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   int k = r->route, uphill = bankSide(k);
   float s = r->s;
@@ -209,7 +219,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->lean += (steer - r->lean) * .129f;
   if (!air && pedal && !brake)
     r->crank += fminf(.156f, .015f * w->speed);
-  // A neutral stick follows the worn line. A deliberate lean can
+  // With assist a neutral stick follows the rut. Either setting can
   // leave it, including onto the slope above or over the outer edge.
   float fork = outsideLine(k, s);
   float lane = ease(-fork, .8f, 2.2f) * ease(-r->x, 1.28f, 2.14f);
@@ -218,7 +228,14 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   float bank = ease(offset, .96f, 1.67f);
   float face = 10 * (bankRise(s, offset + .05f) - bankRise(s, offset - .05f));
   float grip = ease(w->speed, .04f, 2.1f);
-  float slide = steer * 16.4f + (1 - ease(fabsf(steer), 0, .86f)) * 17 * (follow - r->x);
+  float slide;
+  if (r->direct) {
+    float corner = cornerLoad(r, slope);
+    float lever = 17.4f - 3.7f * r->tuck;
+    slide = steer * lever - corner;
+  } else {
+    slide = steer * 16.4f + (1 - ease(fabsf(steer), 0, .86f)) * 17 * (follow - r->x);
+  }
   slide -= uphill * bank * 9.81f * face;
   slide -= uphill * 52 * fmaxf(0, offset - fminf(2.17f, edge(k, s) - .43f));
   float damp = air ? 1.9f : brake ? 5.53f : 4.15f;

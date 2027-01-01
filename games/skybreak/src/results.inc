@@ -137,7 +137,7 @@ static void copyFinish(void) {
 }
 static void trailResult(void) {
   char s[86];
-  resultHeader("TRAIL COMPLETE", CW_WHITE);
+  resultHeader(g.direct ? "DIRECT FINISH" : "TRAIL COMPLETE", CW_WHITE);
   snprintf(s, sizeof s, "%d:%05.2f", g.tick / 3600, g.tick % 3600 / 60.f);
   resultValue("TIME", s, 1194, 420, CW_WHITE);
   snprintf(s, sizeof s, "%d km/h", (int)roundf(3.6f * g.fastest));
@@ -149,9 +149,9 @@ static void trailResult(void) {
   snprintf(s, sizeof s, "%.1f m", g.longestJump);
   resultValue("LONGEST", s, 1645, 586, CW_WHITE);
   snprintf(s, sizeof s, "STREAK    %d        %s    %d", g.longest, newStreak ? "NEW BEST" : "BEST",
-           records->trailStreak[g.route]);
+           trailBest);
   railTitle(heavy, s, 1193, 695, 30, .6f, APRICOT);
-  int bestTime = records->trail[g.route];
+  int bestTime = trailFastest;
   snprintf(s, sizeof s, "%s    /    %d:%05.2f", newBest ? "NEW BEST" : "PERSONAL BEST", bestTime / 3600,
            bestTime % 3600 / 60.f);
   railTitle(heavy, g.practice ? "PRACTICE    /    NO RECORD" : s, 1193, 749, 32, .6f, AQUA);

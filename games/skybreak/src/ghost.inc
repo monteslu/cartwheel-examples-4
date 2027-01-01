@@ -17,7 +17,11 @@ typedef struct {
   uint16_t copy[ROUTES];
   int trail[ROUTES];
   uint16_t trailStreak[ROUTES];
+  // Upper 12 bits for the best streak, lower 20 for the time in ticks.
+  // Leave the two assisted tables in place for older saves.
+  uint32_t direct[ROUTES];
 } RecordBook;
+_Static_assert(offsetof(RecordBook, direct) == 6112, "Save prefix must match v0.35");
 _Static_assert(offsetof(RecordBook, trailStreak) == 6096, "Save prefix must match v0.33");
 _Static_assert(offsetof(RecordBook, trail) == 6068, "Save prefix must match v0.31");
 _Static_assert(offsetof(RecordBook, copy) == 6052, "Keep v0.27 flip timings");
@@ -124,22 +128,41 @@ static bool storeRound(RecordBook *book, const Ride *bike) {
   return true;
 }
 
+enum { DIRECT_BITS = 20, DIRECT_TIME = (1u << DIRECT_BITS) - 1, DIRECT_STREAK = UINT32_MAX >> DIRECT_BITS };
+static int trailTime(const RecordBook *book, const Ride *bike) {
+  int k = bike->route;
+  return bike->direct ? (int)(book->direct[k] & DIRECT_TIME) : book->trail[k];
+}
+static int trailRecord(const RecordBook *book, const Ride *bike) {
+  int k = bike->route;
+  return bike->direct ? (int)(book->direct[k] >> DIRECT_BITS) : book->trailStreak[k];
+}
 static bool storeTrail(RecordBook *book, const Ride *bike) {
   if (!bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
     return false;
-  int *time = &book->trail[bike->route];
-  if (*time && *time <= bike->tick)
+  int k = bike->route, best = trailTime(book, bike);
+  if (best && best <= bike->tick)
     return false;
-  *time = bike->tick;
+  if (bike->direct) {
+    if (bike->tick > DIRECT_TIME)
+      return false;
+    book->direct[k] = (book->direct[k] & ~DIRECT_TIME) | (unsigned)bike->tick;
+  } else
+    book->trail[k] = bike->tick;
   return true;
 }
 static bool storeTrailStreak(RecordBook *book, const Ride *bike) {
   if (!bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
     return false;
-  uint16_t *best = &book->trailStreak[bike->route];
-  if (bike->longest <= *best)
+  int k = bike->route;
+  if (bike->longest <= trailRecord(book, bike))
     return false;
-  *best = bike->longest;
+  if (bike->direct) {
+    if (bike->longest > DIRECT_STREAK)
+      return false;
+    book->direct[k] = (book->direct[k] & DIRECT_TIME) | ((uint32_t)bike->longest << DIRECT_BITS);
+  } else
+    book->trailStreak[k] = bike->longest;
   return true;
 }
 static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {

@@ -26,7 +26,7 @@ typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
   int cup, place, wake, pass;
-  int trail, jumps, pumps, linked;
+  int trail, direct, jumps, pumps, linked;
   Wheels bike, guide;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route
