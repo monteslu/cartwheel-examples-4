@@ -184,7 +184,7 @@ static void draw(void *u, double dt) {
     prompt("{brake} + {left} {right}  Drift on dirt    /    Whip in air", 960, 925, 28);
     box(960, 1017, 1650, 72, INK);
     prompt("{pedal}  Pedal       {brake}  Brake       {jump}  Jump   /   Tap again to spin       {down}  "
-           "Pump on landing       {up}  Manual",
+           "Tuck / pump       {up}  Manual",
            960, 1017, 30);
   } else if (reviewing) {
     reviewBar();
@@ -218,6 +218,16 @@ static void draw(void *u, double dt) {
       snprintf(str, sizeof str, "%s   %.1f m", g.s > g.rival ? "LEAD" : "CHASE",
                fabsf(wheelDistance(g.s) - wheelDistance(g.rival)));
       label(heavy, str, 1700, 121, 29, 1, C(0xffbf64ff));
+      if (g.passNotice || g.draft > .09f || g.tuck > .35f) {
+        box(1700, 234, 352, 76, INK);
+        label(heavy,
+              g.passNotice     ? "SLIPSTREAM PASS"
+              : g.draft > .09f ? "SLIPSTREAM"
+                               : "TUCK",
+              1700, 217, 26, 2, C(0x91ffdaff));
+        if (!g.passNotice)
+          box(1540 + 160 * g.draft, 252, 320 * g.draft + 1, 6, C(0x91ffdaff));
+      }
     }
     box(960, 60, 490, 9, INK);
     float progress = 490 * g.s / length(k);
@@ -394,7 +404,7 @@ static void fixed(void *u, double dt) {
   float rush = fminf(1, roadSpeed() / 43);
   cw_voice_set_pitch(trail, .64f + rush * .77f);
   cw_voice_set_volume(trail, active && !reviewing && !replay && !waitingToRide && g.phase == RACING
-                                 ? (.21f + rush * .72f) * (1 - g.height * .61f)
+                                 ? (.21f + rush * .72f) * (1 - g.height * .61f) * (1 - .42f * g.draft)
                              : active && g.phase == FALL ? .6f * (1 - g.fallTicks / 72.f)
                                                          : 0);
   if (!active)
@@ -460,6 +470,7 @@ static void fixed(void *u, double dt) {
     if (tap[8])
       pump(&g);
     g.pulling = held[9];
+    g.crouch = held[8];
     float oldS = g.s;
     advance(&g, steer, held[2], held[3], tap[4]);
     if (held[3] && g.drift)
@@ -513,6 +524,10 @@ static void init(void *u) {
   cw_debug_i32("game.points", &g.points);
   cw_debug_i32("game.combo", &g.combo);
   cw_debug_f32("game.frontLift", &g.frontLift);
+  cw_debug_f32("game.tuck", &g.tuck);
+  cw_debug_f32("game.draft", &g.draft);
+  cw_debug_i32("game.passes", &g.passes);
+  cw_debug_f32("game.rival", &g.rival);
   cw_debug_i32("game.drifts", &g.drifts);
   cw_debug_f32("game.drift", &g.drift);
   cw_debug_i32("game.driftCatch", &g.driftCatch);

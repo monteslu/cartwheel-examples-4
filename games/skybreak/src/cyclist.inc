@@ -205,7 +205,7 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   float gradient = fmaxf(0, incline(s));
   float brace = .72f * gradient;
   if (rig == &rigs[1])
-    brace += 4.6f * g.compression + .35f * g.height + .13f * fabsf(g.lean);
+    brace += .85f * g.tuck + 4.6f * g.compression + .35f * g.height + .13f * fabsf(g.lean);
   else {
     float air = rivalAir(route, s);
     float load = fmaxf(0, rig->front->position.y - .372f);

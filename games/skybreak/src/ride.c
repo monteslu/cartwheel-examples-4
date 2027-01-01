@@ -260,6 +260,51 @@ static void rearBrake(Ride *r, float steer, bool brake, bool air) {
   if (fabsf(r->drift) < .005f)
     r->drift = 0;
 }
+float riderLine(const Ride *r, float t, float s) {
+  float close = fmaxf(0, 1 - fabsf(t - s) / 5);
+  float base = .45f * sinf(t * .21f);
+  if (r->passSide) {
+    float room = 1 - ease(fabsf(t - s), 1.3f, 5);
+    float limit = edge(r->route, t) - .18f;
+    float lane = r->passSide * fminf(limit, 1.04f);
+    return base + room * (lane - base);
+  }
+  if (r->route != CLOUDSPIRE || t < 50)
+    return base + 1.18f * close;
+  // Give the pass room on the outside of the second takeoff. Return
+  // to the tread before the next pinch and stay inside the rocky lip.
+  float blend = fminf(1, (t - 50) / 7);
+  float lane = 1.18f - 2.52f * fminf(1, fmaxf(0, (t - 149) / 14));
+  float line = base + (1.18f + blend * (lane - 1.18f)) * close;
+  float limit = edge(CLOUDSPIRE, t) - .15f;
+  return fminf(limit, fmaxf(-limit, line));
+}
+// Ride in the wake of the opposing rider. The pocket widens and
+// weakens with distance. Keep some momentum when pulling out to pass.
+static void tuckBike(Ride *r, bool air, bool brake) {
+  if (r->passNotice)
+    r->passNotice--;
+  float gap = r->rival - r->s;
+  // Choose one side before overlap and keep it until the two bikes
+  // have separated. A moving target here would swap lanes mid-pass.
+  if (fabsf(gap) >= 5)
+    r->passSide = 0;
+  else if (!r->passSide && gap > 4.25f && r->draft > .08f)
+    r->passSide = (r->x + .18f * r->slide > 0) ? -1 : 1;
+  bool low = r->crouch && !brake && !air && !r->frontLift && !r->sideways && r->bankHeight < .3f;
+  r->tuck += ((low ? 1.f : 0) - r->tuck) * (low ? .082f : .18f);
+  if (!low && r->tuck < .001f)
+    r->tuck = 0;
+  float wake = 0;
+  if (low && !r->freeride && gap > 0 && gap < 12 && fabsf(rivalAir(r->route, r->rival)) >= 1) {
+    float offset = fabsf(r->x - riderLine(r, r->rival, r->s));
+    wake = (1 - ease(offset, .24f, .89f + .08f * gap)) * (1 - ease(gap, 5, 12));
+    wake *= ease(r->speed, 6, 11);
+  }
+  r->draft += (wake - r->draft) * (wake > r->draft ? .052f : .023f);
+  if (brake || r->draft < .001f)
+    r->draft = 0;
+}
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
@@ -313,10 +358,11 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   bool air = r->lift > 0 || r->height > 0;
   balanceBike(r, air, brake);
   rearBrake(r, steer, brake, air);
+  tuckBike(r, air, brake);
   if (pedal && !brake && !air && !r->frontLift)
     r->crank += fminf(.174f, .0085f * r->speed);
   // The bike follows the tangent. Banking cancels only part of centrifugal drift.
-  float force = steer * (19 - 5 * r->frontLift) - curve * r->speed * r->speed * .57f;
+  float force = steer * (19 - 5 * r->frontLift - 5.7f * r->tuck) - curve * r->speed * r->speed * .57f;
   int uphill = bankSide(k);
   float offset = uphill * r->x;
   float rim = edge(k, s);
@@ -348,6 +394,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   } else {
     float rough = fminf(1, fmaxf(0, (fabsf(r->x) - .87f) * 1.15f));
     float target = 9.05f + fminf(6, grade * 1.3f) + (pedal ? 6 : 0) - rough * (9 - 5 * high);
+    target += (2.16f * r->tuck + 3.48f * r->draft) * (1 - rough);
     r->speed = fmaxf(3, r->speed + (brake ? -17 : (target - r->speed) * .97f) / 60);
   }
   // Damped fork travel in metres. Brake load follows speed, the spring
@@ -355,6 +402,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   float load = r->height > 0 || r->frontLift > .1f ? -.025f : brake ? .061f * fminf(1, r->speed / 8) : 0;
   r->forkVelocity += (420 * (load - r->compression) - 19 * r->forkVelocity) / 60;
   r->compression = fminf(.105f, fmaxf(-.03f, r->compression + r->forkVelocity / 60));
+  bool behind = r->rival > r->s;
   r->s += r->speed / 60;
   // The rival earns momentum at the same gates. Pace is independent of
   // the player's position, so a clean landing can win a real overtake.
@@ -385,6 +433,10 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       if (r->rival >= 45)
         r->rivalSpeed = 22.4f;
     }
+  }
+  if (!r->freeride && behind && r->s >= r->rival && r->draft > .12f) {
+    r->passes++;
+    r->passNotice = 56;
   }
   float flight = fabsf(rivalAir(k, r->rival));
   r->rivalCrank += .133f * ease(flight, 1, 1.55f);

@@ -109,6 +109,21 @@ Watching a replay preserves the clock, points and record eligibility.
 To change a missed jump, return to the crash screen and hold Brake for
 a practice rewind.
 
+## Pass in the slipstream
+
+![Pulling alongside the red jersey](art/pair.jpg)
+
+[Watch the overtake and first gate](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-preview-draft-9d66bc2ceb.mp4)
+
+Hold down on the ground to tuck. You gain speed but have less steering
+authority. In Race, tuck behind the red jersey. The green bar shows
+how much shelter you get from the rider ahead. The wind quiets as you
+close in. Pull alongside while you still have momentum, then straighten
+up before the bend. Braking cancels the draft.
+
+In Freeride you can tuck on the straights. To pump a landing after
+a tuck, release down and press it again on the way down.
+
 ## Catch a drift
 
 ![Sliding the rear wheel on Cloudspire](art/drift.jpg)
@@ -298,6 +313,9 @@ Use `node tests/skybreak-play.mjs --banks` to check both sides and `scripts/skyb
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.
 Use `node tests/skybreak-rewind.mjs webgpu` to test stepping back and forth,
 clearing the missed gate and resetting the history. Add `--video` to record it.
+Use `node tests/skybreak-replay.mjs webgpu --video` to check the orbit camera, lenses and replay exit.
+Use `node tests/skybreak-draft.mjs webgpu --video` to check the pass, gate and landing.
+Use `node tests/skybreak-drift.mjs webgpu --video` to compare a catch and an uncaught slide.
 Use `node tests/skybreak-manual.mjs webgpu --video` to test both set-downs and
 overbalancing and record the rear-wheel run.
 Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.20.0
+
+**Skybreak** adds slipstream racing and six seconds of instant replay.
+
+Hold down to tuck behind the red jersey. The green bar shows how much
+shelter you get. Pull out to overtake, then release down to steer more
+sharply into the next bend. Brake to cancel the draft.
+
+Hold Display during a run or on the result screen to open the replay
+camera. Move around the rider, change lenses, hide the controls or watch
+the approach at half speed. Return to the exact point where you left
+the ride, with your time, points and record eligibility intact.
+
+The helmet and frame catch light from the sky. Short-range shadows
+add depth to the gears, guards and folds of the jersey.
+
+[Watch a pass and jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-preview-draft-9d66bc2ceb.mp4) · [Orbit a whip](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-preview-orbit-2328813bb7.mp4)
+
+The pass and replay checks ran on GL and WebGPU. The rules tests
+finished all six courses. The finish replay preserved the score and
+returning from a crash replay still allowed a practice rewind.
+
 ## 0.19.0
 
 **Skybreak** adds controlled drifts to Race and Freeride. Brake and

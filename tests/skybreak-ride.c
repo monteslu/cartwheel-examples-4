@@ -3,6 +3,28 @@
 #include <math.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
+  Ride tuck, soloTuck, upright;
+  reset(&upright, CLOUDSPIRE, true);
+  tuck = upright;
+  tuck.crouch = 1;
+  soloTuck = tuck;
+  soloTuck.freeride = 1;
+  for (int i = 1; i <= 108; ++i) {
+    advance(&tuck, 0, true, false, false);
+    advance(&soloTuck, 0, true, false, false);
+    advance(&upright, 0, true, false, false);
+    if (fabsf(tuck.rival - tuck.s) < 1)
+      assert(fabsf(riderLine(&tuck, tuck.rival, tuck.s) - tuck.x) > 1);
+    if (i == 62) {
+      assert(tuck.draft > .65f && tuck.tuck > .9f);
+      assert(!soloTuck.draft && !upright.draft && tuck.speed > soloTuck.speed && soloTuck.speed > upright.speed);
+      Ride stop = tuck;
+      advance(&stop, 0, false, true, false);
+      assert(stop.draft == 0 && stop.tuck < tuck.tuck);
+    }
+  }
+  assert(tuck.passes == 1 && tuck.s > tuck.rival && upright.s < upright.rival);
+  assert(!soloTuck.passes && !upright.passes);
   for (int mode = 0; mode <= 1; ++mode) {
     for (int side = -1; side <= 1; side += 2) {
       Ride slip;

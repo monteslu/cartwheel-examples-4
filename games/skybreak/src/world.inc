@@ -1090,7 +1090,7 @@ static void view(void) {
     y = p.y + 1.62f + .43f * grade - f * g.speed * grade * .45f - 13 * f * f;
   }
   pitch += .39f * g.compression - .36f * climb;
-  y -= .43f * g.compression;
+  y -= .43f * g.compression + .22f * g.tuck;
   float dive = fminf(1, f);
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
   facing += (angle - facing) * dive;
@@ -1153,7 +1153,7 @@ static void view(void) {
       // Ease out over the drop to show the front axle rising in profile.
       float reveal = turnProgress(g.frontLift / .84f);
       offset -= (close ? 1.68f : 2.1f) * reveal * mountainSide();
-      above -= .44f * reveal;
+      above -= .44f * reveal + .31f * g.tuck;
       offset -= .72f * g.drift;
       back += .33f * fabsf(g.drift);
       bool intro = cw_shell_screen_now() == CW_SHELL_TITLE && !demo;

@@ -6,19 +6,7 @@ typedef struct {
 } ContactSample;
 static ContactSample track[2][TRAIL_TICKS];
 static t3_mesh *dust[2][TRAIL_TICKS], *chips;
-static float rivalLine(float t, float s) {
-  float close = fmaxf(0, 1 - fabsf(t - s) / 5);
-  float base = .45f * sinf(t * .21f);
-  if (g.route != CLOUDSPIRE || t < 50)
-    return base + 1.18f * close;
-  // Give the pass room on the outside of the second takeoff. Return
-  // to the tread before the next pinch and stay inside the rocky lip.
-  float blend = fminf(1, (t - 50) / 7);
-  float lane = 1.18f - 2.52f * fminf(1, fmaxf(0, (t - 149) / 14));
-  float line = base + (1.18f + blend * (lane - 1.18f)) * close;
-  float limit = edge(CLOUDSPIRE, t) - .15f;
-  return fminf(limit, fmaxf(-limit, line));
-}
+static float rivalLine(float t, float s) { return riderLine(&g, t, s); }
 // Retain the line actually taken while passing, including the swerve around
 // the player. Quarter-metre samples also cover strips streamed in much later.
 static float wheelLine[MAX_STATIONS * 4];

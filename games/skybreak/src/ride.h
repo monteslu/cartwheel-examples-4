@@ -11,6 +11,8 @@ typedef struct {
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
   int whips, whipNotice, sideways;
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
+  int crouch, passes, passNotice, passSide;
+  float tuck, draft;
   float lockedDistance, drift, kick, peakKick;
   float frontLift, manualDistance;
   float bankHeight, bankRoll, compression, forkVelocity;
@@ -27,6 +29,7 @@ float bankRise(float s, float offset);
 void saveCheckpoint(Ride *saved, const Ride *r);
 void demoStep(Ride *r);
 float edge(int route, float s);
+float riderLine(const Ride *r, float t, float s);
 float rivalAir(int route, float s);
 float gap(int route, int index);
 float jumpWindow(float speed, float half);

@@ -74,7 +74,7 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
   if (g.whipNotice == 45 || g.pumped == 48 || (g.notice == 52 && g.result))
     hitSound(WHOOSH, .47f, rate, pan);
   if (!g.freeride && oldGap < 0 && g.s >= g.rival)
-    hitSound(WHOOSH, .57f, .86f, g.x > 0 ? -.54f : .54f);
+    hitSound(WHOOSH, g.passNotice ? .76f : .57f, .86f, rivalLine(g.rival, g.s) < g.x ? -.67f : .67f);
 }
 static void shutdownRide(void *u) {
   for (int i = 0; i < FOLEY_COUNT; ++i)

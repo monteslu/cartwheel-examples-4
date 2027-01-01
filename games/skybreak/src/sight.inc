@@ -16,7 +16,8 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   whip += g.kick - .34f * g.drift;
   barTurn = -.105f * tanhf(2.6f * turn) + .066f * g.lean + .23f * whip;
   barRoll = -.31f * g.bankRoll + .095f * tanhf(2.5f * turn) + .09f * g.lean + .29f * whip;
-  barLift = 67 * tanhf(2.2f * (pitch - slope)) + 58 * g.height + 144 * g.frontLift - 268 * g.compression;
+  barLift = 52 * g.tuck + 67 * tanhf(2.2f * (pitch - slope)) + 58 * g.height + 144 * g.frontLift -
+            268 * g.compression;
   if (g.phase != RACING && g.phase != FALL)
     barTurn = barRoll = barLift = 0;
   float fall = g.fallTicks / 60.f;
