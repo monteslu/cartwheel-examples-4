@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.18.0
+
+**Skybreak** drops into a grassy bowl on Saint Vertigo. Follow the red
+jersey up the far wall and jump onto the narrow ridge above the river.
+Grass bends beneath the wheels and damp ruts reflect the sky.
+
+Hold up to balance a manual. In the air, brake and steer to throw a whip,
+then straighten before touchdown. Land sideways and the rear wheel skids.
+After a fall, hold brake to rewind up to six seconds. Steer to pick the
+frame and pedal to resume in practice without changing your records.
+
+[Watch Saint Vertigo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-vertigo-ac63066437.mp4) · [Whips](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-whip-d314d8de26.mp4) · [Rewind](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-rewind-bccbc3f104.mp4)
+
+All six routes passed the rules checks. The WebGPU race through all
+59 gates on Saint Vertigo finished first. GL and WebGPU passed the
+whip checks, and a browser ride climbed and returned from the bank.
+
 ## 0.17.0
 
 **Skybreak** now has Freeride on all six routes. Choose it on the route
