@@ -960,6 +960,7 @@ static void ravine(int end) {
 #include "exposure.inc"
 #include "sight.inc"
 #include "runout.inc"
+#include "fall.inc"
 static float redFlip;
 static void opponent(int j) {
   Rig *rig = &rigs[j];
@@ -1085,11 +1086,13 @@ static void view(void) {
     makeControls();
     prepareGhost();
     prepareSeep();
+    prepareMist();
     registerCity();
   }
   if (route != g.route) {
     if (world) {
       releaseSeep();
+      releaseMist();
       releaseKit();
       t3_release(world);
     }
@@ -1183,7 +1186,7 @@ static void view(void) {
   advanceStrip((int)(g.s / METRES) + PATCHES - 2);
   float s = g.s;
   P p = ground(s, g.x);
-  float f = g.fallTicks / 60.f;
+  bool falling = g.phase == FALL;
   float look = route == VERTIGO && s < 120 ? 5 + 7 * turnProgress((s - 75) / 45)
                : route == CROWNLINE        ? 5.5f + 3 * turnProgress((s - 39) / 13)
                : route == CLOUDSPIRE       ? 5 + 4 * turnProgress((s - 43) / 5)
@@ -1214,34 +1217,22 @@ static void view(void) {
       pitch += weight * (.56f * (atanf(.85f * broad) - atanf(.85f * grade)) - .061f);
     }
   }
-  // Keep the rider above the normal to the slope. On a miss, momentum
-  // carries the view over the lip as the bike drops away.
   float angle = bearing(s);
   float facing = .35f * angle + .65f * bearing(s + 6) + .035f * g.lean;
-  P eyePos = add(p, along(angle, .84f * sinf(pitch) + f * g.speed * .73f));
-  eyePos = add(eyePos, lateral(angle, copysignf(9 * f, g.x)));
+  P eyePos = add(p, along(angle, .84f * sinf(pitch)));
   float bank = headBank(s) * (cameraMode == HELMET ? 1 : .42f);
   if (cameraMode == HELMET)
     eyePos = add(eyePos, lateral(angle, -.94f * bank));
   float x = eyePos.x, z = eyePos.z;
-  float y = p.y + 1.62f + .43f * grade + g.height - f * g.speed * .73f * grade - 6 * f * f;
-  if (g.missedGap) {
-    // Carry the view into the break without crossing the far wall.
-    eyePos = add(add(p, along(angle, .6f + f * .85f)), lateral(angle, g.slide * f * .36f));
-    x = eyePos.x;
-    z = eyePos.z;
-    y = p.y + 1.62f + .43f * grade - f * g.speed * grade * .45f - 13 * f * f;
-  }
+  float y = p.y + 1.62f + .43f * grade + g.height;
   pitch += .39f * g.compression - .36f * climb;
   y -= .43f * g.compression + .22f * g.tuck;
-  float dive = fminf(1, f);
-  pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
-  facing += (angle - facing) * dive;
-  player->visible = cameraMode != HELMET;
+  player->visible = falling || cameraMode != HELMET;
   // Keep casting the bike shadow in helmet view, even with the mesh hidden.
   {
-    pedal(&rigs[1], g.crank, wheelDistance(s));
-    t3_object_set_rotation(rigs[1].rear, (g.lockedDistance - wheelDistance(s)) / .372f, 0, 0);
+    float wheel = wheelDistance(s) + (falling ? fallTravel() : 0);
+    pedal(&rigs[1], g.crank, wheel);
+    t3_object_set_rotation(rigs[1].rear, (g.lockedDistance - wheel) / .372f, 0, 0);
     float slope = incline(s);
     // Pitch the sprung frame around the rear contact patch. Counter the
     // rotation at the front hub to keep its tyre on the trail.
@@ -1249,15 +1240,13 @@ static void view(void) {
     float jump = g.height * 1.65f - .433f * sinf(diveAngle);
     t3_object_set_position(rigs[1].front, 0, .372f + g.compression, -.799f);
     float spin = g.spin * turnProgress((g.tick - g.spinStart) / 21.f);
-    P bikePos = add(p, along(angle, jump * sinf(slope) + f * 1.9f));
-    if (!g.missedGap)
-      bikePos = add(bikePos, lateral(angle, copysignf(7 * f, g.x)));
+    P bikePos = add(p, along(angle, jump * sinf(slope)));
     float px = bikePos.x;
-    float py = p.y + jump * cosf(slope) - 12 * f * f;
+    float py = p.y + jump * cosf(slope);
     float pz = bikePos.z;
     t3_object_set_position(player, px, py, pz);
-    pose(player, slope - climb + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide,
-         spin, .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
+    pose(player, slope - climb + diveAngle - .16f * g.height * 1.65f, -angle - .08f * g.slide, spin,
+         .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f));
     if (g.drift) {
       // Yaw in the slope plane before leaning. Rotating around the
       // leaned seat tube would lever the back tyre off the ground.
@@ -1290,7 +1279,9 @@ static void view(void) {
     }
     if (g.flip)
       somersault(player, flipTurn(g.tick - g.flipStart, g.flip), g.spot);
-    if (player->visible) {
+    if (falling)
+      loseGrip();
+    else if (player->visible) {
       bool close = cameraMode == SHOULDER;
       float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
       float offset = (close ? -.84f * mountainSide() : 0) - .87f * g.bankRoll;
@@ -1335,26 +1326,22 @@ static void view(void) {
       pitch = sight + (intro ? 0 : .84f * aim);
     }
   }
-  // Follow the washout out of the mountain. The chase camera otherwise
-  // drops below the intact approach and looks through the back of the road.
-  if (g.missedGap && f > .08f) {
-    float pull = turnProgress((f - .08f) / .38f);
-    float away = -mountainSide();
-    float center = 45 * floorf((s + 22.5f) / 45);
-    float direction = bearing(center);
-    P chute = add(centerline(center), lateral(direction, away * (1 + 4.5f * f)));
-    x += (chute.x - x) * pull;
-    z += (chute.z - z) * pull;
-    y += (p.y + 1.5f - 8 * f * f - y) * pull;
-    facing += (direction + away * 1.52f - facing) * pull;
-    pitch += (.74f + .2f * f - pitch) * pull;
-  }
-  float zoom = resultView ? finishZoom() : replay && longLens ? 1.58f : flipView() ? 1.43f : 1;
+  float zoom = falling              ? fallZoom()
+               : resultView         ? finishZoom()
+               : replay && longLens ? 1.58f
+               : flipView()         ? 1.43f
+                                    : 1;
   if (eye->zoom != zoom) {
     eye->zoom = zoom;
     t3_camera_update_projection_matrix(eye);
   }
-  if (resultView) {
+  if (falling) {
+    P lens = fallCamera(&facing, &pitch);
+    x = lens.x;
+    y = lens.y;
+    z = lens.z;
+    bank = 0;
+  } else if (resultView) {
     P lens = finishCamera(s, angle, &facing, &pitch);
     x = lens.x;
     y = lens.y;
@@ -1423,7 +1410,7 @@ static void view(void) {
   }
   t3_object_set_quaternion(
       eye, t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), bank)));
-  controls->visible = helmetWheel->visible = cameraMode == HELMET;
+  controls->visible = helmetWheel->visible = !falling && cameraMode == HELMET;
   if (helmetWheel->visible)
     cockpit(angle, facing, pitch, incline(s));
   P right = t3_vec3_apply_quat(PT(1, 0, 0), eye->base.quaternion);
@@ -1447,6 +1434,7 @@ static void shutdownGame(void *u) {
   (void)u;
   if (world) {
     releaseSeep();
+    releaseMist();
     releaseKit();
     t3_release(world);
   }

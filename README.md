@@ -24,6 +24,11 @@ Go left once from Cloudspire and down twice from Race for Crownline Cup.
 Pass the first two riders on the ridge. Give the red jersey room at the
 first lip to see a backflip against the sky.
 
+**[Missed the jump?](games/skybreak/README.md#retry-a-jump)** Press down after a fall,
+then hold Pedal to try again in practice.
+
+[Watch the missed jump and backflip on the second attempt](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.30.0/skybreak-preview-retry.mp4)
+
 **Try [Copycat](games/skybreak/README.md#copycat).** Press up once from Race to select Flow.
 Press Brake, then Pedal. Watch #8 and repeat each trick after takeoff.
 

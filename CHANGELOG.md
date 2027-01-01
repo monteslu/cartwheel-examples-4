@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.30.0
+
+**Skybreak** lets you retry a jump or turn with one tap. Press Down
+after a fall to return to a stable approach. Hold Pedal when you're
+ready. These practice runs keep your records intact.
+
+Three slow-motion camera angles follow the rider over the edge.
+Hide the stats for a clear view, change angle or watch the approach
+in replay. Mist now has depth from any direction, including views
+across the valley from the side of the cliff.
+
 ## 0.29.0
 
 **Skybreak** adds Copycat. Select Flow, press Brake and chase the

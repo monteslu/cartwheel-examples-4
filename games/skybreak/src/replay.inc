@@ -30,7 +30,7 @@ static bool replayInput(const bool *tap, const bool *held) {
     // only becomes a toggle on release. Ignore a held menu button.
     if (!held[7]) {
       if (replayHeld > 0 && replayHeld < 22) {
-        if (atLine())
+        if (atLine() || g.phase == FALL)
           finishHidden ^= 1;
         else
           hideDisplay ^= 1;

@@ -206,3 +206,39 @@ static void resultPanel(void) {
     rideResult();
   resultActions();
 }
+// The shot keeps the rider on the left, so the landing and the
+// outside of the turn remain visible while choosing a way back.
+static void fallPanel(void) {
+  resultHeader(g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE", CW_WHITE);
+  char text[80];
+  float start = g.sprint ? sprintStart(g.route, g.sprint) : 0;
+  float distance = wheelDistance(g.s) - wheelDistance(start);
+  snprintf(text, sizeof text, "%d m", (int)roundf(distance));
+  resultValue("DISTANCE", text, 1194, 417, CW_WHITE);
+  snprintf(text, sizeof text, "%.2f s", g.tick / 60.f);
+  resultValue("TIME", text, 1425, 417, CW_WHITE);
+  if (g.copycat) {
+    snprintf(text, sizeof text, "%d / %d", g.matches, g.attempts);
+    resultValue("MATCHES", text, 1653, 417, CW_WHITE);
+  } else if (g.flow)
+    resultNumber("PERFECT", g.centres, 1653, 417);
+  else if (g.freeride)
+    resultNumber("POINTS", g.points, 1653, 417);
+  else
+    resultNumber("GATES", g.gates, 1653, 417);
+  resultLine(529);
+  railTitle(heavy, "PRACTICE", 1194, 584, 32, 2, AQUA);
+  if (approachTick >= 0) {
+    keyLine(g.missedGap ? "{down}  Retry jump" : "{down}  Retry section", 1194, 650, 37, CW_WHITE);
+    snprintf(text, sizeof text, "-%.2f s", (g.tick - approachTick) / 60.f);
+    railTitle(heavy, text, 1652, 650, 35, 0, AQUA);
+  }
+  if (latest >= oldest)
+    keyLine("{brake}  Rewind", 1194, 733, 34, CW_WHITE);
+  if (checkpoint.tick)
+    keyLine("{jump}  Checkpoint", 1489, 733, 34, CW_WHITE);
+  resultLine(810);
+  keyLine("{pedal}  Restart", 1194, 881, 37, CW_WHITE);
+  keyLine("{back}  Routes", 1489, 881, 37, CW_WHITE);
+  keyLine("{camera}  Angle     {display}  Stats     Hold {display}  Replay", 1194, 971, 30, MIST);
+}

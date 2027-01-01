@@ -6,7 +6,7 @@ typedef struct {
   ContactSample wheels[FIELD];
 } Moment;
 static Moment history[HISTORY];
-static int oldest, latest, reviewing;
+static int oldest, latest, reviewing, retryApproach, approachTick;
 static void startHistory(void) {
   oldest = g.tick;
   latest = g.tick - 1;
@@ -36,6 +36,32 @@ static void seekRide(int tick) {
   for (int t = tick; t >= oldest && tick - t < TRAIL_TICKS; --t)
     for (int i = 0; i < FIELD; ++i)
       track[i][t % TRAIL_TICKS] = history[t % HISTORY].wheels[i];
+}
+// Find a usable run-in rather than putting the player back on a skid,
+// in the air, or on a narrowing shoulder with no time to correct.
+// A short coast with neutral controls must survive the next half second.
+static int findApproach(void) {
+  int last = latest + 1 - (g.missedGap ? 86 : 73);
+  if (last < oldest)
+    last = oldest;
+  for (int t = last; t >= oldest; --t) {
+    Ride bike = history[t % HISTORY].bike;
+    if (bike.height || bike.frontLift || bike.bankHeight > .16f || fabsf(bike.slide) > 2.7f ||
+        downhillEdge(bike.route, bike.s) + bike.x * bankSide(bike.route) < .7f)
+      continue;
+    bike.pulling = bike.crouch = 0;
+    for (int j = 0; j < 32 && bike.phase == RACING; j++)
+      advance(&bike, 0, true, false, false);
+    if (bike.phase == RACING)
+      return t;
+  }
+  return -1;
+}
+static void resumeApproach(void) {
+  seekRide(approachTick);
+  latest = g.tick - 1;
+  reviewing = 0;
+  waitingToRide = retryApproach = 1;
 }
 static void reviewBar(void) {
   char time[64];

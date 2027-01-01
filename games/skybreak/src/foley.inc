@@ -119,6 +119,7 @@ static void hitSound(int effect, float gain, float pitch, float pan) {
 static void rideSound(float height, float oldBank, float oldGap, bool brake) {
   if (g.phase != RACING) {
     if (g.phase == FALL) {
+      cw_input_rumble(0, .53f, .21f, 142);
       hitSound(GRIT, .5f, .69f, 0);
       hitSound(WHOOSH, .43f, .67f, 0);
     } else {

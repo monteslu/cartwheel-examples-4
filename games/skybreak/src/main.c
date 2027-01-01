@@ -199,7 +199,7 @@ static void draw(void *u, double dt) {
   refreshCup();
   ghostClock();
   resultView = !title && !replay && atLine();
-  if (flipView())
+  if (flipView() || g.phase == FALL)
     cameraMode = CHASE;
   if (resultView) {
     cameraMode = CHASE;
@@ -228,7 +228,8 @@ static void draw(void *u, double dt) {
     reviewBar();
   } else if (waitingToRide) {
     box(960, 901, 642, 116, INK);
-    label(heavy, "CHECKPOINT    /    PRACTICE", 960, 876, 29, 2, C(0xffaf57ff));
+    label(heavy, retryApproach ? "RUN-IN    /    PRACTICE" : "CHECKPOINT    /    PRACTICE", 960, 876, 29, 2,
+          C(0xffaf57ff));
     prompt("{pedal}  Resume       {back}  Routes", 960, 927, 35);
   } else if (g.phase == RACING && !hideDisplay) {
     if (g.practice)
@@ -391,34 +392,10 @@ static void draw(void *u, double dt) {
     }
   } else if (resultView) {
     resultPanel();
-  } else if (g.phase == FALL && g.fallTicks >= 64) {
-    bool resume = checkpoint.tick;
-    box(960, 471, resume ? 1000 : 780, 302, INK);
-    label(heavy, g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE", 960, 395, 78, -2, CW_WHITE);
-    if (g.copycat)
-      snprintf(str, sizeof str, "%s    /    %d OF %d MATCHED", name[k], g.matches, g.attempts);
-    else if (g.flow)
-      snprintf(str, sizeof str, "%s    /    %d OF %d PERFECT", name[k], g.centres, length(k) / 45 - 1);
-    else if (g.freeride)
-      snprintf(str, sizeof str, "%d PTS    /    %d GATES", g.points, g.gates);
-    else
-      snprintf(str, sizeof str, "%s    /    %.2f s    /    %d gates", name[k], g.tick / 60.f, g.gates);
-    label(heavy, str, 960, 484, 36, 0, C(0xffaf57ff));
-    if (latest >= oldest && g.tick > oldest) {
-      box(960, 797, 542, 78, INK);
-      prompt("Hold  {display}  for replay", 960, 778, 31);
-    }
-    if (latest >= oldest) {
-      box(960, 681, 580, 82, INK);
-      prompt("{brake}  Rewind to practise", 960, 681, 33);
-    }
-    if (resume)
-      prompt("{jump}  Checkpoint        {pedal}  Restart        {back}  Routes", 960, 560, 35);
-    else
-      prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
-  }
+  } else if (g.phase == FALL && g.fallTicks >= 64 && !finishHidden)
+    fallPanel();
   cw_r2d_end();
-  if (title || replay || resultView || flipView()) {
+  if (title || replay || resultView || flipView() || g.phase == FALL) {
     cameraMode = raceCamera;
     hideDisplay = raceHidden;
   }
@@ -550,7 +527,7 @@ static void fixed(void *u, double dt) {
     ++podiumTime;
   if (replayInput(tap, held))
     return;
-  if (atLine()) {
+  if (atLine() || g.phase == FALL) {
     if (tap[6])
       finishShot = (finishShot + 1) % 3;
   } else {
@@ -571,13 +548,20 @@ static void fixed(void *u, double dt) {
     } else if (held[3] || held[0] != held[1]) {
       seekRide(g.tick + (held[3] ? -3 : held[1] ? 1 : -1));
     }
+  } else if (g.phase == FALL && tap[8] && approachTick >= 0) {
+    finishHidden = finishShot = 0;
+    resumeApproach();
+    hitSound(PAWL, .51f, 1.38f, 0);
   } else if (g.phase == FALL && tap[3] && latest >= oldest) {
+    finishHidden = finishShot = 0;
     seekRide(latest);
   } else if (waitingToRide) {
     if (held[2])
       waitingToRide = 0;
   } else if (g.phase == FALL && g.fallTicks >= 64 && checkpoint.tick && tap[4]) {
     g = checkpoint;
+    finishHidden = finishShot = 0;
+    retryApproach = 0;
     startHistory();
     waitingToRide = 1;
     // Discard airborne debris from the failed attempt. Seed the next
@@ -647,6 +631,10 @@ static void fixed(void *u, double dt) {
     rideSound(height, oldBank, oldGap, held[3]);
     saveCheckpoint(&checkpoint, &g);
     recordTrail(held[3], height > 0 && !g.height);
+    if (g.phase == FALL) {
+      approachTick = findApproach();
+      finishHidden = finishShot = 0;
+    }
     if (height > 0 && !g.height && g.phase == RACING)
       cw_input_rumble(0,
                       g.pumped       ? .62f
@@ -803,6 +791,8 @@ static void init(void *u) {
   cw_debug_i32("game.route", &g.route);
   cw_debug_i32("game.cleared", &g.cleared);
   cw_debug_i32("game.missed", &g.missedGap);
+  cw_debug_i32("game.fallTicks", &g.fallTicks);
+  cw_debug_i32("game.approach", &approachTick);
   cw_debug_i32("game.gates", &g.gates);
   cw_debug_i32("game.outsideGates", &g.outsideGates);
   cw_debug_i32("game.outsideBoost", &g.outsideBoost);

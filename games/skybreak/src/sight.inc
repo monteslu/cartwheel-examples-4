@@ -5,7 +5,7 @@ static float headBank(float s) {
   float sweep = bearing(s + 7) - bearing(s - 3);
   float speed = turnProgress((g.speed - 5) / 12);
   float tilt = -.185f * tanhf(1.33f * sweep) - .052f * g.lean;
-  return (.21f * g.bankRoll + tilt * speed) * (1 - .6f * g.height) * turnProgress(1 - g.fallTicks / 20.f);
+  return (.21f * g.bankRoll + tilt * speed) * (1 - .6f * g.height);
 }
 
 // The handlebars follow the fork while the eye follows the exit.
@@ -20,12 +20,11 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
             268 * g.compression;
   if (g.phase != RACING && g.phase != FALL)
     barTurn = barRoll = barLift = 0;
-  float fall = g.fallTicks / 60.f;
-  pullLevers(barTurn, barRoll, barLift, fall);
+  pullLevers(barTurn, barRoll, barLift);
   // The fork drops away under the rider on steep ground. Looking up
   // over the lip reveals the tread again before the fork unloads.
   float dip = -.049f + .034f * g.frontLift + .034f * g.height + .027f * tanhf(2 * (pitch - slope));
-  P hub = PT(.23f * barTurn, -.315f + dip + .00046f * barLift - .24f * fall, -.385f);
+  P hub = PT(.23f * barTurn, -.315f + dip + .00046f * barLift, -.385f);
   hub = add(eye->base.position, t3_vec3_apply_quat(mul(hub, 1.5f), eye->base.quaternion));
   t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
   t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), -barRoll));

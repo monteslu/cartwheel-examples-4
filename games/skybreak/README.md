@@ -8,6 +8,11 @@ Choose Crownline and Cup. Leave the red jersey room at the first
 lip to see a backflip against the sky. Close the gap before takeoff
 and the rider keeps both wheels in line.
 
+**[Missed the jump?](#retry-a-jump)** Press down after a fall,
+then hold Pedal to try again in practice.
+
+[Watch the missed jump and backflip on the second attempt](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.30.0/skybreak-preview-retry.mp4)
+
 **Try [Copycat](#copycat).** Press up once from Race to select Flow.
 Press Brake, then Pedal. Watch #8 and repeat each trick after takeoff.
 
@@ -540,21 +545,49 @@ on the other side still leads to a fall.
 
 ![Taking the left bank on The Narrows](art/high-narrows.jpg)
 
+## Retry a jump
+
+Press down after a fall to try the jump or turn again. The bike waits
+on the approach with the speed you carried into the section. Hold
+Pedal to resume. You can still finish the race. Practice leaves your
+times, points, medals and ghost untouched.
+
+[Watch the missed jump and backflip on the second attempt](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.30.0/skybreak-preview-retry.mp4)
+
+![Choosing a second attempt after missing Cloudspire’s first gap](art/retry-gap.jpg)
+
+![Backflip and pump on the second attempt](art/retry-landing.jpg)
+
+Skybreak checks the last six seconds for stable ground with at least
+half a second to steer. If it can’t find a safe approach, use Rewind
+to choose a frame or Restart for a new ranked attempt.
+
+**Change the angle.** The camera follows the rider over the edge in
+slow motion. Press Camera to cycle through three views. Tap Display
+to hide the stats. Hold Display to replay the approach. When you
+resume, the game returns to the camera you were riding with.
+
+| Crownline | Tidefall |
+| --- | --- |
+| ![Sliding off the grass above the river city](art/retry-crownline.jpg) | ![Over the reef with mist below the handlebars](art/retry-tidefall.jpg) |
+| Red Cathedral | Icefall |
+| ![Over the canyon](art/retry-cathedral.jpg) | ![A missed jump above the glacier](art/retry-icefall.jpg) |
+
 **Rewind a fall.** Hold Brake after going over the edge or missing a
 jump. You can go back six seconds. Release to pause, then use left and
 right to pick the exact frame. Orange sections mark time in the air.
 Press Pedal to ride from that point in practice. Restart for a ranked run.
 
-[Watch a missed gap, rewind and clean second attempt](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-rewind-bccbc3f104.mp4)
+[Watch a missed gap, rewind and clean second attempt](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.30.0/skybreak-preview-rewind.mp4)
 
 ![Choosing a new approach to the jump](art/rewind.jpg)
 
 **Practice a section after a fall.** Choose Checkpoint on the result screen. Both bikes return to the last stable
 stretch of trail. Hold Resume when you are ready to move. A practice run can
 still win the race, but only a run from the start can set a personal best.
-Choose Restart for a fresh attempt. Before the first checkpoint, use Retry.
+Choose Restart for a fresh attempt.
 
-[Watch the missed jump and second attempt](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-recovery-02e15d2a74.mp4)
+[Watch the missed jump and second attempt](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.30.0/skybreak-preview-recovery.mp4)
 
 ![Ready to resume from a checkpoint above the valley](art/checkpoint.jpg)
 
@@ -601,6 +634,13 @@ node tests/cart-art.mjs skybreak
 ```
 
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
+Run `node tests/skybreak-falls.mjs webgpu --views` for all three angles on
+all seven trails. Add `--motion` to capture the sequence at six points.
+Use `--retry` for the failed jump and the successful backflip, then
+`--clip` to record that run. Run `node tests/skybreak-play.mjs webgpu --recovery`
+and `node tests/skybreak-rewind.mjs webgpu --video` for the other two
+attempts. Export all three with `scripts/skybreak-retry.sh`.
+
 Run `node tests/skybreak-play.mjs` for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
 Run `node tests/skybreak-sprints.mjs gl --all` to beat all 28 gold times
