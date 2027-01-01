@@ -5,7 +5,9 @@
 [Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4)
 [Watch the complete Cloudspire race across all three cameras (0.20.0, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-cloudspire-0.20.0.mp4)
 
-Choose Freeride for a solo trick run, or race the rider in red to the checkered banner. The fastest winning time on each route is saved.
+**Try Flow on your first run.** Press up once on the route screen, then hold Pedal to follow
+the red jersey. Race starts selected and leaves the jumps up to you. Press down from Race
+for a solo trick run in Freeride.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
 
 | Route | Course distance | Vertical drop | Gates | Required jumps |
@@ -53,6 +55,31 @@ on the other side, then cut left before the next bend.
 ![Icefall at sunrise](art/frost.jpg)
 
 Adding the three new routes preserves your times on the first three.
+
+## Flow
+
+[Watch three perfect gates in a row at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-flow.mp4)
+
+![Choose Flow on the route screen](art/flow-menu.jpg)
+
+Keep pedalling. Let go of the stick to follow the bend and the bike will jump the gaps at
+speed. You can still time your own jump. If you press a little early, the bike waits for
+the lip. Tap Jump again on the way up to spin.
+
+![Lining up the first jump on Cloudspire](art/flow-aim.jpg)
+
+The white mark tracks your front wheel. Steer it into the green as you pass the flags.
+Come within 38 cm of centre for a perfect gate and a burst of speed. Chain perfect gates
+to go faster. A miss breaks the streak. Full steering lets you ride up the bank or go
+over the edge.
+
+![Clearing the first gap with a perfect gate](art/flow-first.jpg)
+![Three perfect gates above the valley](art/flow-streak.jpg)
+
+Each route remembers your highest number of perfect gates in a completed descent,
+your fastest winning Race time and your best Freeride score separately.
+
+![Finishing with 23 perfect gates and eight jumps](art/flow-finish.jpg)
 
 ## Camera views
 
@@ -172,7 +199,7 @@ wheel up, but turns take more room.
 
 ![Choose Freeride on the route screen](art/style-menu.jpg)
 
-On the route screen, press up or down to switch between Race and Freeride.
+On the route screen, press up or down to cycle through Race, Freeride and Flow.
 Freeride gives you the mountain to yourself. Pick a line and try to finish
 with gold. A missed gate or four seconds without points breaks your combo.
 Each consecutive move increases the multiplier up to 5x.
@@ -312,6 +339,9 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
+Use `node tests/skybreak-flow.mjs webgpu` for assisted jumps, three perfect gates, replay, a fall and a retry.
+Run again with `--finish` for a perfect descent and with `--video` for the opening run.
+Regenerate the steering inputs with `tests/skybreak-rules.sh --flow` and the gallery with `scripts/skybreak-flow.sh`.
 Use `node tests/skybreak-style.mjs webgpu --video --finish` to check scoring, record the trick and verify separate records.
 Use `node tests/skybreak-play.mjs --banks` to check both sides and `scripts/skybreak-banks.sh` to join the two rides.
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.

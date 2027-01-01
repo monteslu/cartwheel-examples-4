@@ -2,7 +2,71 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
+// Without steering, Flow takes the rider down the mountain. The green
+// targets reward actively steering and must all remain reachable, even
+// with the speed bonus from a perfect streak on the narrowest courses.
+static void checkFlow(int route, int output) {
+  int count = length(route) / 45 - 1, jumps = 0;
+  for (int i = 1; i <= count; ++i) {
+    float span = gap(route, i);
+    if (span) {
+      assert(fabsf(gate(route, i)) < edge(route, i * 45 - span));
+      assert(fabsf(gate(route, i)) < edge(route, i * 45 + span));
+      jumps++;
+    }
+  }
+  Ride coast;
+  reset(&coast, route, true);
+  coast.flow = true;
+  while (coast.phase == RACING && coast.tick < 11000) {
+    assert(coast.rival > coast.s && coast.rival - coast.s < 8);
+    advance(&coast, 0, true, false, false);
+  }
+  assert(coast.phase == FIRST && coast.autoJumps == jumps && coast.cleared == jumps);
+  assert(coast.centres < count && !coast.points && coast.longest < count);
+  Ride line;
+  reset(&line, route, true);
+  line.flow = true;
+  while (line.phase == RACING && line.tick < 11000) {
+    float distance = 45 * line.marker - line.s;
+    float weight = fminf(1, fmaxf(0, (23 - distance) / 14));
+    float target = line.marker > count ? 0 : gate(route, line.marker) * weight;
+    float err = target - line.x - .19f * line.slide;
+    int steer = (err > .065f) - (err < -.065f);
+    if (output)
+      putchar("L.R"[steer + 1]);
+    advance(&line, steer, true, false, false);
+  }
+  if (output)
+    putchar('\n');
+  assert(line.phase == FIRST && line.cleared == jumps && line.tick < coast.tick);
+  assert(line.centres == count && line.gates == count && line.longest == count && line.streak == count);
+  Ride early;
+  reset(&early, route, true);
+  early.flow = true;
+  while (early.phase == RACING && early.s < 32)
+    advance(&early, 0, true, false, false);
+  advance(&early, 0, true, false, true);
+  assert(early.queued && !early.height);
+  while (early.phase == RACING && early.s < 60)
+    advance(&early, 0, true, false, false);
+  assert(early.phase == RACING && early.cleared == 1 && !early.autoJumps && !early.queued);
+  // Holding away from the hill deliberately overrides the assist.
+  Ride fall;
+  reset(&fall, route, true);
+  fall.flow = true;
+  for (int i = 0; i < 120; ++i)
+    advance(&fall, -bankSide(route), true, false, false);
+  assert(fall.phase == FALL && !fall.missedGap);
+}
+
 int main(int argc, char **argv) {
+  int flowTape = argc > 1 && !strcmp(argv[1], "--flow");
+  for(int k=0;k<ROUTES;k++)
+    checkFlow(k, flowTape && k==CLOUDSPIRE);
+  if (flowTape)
+    return 0;
   Ride tuck, soloTuck, upright;
   reset(&upright, CLOUDSPIRE, true);
   tuck = upright;

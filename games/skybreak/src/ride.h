@@ -1,11 +1,13 @@
 #pragma once
 #include <stdbool.h>
 enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, ROUTES };
+enum { RACE_MODE, FREERIDE_MODE, FLOW_MODE, MODES };
 enum { SELECT, RACING, FIRST, SECOND, FALL };
 enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
+  int flow, centres, streak, longest, autoJumps, queued;
   int freeride, points, combo, lastMove, award, showAward, expires;
   int pumpReady, pumped, carves, bankTicks, bankSector;
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
@@ -36,6 +38,7 @@ float jumpWindow(float speed, float half);
 bool jumpOverGap(const Ride *r);
 bool voidAt(int route, float s);
 float gate(int route, int i);
+float gateTolerance(void);
 void reset(Ride *r, int route, bool racing);
 void pump(Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);

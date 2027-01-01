@@ -359,28 +359,31 @@ static void ridge(int length) {
       signsEnd = bandCount;
     }
     float span = gap(route, i / 45), lip = i - span;
+    float centre = end ? 0 : gate(route, i / 45);
     if (span) {
       // Broken red takeoff line and bright arrows on the approach.
       for (int side = -1; side <= 1; side += 2) {
         for (int arrow = 0; arrow < 3; arrow++) {
           float s = lip - 1.1f - arrow * 1.4f;
-          chevron(s, side, arrow == 0);
+          chevron(s, centre * (1 - .21f * arrow), side, arrow == 0);
         }
-        P tip = ground(lip, side * 1.45f);
-        rod(ground(lip, 0), tip, .055f, .055f, 0xff2c1b, 5);
-        P landing = ground(i + span, side * 1.45f);
-        rod(ground(i + span, 0), landing, .055f, .055f, 0x81ffba, 5);
+        lipPaint(lip, centre, side, 0xff2c1b);
+        lipPaint(i + span, centre, side, 0x81ffba);
       }
     }
     for (int side = -1; side <= 1; side += 2) {
-      P p = ground(lip, end ? side * 4 : span ? side * 1.45f : gate(route, i / 45) + side * 1.05f);
+      // Keep the feet of both poles on the bank, even where the gate
+      // extends slightly past it. Their tips show the full scoring width.
+      float flag = centre + side * (end ? 4 : 1.05f);
+      float root = end ? side * 2 : side * fminf(side * flag, edge(route, lip) - .05f);
+      P p = ground(lip, root);
       if (end)
         p.y = elevation(route, i);
       float pitch = incline(lip);
       P up = uphillNormal(lip, pitch);
       // Keep the finish arch clear of the helmet on steep descents.
       // Its clearance is measured normal to the trail, like the fork.
-      P a = add(p, mul(up, end ? 5.25f : 1.34f));
+      P a = add(add(p, mul(up, end ? 5.25f : 1.34f)), lateral(bearing(lip), flag - root));
       if (end)
         p.y -= 6;
       rod(add(p, PT(0, -.4f, 0)), a, .035f, .027f, 0x182438, 6);
@@ -1046,7 +1049,7 @@ static void view(void) {
     bank = 0;
   }
   t3_object_set_position(eye, x, y, z);
-  racer->visible = !(g.freeride || (g.phase == SELECT && mode));
+  racer->visible = !(g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
   if (!racer->visible)
     rigs[0].shadow->base.visible = rigs[0].ambient->base.visible = false;
   else

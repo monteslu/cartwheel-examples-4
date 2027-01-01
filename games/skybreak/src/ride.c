@@ -144,6 +144,7 @@ float edge(int route, float s) {
 float gate(int route, int i) {
   return (sinf(5.1f * i + route * 2) + .2f * cosf(i * 2.73f)) * (.85f + .32f * (route % 3));
 }
+float gateTolerance(void) { return .38f; }
 void reset(Ride *r, int route, bool racing) {
   *r = (Ride){.route = route, .phase = racing ? RACING : SELECT, .rival = 6.5f, .speed = 8, .marker = 1};
 }
@@ -261,6 +262,16 @@ static void rearBrake(Ride *r, float steer, bool brake, bool air) {
     r->drift = 0;
 }
 float riderLine(const Ride *r, float t, float s) {
+  if (r->flow) {
+    // The lead rider demonstrates the scoring line through each pair
+    // of flags and returns to the tread before the next narrow ridge.
+    int sector = (int)(t / 45 + .5f);
+    if (sector < 1 || sector * 45 >= length(r->route))
+      return 0;
+    float arc = 1 - ease(fabsf(t - 45 * sector), 2, 15);
+    float limit = edge(r->route, t) - .18f;
+    return fminf(limit, fmaxf(-limit, arc * gate(r->route, sector)));
+  }
   float close = fmaxf(0, 1 - fabsf(t - s) / 5);
   float base = .45f * sinf(t * .21f);
   if (r->passSide) {
@@ -305,6 +316,31 @@ static void tuckBike(Ride *r, bool air, bool brake) {
   if (brake || r->draft < .001f)
     r->draft = 0;
 }
+// In Flow, keep an early press until the crossing is safe. Otherwise
+// leave room to time a jump, then lift the front wheel at the lip.
+// Below takeoff speed the rider must still pedal to clear a washout.
+static bool flowJump(Ride *r, bool jump) {
+  if (r->height)
+    return jump;
+  float half = gap(r->route, r->marker);
+  float left = r->marker * 45 - r->s - half;
+  if (!half || left > 1.04f * r->speed + half) {
+    r->queued = 0;
+    return jump;
+  }
+  if (jump)
+    r->queued = 1;
+  if (left > jumpWindow(r->speed, half))
+    return false;
+  if (r->queued) {
+    r->queued = 0;
+    return true;
+  }
+  if (left > .189f * r->speed)
+    return false;
+  ++r->autoJumps;
+  return true;
+}
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
@@ -347,6 +383,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     if (fabsf(r->kick) < .005f || jump)
       r->kick = 0;
   }
+  if (r->flow)
+    jump = flowJump(r, jump);
   if (jump && !r->spin && !r->peakKick && r->height > 0 && r->lift > 0) {
     r->spin = steer < 0 ? -1 : 1;
     r->spinStart = r->tick;
@@ -363,6 +401,21 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->crank += fminf(.174f, .0085f * r->speed);
   // The bike follows the tangent. Banking cancels only part of centrifugal drift.
   float force = steer * (19 - 5 * r->frontLift - 5.7f * r->tuck) - curve * r->speed * r->speed * .57f;
+  if (r->flow) {
+    // Lean into the bend with a neutral stick. Let the player take
+    // over continuously, including full steering up onto the bank.
+    float guide = 1 - ease(fabsf(steer), 0, .93f);
+    float returnToLine = -14 * r->x - 1.56f * r->slide;
+    float drift = -curve * 1.8f;
+    force += guide * (returnToLine + drift + curve * r->speed * r->speed * .57f);
+    // If the landing runs into a pinch, start coming back to the
+    // centre before the ground falls away. Holding out still overrides it.
+    int bank = bankSide(k);
+    float pinch = edge(k, s + .38f * r->speed);
+    float risk = -bank * (r->x + .26f * r->slide) + .32f - pinch;
+    if (risk > 0 && pinch < 1.75f)
+      force += bank * 35 * risk * (1 - ease(-bank * steer, .42f, .97f));
+  }
   int uphill = bankSide(k);
   float offset = uphill * r->x;
   float rim = edge(k, s);
@@ -376,7 +429,10 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     force -= uphill * (high * 9.81f * slope + 49 * lip);
   }
   float grip = 1 - .56f * fabsf(r->drift);
-  r->slide += ((air ? .38f : grip) * force - r->slide * (air ? 1.6f : brake ? 6 * grip : 3.6f)) / 60;
+  r->slide += ((air ? (r->flow ? .82f : .38f) : grip) * force - r->slide * (air     ? 1.6f
+                                                                            : brake ? 6 * grip
+                                                                                    : 3.6f)) /
+              60;
   r->x += r->slide / 60;
   float rise = bankRise(s, uphill * r->x);
   if (!air && high > 0) {
@@ -406,7 +462,9 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->s += r->speed / 60;
   // The rival earns momentum at the same gates. Pace is independent of
   // the player's position, so a clean landing can win a real overtake.
-  if (r->freeride)
+  if (r->flow)
+    r->rival = r->s + 6.5f + 1.26f * sinf(r->s * .079f);
+  else if (r->freeride)
     r->rival = 0;
   else if (k == CLOUDSPIRE && r->rivalSpeed > 0) {
     float t = r->rival;
@@ -449,12 +507,22 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->notice--;
   if (r->s >= 45 * r->marker && 45 * r->marker < length(k)) {
     float dx = fabsf(r->x - gate(k, r->marker++));
+    if (r->flow) {
+      if (dx < gateTolerance()) {
+        ++r->centres;
+        if (++r->streak > r->longest)
+          r->longest = r->streak;
+      } else
+        r->streak = 0;
+    }
     if (dx < 1.05f) {
       r->chain++;
       r->gates++;
       score(r, GATE, 100);
       r->result = air ? 2 : 1;
       r->speed = fminf(26, r->speed + 2 + r->result + fminf(2, r->chain * .5f));
+      if (r->flow && r->streak)
+        r->speed = fminf(30, r->speed + 1 + .65f * r->streak);
     } else {
       r->chain = 0;
       r->combo = r->expires = r->showAward = 0;
@@ -532,8 +600,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (uphill * r->x < -rim)
     r->phase = FALL;
   else if (r->s >= length(k))
-    r->phase = r->s > r->rival ? FIRST : SECOND;
-  else if (r->rival >= length(k))
+    r->phase = r->flow || r->s > r->rival ? FIRST : SECOND;
+  else if (!r->flow && r->rival >= length(k))
     r->phase = SECOND;
 }
 

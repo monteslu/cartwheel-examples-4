@@ -36,7 +36,7 @@ static void pennant(P pole, P up, float lip, int side, bool warning) {
 }
 // Break each painted chevron into short strips on the ground. Use
 // the local cloud cover and vary the wear across each strip.
-static void chevron(float s, int side, bool last) {
+static void chevron(float s, float centre, int side, bool last) {
   P normal = uphillNormal(s, incline(s));
   Tint paint = t3_color_hex(last ? 0xff3923 : 0xffdc64);
   P row[2][3];
@@ -45,7 +45,7 @@ static void chevron(float s, int side, bool last) {
     P *now = row[j % 2], *prev = row[(j + 1) % 2];
     for (int k = 0; k < 3; k++) {
       float d = s - .69f * x - .092f * k;
-      now[k] = add(ground(d, side * x), mul(normal, .043f));
+      now[k] = add(ground(d, centre + side * x), mul(normal, .043f));
     }
     if (!j)
       continue;
@@ -55,5 +55,17 @@ static void chevron(float s, int side, bool last) {
       float glow = .64f + .44f * beam * fmaxf(0, dot(normal, day.direction));
       panel(prev[k], now[k], now[k + 1], prev[k + 1], lit(paint, glow * (.91f + .24f * scuff)));
     }
+  }
+}
+
+// Follow the actual takeoff and landing contours. A straight bar through
+// the bank is hidden on the high side and floats above the wheel rut.
+static void lipPaint(float s, float centre, int side, unsigned dye) {
+  float span = fminf(1.05f, edge(route, s) - side * centre);
+  P normal = uphillNormal(s, incline(s));
+  for (int j = 0; j < 9; j++) {
+    float a = centre + side * span * (j / 9.f);
+    float b = centre + side * span * ((j + .83f) / 9);
+    rod(add(ground(s, a), mul(normal, .019f)), add(ground(s, b), mul(normal, .019f)), .041f, .041f, dye, 4);
   }
 }

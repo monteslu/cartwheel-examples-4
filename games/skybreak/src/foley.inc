@@ -73,6 +73,10 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(GRIT, .67f, .75f, pan);
   if (g.whipNotice == 45 || g.pumped == 48 || (g.notice == 52 && g.result))
     hitSound(WHOOSH, .47f, rate, pan);
+  if (g.flow && g.notice == 52 && g.streak) {
+    hitSound(HUB, .52f, 1.25f + .09f * fminf(6, g.streak), pan);
+    cw_input_rumble(0, .21f, .29f, 75);
+  }
   if (!g.freeride && oldGap < 0 && g.s >= g.rival)
     hitSound(WHOOSH, g.passNotice ? .76f : .57f, .86f, rivalLine(g.rival, g.s) < g.x ? -.67f : .67f);
 }
