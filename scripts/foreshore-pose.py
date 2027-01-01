@@ -46,14 +46,39 @@ for suffix in ("_L", "_R"):
         r = u - np.outer(u @ axis, axis)
         taper = np.clip((diameter * 1.64 - norm(u,axis=1)) / (.7 * diameter), 0, 1)
         point -= r * (.152 * taper[:, None])
-faces = faces[(wrist[faces].mean(1) < .006) & (y[faces].min(1) < 1.592)]
+faces = faces[(wrist[faces].mean(1) < .006) & (y[faces].min(1) < 1.592) & (y[faces].mean(1)>.157)]
 used, suit_faces = np.unique(faces.flatten(), return_inverse=True)
 suit_faces = suit_faces.reshape(-1,3)
-wrinkles = .6 * sin(79*y + 8*sin(x*9.3) + .7*sin(z*38)) + .4 * sin(144*y - 14*x + 31*z)
-legs = np.clip((y-.14)*7,0,1) * np.clip((1.01-y)*12,0,1)
-hips = np.clip((side-.016)*13,0,1) * (1-np.exp(-300*(y-.515)**2))
-fabric = legs*hips + .58*np.clip((y-.91)*17,0,1)
-point += normal0 * (fabric * (.012 + .0036*wrinkles))[:,None]
+def soft(value):
+    f=np.clip(value,0,1)
+    return f*f*(3-2*f)
+
+# Tailor the suit in its bind pose. The large folds stop at the stress
+# lines on the hip, calf and elbow. Each side bunches up differently.
+def crease(d,w):
+    return np.exp(-(d/w)**2)-.56*np.exp(-((d+w*1.24)/(w*.79))**2)
+
+leg=soft((y-.14)*8) * soft((1.01-y)*12)
+lower=leg*soft((side-.006)*15)
+trunk=soft((y-.91)*21)*soft((1.57-y)*18)
+fabric=.011*lower+.008*trunk
+for level,skew,depth,size in [
+    (.223,.12,.073,.0051),(.281,-.28,.12,.004),(.409,.17,-.24,.003),
+    (.52,.49,-.43,.0046),(.642,-.17,.259,.0041),(.763,.432,-.14,.0043),
+    (.834,.78,.29,.0052),(.879,-.38,-.23,.0047),(.926,.17,.27,.0041)]:
+    d=y-level+skew*(side-.124)+z*depth+x*.088
+    fabric+=size*crease(d,.011+size*1.45)*lower
+for level,skew,slant,depth in [(1.033, .16,-.52,.0049),(1.067,-.17,.21,.0038),
+                                (1.137,-.39,-.12,.004),(1.166,.24,.26,.003)]:
+    waist=y-level+x*skew+z*slant
+    fabric+=depth*crease(waist,.014)*trunk*soft((.17-side)*14)
+for level,skew,width in [(.312,-.31,.012),(.358,.154,.009),(.423,-.68,.015),(.562,.23,.016)]:
+    along=(side-.181)*.737+(1.504-y)*.699+z*skew
+    fabric+=.0043*crease(along-level,width)*soft((side-.23)*16)
+# Raised protector and shoulder foam spread the outline of the armour.
+fabric+=.021*soft((-z-.026)*16)*np.exp(-((y-1.298)/.184)**4-(x/.088)**4)
+fabric+=.0115*np.exp(-((side-.186)/.063)**2-((y-1.46)/.123)**2)
+point+=normal0*fabric[:,None]
 
 def pitch(a):
     return A([[1,0,0],[0,cos(a),-sin(a)],[0,sin(a),cos(a)]])
@@ -70,6 +95,90 @@ def align(a,b):
     k=A([[0,-z,y],[z,0,-x],[-y,x,0]])
     return np.eye(3)+k+k@k/(1+a@b)
 
+def quaternion(m):
+    # Pick the most reliable quaternion column, even through a half turn.
+    a,b,c=m[0]
+    d,e,f=m[1]
+    g,h,i=m[2]
+    q=A([[1+a+e+i,h-f,c-g,d-b],
+         [h-f,1+a-e-i,b+d,c+g],
+         [c-g,b+d,1-a+e-i,h+f],
+         [d-b,c+g,h+f,1-a-e+i]])
+    return unit(q[np.argmax(np.diag(q))])
+
+def multiply(a,b):
+    real=a[...,0:1]*b[...,0:1]-np.sum(a[...,1:]*b[...,1:],axis=-1,keepdims=True)
+    imag=a[...,0:1]*b[...,1:]+b[...,0:1]*a[...,1:]+np.cross(a[...,1:],b[...,1:])
+    return np.concatenate([real,imag],axis=-1)
+
+def skin(matrices,offsets):
+    # Blend rotations and translations as dual quaternions. The outer
+    # hip keeps its volume through the deep twist into a slide.
+    q=A([quaternion(r) for r in matrices])
+    v=.5*multiply(np.column_stack([np.zeros(len(q)),offsets]),q)
+    bones=A(mesh["JOINTS_0"])
+    weights=A(mesh["WEIGHTS_0"])
+    ref=q[bones[np.arange(len(bones)),np.argmax(weights,axis=1)]]
+    blend=np.where(np.einsum("nki,ni->nk",q[bones],ref)<0,-weights,weights)
+    real=np.einsum("nk,nki->ni",blend,q[bones])
+    imag=np.einsum("nk,nki->ni",blend,v[bones])
+    length=norm(real,axis=-1,keepdims=True)
+    real/=length
+    shift=2*multiply(imag/length,real*A([1,-1,-1,-1]))[:,1:]
+    def rotate(vec):
+        axis=real[:,1:]
+        return vec+2*np.cross(axis,np.cross(axis,vec)+real[:,:1]*vec)
+    return rotate(point)+shift,rotate(normal0)
+
+def joint_frame(axis,hinge):
+    down=unit(axis)
+    across=unit(hinge-down*(hinge@down))
+    return np.column_stack([across,down,np.cross(across,down)])
+
+def sole_curve(z):
+    return .027*np.clip((z-.135)/.08,0,1)**2 + .004*np.clip(-z/.081,0,1)**4
+
+def skate_rubber(a):
+    x=np.sign(sin(a))*np.abs(sin(a))**.78
+    z=.067+.148*np.sign(cos(a))*np.abs(cos(a))**.88
+    width=.054+.008*np.tanh(15*(z-.059))-.006*np.exp(-300*(z-.023)**2)
+    return x*width,z,sole_curve(z)
+
+def sole_height(r):
+    x,z,h=skate_rubber(np.linspace(0,2*pi,81))
+    return -np.min(np.stack([x,h-.084,z],axis=1)@r[1])
+
+
+# Foot placement keys for the two stances. For each state the first
+# triple adjusts the pelvis. The other two rows give shoe yaw, heel
+# rise angle, edge roll, the loaded part of the sole (x, z), and knee
+# swing about the line joining hip and ankle. Angles are in radians.
+# These were fitted with fixed bone lengths, sole contacts, calf
+# clearance and a penalty for turning the knee away from the toes.
+STEPS = {
+    "coast": ((0.0084, 0.0194, -0.0088),
+               (-0.3645, 0.0132, 0.0233, -0.0046, 0.2389, 0.1194),
+               (-0.9730, 0.3126, 0.0000, -0.0475, -0.2019, 0.1375)),
+    "tuck": ((0.0068, 0.0055, -0.0095),
+               (-0.2031, 0.0141, 0.0170, -0.0045, 0.2389, 0.1054),
+               (-0.7247, 0.7243, -0.0067, -0.0468, -0.2013, -0.1283)),
+    "left": ((0.0345, 0.0351, -0.0214),
+               (-0.3812, 0.0232, -0.0414, -0.0072, 0.2410, -0.0224),
+               (-0.9826, 0.6400, -0.0386, -0.0460, -0.1960, 0.0418)),
+    "right": ((-0.0008, 0.0114, -0.0143),
+               (-0.3407, 0.0158, 0.0944, -0.0023, 0.2402, 0.3259),
+               (-0.9618, 0.3897, 0.0478, -0.0462, -0.2000, 0.2449)),
+    "slideL": ((0.0003, 0.0861, -0.0500),
+               (-0.3083, 0.0212, -0.1020, -0.0133, 0.2389, -0.2495),
+               (-0.7393, 0.8219, -0.0907, -0.0270, -0.1691, 0.0177)),
+    "slideR": ((-0.0021, 0.0768, 0.0054),
+               (-0.3680, 0.0013, 0.1314, 0.0033, 0.2375, 0.5223),
+               (-0.9304, 0.4788, 0.0598, -0.0600, -0.2103, 0.2710)),
+    "win": ((0.0001, 0.0042, -0.0034),
+               (-0.3660, 0.0094, 0.0218, -0.0044, 0.2379, 0.1026),
+               (-0.9650, 0.2224, 0.0048, -0.0429, -0.2040, 0.1155)),
+}
+
 # Small dimensions on the side towards the bend force the outside
 # arm to counterbalance and keep both soles on the drop-through deck.
 def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
@@ -83,11 +192,16 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
     side = slide or lean
     crush = abs(slide)
     pump = abs(lean)
-    sink = (.13*pump + .179*tuck + .39*crush)*(1-win)
-    hip = A([.018+.119*lean+.216*slide, .824-sink+.047*win, -.057-.085*tuck-.059*crush])
+    sink = (.118*pump + .196*tuck + .371*crush)*(1-win)
+    hip = A([.012+.119*lean+.189*slide, .867-sink+.061*win, -.042-.071*tuck-.047*crush])
+    state = ("slideL" if slide<0 else "slideR" if slide>0 else
+             "left" if lean<0 else "right" if lean>0 else
+             "tuck" if tuck else "win" if win else "coast")
+    shift,lead,trail=STEPS[state]
+    hip+=A(shift)
     if push:
         hip += A([-.082, -.023 if push!=3 else -.079, .126])
-    put("hips",hip,yaw(-.83+.24*slide)@roll(.134*side)@pitch(.32))
+    put("hips",hip,yaw(-.767+.126*slide)@roll(.084*side)@pitch(.148+.255*tuck+.223*crush))
     for n,parent,a,b,c in [
         ("spine","hips",.47, .92,1.12),
         ("spine1","spine",.62,1.24,1.36),
@@ -100,14 +214,14 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
         # Shoulder roll brings the planted palm down to the road while
         # the head stays upright and looks along the exit of the turn.
         twist = -.36+.28*tuck+.815*slide+.172*crush+.188*lean
-        angle = .33*lean+.52*slide+.084*crush
+        angle = .33*lean+.583*slide+.074*crush
         if n=="head":
             twist,angle=.73*slide+.237*lean,.161*side
         put(n,at(parent,n),roll(angle)@yaw(twist)@pitch(tilt))
 
     gloves = []
     for sign, suffix in [(1,"_L"),(-1,"_R")]:
-        def chain(names,a,b,h):
+        def chain(names,a,b,h,swing=0):
             first,mid,last = [n+suffix for n in names]
             l1 = norm(joints[mid]-joints[first])
             l2 = norm(joints[last]-joints[mid])
@@ -116,21 +230,35 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
             assert abs(l1-l2)<length<l1+l2, (first,a,b,length,l1+l2)
             v /= length
             c=(l1*l1-l2*l2+length*length)/(2*length)
-            k=a+v*c+unit(h-v*(h@v))*np.sqrt(l1*l1-c*c)
-            put(first,a,align(joints[mid]-joints[first],k-a))
-            put(mid,k,align(joints[last]-joints[mid],b-k))
+            radial=unit(h-v*(h@v))
+            k=a+v*c+(cos(swing)*radial+sin(swing)*np.cross(v,radial))*np.sqrt(l1*l1-c*c)
+            bone1=joints[mid]-joints[first]
+            bone2=joints[last]-joints[mid]
+            if names[0]=="thigh":
+                hinge=unit(np.cross(k-a,b-k))
+                if hinge[0]<0: hinge=-hinge
+                r1=joint_frame(k-a,hinge)@joint_frame(bone1,A([1.,0,0])).T
+                r2=joint_frame(b-k,hinge)@joint_frame(bone2,A([1.,0,0])).T
+            else:
+                chest=t["chest"][0]
+                r1=align(chest@bone1,k-a)@chest
+                r2=align(r1@bone2,b-k)@r1
+            put(first,a,r1)
+            put(mid,k,r2)
             return k
 
-        front = sign==1
-        foot = A([.049 if front else .06,.192,.243 if front else -.306])
-        shoe = yaw(-.52 if front else -1.36)
-        if push and not front:
-            foot = A([-.289, (.174,.084,.084,.267)[push-1], (.11,.297,-.13,-.343)[push-1]])
-            shoe = yaw(-.16)@pitch((-.13,0,0,.28)[push-1])
-        if (tuck or push) and front:
-            shoe=yaw(-.19)
+        front=sign==1
+        angle,rise,edge,px,pz,swing=lead if front else trail
+        if not front and push:
+            shoe=yaw(-.16)@pitch((-.13,0,0,.28)[push-1])
+            foot=A([-.289, (.174,.084,.084,.267)[push-1], (.11,.297,-.13,-.343)[push-1]])
+            swing=0
+        else:
+            shoe=yaw(angle)@roll(edge)@pitch(rise)
+            pivot=shoe@A([0,-.084,.084 if front else .17])
+            foot=A([px-pivot[0],.108+sole_height(shoe),pz-pivot[2]])
         chain(["thigh","calf","foot"],at("hips","thigh"+suffix),foot,
-              A([-.28+.53*side,0,1]) if front else A([-.81+.5*side,.76*crush,.75+1.18*crush]))
+              A([-.16+.15*side,0,1]) if front else A([-.78+.175*side,.42*crush,.622+.27*crush]),swing)
         put("foot"+suffix,foot,shoe)
         t["toe"+suffix]=t["foot"+suffix]
 
@@ -173,13 +301,8 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
         right=unit(np.cross(axis,normal))
         gloves.append((sign, target,axis,right,np.cross(right,axis),elbow))
     mats,offs=map(A,zip(*(t.get(n,t["head"]) for n in model["bones"])))
-    rot=mats[A(mesh["JOINTS_0"])]
-    weights=A(mesh["WEIGHTS_0"])
-    r=np.einsum("nk,nkij->nij",weights,rot)
-    p=np.einsum("nij,nj->ni",r,point) + np.einsum("nk,nkj->nj",weights,offs[A(mesh["JOINTS_0"])])
-    n=unit(np.einsum("nij,nj->ni",r,normal0))
-    # Calf weights in the source skin flex the heel with the knee.
-    # Blend to a rigid shoe below the ankle to keep the sole planted.
+    p,n=skin(mats,offs)
+    # The trouser hem sits inside the separate skate shoe collar.
     for sign, suffix in [(1,"_L"),(-1,"_R")]:
         shoe, offset = t["foot"+suffix]
         a = (np.clip((.153-y)/.061,0,1) * (sign*x>0))[:,None]
@@ -219,10 +342,21 @@ class Parts:
         a=np.gradient(points,axis=1)
         b=np.gradient(points,axis=0)
         n=unit(np.cross(a,b))
-        i=(np.arange(rows-1)[:,None]*count+np.arange(count-1)).ravel()
-        idx=np.stack((i,i+1,i+count,i+1,i+1+count,i+count),axis=1)
         c=np.broadcast_to(A(colors).reshape(-1,1,4),(rows,count,4))
-        self.add(points.reshape(-1,3),n.reshape(-1,3),c.reshape(-1,4),idx)
+        # Duplicate a ring at every material boundary. Interpolating
+        # between material numbers would put a stripe of visor glass on
+        # a glove or a shoe at the edge of a leather panel.
+        breaks=np.flatnonzero(np.diff(c[:,0,3]))+1
+        starts=[0]+list(breaks)
+        for start,last in zip(starts,[*breaks,rows-1]):
+            if start>=last: continue
+            i=(np.arange(last-start)[:,None]*count+np.arange(count-1)).ravel()
+            idx=np.stack((i,i+1,i+count,i+1,i+1+count,i+count),axis=1)
+            sl=slice(start,last+1)
+            ink=c[sl].copy()
+            if ink[-1,0,3]!=ink[-2,0,3]:
+                ink[-1]=ink[-2]
+            self.add(points[sl].reshape(-1,3),n[sl].reshape(-1,3),ink.reshape(-1,4),idx)
 
     def sleeve(self,base,axis,x,profile,steps=24):
         axis=unit(axis)
@@ -258,6 +392,27 @@ def helmet(t,kit):
         (.133,.057,.084,.014,bone),(.142,.042,.066,.007,bone),
         (.149,.023,.037,.003,bone),(.152,.001,.001,0,bone)]
     kit.rings(A([shell(a,*row[:4]) for row in profile]),[row[-1] for row in profile])
+    # The visor ends at the temples. Close the back with a contrasting
+    # pearl shell, moulded exhaust lip and two sunken vent housings.
+    cover=profile[4:17]
+    shell_rows=[]
+    for j,(h,w,d,e,c) in enumerate(cover):
+        limit=1.398-.092*sin(j*pi/12)
+        b=np.linspace(pi-limit,pi+limit,51)
+        height=h-.012*np.maximum(0,-np.cos(b))**3*sin(j*pi/12)
+        shell_rows.append(shell(b,height,w+.0038,d+.0038,e))
+    kit.rings(A(shell_rows),[carbon,carbon,red,red,bone,bone,bone,bone,bone,carbon,amber,bone,bone])
+    for sign in (-1,1):
+        b=np.linspace(pi+sign*.46-.197,pi+sign*.46+.197,14)
+        vents=[]
+        for h,w,d,e,c in profile[7:13]:
+            vents.append(shell(b,h-.007,w+.006,d+.006,e))
+        kit.rings(A(vents),[bone,carbon,trim,carbon,bone,bone])
+        for depth in [.002,.019]:
+            h=.019-depth
+            b=np.linspace(pi+sign*.082-.029,pi+sign*.082+.029,6)
+            kit.rings(A([shell(b,h-.041,.124,.17,.024),
+                         shell(b,h-.006,.126,.167,.037)]),[red])
     # Glossy face shield sweeps from temple to temple. It drops away
     # from a dark flexible gasket at each edge.
     for k,(h0,h1,w,d,extent,c) in enumerate([
@@ -285,6 +440,98 @@ def helmet(t,kit):
                 b+=sign*.21*(.152-h)/.112
                 rows.append(shell(b,h+.0015,w+.002,d+.002,e))
             kit.rings(A(rows)[:,::sign,:],[c])
+
+def skate_shoe(t,kit,sign):
+    """Cupsole, suede upper, padded collar, tongue and six pairs of eyelets."""
+    suffix = "_L" if sign==1 else "_R"
+    rot, offset=t["foot"+suffix]
+    base=rot@joints["foot"+suffix]+offset
+    calf, d=t["calf"+suffix]
+    top=calf@joints["calf"+suffix]+d
+    ink=(.012,.014,.016,4)
+    rubber=(.519,.455,.366,4)
+    gum=(.164,.091,.049,4)
+    suede=(.031,.039,.051,4)
+    lace=(.294,.275,.24,4)
+    edge=(.151,.132,.119,4)
+
+    def attach(x,y,z):
+        q=np.stack(np.broadcast_arrays(x,y-.084,z),axis=-1)
+        return q@rot.T+base
+    def rim(a,h,scale):
+        x,z,lift=skate_rubber(a)
+        z=.068+(z-.068)*scale
+        return attach(x*scale,sole_curve(z)+h,z)
+    def skin(a,f,pad=0):
+        x,z,lift=skate_rubber(a)
+        blend=f*f*(3-2*f)
+        heel=1-.107*np.sin(pi*f)
+        w=x*heel*(1-blend)+.056*np.sin(a)*blend
+        v=z*(1-blend)+(.004+.061*np.cos(a))*blend
+        h=.029+lift*(1-f)+(.112+.006*np.cos(a*2))*f
+        h-=.102*np.clip(np.cos(a),0,1)*f*(1-f)
+        return attach(w+pad*np.sin(a), h+pad*f, v+pad*np.cos(a)*(1-f))
+    a=np.linspace(0,2*pi,57)
+    # A rounded toe bumper and a dark outsole wrap the heel.
+    rows=[(.002,w,gum) for w in (.004,.238,.466,.601,.737,.84,.936)]
+    rows+=[(.003,.99,ink),
+          (.006,1,gum),(.009,1.017,rubber),(.019,1.019,rubber),
+          (.02,1.024,ink),(.023,1.026,ink),(.024,1.025,rubber),
+          (.029,1.015,rubber),(.032,1.001,trim)]
+    kit.rings(A([rim(a,h,w) for h,w,c in rows]),[c for h,w,c in rows])
+    # A chevron tread follows the rocker at the toe. The base rubber
+    # is recessed 2 mm so the lugs touch the deck, even on a heel lift.
+    u=np.linspace(-1,1,13)
+    for centre in np.linspace(-.065,.197,17):
+        c=abs((centre-.067)/.148)**(1/.88)
+        w=(1-c*c)**.39*(.047+.008*np.tanh(15*(centre-.059))-.006*np.exp(-300*(centre-.023)**2))
+        v=centre+.16*w*abs(u)
+        points=[attach(u*w,sole_curve(v+d)+h,v+d) for d,h in
+                [(-.0068,.002),(-.005,0),(.005,0),(.0068,.002)]]
+        kit.rings(A(points),[ink,gum,gum,ink])
+    kit.rings(A([skin(a,f) for f in np.linspace(0,1,16)]),[suede])
+    kit.rings(A([skin(a,f,q) for f,q in [(.874,0),(.938,.005),(1,.005),(1.024,-.002),(.91,-.012)]]),
+              [trim,trim,suede,ink,ink])
+    # Ankles continue upward from the shoe into the shin guard.
+    kit.sleeve(base,top-base,rot[:,0],[
+        (-.011,.031,.037,ink),(.021,.041,.042,ink),(.047,.045,.048,suede),
+        (.063,.048,.052,ink),(.067,.052,.056,ink),(.075,.052,.056,trim),
+        (.079,.05,.053,ink),(.104,.051,.053,suede),(.113,.048,.051,coal),
+        (.133,.044,.047,coal),(.146,.021,.026,coal)])
+    # Reinforced heel and toe. Keep the upper's piping separate from
+    # the rubber stripe to show the lip where the two pieces are sewn.
+    b=np.linspace(pi-.81,pi+.81,21)
+    arc=.08*np.cos((b-pi)*3.2)
+    kit.rings(A([skin(b,f+arc*f,.002) for f in [0,.14,.19,.51,.54,.58,.612]]),
+              [coal,suede,ink,coal,edge,coal,suede])
+    b=np.linspace(pi-.198,pi+.198,9)
+    kit.rings(A([skin(b,f,.003) for f in [.164,.214,.328,.389,.691,.726,.912]]),
+              [ink,suede,red,coal,red,ink,suede])
+    b=np.linspace(-1.02,1.02,24)
+    kit.rings(A([skin(b,f,.0016) for f in [.008,.14,.209,.217,.278]]),[ink,ink,suede,trim,coal])
+    for hand in [-1,1]:
+        b=np.linspace(hand*1.12,hand*2.37,21)[::hand]
+        arc=.32+.084*np.sin(abs(b)*5.7)+.14*(abs(b)-1.55)
+        kit.rings(A([skin(b,arc+f,.0018) for f in [0,.022,.041,.103,.122,.147]]),
+                  [trim,ink,red,red,ink,edge])
+        # Edge binding on the eye stay.
+        b=np.linspace(hand*.414,hand*.878,9)[::hand]
+        kit.rings(A([skin(b,f,.0024) for f in [.278,.32,.827,.89]]),[trim,suede,coal,trim])
+    b=np.linspace(-.53,.53,17)
+    kit.rings(A([skin(b,f,.003) for f in [.271,.327,.711,.834,.856,.909,.979,1.052]]),
+              [coal,suede,suede,coal,red,red,suede,trim])
+    # Flat woven laces bend over the vamp in alternating crossings.
+    for i in range(6):
+        f=.329+.091*i
+        for hand in [-1,1]:
+            start=skin(.605*hand,f,.004)
+            out=unit(start-skin(.605*hand,f))
+            kit.sleeve(start,out,rot[:,0],[(0,.006,.006,trim),(.0015,.006,.006,edge),(.002,.0031,.0031,ink)],10)
+            if i==5: continue
+            points=[skin(.605*hand*(1-2*u),f+.091*u,.006+.003*sin(pi*u)*(.5+.5*hand)) for u in (0,.33,.67,1)]
+            for a,b in zip(points,points[1:]):
+                kit.sleeve(a,b-a,rot[:,1],[(0,.0034,.0018,lace),(norm(b-a),.0034,.0018,lace)],8)
+
 
 def gauntlet(kit,hand):
     sign,palm,axis,right,normal,elbow=hand
@@ -315,10 +562,21 @@ def gauntlet(kit,hand):
 def arrange(stance):
     kit=Parts()
     t,p,n,hands=skeleton(**stance)
+    # The skinned normals alone cannot describe the folds in bent
+    # leather. Accumulate the new area-weighted normals at each join.
+    a,b,c=p[suit_faces].transpose(1,0,2)
+    triangle=np.cross(b-a,c-a)
+    smooth=np.zeros_like(n)
+    for corner in suit_faces.T:
+        np.add.at(smooth,corner,triangle)
+    sign=np.where(np.sum(smooth*n,axis=1)<0,-1,1)[:,None]
+    n=unit(.17*n+.83*unit(smooth)*sign)
     kit.add(p,n,np.tile([1.,1.,1.,0],(len(p),1)),suit_faces)
     p,n,idx,c=guards(joints,t)
     kit.add(p,n,np.column_stack((c,np.full(len(p),4))),idx)
     helmet(t,kit)
+    for sign in (-1,1):
+        skate_shoe(t,kit,sign)
     for h in hands:
         gauntlet(kit,h)
     return tuple(np.concatenate(sequence) for sequence in (kit.points,kit.normals,kit.colors,kit.indices))
@@ -326,10 +584,31 @@ def arrange(stance):
 def bake(output):
     poses=[]
     occ=[]
+    soles=[]
     for i,stance in enumerate(STANCES):
         p,n,c,idx=arrange(stance)
+        transforms,_,_,hands=skeleton(**stance)
+        for r,d in transforms.values():
+            assert np.allclose(r.T@r,np.eye(3),atol=1.e-6)
+        for hand,palm,axis,_,normal,_ in hands:
+            if hand==stance.get("slide"):
+                puck=palm+.047*axis-.064*normal
+                assert abs(puck[1])<.0001
+        plane=[]
+        lift=[]
+        for side in ("_L","_R"):
+            r,off=transforms["foot"+side]
+            if side=="_L" or not stance.get("push"):
+                height=(r@joints["foot"+side]+off)[1]-sole_height(r)
+                assert abs(height-.108)<.0001
+            for mark in (A([0,-.084,-.042]),A([0,-.079,.173])):
+                pos=r@(joints["foot"+side]+mark)+off
+                plane.extend((pos[0],-pos[2]))
+                lift.append(pos[1]-.108)
+        soles.append(A(plane+lift,dtype="<f4"))
         assert np.isfinite(p).all() and np.isfinite(n).all()
         assert abs(p).max() < 3.27 and p[:,1].min()>-.006, (stance,p[:,1].min())
+        assert not np.any(np.ptp(c[idx,3],axis=1))
         assert len(p)<60000 and idx.min()==0 and idx.max()<len(p)
         print("stance",i,len(p),len(idx),p.min(0).round(3),p.max(0).round(3),flush=True)
         if not i:
@@ -337,23 +616,31 @@ def bake(output):
             colors=c.copy()
         else:
             assert np.array_equal(layout,idx)
-        if i<6:
-            occ.append(visibility(p.astype("f"),n.astype("f"),idx.astype("i"),48))
+        # The rider's own deck darkens under the toe of the shoe.
+        # Store visibility per pose alongside its moving normal.
+        deck=A([[u*.116,.108,v*.427] for u in (-1,1) for v in (-1,1)])
+        deck_faces=A([[0,1,2],[1,3,2]])+len(p)
+        light=visibility(np.vstack([p,deck]).astype("f"),
+                         np.vstack([n, np.tile([0,1,0],(4,1))]).astype("f"),
+                         np.vstack([idx,deck_faces]).astype("i"),64)
+        occ.append(np.clip(light[:len(p)],0,1))
         poses.append((p,n))
-    colors[:,:3]*=(.172+.828*np.mean(occ,axis=0))[:,None]
     anchor=poses[0][0].copy()
     anchor[:len(used)]=point[used]
-    stride=(len(p)*9+3)&~3
+    stride=48+((len(p)*10+3)&~3)
     with open(output,"wb") as f:
-        f.write(struct.pack("<4sIII",b"FS02",len(p),idx.size,len(poses)))
+        f.write(struct.pack("<4sIII",b"FS03",len(p),idx.size,len(poses)))
         f.write(idx.astype("<u4").tobytes())
         f.write(anchor.astype("<f4").tobytes())
         colors[:,:3]=np.sqrt(np.clip(colors[:,:3],0,1))*255
         f.write(np.round(colors).astype("u1").tobytes())
         start=f.tell()
         for i,(p,n) in enumerate(poses):
+            f.write(soles[i].tobytes())
             f.write(np.round(p*[10000,10000,-10000]).astype("<i2").tobytes())
-            f.write(np.round(n*[127,127,-127]).astype("i1").tobytes())
+            normals=np.round(n*[127,127,-127]).astype("i1").view("u1")
+            ambient=np.round(occ[i]*255).astype("u1")
+            f.write(np.column_stack([normals,ambient]).tobytes())
             f.write(bytes(-f.tell()%4))
             assert f.tell()==start+(i+1)*stride
 

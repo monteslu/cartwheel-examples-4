@@ -1,5 +1,6 @@
 #pragma once
 #include <stdbool.h>
+#include <stdint.h>
 
 enum { TITLE, RIDING, WON, BEATEN, SHOULDER, TRAFFIC };
 enum { OPEN, PRO, CRUISE, SLALOM, CLASSES };
@@ -20,7 +21,7 @@ typedef struct {
 typedef struct {
   int phase, ticks, passes, event, notice, mode;
   int drafting, exits, drift, side, lines, combo, streak, points, brushed;
-  float s, x, vx, speed, rival, steer, tuck, slide;
+  float s, x, vx, speed, rival, steer, tuck, slide, rolling;
   float rivalX, rivalSpeed, lean, tow, entry, awardAt, peak, penalty;
   bool wasSliding, passed, credited;
   TimeTrial trial;
@@ -38,6 +39,27 @@ void ride(Race *race, float steer, bool tuck, bool slide);
 int coming(const Race *race, float *metres);
 bool canRelease(const Race *race);
 void exhibition(Race *race);
+
+// One key every 1.6 m keeps the complete line and four pose channels
+// in a single Cartwheel save slot. The timing splits keep full precision.
+enum { LINE_STEPS = 700 };
+typedef struct {
+  uint16_t quarterTick, rolling;
+  int8_t x, lean, slide;
+  uint8_t tuck;
+} LineKey;
+typedef struct {
+  uint16_t count, ticks, missMask;
+  LineKey key[LINE_STEPS + 1];
+} RunLine;
+typedef struct {
+  float s, x, lean, tuck, slide, rolling;
+} Ghost;
+void startLine(RunLine *line, const Race *start);
+void recordLine(RunLine *line, const Race *before, const Race *after);
+bool validLine(const RunLine *line, int best);
+int lineDelta(const RunLine *line, const Race *run);
+Ghost followLine(const RunLine *line, int tick);
 
 // Practice runs use a fresh Open state at each checkpoint. They never
 // generate a finish time or write to the player's records.

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { ROOT, call } from './lib/romdev.mjs';
 
 export const trace = (name) => readFileSync(ROOT + '/tests/' + name + '.inputs', 'utf8').trim().split('\n').map((row) => {
-  const [direction, slide] = row.split(' ').map(Number);
-  const buttons = { south: true };
+  const [direction, slide, tuck=1] = row.split(' ').map(Number);
+  const buttons = tuck ? { south: true } : {};
   if (direction) buttons[direction < 0 ? 'left' : 'right'] = true;
   if (slide) buttons.west = true;
   return buttons;
@@ -33,10 +33,15 @@ export async function rideTo(h,press,tick,end) {
   while(tick<end) {
     const n=Math.min(end-tick,6-tick%6);
     const action=press(Math.floor(tick/6));
-    entries.push({frame,until:frame+n,buttons:Object.keys(action)});
+    const buttons=Object.keys(action);
+    if(buttons.length)entries.push({frame,until:frame+n,buttons});
     tick+=n;
     frame+=n;
   }
-  await h.timeline(entries,frame);
+  if(entries.length)await h.timeline(entries,frame);
+  else {
+    await call('input',{op:'set',ports:[{}]},h.session);
+    await h.step(frame-h.frame);
+  }
   return tick;
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run the WebGPU practice, Open and Slalom tests first. All gameplay stills keep the original
-# resolution and framing. The portrait cover and icon use the title camera.
+# Run the WebGPU practice, Open, Slalom and ghost tests first. All gameplay stills keep the original
+# resolution and framing. The cover and icon crop a coast frame from Open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src=out/gate/foreshore
@@ -16,21 +16,22 @@ capture close pass
 capture hatch
 capture window lesson
 capture narrow slalom
+capture paceTurn ghost
 capture cliff
 capture overtake
 capture harbour
 capture finish
 magick -background none -font "$font" -pointsize 280 -fill white label:FORESHORE \
   -trim +repage -bordercolor none -border 16 -resize 1500x "$art/logo.png"
-magick "$src/title-webgpu.png" -crop 620x930+834+0 +repage -resize 800x1200 \
-  -gravity North \( -size 800x512 gradient:'#071327fa-#07132700' \) -composite \
-  \( "$art/logo.png" -resize 736x \) -geometry +0+82 -composite \
-  -font "$font" -pointsize 30 -kerning 6 -fill '#ff8d50' -annotate +0+201 'GULL POINT' \
-  -fill '#ff692b' -draw 'rectangle 346,62 420,67' \
-  -fill '#fff2df' -draw 'rectangle 424,62 442,67' \
-  -fill '#79e1ed' -draw 'rectangle 446,62 452,67' \
+magick "$src/coast-webgpu.png" -crop 570x855+665+70 +repage -resize 800x1200 \
+  -gravity North \( -size 800x210 gradient:'#110b1bf8-#12092100' \) -composite \
+  \( "$art/logo.png" -resize 736x \) -geometry +0+59 -composite \
+  -font "$font" -pointsize 30 -kerning 6 -fill '#fff1d9' -annotate +0+182 'GULL POINT' \
+  -fill '#ff692b' -draw 'rectangle 346,39 420,44' \
+  -fill '#fff2df' -draw 'rectangle 424,39 442,44' \
+  -fill '#79e1ed' -draw 'rectangle 446,39 452,44' \
   -sampling-factor 4:4:4 -quality 96 "$art/cover.jpg"
-magick "$src/title-webgpu.png" -crop 584x584+875+301 +repage -resize 512x512 "$art/icon.png"
+magick "$src/coast-webgpu.png" -crop 570x570+660+296 +repage -resize 512x512 "$art/icon.png"
 
 if [[ -f "$src/learn-to-ride-webgpu.mp4" ]]; then
   mkdir -p games/foreshore/preview
@@ -44,4 +45,11 @@ if [[ -f "$src/slalom-webgpu.mp4" ]]; then
   ffmpeg -nostdin -loglevel error -y -threads 4 -ss 3 -i "$src/slalom-webgpu.mp4" \
     -t 24 -c:v libx264 -crf 18 -maxrate 12700k -bufsize 17000k -preset medium -threads 6 \
     -pix_fmt yuv420p -c:a aac -b:a 196k -movflags +faststart games/foreshore/preview/slalom.mp4
+fi
+
+if [[ -f "$src/personal-best-webgpu.mp4" ]]; then
+  mkdir -p games/foreshore/preview
+  ffmpeg -nostdin -loglevel error -y -threads 4 -ss 9 -i "$src/personal-best-webgpu.mp4" \
+    -t 24 -c:v libx264 -crf 17 -maxrate 13400k -bufsize 17200k -preset slow -threads 8 \
+    -pix_fmt yuv420p -c:a aac -b:a 196k -movflags +faststart games/foreshore/preview/personal-best.mp4
 fi

@@ -19,6 +19,8 @@ static float easeIn(float t) {
   return t * t * (3 - 2 * t);
 }
 
+#include "pace.inc"
+
 void raceClass(Race *r, int mode) {
   *r = (Race){.phase = RIDING,
               .mode = mode,
@@ -201,6 +203,10 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   float from = r->s, previousX = r->x;
   r->x += r->vx / 60;
   r->s += r->speed / 60;
+  // The wheels slow during a sideways slide and resume rolling as
+  // the truck comes back into line with the direction of travel.
+  float travel = road(r->s) - road(from) + r->x - previousX;
+  r->rolling += hypotf(travel, r->s - from) * (1 - .911f * r->slide);
   if (fabsf(r->x) > 4.018f) {
     if (solo(r)) {
       r->x = copysignf(3.98f, r->x);

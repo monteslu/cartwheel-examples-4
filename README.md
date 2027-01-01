@@ -374,6 +374,15 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ## Foreshore
 
+![Following the cyan ghost through the rocks above Gull Point](games/foreshore/art/ghost.jpg)
+
+[Race the ghost along the coast, 24 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.51.0/foreshore-preview-personal-best.mp4)
+
+**Catch your best Slalom run.** Finish once and retry to race
+the cyan ghost. Watch the split under your speed. A negative time
+means you’re ahead. Press Up to hide the ghost or bring it back.
+If your best time comes from 0.50, match it or beat it to save a ghost.
+
 ![The low view through gate twelve above Gull Point](games/foreshore/art/slalom.jpg)
 
 [Watch the first 24 seconds of Slalom at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.50.0/foreshore-preview-slalom.mp4)

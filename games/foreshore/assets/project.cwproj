@@ -12,5 +12,6 @@ input.down = pad:down, axis:ly+@0.4
 input.tuck = pad:south
 input.slide = pad:west
 input.camera = pad:north
+input.ghost = pad:up
 input.pause = pad:start
 input.back = pad:east

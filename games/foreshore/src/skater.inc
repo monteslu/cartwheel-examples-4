@@ -3,7 +3,8 @@
 // catches that light on its shell, its visor and the edge of the glove.
 enum { POSES = 11 };
 typedef struct {
-  t3_object *body;
+  t3_object *body, *axle[2], *roller[2][2];
+  t3_material *finish;
   t3_mesh *suit;
   t3_material *paint;
   t3_attribute *positions, *normals;
@@ -28,18 +29,18 @@ static void named(t3_geometry *g, const char *key, const void *data, int count, 
 }
 static void gear(Rig *r, bool local) {
   const cw_blob *asset = cw_res_blob(kit);
-  if (!asset || asset->len < 16 || memcmp(asset->data, "FS02", 4))
+  if (!asset || asset->len < 16 || memcmp(asset->data, "FS03", 4))
     CW_FATAL("Missing Foreshore race suit");
   const uint32_t *header = (const uint32_t *)asset->data;
   uint32_t vertices = header[1], indices = header[2], frames = header[3];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 || frames != POSES ||
-      16 + indices * 4 + vertices * 16 + frames * ((vertices * 9 + 3) & ~3u) != asset->len)
+      16 + indices * 4 + vertices * 16 + frames * (48 + ((vertices * 10 + 3) & ~3u)) != asset->len)
     CW_FATAL("Invalid Foreshore race suit size");
   const uint32_t *idx = header + 4;
   const P *anchor = (const P *)(idx + indices);
   const uint8_t *swatch = (const uint8_t *)(anchor + vertices);
   r->poses = swatch + 4 * vertices;
-  r->stride = (vertices * 9 + 3) & ~3u;
+  r->stride = 48 + ((vertices * 10 + 3) & ~3u);
   r->count = vertices;
   static t3_vec4 dye[MAXV];
   for (unsigned i = 0; i < vertices; i++) {
@@ -49,12 +50,14 @@ static void gear(Rig *r, bool local) {
   static const cw_surface_param params[] = {BEAM_PARAMS,
                                             {"grain", CW_SURFACE_TEXTURE},
                                             {"panorama", CW_SURFACE_TEXTURE},
-                                            {"team", CW_SURFACE_VEC4}};
+                                            {"team", CW_SURFACE_VEC4},
+                                            {"echo", CW_SURFACE_FLOAT}};
   t3_material *m = r->paint = layer("fsleathers", params, sizeof params / sizeof *params);
   beam("fsleathers", m);
   cw_surface_set_texture(m, "fsleathers", "grain", grain);
   cw_surface_set_texture(m, "fsleathers", "panorama", cw_res_texture(surface[VISTA]));
-  Tint team = t3_color_hex(local ? 0xff4f21 : 0x11cafa);
+  cw_surface_set_float(m, "fsleathers", "echo", 0);
+  Tint team = t3_color_hex(local ? 0xe6431f : 0x059eca);
   cw_surface_set(m, "fsleathers", "team", (float[]){team.r, team.g, team.b, local ? 0 : 1}, 4);
   t3_geometry *geom = t3_geometry_new();
   t3_attribute *index = t3_attribute_new(T3_UINT32, idx, indices, 1);
@@ -65,7 +68,7 @@ static void gear(Rig *r, bool local) {
   t3_release(r->positions);
   named(geom, "cut", anchor, vertices, 3);
   named(geom, "dye", dye, vertices, 4);
-  named(geom, "facet", anchor, vertices, 3);
+  named(geom, "facet", dye, vertices, 4);
   r->normals = t3_geometry_get_named_attribute(geom, "facet");
   r->positions->usage = r->normals->usage = T3_DYNAMIC_DRAW;
   r->suit = t3_mesh_new(geom, m);
@@ -77,63 +80,12 @@ static void gear(Rig *r, bool local) {
   t3_release(m);
 }
 
-static float width(float z) {
-  float tip = fmaxf(0, (fabsf(z) - .417f) / .086f);
-  return .129f * sqrtf(fmaxf(.001f, 1 - tip * tip)) *
-         (1 - .18f * expf(-760 * (fabsf(z) - .371f) * (fabsf(z) - .371f)));
-}
-static float concave(float z) {
-  float tip = fmaxf(0, fabsf(z) - .314f);
-  return .108f + .82f * tip * tip;
-}
-static void board(bool local) {
-  material(PLAIN);
-  unsigned urethane = local ? 0xff5533 : 0x1bdad1;
-  for (int i = -64; i < 64; i++) {
-    float a = .503f * i / 64, b = .503f * (i + 1) / 64;
-    float x = width(a), z = width(b), h = concave(a), u = concave(b);
-    unsigned tape = fabsf(a - .003f) > .414f ? urethane : a > .072f && a < .088f ? 0xece1ce : 0x222129;
-    panel(PT(-x, h, a), PT(x, h, a), PT(z, u, b), PT(-z, u, b), t3_color_hex(tape));
-    panel(PT(-x, h - .017f, a), PT(x, h - .017f, a), PT(z, u - .017f, b), PT(-z, u - .017f, b),
-          t3_color_hex(0x14121a));
-    for (int side = -1; side <= 1; side += 2) {
-      unsigned layers[] = {0xc5874b, 0xf2d092, 0x382c33, 0xdba964, 0x4e3021};
-      for (int j = 0; j < 5; j++) {
-        float m = -.0034f * j, y = m - .0034f;
-        panel(PT(side * x, h + m, a), PT(side * x, h + y, a), PT(side * z, u + y, b), PT(side * z, u + m, b),
-              t3_color_hex(layers[j]));
-      }
-    }
-  }
-  for (int k = -1; k <= 1; k += 2) {
-    float z = k * .344f;
-    rod(PT(-.141f, .047f, z), PT(.141f, .047f, z), .014f, .014f, 0x5d5d67, 12);
-    rod(PT(0, .051f, z), PT(0, .095f, z - .041f * k), .031f, .036f, 0x272931, 14);
-    rod(PT(0, .067f, z), PT(0, .082f, z - .019f * k), .035f, .033f, urethane, 14);
-    for (int j = -1; j <= 1; j += 2) {
-      for (int i = -1; i <= 1; i += 2) {
-        float pin = k * (.308f + .018f * i);
-        rod(PT(j * .023f, .09f, pin), PT(j * .023f, .11f, pin), .0048f, .0048f, 0x9a9893, 8);
-      }
-      float ring[] = {.091f, .095f, .149f, .154f, .155f, .156f, .158f, .160f, .163f};
-      float radius[] = {.04f, .047f, .047f, .042f, .031f, .022f, .017f, .011f, .007f};
-      for (int r = 0; r < 8; r++) {
-        unsigned col = r < 4    ? urethane
-                       : r == 4 ? 0xdeaf74
-                       : r == 5 ? 0x28232c
-                       : r == 6 ? 0x9a9597
-                                : 0x4b4661;
-        rod(PT(j * ring[r], .047f, z), PT(j * ring[r + 1], .047f, z), radius[r], radius[r + 1], col, 24);
-      }
-    }
-  }
-  flush();
-}
+#include "deck.inc"
 static void skater(Rig *r) {
   bool local = r == &rigs[1];
   parent = r->body = mount((t3_object *)world, 0, 0, 0);
   gear(r, local);
-  board(local);
+  board(r, local);
 }
 static void motion(Rig *r, float tuck, float slide, float steer, int tick, bool won) {
   float weights[POSES] = {0};
@@ -157,22 +109,33 @@ static void motion(Rig *r, float tuck, float slide, float steer, int tick, bool 
     memset(weights, 0, sizeof weights);
     weights[10] = 1;
   }
-  P *position = r->positions->array, *normal = r->normals->array;
+  P *position = r->positions->array;
+  t3_vec4 *normal = r->normals->array;
   memset(position, 0, sizeof(P) * r->count);
-  memset(normal, 0, sizeof(P) * r->count);
+  memset(normal, 0, sizeof *normal * r->count);
+  float contact[12] = {0};
   for (int frame = 0; frame < POSES; frame++) {
     float weight = weights[frame];
     if (weight <= .00001f)
       continue;
-    const int16_t *p = (const int16_t *)(r->poses + frame * r->stride);
+    const float *sole = (const float *)(r->poses + frame * r->stride);
+    for (int k = 0; k < 12; k++)
+      contact[k] += sole[k] * weight;
+    const int16_t *p = (const int16_t *)(sole + 12);
     const int8_t *v = (const int8_t *)(p + 3 * r->count);
-    for (int i = 0; i < r->count; i++, p += 3, v += 3) {
+    for (int i = 0; i < r->count; i++, p += 3, v += 4) {
       position[i] = add(position[i], mul(PT(p[0], p[1], p[2]), .0001f * weight));
-      normal[i] = add(normal[i], mul(PT(v[0], v[1], v[2]), weight / 127));
+      normal[i].x += v[0] * (weight / 127);
+      normal[i].y += v[1] * (weight / 127);
+      normal[i].z += v[2] * (weight / 127);
+      normal[i].w += (uint8_t)v[3] * (weight / 255);
     }
   }
   r->positions->version++;
   r->normals->version++;
+  cw_surface_set(r->finish, "fsboard", "front", contact, 4);
+  cw_surface_set(r->finish, "fsboard", "rear", contact + 4, 4);
+  cw_surface_set(r->finish, "fsboard", "pressure", contact + 8, 4);
 }
 // Centre the contact shade on the actual wheels and the lowest point
 // on the glove, independently of the board's slip angle.
@@ -183,7 +146,7 @@ static void truckShadows(Rig *r, bool blue) {
   P width = t3_vec3_transform_direction(PT(1, 0, 0), basis);
   P glove = PT(-1200, .032f, 0);
   P *points = r->positions->array;
-  if (!r->body->visible)
+  if (!r->body->visible || r->paint->transparent)
     a = b = PT(-1200, 0, 0);
   for (int k = 0; !blue && k < r->count; k++)
     if (points[k].y < glove.y)

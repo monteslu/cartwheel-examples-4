@@ -2,7 +2,7 @@ import { sunlight, lighting } from './fsshadow.mjs';
 import { image, random, air } from './fsair.mjs';
 export const name = 'fsseal';
 export const params = {
-  aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', axles:'vec4', contactPoint:'vec4',blueAxles:'vec4',blueContact:'vec4',
+  aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', echo:'vec4', axles:'vec4', contactPoint:'vec4',blueAxles:'vec4',blueContact:'vec4',
   tracks:{...random,mipmaps:false},
 };
 
@@ -172,5 +172,8 @@ export function surface(ctx) {
   const reach = smoothstep(.003,2.31,beam).mul(smoothstep(3.26,14.09,beam).oneMinus());
   const lamp = abs(pairDistance.sub(.563)).div(beam.mul(.176).add(.206));
   const throwLight = reach.mul(smoothstep(.21,1,lamp).oneMinus()).mul(vec3(.102,.051,.016));
-  return air(ctx,cloth.add(throwLight).mul(occlusion.mul(.973).oneMinus()));
+  const ghost = q.sub(p.echo.xy).div(vec2(.413,.619));
+  const halo = smoothstep(.04,1,length(ghost)).oneMinus().mul(p.echo.z);
+  const tide = vec3(.009,.172,.278).mul(halo);
+  return air(ctx,cloth.add(throwLight).mul(occlusion.mul(.973).oneMinus()).add(tide));
 }

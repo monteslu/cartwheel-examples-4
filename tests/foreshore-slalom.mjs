@@ -27,7 +27,7 @@ for(const gpu of hosts.length ? hosts : ['gl','webgpu']) {
     return s;
   };
   const gold={phase:2,mode:3,ticks:2483,clock:2483,missed:0,centres:15,gates:16,
-    close:0,exits:2,camera:0,points:16625,medal:3,trialBest:2483};
+    close:0,exits:2,camera:0,points:16625,medal:3,trialBest:2483,hasGhost:1};
   try {
     await play(15);
     if(film) {
@@ -76,12 +76,13 @@ for(const gpu of hosts.length ? hosts : ['gl','webgpu']) {
     await play(17,{south:true});
     const miss=await check('wide',{ticks:192,gates:1,missed:1,clock:342,phase:1});
     assert.equal(miss['game.split'],150);
+    assert(Math.abs(miss['game.ghostDelta']-150)<=1);
     assert.deepEqual(miss['cw.rumble'].slice(1),[0,112,180,38]);
     await play(2,{east:true});
     await play(4);
     await play(1,{south:true});
     await rideTo(h,input,0,183);
-    await check('ghost',{ticks:183,clock:183,gates:1,missed:0,split:0,centres:1});
+    await check('ghost',{ticks:183,clock:183,gates:1,missed:0,split:0,centres:1,hasGhost:1,ghostShown:0});
     await play(2,{east:true});
     await play(3,{right:true});
     await check('homeSlalom',{mode:2,phase:0,medal:0,trialBest:2483},false);

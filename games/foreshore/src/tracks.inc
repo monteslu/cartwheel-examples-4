@@ -87,7 +87,9 @@ static void skateTrace(const Race *run) {
     t3_quat frame = boardFrame(run->s, run->x, slipAngle(lean, slide));
     for (int k = 0; k < 4; k++) {
       float side = (k & 1) ? 1 : -1, axle = k < 2 ? 1 : -1;
-      P corner = t3_vec3_apply_quat(PT(.123f * side, 0, .344f * axle), frame);
+      float turn = axleTurn(axle, lean, slide);
+      P corner = t3_vec3_apply_quat(
+          PT(.123f * side * cosf(turn), 0, .344f * axle - .123f * side * sinf(turn)), frame);
       scatter(run, add(at(run->s, run->x, 0), corner), k, pressure);
       float s = run->s - corner.z;
       float centre = floorf(s);

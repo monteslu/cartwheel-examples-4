@@ -53,30 +53,59 @@ static const float profile[] = {0,     .146f,  .341f,  .589f, .856f, 1.133f, 1.4
                                 36,    45,     58,     76,    103,   143,    181};
 enum { ROWS = SECTION * 2, COLS = sizeof profile / sizeof *profile };
 static P shelf[ROWS + 1][COLS];
-static P sampleNormal(int i, int j) {
-  P u = t3_vec3_sub(shelf[i][j < COLS - 1 ? j + 1 : j], shelf[i][j ? j - 1 : j]);
-  P v = t3_vec3_sub(shelf[i < ROWS ? i + 1 : i][j], shelf[i ? i - 1 : i][j]);
-  P N = unit(cross(u, v));
-  return N.y < 0 ? mul(N, -1) : N;
+// Carve the shoulder out of folded stone. A tilted bed crosses the road
+// at each gully. Shear on the cut face breaks its silhouette, while the
+// first metre of the verge stays walkable and the asphalt seam stays put.
+static P bankVertex(float station, int side, int j) {
+  float d = profile[j], x = side * (4.3f + d);
+  P p = at(station, x, 0);
+  if (!j && station != floorf(station))
+    return mul(add(at(station - .5f, x, 0), at(station + .5f, x, 0)), .5f);
+  p.y = height(station, x);
+  if (d < .669f || d > 45 || p.y <= -138)
+    return p;
+  float bed = p.y * .421f - station * .064f + terrain(station * .034f, d * .073f);
+  float bank = ease((d - .669f) / 3.41f);
+  float tilt = terrain(station * .116f + bed * .168f, bed * .592f);
+  float chisel = terrain(station * .761f, bed * 2.05f);
+  float plate = terrain(station * .225f + bed * .493f, bed * 1.398f);
+  float soft = 1 - .59f * ease((d - 6) / 32);
+  float scale = bank * soft;
+  float crack = copysignf(sqrtf(fabsf(plate)), plate);
+  p.x += side * scale * (tilt * 1.02f + crack * .427f + chisel * .149f);
+  p.y += scale * (tilt * .39f - crack * .194f + chisel * .288f);
+  return p;
+}
+// Keep identical tangent and light samples on both copies of a sector
+// boundary. A little ambient occlusion anchors the stone in deep gullies.
+static P halo[2][COLS], slopeNormals[ROWS + 1][COLS];
+static float skylight[ROWS + 1][COLS];
+static void sampleNormal(int i, int j) {
+  P a = shelf[i][j], b = shelf[i][j < COLS - 1 ? j + 1 : j], c = shelf[i][j ? j - 1 : j];
+  P d = i ? shelf[i - 1][j] : halo[0][j], e = i < ROWS ? shelf[i + 1][j] : halo[1][j];
+  P normal = unit(cross(t3_vec3_sub(b, c), t3_vec3_sub(e, d)));
+  if (normal.y < 0)
+    normal = mul(normal, -1);
+  slopeNormals[i][j] = normal;
+  P ridge = add(unit(t3_vec3_sub(d, a)), unit(t3_vec3_sub(e, a)));
+  if (j && j < COLS - 1)
+    ridge = add(ridge, add(unit(t3_vec3_sub(b, a)), unit(t3_vec3_sub(c, a))));
+  skylight[i][j] = 1 - .483f * ease(dot(ridge, normal) * .745f);
 }
 static void shelfPoint(int i, int j) {
-  P normal = sampleNormal(i, j);
-  vertex(shelf[i][j], (Tint){normal.x, normal.y, normal.z}, profile[j], -shelf[i][j].z);
+  P normal = slopeNormals[i][j];
+  vertex(shelf[i][j], (Tint){normal.x, normal.y, normal.z}, profile[j], skylight[i][j]);
 }
 static void banks(int first, int side) {
-  for (int i = 0; i <= ROWS; i++) {
-    float s = first + i * .5f;
-    for (int j = 0; j < COLS; j++) {
-      float x = (4.3f + profile[j]) * side;
-      P p = at(s, x, 0);
-      float y = height(s, x);
-      if (!j && (i & 1)) {
-        p = mul(add(at(s - .5f, x, 0), at(s + .5f, x, 0)), .5f);
-        y = p.y;
-      }
-      shelf[i][j] = PT(p.x, y, p.z);
-    }
+  for (int j = 0; j < COLS; j++) {
+    halo[0][j] = bankVertex(first - .5f, side, j);
+    halo[1][j] = bankVertex(first + SECTION + .5f, side, j);
+    for (int i = 0; i <= ROWS; i++)
+      shelf[i][j] = bankVertex(first + i * .5f, side, j);
   }
+  for (int i = 0; i <= ROWS; i++)
+    for (int j = 0; j < COLS; j++)
+      sampleNormal(i, j);
   for (int i = 0; i < ROWS; i++)
     for (int j = 0; j < COLS - 1; j++) {
       if (shelf[i][j].y <= -138 && shelf[i + 1][j].y <= -138 && shelf[i][j + 1].y <= -138 &&
@@ -103,41 +132,145 @@ static P footing(float station, float distance) {
     return add(add(mul(a, 1 - u), mul(c, v)), mul(shelf[i + 1][j], u - v));
   return add(add(mul(a, 1 - v), mul(c, u)), mul(shelf[i][j + 1], v - u));
 }
-static void face(P a, P b, P c, P centre, float d) {
+static P slopeAcross(float t, float d, float radius) {
+  P u = t3_vec3_sub(footing(t, d + radius), footing(t, fmaxf(.01f, d - radius)));
+  P v = t3_vec3_sub(footing(t + radius, d), footing(t - radius, d));
+  P N = unit(cross(u, v));
+  return N.y < 0 ? mul(N, -1) : N;
+}
+static P groundNormal(float t, float d) { return slopeAcross(t, d, .368f); }
+static void facet(P a, P b, P c, P centre, float d, float light) {
   P N = unit(cross(t3_vec3_sub(b, a), t3_vec3_sub(c, a)));
   if (dot(N, t3_vec3_sub(a, centre)) < 0)
     N = mul(N, -1);
   Tint m = {N.x, N.y, N.z};
-  vertex(a, m, d, -a.z);
-  vertex(b, m, d, -b.z);
-  vertex(c, m, d, -c.z);
+  vertex(a, m, d, light);
+  vertex(b, m, d, light);
+  vertex(c, m, d, light);
 }
+
+// Both triangles sharing an edge see the same chipped mid-point.
+static P flake(P a, P b, P centre) {
+  P p = mul(add(a, b), .5f);
+  float edge = terrain(p.x * 3.06f + p.y * 1.981f, p.z * 2.513f - p.y * 1.318f);
+  return add(p, mul(t3_vec3_sub(p, centre), .147f * edge));
+}
+static void face(P a, P b, P c, P centre, float d, float light, bool slab) {
+  if (!slab) {
+    facet(a, b, c, centre, d, light);
+    return;
+  }
+  P ab = flake(a, b, centre), bc = flake(b, c, centre), ca = flake(c, a, centre);
+  facet(a, ab, ca, centre, d, light);
+  facet(ab, b, bc, centre, d, light);
+  facet(ca, bc, c, centre, d, light);
+  facet(ab, bc, ca, centre, d, light);
+}
+
+// Fresh fractures run along bedding. Each exposed block has a broken
+// front edge, chipped lip and an eroded crown. Smaller stones get fewer
+// facets so the drain can carry a continuous wash of loose scree.
 static void rock(P p, float size, float d) {
-  int sides = 5 + (int)(rnd() * 4);
-  float phi = 6.283f * rnd();
-  float crush = (.37f + .44f * rnd()) * size;
-  float rise = (.319f + .77f * rnd()) * size;
-  float skew = rnd() - .5f;
-  P bottom[8], top[8];
-  P centre = add(p, PT(skew * size * .4f, rise * .24f, .21f * size * (rnd() - .5f)));
-  P peak = add(centre, PT(.261f * size * (rnd() - .5f), rise * .82f, crush * (rnd() - .5f)));
-  for (int i = 0; i < sides; i++) {
-    float t = phi + 6.283185f * (i + .472f * rnd()) / sides;
-    float x = (.73f + .412f * rnd()) * size;
-    bottom[i] = add(p, PT(cosf(t) * x, -size * (.42f + .63f * rnd()), sinf(t) * crush));
-    float r = .61f + .28f * rnd();
-    top[i] = add(centre, PT(cosf(t) * x * r, rise * (.22f + .43f * rnd()), sinf(t) * crush * r));
+  bool chip = size < .084f, slab = size > .55f;
+  int sides = chip ? 4 + (int)(rnd() * 3) : 7 + (int)(rnd() * 5);
+  float phi = rnd() * 6.283f;
+  float crush = (chip ? .47f : .64f) + rnd() * (slab ? .994f : .51f);
+  float rise = (chip ? .27f : .412f) + rnd() * (slab ? .73f : .56f);
+  float grade = .21f * terrain(p.z * .042f, p.x * .03f);
+  float roll = .137f + .223f * terrain(p.x * .011f, p.z * .024f);
+  float skew = .339f * (rnd() - .5f), shear = .251f * (rnd() - .5f);
+  float stain = .814f + .192f * rnd(), broad = slab ? .668f : .729f;
+  int count = chip ? 2 : 4;
+  P rings[4][11];
+  // Seat each slab in the bank across its entire width. This keeps
+  // a small notch on a steep face from tipping a whole ledge upright.
+  P N = chip ? PT(0, 1, 0) : groundNormal(shelf[0][0].z - p.z, d);
+  if (slab) {
+    P broad = slopeAcross(shelf[0][0].z - p.z, d, size * 1.163f);
+    N = unit(add(mul(N, .251f), broad));
   }
-  for (int i = 0; i < sides; i++) {
-    int j = (i + 1) % sides;
-    face(bottom[i], bottom[j], top[i], centre, d);
-    face(bottom[j], top[i], top[j], centre, d);
-    face(top[i], top[j], peak, centre, d);
+  N = unit(add(N, PT(0, .109f, 0)));
+  P U = unit(cross(N, PT(0, 0, 1))), V = cross(U, N);
+  float narrow = 1;
+  if (slab) {
+    // A weathered overhang exposes only the outer cap. Leave a short
+    // contact flange so overlapping beds merge into the same face.
+    p = add(p, mul(N, -size * (.061f + .221f * (1 - N.y))));
+    rise *= .729f + .271f * N.y;
+    float strike = .294f + .489f * terrain(p.z * .063f, p.y * .098f);
+    U = add(mul(U, cosf(strike)), mul(V, sinf(strike)));
+    V = cross(U, N);
+    narrow = .483f + .438f * N.y;
+    roll *= .56f;
+  }
+  rise *= .319f + .626f * N.y;
+  crush *= 1.492f - .458f * N.y;
+  P centre = add(p, mul(N, size * rise * .21f));
+  float lip = .091f + .239f * rnd();
+  for (int k = 0; k < sides; k++) {
+    float a = phi + (k + .353f * rnd()) * 6.283185f / sides;
+    float x = cosf(a), z = sinf(a);
+    float run = .679f + .319f * rnd();
+    x = copysignf(powf(fabsf(x), broad), x) * run;
+    z = copysignf(powf(fabsf(z), broad), z) * crush * run;
+    float cut = rnd() * .349f;
+    for (int j = 0; j < count; j++) {
+      float r = !j ? .926f : chip ? .637f : j == 1 ? 1.013f : j == 2 ? .772f : .641f - lip;
+      float h = !j ? -1.137f : chip ? .62f : j == 1 ? -.015f : j == 2 ? .781f : 1;
+      h += rnd() * (j < 2 ? .147f : .067f) - cut;
+      float u = narrow * x * (r + rnd() * .087f) + h * skew;
+      float v = z * (r + rnd() * .083f) + h * shear;
+      float y = h * rise + grade * u + roll * v;
+      if (!j)
+        y -= .427f * (1 - N.y);
+      rings[j][k] = add(p, mul(add(add(mul(U, u), mul(N, y)), mul(V, v)), size));
+    }
+  }
+  P peak = add(p, mul(add(add(mul(U, skew), mul(N, rise * .97f)), mul(V, shear)), size));
+  for (int k = 0; k < sides; k++) {
+    int next = (k + 1) % sides;
+    for (int j = 1; j < count; j++) {
+      float light = stain * (chip || j > 2 ? 1.f : j == 1 ? .683f : .894f);
+      P a = rings[j - 1][k], b = rings[j - 1][next], c = rings[j][k], e = rings[j][next];
+      face(a, b, c, centre, d, light, slab);
+      face(b, c, e, centre, d, light, slab);
+    }
+    face(rings[count - 1][k], rings[count - 1][next], peak, centre, d, stain, slab);
   }
 }
+
+// Keep large outcrops away from the rolling line. The entire chain
+// shares a metamorphic strike but the exposed strata fracture independently.
+static void outcrops(int first) {
+  unsigned before = seed;
+  seed = 0xcc763739u + (unsigned)first * 138101u;
+  for (int g = 0; g < 12; g++) {
+    float t = SECTION * rnd(), d = 1.82f + 5.963f * rnd();
+    float cut = footing(t, d + .529f).y - footing(t, d - .529f).y;
+    if (cut < .684f && rnd() < .71f)
+      continue;
+    float size = .716f + 1.868f * rnd();
+    int blocks = 2 + (int)(rnd() * 3);
+    for (int i = 0; i < blocks; i++) {
+      float x = d + .287f * size * (rnd() - .5f);
+      float s = t + (i - (blocks - 1) * .5f) * size * (.51f + rnd() * .3f);
+      if (s < 0 || s >= SECTION)
+        continue;
+      P a = footing(s, x);
+      float room = road(-a.z) - a.x - 4.313f;
+      float width = fminf(.5f * room, size * (.691f + .481f * rnd()));
+      if (width > .318f)
+        rock(a, width, x);
+    }
+  }
+  seed = before;
+}
+#include "forest.inc"
 static void crag(int first, int side) {
   material(GRASS);
   banks(first, side);
+  if (side < 0)
+    outcrops(first);
   int groups = side < 0 ? 11 : 5;
   for (int g = 0; g < groups; g++) {
     float t = rnd() * SECTION, d = .814f + 4.55f * rnd() * rnd();
@@ -148,7 +281,7 @@ static void crag(int first, int side) {
     for (int k = 0; k < count; k++) {
       float dist = fmaxf(.484f, d + (rnd() - .5f) * size * 2.52f);
       P p = footing(t + size * 3.1f * (rnd() - .5f), dist);
-      float r = fminf(.83f * dist, size * (k ? .077f + .515f * rnd() : 1));
+      float r = fminf(.573f * dist, size * (k ? .077f + .515f * rnd() : 1));
       if (r > .016f)
         rock(p, r, dist);
     }
@@ -158,18 +291,20 @@ static void crag(int first, int side) {
     float size = .009f + .043f * rnd() * rnd();
     rock(footing(s, d), size, d + .72f);
   }
+  forest(first, side);
   material(PINE);
   for (int i = 0; i < (side < 0 ? 37 : 19); i++) {
-    float t = SECTION * rnd(), d = 1.732f + 28 * rnd() * rnd();
+    float t = SECTION * rnd(), d = 11.92f + 31 * rnd() * rnd();
     if (side > 0)
       d += 6;
     P p = footing(t, d);
     float growth = terrain((first + t) * .036f, d * .113f) + .43f * terrain((first + t) * .084f, d * .39f);
-    if (growth < -.23f || p.y < -126 || (side > 0 && p.y < grade(first + t) - 8))
+    if (groundNormal(t, d).y < .327f || growth < -.23f || p.y < -126 ||
+        (side > 0 && p.y < grade(first + t) - 8))
       continue;
     float size = (4.6f + 11.7f * rnd()) * (.876f + .36f * growth);
     if (side > 0)
       size *= .71f;
-    pine(add(p, PT(0, -.121f * size, 0)), size);
+    pine(add(p, PT(0, -.172f * size, 0)), size);
   }
 }

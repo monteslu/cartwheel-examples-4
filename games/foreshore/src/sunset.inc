@@ -1,6 +1,7 @@
 // The panorama's sun is 34 degrees east of north and five degrees
 // above the horizon. Keep the shadow, rim light and sea aligned with it.
 #include "cartwheel/surface.h"
+static t3_material *foliage, *dapple;
 static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint, *carWindow;
 static t3_render_target *surround;
 static t3_camera *oncoming;
@@ -73,7 +74,8 @@ static void sunset(void) {
       {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},    BEAM_PARAMS,
       {"frontTyres", CW_SURFACE_VEC4},   {"rearTyres", CW_SURFACE_VEC4},   {"racer", CW_SURFACE_VEC4},
       {"rival", CW_SURFACE_VEC4},        {"axles", CW_SURFACE_VEC4},       {"contactPoint", CW_SURFACE_VEC4},
-      {"blueAxles", CW_SURFACE_VEC4},    {"blueContact", CW_SURFACE_VEC4}, {"tracks", CW_SURFACE_TEXTURE}};
+      {"blueAxles", CW_SURFACE_VEC4},    {"blueContact", CW_SURFACE_VEC4}, {"tracks", CW_SURFACE_TEXTURE},
+      {"echo", CW_SURFACE_VEC4}};
   seal = layer("fsseal", roadParams, sizeof roadParams / sizeof *roadParams);
   cw_res_texture(surface[ROAD])->anisotropy = 12;
   cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));
@@ -90,6 +92,18 @@ static void sunset(void) {
   cw_surface_set_texture(terrainPaint, "fsbank", "rock", cw_res_texture(surface[ROCK]));
   cw_surface_set_texture(terrainPaint, "fsbank", "grain", grain);
   beam("fsbank", terrainPaint);
+  static const cw_surface_param frondParams[] = {
+      {"atlas", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE}, BEAM_PARAMS};
+  foliage = layer("fsfrond", frondParams, sizeof frondParams / sizeof *frondParams);
+  cw_res_texture(surface[FLORA])->anisotropy = 8;
+  cw_surface_set_texture(foliage, "fsfrond", "atlas", cw_res_texture(surface[FLORA]));
+  cw_surface_set_texture(foliage, "fsfrond", "grain", grain);
+  beam("fsfrond", foliage);
+  static const cw_surface_param leafParams[] = {
+      {"atlas", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}};
+  dapple = layer("fsdapple", leafParams, 3);
+  cw_surface_set_texture(dapple, "fsdapple", "atlas", cw_res_texture(surface[FLORA]));
+  direction("fsdapple", "sun", sun);
   static const cw_surface_param carParams[] = {BEAM_PARAMS,
                                                {"panorama", CW_SURFACE_TEXTURE},
                                                {"grain", CW_SURFACE_TEXTURE},
@@ -118,7 +132,7 @@ static void sunset(void) {
 static void cast(t3_mesh *mesh) {
   if (projectionCount == (int)(sizeof projections / sizeof *projections))
     CW_FATAL("Too many shadow casters");
-  t3_mesh *shade = t3_mesh_new(mesh->geometry, silhouette);
+  t3_mesh *shade = t3_mesh_new(mesh->geometry, mesh->materials[0] == foliage ? dapple : silhouette);
   t3_object_add((t3_object *)casters, shade);
   t3_release(shade);
   projections[projectionCount++] = (Projection){mesh, shade};
@@ -133,14 +147,19 @@ static void projectSun(P origin) {
   origin =
       add(origin, add(mul(across, (roundf(u) - u) * 27 / 3072), mul(below, (roundf(v) - v) * 12 / 1536)));
   direction("fsseal", "lightAt", origin);
+  direction("fsboard", "lightAt", origin);
   direction("fsbank", "lightAt", origin);
+  direction("fsfrond", "lightAt", origin);
+  direction("fsdapple", "lightAt", origin);
   direction("fstraffic", "lightAt", origin);
   direction("fsleathers", "lightAt", origin);
   direction("fsshadow", "lightAt", origin);
   t3_object_update_matrix_world(world, false);
   for (int i = 0; i < projectionCount; ++i) {
     Projection pair = projections[i];
-    pair.shade->base.visible = pair.mesh->base.visible && pair.mesh->base.parent->visible;
+    pair.shade->base.visible = !pair.mesh->materials[0]->transparent;
+    for (const t3_object *o = &pair.mesh->base; o && pair.shade->base.visible; o = o->parent)
+      pair.shade->base.visible = o->visible;
     if (pair.shade->base.visible)
       t3_object_set_matrix_world(pair.shade, &pair.mesh->base.matrix_world);
   }
@@ -157,6 +176,10 @@ static void clearSunset(void) {
   cw_surface_remove(seal, "fsseal");
   cw_surface_remove(sea, "fscoast");
   cw_surface_remove(silhouette, "fsshadow");
+  cw_surface_remove(foliage, "fsfrond");
+  cw_surface_remove(dapple, "fsdapple");
+  t3_release(foliage);
+  t3_release(dapple);
   cw_surface_remove(terrainPaint, "fsbank");
   t3_release(terrainPaint);
   cw_surface_remove(carPaint, "fstraffic");

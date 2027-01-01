@@ -61,7 +61,9 @@ static void slalomResult(void) {
     snprintf(line, sizeof line, "Best   %.2f s    /    %+.2f s    /    %d pts", book->time / 60.f,
              (g.trial.clock - oldBest) / 60.f, g.points);
   textLeft(heavy, line, 91, 579, 34, 1, AQUA);
-  if (award == GOLD)
+  if (ghost.ready && (!oldBest || g.trial.clock < oldBest))
+    snprintf(line, sizeof line, "Ghost saved. Race your best line on the next run.");
+  else if (award == GOLD)
     snprintf(line, sizeof line, "Compare your splits on the next run.");
   else
     snprintf(line, sizeof line, "%s", next[award]);

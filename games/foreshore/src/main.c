@@ -28,17 +28,54 @@ typedef struct {
   // preserves this prefix and zeroes the extension on an old save.
   int best[3], score[3], wins[3];
   int time, high, runs, split[GATES];
+  RunLine line;
 } Records;
+_Static_assert(sizeof(Records) <= CW_SHELL_GAME_SAVE_MAX, "Foreshore saved line exceeds the save slot");
+static RunLine attempt;
+static struct {
+  Ghost rider;
+  int ready, enabled, shown, delta, notice;
+  float opacity, view;
+} ghost = {.enabled = 1};
 static Records *book;
 static int oldBest, award, delta;
+static void resetGhost(void) {
+  ghost.ready = validLine(&book->line, book->time);
+  ghost.rider = (Ghost){0};
+  ghost.shown = ghost.delta = ghost.notice = 0;
+  ghost.opacity = ghost.view = 0;
+}
+static void paceGhost(void) {
+  ghost.shown = 0;
+  ghost.opacity = 0;
+  if (!ghost.ready || !ghost.enabled || g.phase != RIDING) {
+    ghost.view *= .923f;
+    return;
+  }
+  ghost.rider = followLine(&book->line, g.ticks);
+  ghost.delta = lineDelta(&book->line, &g);
+  // Fade on approach so a ghost never hides the player, the next
+  // timing post, or the low camera during a close overtake.
+  float lead = ghost.rider.s - g.s;
+  float reach = hypotf(lead, ghost.rider.x - g.x);
+  float fade = fminf((reach - .619f) / 1.307f, (lead + 1.199f) / 1.416f);
+  fade = fminf(fade, (127 - lead) / 29.f);
+  fade = fminf(fade, (book->line.ticks - g.ticks) / 29.f);
+  ghost.opacity = .436f * fmaxf(0, fminf(1, fade));
+  ghost.shown = ghost.opacity > .009f;
+  float target = ghost.shown ? fminf(1, ghost.opacity * 3.6f) : 0;
+  ghost.view += .092f * (target - ghost.view);
+}
 static int bestTime(int mode) { return mode == SLALOM ? book->time : book->best[mode]; }
 static void saveResult(void) {
   oldBest = bestTime(g.mode);
   if (g.mode == SLALOM) {
     int time = g.trial.clock;
     award = medal(time);
-    if (!oldBest || time < oldBest) {
+    if (!oldBest || time < oldBest || (time == oldBest && !ghost.ready)) {
       book->time = time;
+      book->line = attempt;
+      ghost.ready = validLine(&book->line, time);
       memcpy(book->split, g.trial.split, sizeof book->split);
     }
     if (g.points > book->high)
@@ -58,7 +95,7 @@ static void saveResult(void) {
 #include "world.inc"
 #include "coastal_audio.inc"
 static cw_font heavy, sans;
-static cw_action buttons[6];
+static cw_action buttons[7];
 #define ORANGE C(0xff682aff)
 #define INK C(0x170f24d9)
 static void label(cw_font f, const char *str, float x, float y, float size, float space, cw_color c) {
@@ -98,6 +135,7 @@ static void begin(int players, void *u) {
     lensWeight[i] = i == camera;
   raceClass(&g, chosen);
   g.phase = TITLE;
+  resetGhost();
   lensNotice = 0;
   resetDemo();
 }
@@ -128,6 +166,9 @@ static void startRun(void) {
   oldBest = award = delta = 0;
   lensNotice = 0;
   raceClass(&g, chosen);
+  resetGhost();
+  if (chosen == SLALOM)
+    startLine(&attempt, &g);
 }
 static void fixed(void *u, double dt) {
   (void)u;
@@ -140,6 +181,13 @@ static void fixed(void *u, double dt) {
     cw_input_rumble_stop(0);
     begin(1, NULL);
     return;
+  }
+  if (ghost.notice)
+    ghost.notice--;
+  if (!practice.lesson && chosen == SLALOM && ghost.ready && cw_action_just_pressed(0, buttons[6])) {
+    ghost.enabled = !ghost.enabled;
+    ghost.notice = 75;
+    cw_input_rumble(0, .066f, .116f, 33);
   }
   float raw = cw_input_axis(0, buttons[0], buttons[1]);
   // Give analogue steering more travel near centre. The pad's digital
@@ -191,6 +239,11 @@ static void fixed(void *u, double dt) {
   if (practice.lesson) {
     if (!practiceStep(&practice, &g, stick, tuck, slide))
       return;
+  } else if (g.mode == SLALOM) {
+    Race before = g;
+    ride(&g, stick, tuck, slide);
+    recordLine(&attempt, &before, &g);
+    paceGhost();
   } else
     ride(&g, stick, tuck, slide);
   skateTrace(&g);
@@ -252,8 +305,8 @@ static void init(void *u) {
   (void)u;
   cw_project_load_input();
   cw_quality_full_resolution(true);
-  const char *actions[] = {"left", "right", "tuck", "slide", "back", "camera"};
-  for (int i = 0; i < 6; i++)
+  const char *actions[] = {"left", "right", "tuck", "slide", "back", "camera", "ghost"};
+  for (int i = 0; i < 7; i++)
     buttons[i] = cw_action_find(actions[i]);
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
@@ -271,6 +324,13 @@ static void init(void *u) {
   book = cw_shell_game_save();
   setupAudio();
   cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.hasGhost", &ghost.ready);
+  cw_debug_i32("game.ghostOn", &ghost.enabled);
+  cw_debug_i32("game.ghostShown", &ghost.shown);
+  cw_debug_i32("game.ghostDelta", &ghost.delta);
+  cw_debug_f32("game.ghostDistance", &ghost.rider.s);
+  cw_debug_f32("game.ghostX", &ghost.rider.x);
+  cw_debug_f32("game.ghostSlide", &ghost.rider.slide);
   cw_debug_i32("game.gates", &g.trial.gate);
   cw_debug_i32("game.clock", &g.trial.clock);
   cw_debug_i32("game.missed", &g.trial.missed);

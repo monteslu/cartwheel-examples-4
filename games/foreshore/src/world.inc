@@ -24,11 +24,13 @@ static t3_renderer *render;
 static t3_camera *eye;
 static t3_scene *world;
 static t3_object *parent, *sky, *cars[CARS];
-enum { VISTA, GRASS, ROAD, PINE, ROCK, PLAIN, AUTO, GLAZING, MAXV = 60000 };
+enum { VISTA, GRASS, ROAD, PINE, ROCK, FLORA, PLAIN, AUTO, GLAZING, BOARD, MAXV = 60000 };
 static cw_res surface[PLAIN];
 static float opacity = 1;
 static int n, tex, coating;
 static void trafficGeometry(t3_geometry *geo);
+static void boardGeometry(t3_geometry *geo);
+static t3_material *deckPaint;
 // Solid amber pairs through blind bends, single dashed lines where
 // there is a clear view along the next stretch of open road.
 static bool doubleLine(float s) {
@@ -45,25 +47,29 @@ static t3_object *flush(void) {
     return NULL;
   t3_geometry *geo = t3_geometry_new();
   bool automotive = tex == AUTO || tex == GLAZING;
-  bool paint = automotive || tex == ROAD || tex == VISTA || tex == GRASS;
-  t3_material *mat = paint ? t3_retain(tex == GLAZING ? carWindow
-                                       : tex == AUTO  ? carPaint
-                                       : tex == ROAD  ? seal
-                                       : tex == GRASS ? terrainPaint
-                                                      : sea)
+  bool paint = tex == FLORA || automotive || tex == BOARD || tex == ROAD || tex == VISTA || tex == GRASS;
+  t3_material *mat = paint ? t3_retain(tex == FLORA     ? foliage
+                                       : tex == BOARD   ? deckPaint
+                                       : tex == GLAZING ? carWindow
+                                       : tex == AUTO    ? carPaint
+                                       : tex == ROAD    ? seal
+                                       : tex == GRASS   ? terrainPaint
+                                                        : sea)
                            : t3_mesh_basic_material_new(0xffffff);
   t3_attribute *a = t3_attribute_new(T3_FLOAT32, xyz, n, 3);
   t3_geometry_set_attribute(geo, T3_ATTR_POSITION, a);
   t3_release(a);
-  if (automotive)
+  if (tex == BOARD)
+    boardGeometry(geo);
+  else if (automotive)
     trafficGeometry(geo);
   else if (tex != VISTA) {
     a = t3_attribute_new(T3_FLOAT32, rgb, n, 3);
-    if (tex == GRASS) {
-      t3_geometry_set_named_attribute(geo, "bank", a);
+    if (tex == GRASS || tex == FLORA) {
+      t3_geometry_set_named_attribute(geo, tex == GRASS ? "bank" : "larch", a);
       t3_release(a);
       a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
-      t3_geometry_set_named_attribute(geo, "ledge", a);
+      t3_geometry_set_named_attribute(geo, tex == GRASS ? "ledge" : "spray", a);
     } else if (tex == ROAD) {
       t3_geometry_set_named_attribute(geo, "seal", a);
       t3_release(a);
@@ -95,7 +101,7 @@ static t3_object *flush(void) {
   mat->side = T3_DOUBLE_SIDE;
   t3_mesh *mesh = t3_mesh_new(geo, mat);
   t3_object_add(parent, mesh);
-  if (tex == PLAIN || tex == GRASS || tex == AUTO)
+  if (tex == PLAIN || tex == FLORA || tex == GRASS || tex == AUTO || tex == BOARD)
     cast(mesh);
   t3_release(mesh);
   t3_release(mat);
@@ -112,7 +118,7 @@ static void vertex(P p, Tint c, float u, float v) {
     flush();
   xyz[n] = p;
   rgb[n] = c;
-  uv[n++] = (t3_vec2){(tex == AUTO || tex == GLAZING) ? coating : u, v};
+  uv[n++] = (t3_vec2){(tex == AUTO || tex == GLAZING || tex == BOARD) ? coating : u, v};
 }
 static void tri(P a, P b, P c, Tint t) {
   vertex(a, t, 0, 0);
@@ -133,7 +139,8 @@ static void rod(P a, P b, float base, float top, unsigned col, int sides) {
   for (int i = 1; i <= sides; i++) {
     float theta = i * 6.2831853f / sides;
     P m = add(mul(u, cosf(theta)), mul(v, sinf(theta)));
-    Tint c = lit(t3_color_hex(col), .58f + .36f * m.y - .29f * m.x + .13f * m.z);
+    Tint c = tex == BOARD ? t3_color_hex(col)
+                          : lit(t3_color_hex(col), .58f + .36f * m.y - .29f * m.x + .13f * m.z);
     P l = add(a, mul(q, base)), r = add(a, mul(m, base)), h = add(b, mul(m, top)), j = add(b, mul(q, top));
     panel(l, r, h, j, c);
     if (top > 0)
@@ -250,7 +257,7 @@ static void view(const Race *run, int title) {
   if (!render) {
     render = cw_render3d_window_renderer(w, h);
     eye = t3_perspective_camera_new(59, 1920.f / 1080, .06f, 4000);
-    const char *names[] = {"coast.png", "meadow.png", "road.png", "pine.png", "gneiss.png"};
+    const char *names[] = {"coast.png", "meadow.png", "road.png", "pine.png", "gneiss.png", "flora.png"};
     kit = cw_res_load("skate.bin", CW_RES_BINARY);
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
@@ -301,23 +308,44 @@ static void view(const Race *run, int title) {
     sections[part]->visible = FIRST + part * SECTION + SECTION > s - 10 && FIRST + part * SECTION < s + 492;
   for (int j = 0; j < 2; j++) {
     Rig *r = &rigs[j];
-    r->body->visible = j || !solo(run);
+    bool echo = !j && run == &g && run->mode == SLALOM && ghost.shown;
+    r->body->visible = j || !solo(run) || echo;
     if (!r->body->visible)
       continue;
-    float steer = j ? run->lean : fmaxf(-1, fminf(1, curve(run->rival + 3) * 52));
-    float slide = j ? run->slide : 0, tuck = j ? run->tuck : .65f;
-    float x = j ? run->x : run->rivalX;
+    if (!j) {
+      // The other race suit becomes a translucent copy of our number
+      // 73 in Slalom. Its pose and wheels have no physics or collision.
+      if (r->paint->transparent != echo) {
+        r->paint->transparent = r->finish->transparent = echo;
+        Tint kit = t3_color_hex(echo ? 0x41fafa : 0x059eca);
+        cw_surface_set(r->paint, "fsleathers", "team", (float[]){kit.r, kit.g, kit.b, echo ? 0 : 1}, 4);
+      }
+      cw_surface_set_float(r->paint, "fsleathers", "echo", echo ? ghost.opacity : 0);
+      cw_surface_set_float(r->finish, "fsboard", "echo", echo ? ghost.opacity : 0);
+    }
+    float steer = j ? run->lean : echo ? ghost.rider.lean : fmaxf(-1, fminf(1, curve(run->rival + 3) * 52));
+    float slide = j ? run->slide : echo ? fabsf(ghost.rider.slide) : 0;
+    float tuck = j ? run->tuck : echo ? ghost.rider.tuck : .65f;
+    float x = j ? run->x : echo ? ghost.rider.x : run->rivalX;
+    float distance = j ? s : echo ? ghost.rider.s : run->rival;
+    float rolling = j ? run->rolling : echo ? ghost.rider.rolling : run->rival;
     if (j && run->phase == WON)
       steer = slide = tuck = 0;
+    float side = echo ? copysignf(1, ghost.rider.slide) : run->side;
     slide = ease(slide / .891f);
-    steer += (run->side - steer) * slide;
+    steer += (side - steer) * slide;
     float angle = slipAngle(steer, slide);
-    motion(r, tuck, slide, steer, j && run->phase == RIDING ? run->ticks : -1, j && run->phase == WON);
-    place(r->body, j ? s : run->rival, x, angle);
-    footprint(j ? "racer" : "rival", x, j ? s : run->rival, -angle);
+    motion(r, tuck, slide, steer, (j || echo) && run->phase == RIDING ? run->ticks : -1,
+           j && run->phase == WON);
+    spin(r, steer, slide, rolling);
+    place(r->body, distance, x, angle);
+    if (!echo)
+      footprint(j ? "racer" : "rival", x, distance, -angle);
   }
   if (solo(run))
     footprint("rival", 0, -1000, 0);
+  float echo = run == &g && run->mode == SLALOM && ghost.shown ? ghost.opacity : 0;
+  cw_surface_set(seal, "fsseal", "echo", (float[]){ghost.rider.x, ghost.rider.s, echo, 0}, 4);
   float yaw = heading(s + 2.55f) + .032f * run->lean;
   float chase = lensWeight[0], truck = lensWeight[1], high = lensWeight[2];
   float side = .574f * truck;
@@ -326,6 +354,22 @@ static void view(const Race *run, int title) {
   float pitch = .045f * truck + .244f * high + .122f * chase + .5f * (grade(s - 1) - grade(s + 1));
   float span = 58 + 11 * truck + .274f * (run->speed - 13);
   float pan = -.084f * truck;
+  if (title < 0 && run->mode == SLALOM && run->phase == RIDING && ghost.view > .0001f) {
+    // Separate the two silhouettes as the pacer passes. Bring the low
+    // lens back between the timing posts before threading each gap.
+    float clear = 1;
+    for (int m = 0; m < GATES; m++) {
+      float gap = gates[m].station - s + back;
+      clear = fminf(clear, ease((fabsf(gap) - .91f) / 8.6f));
+    }
+    float swing = ghost.view * (chase * 1.296f + truck * .646f + high * .812f);
+    float offset = fminf(3.766f - run->x - side, swing * (.24f + .76f * clear));
+    side += offset;
+    pan -= atan2f(.711f * offset, back);
+    float lift = ghost.view * (.498f * chase + .271f * high + .139f * truck);
+    rise += lift;
+    pitch += lift * .72f / back;
+  }
   if (title < 0 && run->phase == RIDING && !solo(run) && high < 1) {
     // The rider we just passed can still be between the lens and
     // our back wheel. Follow through the whole overtake from above
@@ -401,8 +445,11 @@ static void view(const Race *run, int title) {
 static void shutdownGame(void *u) {
   (void)u;
   if (world) {
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < 2; i++) {
       cw_surface_remove(rigs[i].paint, "fsleathers");
+      cw_surface_remove(rigs[i].finish, "fsboard");
+      t3_release(rigs[i].finish);
+    }
     clearLens();
     clearSunset();
     t3_release(world);

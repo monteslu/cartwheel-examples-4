@@ -1,6 +1,7 @@
 #include "race.h"
 #include <assert.h>
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -123,7 +124,72 @@ static void coach(void) {
   training(&p, &r, 60, 0, false, false);
   assert(p.state == READY_TO_RACE && r.phase == WON && p.retries == 5);
 }
-static void slalom(bool record) {
+static int gateAim(const Race *r, bool *slide) {
+  int m = r->trial.gate;
+  float goal = m < GATES ? gates[m].x : 0;
+  float bend = curve(r->s + r->speed * .14f) * r->speed * r->speed;
+  float correction = 13 * (goal - r->x) - 3 * r->vx + .43f * bend;
+  *slide = fabsf(bend) > 16 && r->speed > 24;
+  return correction > 1.8f ? 1 : correction < -1.8f ? -1 : 0;
+}
+
+static void compareLine(const RunLine *line, bool record) {
+  // Ride a slower line under the saved run with continuous steering.
+  Race r;
+  raceClass(&r, SLALOM);
+  int visible = 0;
+  float largest = 0, least = 1e8f;
+  while (r.phase == RIDING && r.ticks < 4200) {
+    bool slide;
+    int dir = gateAim(&r, &slide);
+    bool tuck = r.ticks >= 54;
+    if (record)
+      printf("%d %d %d\n", dir, slide, tuck);
+    for (int j = 0; j < 6 && r.phase == RIDING; j++) {
+      ride(&r, dir, tuck, slide);
+      Ghost ghost = followLine(line, r.ticks);
+      float gap = ghost.s - r.s;
+      if (gap > 1.42f)
+        visible++;
+      if (r.ticks > 190) {
+        largest = fmaxf(largest, gap);
+        least = fminf(least, gap);
+      }
+    }
+  }
+  fprintf(stderr,
+          "pursuit %d ticks, %d centres, %d misses, %d pts, %d exits, %.2f..%.2f m lead, %d visible\n",
+          r.trial.clock, r.trial.centres, r.trial.missed, r.points, r.exits, least, largest, visible);
+  assert(r.phase == WON && r.trial.gate == GATES && r.ticks > line->ticks);
+  assert(r.ticks == 2495 && r.trial.clock == 2495 && r.points == 16000 && r.trial.centres == 14 &&
+         r.exits == 2);
+  assert(lineDelta(line, &r) == r.trial.clock - line->ticks);
+  assert(visible > 1400);
+}
+
+static void longRun(void) {
+  // Keep riding the shoulder at minimum speed, missing gates. Validate
+  // the longest replay, its penalty mask and a retry into the same buffer.
+  Race r;
+  raceClass(&r, SLALOM);
+  RunLine poor = {0};
+  startLine(&poor, &r);
+  while (r.phase == RIDING && r.ticks < 9800) {
+    Race before = r;
+    ride(&r, 1, false, true);
+    recordLine(&poor, &before, &r);
+  }
+  assert(r.phase == WON && r.trial.missed >= 14);
+  assert(validLine(&poor, r.trial.clock) && lineDelta(&poor, &r) == 0);
+  assert(poor.ticks + MISSED_TICKS * r.trial.missed == r.trial.clock);
+  assert(followLine(&poor, poor.ticks).s == FINISH);
+  int previous = r.trial.clock;
+  raceClass(&r, SLALOM);
+  startLine(&poor, &r);
+  assert(!validLine(&poor, previous) && !poor.missMask && poor.count == 1);
+}
+
+static void slalom(bool record, bool chase) {
   assert(medal(0) == NO_MEDAL);
   assert(medal(GOLD_TICKS) == GOLD && medal(GOLD_TICKS + 1) == SILVER);
   assert(medal(SILVER_TICKS) == SILVER && medal(SILVER_TICKS + 1) == BRONZE);
@@ -152,18 +218,53 @@ static void slalom(bool record) {
   }
   raceClass(&r, SLALOM);
   assert(!r.trial.clock && !r.trial.missed && !r.trial.gate && !r.trial.centres);
+  RunLine line = {0};
+  assert(!validLine(&line, 2483));
+  startLine(&line, &r);
+  static Ghost poses[4201];
   while (r.phase == RIDING && r.ticks < 4200) {
-    int m = r.trial.gate;
-    float goal = m < GATES ? gates[m].x : 0;
-    float bend = curve(r.s + r.speed * .14f) * r.speed * r.speed;
-    float correction = 13 * (goal - r.x) - 3 * r.vx + .43f * bend;
-    int dir = correction > 1.8f ? 1 : correction < -1.8f ? -1 : 0;
-    bool slide = fabsf(bend) > 16 && r.speed > 24;
+    bool slide;
+    int dir = gateAim(&r, &slide);
     if (record)
       printf("%d %d\n", dir, slide);
-    for (int j = 0; j < 6 && r.phase == RIDING; j++)
+    for (int j = 0; j < 6 && r.phase == RIDING; j++) {
+      Race before = r;
       ride(&r, dir, true, slide);
+      recordLine(&line, &before, &r);
+      assert(r.phase == WON || !validLine(&line, r.trial.clock));
+      poses[r.ticks] = (Ghost){r.s, r.x, r.lean, r.tuck, r.side * r.slide, r.rolling};
+    }
   }
+  assert(validLine(&line, r.trial.clock));
+  assert(!validLine(&line, r.trial.clock + 1));
+  assert(followLine(&line, 0).s == 0 && followLine(&line, 9999).s == FINISH);
+  float peak[6] = {0};
+  for (int i = 1; i < r.ticks; i++) {
+    Ghost a = followLine(&line, i), b = poses[i];
+    Race at = {.s = b.s, .trial.clock = i};
+    assert(abs(lineDelta(&line, &at)) <= 1);
+    const float gap[] = {a.s - b.s,       a.x - b.x,         a.lean - b.lean,
+                         a.tuck - b.tuck, a.slide - b.slide, a.rolling - b.rolling};
+    for (int k = 0; k < 6; k++)
+      peak[k] = fmaxf(peak[k], fabsf(gap[k]));
+  }
+  fprintf(stderr, "record error %.4f m %.4f x %.4f lean %.4f tuck %.4f slide %.4f rolling\n", peak[0],
+          peak[1], peak[2], peak[3], peak[4], peak[5]);
+  assert(peak[0] < .065f && peak[1] < .025f && peak[2] < .11f);
+  assert(peak[3] < .14f && peak[4] < .16f && peak[5] < .13f);
+  RunLine invalid = line;
+  invalid.key[10].quarterTick = invalid.key[9].quarterTick;
+  assert(!validLine(&invalid, r.trial.clock));
+  invalid = line;
+  invalid.count--;
+  assert(!validLine(&invalid, r.trial.clock));
+  invalid = line;
+  invalid.missMask = 1u << 3;
+  assert(validLine(&invalid, r.trial.clock + MISSED_TICKS));
+  Race first = {.s = 151, .trial.gate = 3}, second = {.s = 231, .trial.gate = 4};
+  assert(lineDelta(&line, &first) == lineDelta(&invalid, &first));
+  assert(lineDelta(&line, &second) == lineDelta(&invalid, &second) + MISSED_TICKS);
+  compareLine(&line, chase);
   assert(r.phase == WON && r.trial.gate == GATES && !r.trial.missed);
   assert(r.trial.centres == 15 && r.trial.clock == 2483 && medal(r.trial.clock) == GOLD);
   assert(!r.passes && !r.passed && !r.credited && r.exits == 2 && r.points == 16625);
@@ -174,7 +275,8 @@ static void slalom(bool record) {
 }
 
 int main(int argc, char **argv) {
-  slalom(argc > 1 && !strcmp(argv[1], "slalom"));
+  slalom(argc > 1 && !strcmp(argv[1], "slalom"), argc > 1 && !strcmp(argv[1], "ghost"));
+  longRun();
   coach();
   for (int i = 0; i < CARS; i++) {
     encounter(i, 1.28f, true, false);

@@ -61,6 +61,10 @@ static void entrance(void) {
   if (chosen == SLALOM && !bestTime(chosen))
     textLeft(heavy, "Gold in 43 s", 411, 743, 33, 1, CREAM);
   action("{slide}    Learn to ride", 96, 831, 36);
+  if (chosen == SLALOM && ghost.ready)
+    action(ghost.enabled ? "{ghost}    Ghost on" : "{ghost}    Ghost off", 468, 832, 35);
+  else if (chosen == SLALOM && book->time)
+    textLeft(sans, "Match your best to save a ghost.", 467, 853, 30, 0, CREAM);
   action("{left} {right}  Carve", 93, 962, 33);
   action("{tuck}  Hold to tuck", 448, 962, 33);
   action("{slide}  Slide", 826, 962, 33);
@@ -76,7 +80,7 @@ static void pressure(float value, float x, float y, float w, cw_color colour) {
 }
 static void speedo(void) {
   char text[86];
-  fade(0, 0, 501, 215, C(0x090c18dc), C(0x090c1800), false);
+  fade(0, 0, 501, g.mode == SLALOM && ghost.ready ? 252 : 215, C(0x090c18dc), C(0x090c1800), false);
   slash(38, 41, 7, 97, ORANGE);
   int speed = (int)(g.speed * 3.6f + .5f);
   snprintf(text, sizeof text, "%02d", speed);
@@ -102,6 +106,14 @@ static void speedo(void) {
   if (!solo(&g))
     slash(x + w * g.rival / FINISH - 4, y - 6, 11, 23, AQUA);
   if (g.mode == SLALOM) {
+    if (ghost.ready && ghost.notice)
+      textLeft(heavy, ghost.enabled ? "Ghost on" : "Ghost off", 50, 221, 31, 1, AQUA);
+    else if (ghost.ready && ghost.enabled) {
+      snprintf(text, sizeof text, "PB  %+.2f s", ghost.delta / 60.f);
+      textLeft(heavy, text, 50, 219, 30, .5f, ghost.delta > 0 ? CREAM : AQUA);
+    }
+    if (ghost.ready && ghost.enabled)
+      slash(x + w * ghost.rider.s / FINISH - 5, y - 14, 10, 7, AQUA);
     for (int m = 0; m < GATES; m++) {
       cw_color ink = m >= g.trial.gate                                           ? C(0xffffdda0)
                      : fabsf(g.trial.line[m] - gates[m].x) <= gates[m].clearance ? AQUA

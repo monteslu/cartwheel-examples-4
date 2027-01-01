@@ -29,7 +29,8 @@ Use left or right on the title screen to pick a class. The demonstration changes
 
 | Gamepad | Action |
 |---|---|
-| Left stick or directional pad | Carve, or select a class on the title screen |
+| Left stick or D-pad left and right | Carve, or select a class on the title screen |
+| D-pad up | Show or hide your Slalom ghost on the title screen or mid-run |
 | South face button | Start, retry or hold to tuck |
 | West face button | Learn to ride from the title or hold to slide in a bend |
 | North face button | Switch between Chase, Trucks and High |
@@ -56,6 +57,16 @@ A clear gate earns 100 points. Thread the middle for 225. A miss adds 2.50 secon
 
 ![Carving through gate twelve in the low camera](art/slalom.jpg)
 
+### Race your personal best
+
+Set a Slalom time, then retry. The translucent cyan rider follows your quickest run, including the slides and steering corrections. You can ride straight through it. A cyan mark on the progress bar tracks the ghost even when it’s behind you.
+
+The **PB** clock below your speed shows the difference at your current distance. Negative means you’re ahead. Penalties count on the clock as soon as you pass a gate. The ghost keeps rolling at its actual speed. An older save keeps your times and splits. Match or beat that record to save your first ghost.
+
+![Chasing the saved line past the timing posts](art/ghost.jpg)
+
+[Race the ghost along the coast, 24 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.51.0/foreshore-preview-personal-best.mp4)
+
 ## Find the fast line
 
 * **Draft.** Hold a tuck behind the blue rider. The cyan gauge shows the shelter you’re getting from the wind. Keep it up for just under a second to score.
@@ -81,6 +92,7 @@ tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
 node tests/foreshore-slalom.mjs
+node tests/foreshore-ghost.mjs
 scripts/foreshore-make-art.sh
 scripts/build.sh foreshore
 node tests/cart-art.mjs foreshore
@@ -92,6 +104,8 @@ The simulation test rides all four classes and checks victory, defeat, traffic, 
 The lesson test checks analogue steering, interrupted camera moves, rumble, retries and the transition into Open. Run `node tests/foreshore-coach.mjs webgpu --film` to record a first lesson and the opening of a race in `out/gate/foreshore/learn-to-ride-webgpu.mp4`.
 
 The Slalom test runs a gold time of 41.38 seconds, misses a gate on a retry and checks the stored splits on another attempt. Regenerate its input trace with `tests/foreshore-rules.sh slalom > tests/foreshore-slalom.inputs`. To record the full gold run in `out/gate/foreshore/slalom-webgpu.mp4`, use `node tests/foreshore-slalom.mjs webgpu --film`.
+
+The ghost test sets a 41.38 s best in a private copy of the cart and shuts the host down. It reloads the save, toggles the ghost from the menu and while steering, then chases it through a clean 41.58 s run. The earlier record must survive. Pass `--from-cart=/path/to/v0.50.0/foreshore.wasc` to earn the initial time in an older cart and check the upgrade. Use `tests/foreshore-rules.sh ghost > tests/foreshore-ghost.inputs` to regenerate that second trace. Use `node tests/foreshore-ghost.mjs webgpu --film` to capture the pursuit in `out/gate/foreshore/personal-best-webgpu.mp4`.
 
 The race test checks the Open finish, 4 clean exits, 4 close passes and 4,850 points on GL and WebGPU. Each input lasts six ticks. Changing the screenshot list leaves the inputs on the same simulation frames.
 
@@ -111,6 +125,10 @@ The starting mesh is the [CC0 cyclist by tevy](https://tevy.dev/models/cyclist).
 python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/skate.bin
 ```
 
-The scene shares Skybreak’s pines, meadow, gneiss and [Lato Black Italic](assets/fonts/LICENSE). The sunset panorama was generated with OpenAI image generation. [foreshore-road.py](../../scripts/foreshore-road.py) builds the aggregate texture and rolling sound with NumPy and Pillow. Run it in the assets directory. The game synthesizes wind, wheel slip, surf, engines, impacts and pass sounds at startup.
+The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The board has a concave maple deck, steering trucks and four rotating wheels.
+
+[foreshore-flora.mjs](../../scripts/foreshore-flora.mjs) draws the conifer sprays, grass, ferns and sea thrift. Run `node scripts/foreshore-flora.mjs` with ImageMagick installed to rebuild the foliage texture. The roadside trees grow from the actual bank triangles. Each branch casts sunlight through its needles.
+
+The scene shares Skybreak’s distant pines, meadow, gneiss and [Lato Black Italic](assets/fonts/LICENSE). The sunset panorama was generated with OpenAI image generation. [foreshore-road.py](../../scripts/foreshore-road.py) builds the aggregate texture and rolling sound with NumPy and Pillow. Run it in the assets directory. The game synthesizes wind, wheel slip, surf, engines, impacts and pass sounds at startup.
 
 ![Crossing the line at Gull Point](art/finish.jpg)
