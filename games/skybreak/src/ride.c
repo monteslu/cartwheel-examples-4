@@ -223,6 +223,43 @@ static void balanceBike(Ride *r, bool air, bool braking) {
     r->manualDistance = 0;
   }
 }
+// Lock the rear tyre under steering load. The bike stays sideways
+// briefly after release, giving the rider time to steer into the slide.
+static void rearBrake(Ride *r, float steer, bool brake, bool air) {
+  if (r->driftBoost)
+    --r->driftBoost;
+  bool loaded = !air && !r->sideways && !r->frontLift && r->speed >= 7 && r->bankHeight < .45f;
+  if (!loaded) {
+    r->driftTicks = r->driftCatch = 0;
+    r->drift = air ? 0 : .69f * r->drift;
+    return;
+  }
+  if (brake && fabsf(steer) > .45f) {
+    if (r->drift * steer < 0)
+      r->driftTicks = 0;
+    r->drift += .15f * (steer - r->drift);
+    r->driftCatch = ++r->driftTicks >= 11 && fabsf(r->drift) > .62f ? 13 : 0;
+    return;
+  }
+  if (!brake && r->driftCatch && steer * r->drift < -.17f) {
+    if (r->driftSector != r->marker && fabsf(r->x) < 1.17f) {
+      r->driftSector = r->marker;
+      r->drifts++;
+      r->driftBoost = 42;
+      r->speed = fminf(30, r->speed + 4.5f);
+      score(r, DRIFT, 225 + 5 * (r->driftTicks > 30 ? 30 : r->driftTicks));
+    }
+    r->slide *= .47f;
+    r->driftCatch = 0;
+  }
+  if (r->driftCatch)
+    --r->driftCatch;
+  else
+    r->driftTicks = 0;
+  r->drift *= r->driftCatch ? .91f : .72f;
+  if (fabsf(r->drift) < .005f)
+    r->drift = 0;
+}
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
@@ -275,6 +312,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   }
   bool air = r->lift > 0 || r->height > 0;
   balanceBike(r, air, brake);
+  rearBrake(r, steer, brake, air);
   if (pedal && !brake && !air && !r->frontLift)
     r->crank += fminf(.174f, .0085f * r->speed);
   // The bike follows the tangent. Banking cancels only part of centrifugal drift.
@@ -291,7 +329,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     float lip = fmaxf(0, offset - fminf(2.14f, rim - .56f));
     force -= uphill * (high * 9.81f * slope + 49 * lip);
   }
-  r->slide += ((air ? .38f : 1) * force - r->slide * (air ? 1.6f : brake ? 6 : 3.6f)) / 60;
+  float grip = 1 - .56f * fabsf(r->drift);
+  r->slide += ((air ? .38f : grip) * force - r->slide * (air ? 1.6f : brake ? 6 * grip : 3.6f)) / 60;
   r->x += r->slide / 60;
   float rise = bankRise(s, uphill * r->x);
   if (!air && high > 0) {

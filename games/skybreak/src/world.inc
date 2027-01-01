@@ -536,6 +536,7 @@ static bool shaded[PATCHES];
 static void patch(int id) {
   int slot = (id + PATCHES) % PATCHES;
   if (detail[slot] && patchId[slot] == id &&
+      (!pressedThrough[slot] || pressedThrough[slot] <= (g.s - id * METRES) * CONTACT / METRES) &&
       (!stamped[slot] || stamped[slot] <= (g.rival - id * METRES) * CONTACT / METRES)) {
     tyrePrint(id, slot);
     return;
@@ -605,23 +606,37 @@ static void patch(int id) {
       continue;
     float h = (.061f + .148f * rnd()) * (1 + .52f * clump);
     h *= fminf(1, .32f + 2.1f * (fabsf(x) - border + .09f));
-    float sweep = .43f * sinf(s * 1.4f + x * 2) + .28f * clump;
+    // Exposed hummocks dry into pale seed grass. The thin outer
+    // leaves twist across the slope, while sheltered grass stays lush.
+    float dry = turnProgress(.29f + .91f * tuftField(x * .71f + 3, s * .46f) + .17f * clump);
+    float sweep = .28f * sinf(s * 1.4f + x * 2) + .28f * clump + .39f * tuftField(x, s * .82f);
     Tint top = t3_color_hex(route == NARROWS ? 0xffbb48
                             : rnd() < .09f   ? 0xf0d481
                             : clump > .1f    ? 0xa5b34f
                                              : 0x789848);
-    Tint root = t3_color_hex(route == NARROWS ? 0x603314 : 0x273b10);
+    if (route != NARROWS) {
+      top.r *= .78f + .96f * dry;
+      top.g *= .95f + .14f * dry;
+      top.b *= 1.15f - .37f * dry;
+    }
+    Tint root = lit(t3_color_hex(route == NARROWS ? 0x603314 : 0x273b10), .57f + .39f * transmission);
     imprint(alongStrip, x, foot, .043f + .19f * h, h * .64f, transmission);
     base = add(base, mul(normal, -.018f));
-    stems[slot][stemCount[slot]++] =
-        (GrassStem){n, s, x, h, .67f * base.x + .44f * base.z + .48f * clump, normal, mul(forward, -1), {0}};
+    stems[slot][stemCount[slot]++] = (GrassStem){
+        n, s, x, h, .67f * base.x + .44f * base.z + .48f * clump, normal, mul(forward, -1), {0}, false};
+    bool awn = h > .122f && dry > .29f && tuftValue(id, i) > .87f - .13f * dry;
     for (int j = 0; j < 6; j++) {
       float l = h * (.54f + .85f * rnd()), dx = rnd() - .5f;
+      if (awn && !j)
+        l = h * (1.52f + .5f * dry);
       P p = add(base, add(mul(foot.across, dx * .13f), mul(forward, .09f * (rnd() - .5f))));
       P tip = add(
           p, add(mul(normal, l), add(mul(foot.across, l * (dx + sweep)), mul(forward, l * (rnd() - .5f)))));
       P mid = add(mul(add(p, tip), .5f), mul(normal, .19f * l));
-      P w = mul(foot.across, .005f + .007f * rnd());
+      float twist = .8f * dx + .48f * clump;
+      P w = mul(add(foot.across, mul(forward, twist)), .0035f + .0065f * rnd());
+      if (awn && !j)
+        w = mul(w, .44f);
       P thin = mul(w, .64f);
       P blade = unit(add(normal, lateral(bearing(s), .65f * (dx + sweep))));
       Tint sun = leafLight(lit(top, light * (.76f + .6f * rnd())), blade, transmission);
@@ -643,6 +658,26 @@ static void patch(int id) {
       vertex(add(mid, mul(thin, -1)), half, 0, 0);
       vertex(add(mid, thin), half, 0, 0);
       vertex(tip, sun, 0, 0);
+    }
+    if (awn) {
+      // A breaking panicle catches the low sun. Keep the stem and
+      // spikelets in one wind sample so they stay joined as it bends.
+      GrassStem *stem = &stems[slot][stemCount[slot] - 1];
+      stem->flower = true;
+      P start = xyz[stem->first + 8];
+      P axis = add(mul(normal, .71f), mul(foot.across, sweep + .24f));
+      float length = .055f + .12f * h + .032f * dry;
+      Tint husk = leafLight(t3_color_hex(route == NARROWS ? 0xffc473 : 0xdec686), normal, transmission);
+      for (int k = 0; k < 7; k++) {
+        float f = k / 7.f;
+        P a = add(start, mul(axis, length * f));
+        P b = add(start, mul(axis, length * (f + .22f)));
+        float side = (k & 1) ? -1 : 1;
+        P c = add(b, mul(foot.across, side * (.006f + .01f * (1 - f))));
+        vertex(a, lit(husk, .59f), 0, 0);
+        vertex(c, lit(husk, .93f + .38f * f), 0, 0);
+        vertex(add(b, mul(normal, .011f)), husk, 0, 0);
+      }
     }
   }
   // Rain washes fine stone out of the rut into little fans along its edges.
@@ -1064,6 +1099,7 @@ static void view(void) {
   // Keep casting the bike shadow in helmet view, even with the mesh hidden.
   {
     pedal(&rigs[1], g.crank, wheelDistance(s));
+    t3_object_set_rotation(rigs[1].rear, (g.lockedDistance - wheelDistance(s)) / .372f, 0, 0);
     float slope = incline(s);
     // Pitch the sprung frame around the rear contact patch. Counter the
     // rotation at the front hub to keep its tyre on the trail.
@@ -1080,6 +1116,16 @@ static void view(void) {
     t3_object_set_position(player, px, py, pz);
     pose(player, slope - climb + diveAngle - .16f * g.height * 1.65f + .65f * f, -angle - .08f * g.slide,
          spin, .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f) + f * 2);
+    if (g.drift) {
+      // Yaw in the slope plane before leaning. Rotating around the
+      // leaned seat tube would lever the back tyre off the ground.
+      P pivot = PT(0, g.compression, -.799f);
+      P axis = t3_vec3_apply_quat(pivot, player->quaternion);
+      pose(player, slope - climb + diveAngle, -angle - .08f * g.slide, -.61f * g.drift / 6.2831853f,
+           .62f * g.bankRoll - .25f * g.lean - bankAngle(s));
+      P delta = difference(axis, t3_vec3_apply_quat(pivot, player->quaternion));
+      t3_object_set_position(player, px + delta.x, py + delta.y, pz + delta.z);
+    }
     if (g.kick) {
       // Rotate about the rider's centre of mass, keeping the flight path
       // continuous. The bank flattens before tyre contact.
@@ -1108,6 +1154,8 @@ static void view(void) {
       float reveal = turnProgress(g.frontLift / .84f);
       offset -= (close ? 1.68f : 2.1f) * reveal * mountainSide();
       above -= .44f * reveal;
+      offset -= .72f * g.drift;
+      back += .33f * fabsf(g.drift);
       bool intro = cw_shell_screen_now() == CW_SHELL_TITLE && !demo;
       if (intro) {
         // Slide in from the valley, leaving the menu clear of the bike.

@@ -4,6 +4,7 @@ typedef struct {
   int first;
   float s, x, h, phase;
   P normal, down, last;
+  bool flower;
 } GrassStem;
 enum { TUFTS = 2020 };
 static GrassStem stems[PATCHES][TUFTS];
@@ -79,6 +80,9 @@ static void windGrass(void) {
       }
       for (int j = 2; j < 12; j += 3)
         p[j] = add(p[j], delta);
+      if (b->flower)
+        for (int j = 12; j < 33; ++j)
+          p[j] = add(p[j], delta);
     }
     a->version++;
   }

@@ -63,6 +63,12 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
   }
   if ((g.bankHeight > .32f && oldBank <= .32f) || (brake && g.tick % 24 == 1 && !g.height))
     hitSound(GRIT, .46f, rate, pan);
+  if (g.driftTicks == 5 && brake)
+    hitSound(GRIT, .57f, .73f, -pan);
+  if (g.driftBoost == 42) {
+    cw_input_rumble(0, .27f, .19f, 80);
+    hitSound(WHOOSH, .48f, rate, pan);
+  }
   if (g.sideways == 42)
     hitSound(GRIT, .67f, .75f, pan);
   if (g.whipNotice == 45 || g.pumped == 48 || (g.notice == 52 && g.result))

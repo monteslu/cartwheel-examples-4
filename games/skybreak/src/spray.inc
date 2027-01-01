@@ -2,7 +2,7 @@
 // world after a turn or takeoff. Record at simulation rate, even on slow frames.
 enum { TRAIL_TICKS = 30 };
 typedef struct {
-  float s, x, force, drift;
+  float s, x, force, drift, smear;
 } ContactSample;
 static ContactSample track[2][TRAIL_TICKS];
 static t3_mesh *dust[2][TRAIL_TICKS], *chips;
@@ -26,18 +26,23 @@ static void recordTrail(bool braking, bool landed) {
   int j = g.tick % TRAIL_TICKS;
   ContactSample last = track[0][(j + TRAIL_TICKS - 1) % TRAIL_TICKS];
   if (g.tick == 1)
-    last = (ContactSample){6.5f, rivalLine(6.5f, 0), 0, 0};
+    last = (ContactSample){6.5f, rivalLine(6.5f, 0), 0, 0, 0};
   float line = rivalLine(g.rival, g.s);
   for (int i = (int)(4 * last.s) + 1; i <= 4 * g.rival && i < MAX_STATIONS * 4; i++)
     wheelLine[i] = last.x + (line - last.x) * (.25f * i - last.s) / (g.rival - last.s);
   float slip = fminf(1, fabsf(g.slide) * .27f);
   float weight = .38f + slip * .56f + .63f * braking + 1.7f * landed;
   float force = g.height || g.phase == FALL ? 0 : weight * fminf(1, g.speed * .084f);
-  track[1][j] = (ContactSample){g.s, g.x, force, -.47f * g.slide};
+  // Rear contact moves out under the frame as it pivots about the fork.
+  float rear = .433f - 1.232f * (1 - cosf(.61f * g.drift));
+  float stride = fmaxf(1, wheelDistance(g.s + .5f) - wheelDistance(g.s - .5f));
+  float x = g.x - 1.232f * sinf(.61f * g.drift) - .433f * sinf(.08f * g.slide);
+  track[1][j] = (ContactSample){g.s - rear / stride, x, force, -.47f * g.slide - 1.5f * g.drift,
+                                fmaxf(fabsf(g.drift), g.sideways / 42.f)};
   float flight = rivalAir(g.route, g.rival);
   bool flying = fabsf(flight) < 1;
   float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
-  track[0][j] = (ContactSample){g.rival, rivalLine(g.rival, g.s), flying ? 0 : .56f + 1.58f * impact, 0};
+  track[0][j] = (ContactSample){g.rival, rivalLine(g.rival, g.s), flying ? 0 : .56f + 1.58f * impact, 0, 0};
 }
 static void spray(void) {
   material(PUFF);
@@ -53,6 +58,7 @@ static void spray(void) {
   for (int j = 0; j < 2 * TRAIL_TICKS * 4; j++)
     tri(PT(0, 0, 0), PT(0, 0, 0), PT(0, 0, 0), WHITE);
   chips = (t3_mesh *)flush();
+  chips->base.frustum_culled = false;
   chips->geometry->attributes[T3_ATTR_POSITION]->usage = T3_DYNAMIC_DRAW;
   chips->geometry->attributes[T3_ATTR_COLOR]->usage = T3_DYNAMIC_DRAW;
 }
@@ -79,23 +85,26 @@ static void scatter(P right, P up) {
       P normal = uphillNormal(a.s, slope);
       P start =
           add(ground(a.s, a.x), add(along(angle, -.46f * cosf(slope)), PT(0, .04f + .46f * sinf(slope), 0)));
+      if (i)
+        start = add(ground(a.s, a.x), mul(normal, .035f));
       float light = cloudCover(start);
-      float spread = time * (.8f + a.force);
+      float churn = a.smear * a.force;
+      float spread = time * (.8f + a.force + .6f * churn);
       P center = add(start, add(lateral(angle, time * a.drift + spread * (rnd() - .5f)),
-                                mul(normal, .055f + spread * (.48f + .6f * rnd()))));
-      float size = (.16f + spread * (1.7f + rnd())) * (.83f + .44f * a.force);
+                                mul(normal, .055f + spread * (.48f + .6f * rnd()) + .17f * churn)));
+      float size = (.16f + .19f * churn + spread * (1.7f + rnd())) * (.83f + .44f * a.force);
       m->base.visible = true;
-      m->materials[0]->opacity =
-          fminf(.29f, .21f * a.force * fade * fade * (.6f + .6f * rnd()) * (.54f + .46f * light));
+      m->materials[0]->opacity = fminf(.47f, (.21f + .19f * churn) * a.force * fade * fade *
+                                                 (.6f + .6f * rnd()) * (.54f + .46f * light));
       t3_object_set_position((t3_object *)m, center.x, center.y, center.z);
       t3_object_set_quaternion(
           (t3_object *)m,
           t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), rnd() * 6.28f + time)));
       t3_object_set_scale((t3_object *)m, size, size * .78f, size);
       for (int k = 0; k < 4; k++) {
-        float lift = time * ((.55f + 1.55f * rnd()) * (.76f + .6f * a.force) - 4.905f * time);
+        float lift = time * ((.55f + 1.28f * churn + 1.55f * rnd()) * (.76f + .6f * a.force) - 4.905f * time);
         float side = time * (a.drift + (rnd() - .5f) * (1.7f + 2 * a.force));
-        float radius = (.003f + .012f * rnd()) * fade * (.62f + .54f * a.force);
+        float radius = (.003f + .012f * rnd()) * fade * (.62f + .54f * a.force + .62f * churn);
         float spin = 6.28f * rnd() + time * (15 + 25 * rnd());
         float shade = .48f + rnd();
         if (lift < 0)

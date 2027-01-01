@@ -85,6 +85,18 @@ when you retry or switch routes.
 
 ![Chase view on the lower mountain](art/chase-lower.jpg)
 
+## Catch a drift
+
+![Sliding the rear wheel on Cloudspire](art/drift.jpg)
+
+[Watch the slide and recovery](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.19.0/skybreak-preview-drift.mp4)
+
+At speed, brake and steer on dirt until the rear tyre breaks loose.
+Release Brake and steer the other way when the arrow appears.
+Catching the slide back on the trail gives a burst of speed in both
+modes, once between gates. Holding too long scrubs off speed.
+The dark mark shows where your back wheel slid.
+
 ## Whip over a gap
 
 ![Throwing the rear wheel sideways above the flags](art/whip-air.jpg)
@@ -125,6 +137,7 @@ Each consecutive move increases the multiplier up to 5x.
 | Move | Base points |
 | --- | ---: |
 | Pass a gate | 100 |
+| Catch a drift | 225 + 5 per tick of braking, up to 375 |
 | Balance and set down a manual | 150 + 5 per full metre, up to 400 |
 | Carve up the bank and return to the tread | 250 |
 | Land across a washout | 150 |

@@ -2,13 +2,19 @@
 // continuous across streaming boundaries, in course metres.
 static void weatherTread(int id) {
   memset(damp, 0, sizeof damp);
+  // Cache centimetre-scale height once per texel. Differences across
+  // adjacent samples light the sides of the channels and loose grit.
+  static float relief[CONTACT][CONTACT];
+  int lo[CONTACT], hi[CONTACT];
   for (int j = 0; j < CONTACT; ++j) {
     float s = id * METRES + (j + .5f) * METRES / CONTACT;
     float left = margin(s, -1), right = margin(s, 1);
     float wet = turnProgress(.44f + .83f * tuftField(s * .36f, 13.4f + route));
     float line = .11f * sinf(s * .79f) + .065f * tuftField(s * 1.2f, 4.4f);
     float branch = line + .22f * tuftField(s * .51f, 1.1f) - .12f;
-    for (int i = (int)((.5f - left / 7) * CONTACT); i < (.5f + right / 7) * CONTACT; ++i) {
+    lo[j] = (int)fmaxf(1, (.5f - left / 7) * CONTACT);
+    hi[j] = (int)fminf(CONTACT - 1, ceilf((.5f + right / 7) * CONTACT));
+    for (int i = lo[j]; i < hi[j]; ++i) {
       float x = 7 * ((i + .5f) / CONTACT - .5f);
       float grain = tuftField(x * 38, s * 28);
       float bed = tuftField(x * 7, s * 3.7f);
@@ -16,6 +22,7 @@ static void weatherTread(int id) {
       float rut = (x - branch + .015f * grain) * 24;
       float edge = fabsf(x) / (x < 0 ? left : right);
       float strength = (.16f + .32f * wet) / (1 + groove * groove) + .21f * wet / (1 + rut * rut);
+      relief[j][i] = .0048f * grain + .013f * bed - .042f * strength;
       if (route != CATHEDRAL && !(j & 1) && i >= 96 && i < 288) {
         // Saturated fines collect in shallow, broken ribbons. Gravel
         // pokes through and breaks the reflection at the scale of a lug.
@@ -25,8 +32,33 @@ static void weatherTread(int id) {
         pixel[0] = pixel[1] = pixel[2] = 255;
         pixel[3] = (uint8_t)(217 * film);
       }
-      strength += .12f * edge + .14f * bed + .13f * grain;
+      strength += .067f + .16f * edge + .09f * bed + .074f * grain;
       contactMap[j][i][3] = (uint8_t)(255 * fminf(.72f, fmaxf(0, strength)));
+    }
+  }
+  for (int j = 1; j < CONTACT - 1; ++j) {
+    float s = id * METRES + (j + .5f) * METRES / CONTACT;
+    float heading = bearing(s), slope = incline(s);
+    float side = dot(day.direction, lateral(heading, 1));
+    P down = add(along(heading, cosf(slope)), PT(0, -sinf(slope), 0));
+    float forward = dot(day.direction, down);
+    float stride = fmaxf(1, wheelDistance(s + .5f) - wheelDistance(s - .5f));
+    float light = .28f + .72f * cloudCover(bed[j * STRIP_ROWS / CONTACT][COLS / 2].p);
+    int begin = lo[j] + 1, end = hi[j] - 1;
+    if (lo[j - 1] > begin)
+      begin = lo[j - 1];
+    if (lo[j + 1] > begin)
+      begin = lo[j + 1];
+    if (hi[j - 1] < end)
+      end = hi[j - 1];
+    if (hi[j + 1] < end)
+      end = hi[j + 1];
+    for (int i = begin; i < end; ++i) {
+      float dx = (relief[j][i + 1] - relief[j][i - 1]) * (CONTACT / 14.f);
+      float ds = (relief[j + 1][i] - relief[j - 1][i]) * (CONTACT / (2.f * METRES * stride));
+      float shade = light * (.94f * (side * dx + forward * ds) + .32f * (dx * dx + ds * ds));
+      uint8_t *alpha = &contactMap[j][i][3];
+      *alpha = (uint8_t)fminf(211, fmaxf(0, *alpha + 255 * shade));
     }
   }
 }

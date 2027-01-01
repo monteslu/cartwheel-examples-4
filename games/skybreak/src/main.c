@@ -171,7 +171,7 @@ static void draw(void *u, double dt) {
       label(heavy, str, 367, 608, 32, 1, CW_WHITE);
     }
     box(960, 925, 815, 72, INK);
-    prompt("{brake} + {left} {right}  Whip in air    /    Release to straighten", 960, 925, 28);
+    prompt("{brake} + {left} {right}  Drift on dirt    /    Whip in air", 960, 925, 28);
     box(960, 1017, 1650, 72, INK);
     prompt("{pedal}  Pedal       {brake}  Brake       {jump}  Jump   /   Tap again to spin       {down}  "
            "Pump on landing       {up}  Manual",
@@ -219,6 +219,12 @@ static void draw(void *u, double dt) {
     if (g.sideways) {
       box(960, 156, 488, 74, INK);
       label(heavy, "SKID  /  SPEED LOST", 960, 156, 33, 1, ORANGE);
+    } else if (g.driftCatch) {
+      box(960, 156, 626, 74, INK);
+      prompt(g.drift > 0 ? "Release brake and steer  {left}" : "Release brake and steer  {right}", 960, 156,
+             31);
+    } else if (g.driftBoost && !g.freeride) {
+      label(heavy, "DRIFT   /   BOOST", 960, 157, 38, 1, C(0x94ffceff));
     } else if (g.peakKick) {
       box(960, 156, 382, 72, INK);
       snprintf(str, sizeof str, "WHIP    %d%%", (int)(100 * g.peakKick + .5f));
@@ -242,8 +248,8 @@ static void draw(void *u, double dt) {
     } else if (g.setDown && !g.freeride) {
       label(heavy, "MANUAL   /   BOOST", 960, 157, 38, 1, C(0x94ffceff));
     } else if (g.freeride && g.showAward && !g.spin) {
-      const char *moves[] = {"BANK CARVE", "AIR",    "360",  "PUMP",       "GATE",
-                             "360 + PUMP", "MANUAL", "WHIP", "WHIP + PUMP"};
+      const char *moves[] = {"BANK CARVE", "AIR",    "360",  "PUMP",        "GATE",
+                             "360 + PUMP", "MANUAL", "WHIP", "WHIP + PUMP", "DRIFT"};
       snprintf(str, sizeof str, "%s    +%d", moves[g.lastMove], g.award);
       box(960, 156, 486, 68, INK);
       label(heavy, str, 960, 156, 34, 1, C(0x98ffdaff));
@@ -288,10 +294,10 @@ static void draw(void *u, double dt) {
     else
       prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
     if (g.freeride && g.phase == FIRST) {
-      box(960, 674, 1040, 76, INK);
+      box(960, 674, 1380, 76, INK);
       snprintf(str, sizeof str,
-               "%d CARVES    /    %d SPINS    /    %d WHIPS    /    %d MANUALS    /    BEST  %d", g.carves,
-               g.tricks, g.whips, g.manuals, best[ROUTES + k]);
+               "%d CARVES   /   %d DRIFTS   /   %d SPINS   /   %d WHIPS   /   %d MANUALS   /   BEST  %d",
+               g.carves, g.drifts, g.tricks, g.whips, g.manuals, best[ROUTES + k]);
       label(heavy, str, 960, 674, 30, 1, CW_WHITE);
     }
     if (g.practice)
@@ -436,7 +442,10 @@ static void fixed(void *u, double dt) {
     if (tap[8])
       pump(&g);
     g.pulling = held[9];
+    float oldS = g.s;
     advance(&g, steer, held[2], held[3], tap[4]);
+    if (held[3] && g.drift)
+      g.lockedDistance += turnProgress(fabsf(g.drift) * 1.85f) * (wheelDistance(g.s) - wheelDistance(oldS));
     if (raised > 0 && !g.frontLift && !g.height && g.phase == RACING) {
       hitSound(TYRES, g.overBalance ? .62f : .32f, 1.18f, .06f);
       cw_input_rumble(0, g.overBalance ? .43f : .22f, .13f, 72);
@@ -486,6 +495,9 @@ static void init(void *u) {
   cw_debug_i32("game.points", &g.points);
   cw_debug_i32("game.combo", &g.combo);
   cw_debug_f32("game.frontLift", &g.frontLift);
+  cw_debug_i32("game.drifts", &g.drifts);
+  cw_debug_f32("game.drift", &g.drift);
+  cw_debug_i32("game.driftCatch", &g.driftCatch);
   cw_debug_i32("game.whips", &g.whips);
   cw_debug_f32("game.kick", &g.kick);
   cw_debug_i32("game.sideways", &g.sideways);

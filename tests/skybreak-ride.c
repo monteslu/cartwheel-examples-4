@@ -4,6 +4,27 @@
 #include <stdio.h>
 int main(int argc, char **argv) {
   for (int mode = 0; mode <= 1; ++mode) {
+    for (int side = -1; side <= 1; side += 2) {
+      Ride slip;
+      reset(&slip, CLOUDSPIRE, true);
+      slip.freeride = mode;
+      for (int i = 0; i < 61; ++i) advance(&slip, 0, true, false, false);
+      for (int i = 0; i < 15; ++i) advance(&slip, side, false, true, false);
+      assert(slip.driftCatch && side * slip.drift > .8f);
+      Ride late = slip, jumpOut = slip, repeat = slip;
+      repeat.driftSector = repeat.marker;
+      advance(&repeat, -side, true, false, false);
+      assert(!repeat.drifts && !repeat.points);
+      advance(&jumpOut, -side, true, false, true);
+      assert(!jumpOut.drifts && !jumpOut.drift && !jumpOut.driftCatch);
+      for (int i = 0; i < 14; ++i) advance(&late, 0, true, false, false);
+      advance(&late, -side, true, false, false);
+      assert(!late.drifts && !late.driftCatch);
+      float before = slip.speed;
+      advance(&slip, -side, true, false, false);
+      assert(slip.drifts == 1 && slip.driftBoost && slip.speed > before + 4);
+      assert(slip.points == mode * 300);
+    }
     Ride lift;
     reset(&lift, CLOUDSPIRE, true);
     lift.freeride = mode;

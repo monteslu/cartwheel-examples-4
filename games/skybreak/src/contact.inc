@@ -76,8 +76,65 @@ static void imprint(float s, float x, Footing foot, float radius, float height, 
 }
 // Stamp only new rows of the rival's track into the contact texture. Mud
 // takes a deeper impression than hardpack. Break the edges up with grit.
-static int stamped[PATCHES];
+static int stamped[PATCHES], pressedThrough[PATCHES];
+// Interpolate the actual tyre path between physics ticks. Replaying the
+// history rebuilds just the visible portion after a rewind. Never bridge air.
+static void rearPrint(int id, int slot) {
+  if (id < 0 || g.tick < 2 || pressedThrough[slot] >= CONTACT)
+    return;
+  float base = id * METRES;
+  if (base > g.s || base + METRES < g.s - 10)
+    return;
+  t3_texture *map = contact[slot]->materials[0]->map;
+  uint8_t *data = map->pixels;
+  int end = pressedThrough[slot];
+  unsigned saved = seed;
+  for (int age = TRAIL_TICKS - 2; age >= 0; --age) {
+    int t = g.tick - age;
+    if (t < 2)
+      continue;
+    ContactSample a = track[1][(t - 1) % TRAIL_TICKS], b = track[1][t % TRAIL_TICKS];
+    if (!a.force || !b.force || b.s <= a.s || b.s < base || a.s >= base + METRES)
+      continue;
+    int y = (int)ceilf((a.s - base) * CONTACT / METRES - .5f);
+    if (y < end)
+      y = end;
+    for (; y < CONTACT; ++y) {
+      float s = base + (y + .5f) * METRES / CONTACT;
+      if (s >= b.s)
+        break;
+      end = y + 1;
+      float f = (s - a.s) / (b.s - a.s);
+      float x = a.x + (b.x - a.x) * f;
+      float slip = a.smear + (b.smear - a.smear) * f;
+      float load = fminf(1.6f, a.force + (b.force - a.force) * f);
+      float width = .044f + .085f * slip + .012f * load;
+      float u = CONTACT * (.5f + x / 7);
+      seed = (unsigned)(id * CONTACT + y) * 0x75bcd15u ^ 0x984bd6u;
+      float roll = wheelDistance(s) * 14.3f;
+      for (int i = (int)u - 10; i <= (int)u + 10; ++i) {
+        if (i < 0 || i >= CONTACT)
+          continue;
+        float dx = (i + .5f - u) * (7.f / CONTACT);
+        float q = fabsf(dx) / width + .31f * (rnd() - .5f);
+        if (q >= 1)
+          continue;
+        float lug = roll + .31f * q + (dx > 0 ? .5f : 0);
+        float bite = (1 - slip) * (.5f + .45f * cosf(6.283f * lug)) + .86f * slip;
+        float shade = (.26f + .32f * load) * (.46f + .54f * bite) * (.64f + .43f * rnd()) * (1 - q * q);
+        uint8_t *alpha = &data[4 * (y * CONTACT + i) + 3];
+        *alpha += (uint8_t)((255 - *alpha) * shade);
+      }
+    }
+  }
+  seed = saved;
+  if (end != pressedThrough[slot]) {
+    pressedThrough[slot] = end;
+    map->version++;
+  }
+}
 static void tyrePrint(int id, int slot) {
+  rearPrint(id, slot);
   int end = (int)((g.rival - id * METRES) * CONTACT / METRES);
   if (end > CONTACT)
     end = CONTACT;
@@ -127,7 +184,7 @@ static void finishStrip(int id, int slot) {
   }
   t3_mesh *mesh = contact[slot];
   t3_texture *map = mesh->materials[0]->map;
-  stamped[slot] = 0;
+  pressedThrough[slot] = stamped[slot] = 0;
   memcpy(map->pixels, contactMap, sizeof contactMap);
   map->version++;
   mesh->materials[0]->opacity = .92f;

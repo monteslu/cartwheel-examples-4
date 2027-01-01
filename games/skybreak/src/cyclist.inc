@@ -199,7 +199,8 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   float transmission = cloudCover(origin);
   if (visible && rig->body->visible && fabsf(s - g.s) < 28) {
     float air = rig == rigs ? fmaxf(0, 1 - fabsf(rivalAir(route, s))) : g.height;
-    tyreShadow(rig->ambient, origin, s, air, rig == rigs ? 0 : g.frontLift, rig == rigs ? 0 : g.slide);
+    tyreShadow(rig->ambient, origin, s, air, rig == rigs ? 0 : g.frontLift,
+               rig == rigs ? 0 : g.slide + 7.625f * g.drift);
   }
   float gradient = fmaxf(0, incline(s));
   float brace = .72f * gradient;
@@ -219,7 +220,7 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
   float turn = tanhf(1.45f * (bearing(s + 9) - bearing(s)));
   float roll = rig == rigs ? -1.6f * bankAngle(s) : -.25f * g.lean - bankAngle(s);
   if (rig == &rigs[1]) {
-    turn += 1.32f * g.kick;
+    turn += 1.32f * g.kick - .95f * g.drift;
     roll -= .68f * g.kick * turnProgress(g.height / .51f);
   }
   t3_quat balance = t3_quat_from_axis_angle(PT(0, 0, 1), -.46f * roll);
@@ -312,6 +313,11 @@ static void relight(Rig *rig, float phase, float s, P eyePos, bool visible) {
       spec *= spec;
       spec *= spec;
       spec *= part == 14 ? .12f : part > 1 ? spec * .72f : .075f;
+      // Brushed metal on the hubs and spokes scatters the reflection.
+      if (part == 5 || part == 7) {
+        c = lit(c, .32f);
+        spec *= .51f;
+      }
       spec *= transmission;
       colors[i] = (Tint){c.r + spec, c.g + spec * .94f, c.b + spec * .86f};
     }

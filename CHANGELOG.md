@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.19.0
+
+**Skybreak** adds controlled drifts to Race and Freeride. Brake and
+steer on dirt. When the arrow appears, release the brake and steer
+the other way. Catch the slide to carry speed out of the turn and
+earn up to 375 base points in Freeride, once between gates.
+
+The rear tyre locks and cuts a wider mark into the dirt as it slides.
+Dust and loose stone follow the wheel. Low sunlight picks out the
+sides of the ruts and dry seed heads bend with the grass.
+
+[Watch a drift and recovery](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.19.0/skybreak-preview-drift.mp4)
+
+Both directions passed the rules tests in both modes. GL and WebGPU
+passed the drift and missed recovery checks. All six routes passed
+the finish tests.
+
 ## 0.18.0
 
 **Skybreak** drops into a grassy bowl on Saint Vertigo. Follow the red
