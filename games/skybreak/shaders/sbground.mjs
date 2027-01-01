@@ -12,7 +12,7 @@ export const params = {
 // Convert a displacement in metres into a gradient on the actual
 // triangle. The derivative footprint softens the relief at a distance.
 // Orient towards the lens on both backends regardless of screen origin.
-export function relief({ TSL, p, base }, albedo, height, specular, ledges = null) {
+export function relief({ TSL, p, base }, albedo, height, specular, ledges = null, damp = null) {
   const { attribute, cameraPosition, positionWorld, dot, cross, normalize, length, dFdx, dFdy,
     vec4, mix, abs, smoothstep, clamp, max, pow, select } = TSL;
   const light = attribute('sunfall', 'vec3');
@@ -48,7 +48,20 @@ export function relief({ TSL, p, base }, albedo, height, specular, ledges = null
   const sunlit = smoothstep(0.19, 0.92, light.r);
   const direct = clamp(diffuse.mul(0.92), -0.51, 0.62).mul(sunlit).add(1);
   const sky = ledges ? clamp(normal.y.sub(N.y).mul(.34).mul(ledges.amount).add(1), .71, 1.35) : 1;
-  const color = albedo.mul(light).mul(direct).mul(sky).add(glint.mul(sunlit));
+  let color = albedo.mul(light).mul(direct).mul(sky).add(glint.mul(sunlit));
+  if (damp) {
+    // An overcast bank still sees the upper hemisphere. Resolve the
+    // steep side of a flake in shade and let the exposed lip catch a
+    // cool reflection. Ground facing the hillside sees very little sky.
+    const bounce = clamp(normal.y.sub(N.y).mul(.47).add(1), .56, 1.26);
+    const incidence = clamp(dot(view, normal), 0, 1);
+    const sheen = pow(incidence.oneMinus(), 3.7).mul(.109).add(.017);
+    const reflected = normal.y.mul(incidence).mul(2).sub(view.y);
+    const open = smoothstep(-.11, .59, reflected);
+    const horizon = mix(TSL.vec3(.106,.135,.085), TSL.vec3(.21,.34,.56), open);
+    const sparkle = damp.mul(sheen).mul(detail).mul(clamp(light.g.mul(.89).add(.16),.35,1));
+    color = color.mul(bounce).add(horizon.mul(sparkle));
+  }
   // Slight aerial perspective on the far wall, before the cloud banks.
   const depth = distance.mul(p.haze.w);
   const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));

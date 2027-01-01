@@ -134,6 +134,23 @@ static float rangeShelter(int side, int s, int j, int end, P normal) {
   }
   return blocked;
 }
+// Skylight also falls off where a stand meets the slope. Accumulate
+// on the terrain vertices around the actual trunk, including directly
+// uphill. Evaluate 3D distance to avoid staining the far side of a cut.
+static uint8_t needleBed[2][MAX_STATIONS][RANGE_COLS];
+static void groundShade(int side, int s, int col, P foot, float height) {
+  float reach = 1.39f + .276f * height;
+  for (int row = s - 4; row <= s + 4; ++row) {
+    P *strip = section(side, row);
+    for (int j = col < 3 ? 0 : col - 3; j < RANGE_COLS && j <= col + 3; ++j) {
+      P v = t3_vec3_sub(strip[j], foot);
+      float r2 = dot(v, v);
+      float occlusion = turnProgress(1 - r2 / (reach * reach));
+      uint8_t *bed = &needleBed[side > 0][row + LEAD_IN][j];
+      *bed += (uint8_t)((255 - *bed) * .79f * occlusion);
+    }
+  }
+}
 static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) {
   P *row = section(side, s);
   P p = row[j];
@@ -167,6 +184,8 @@ static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) 
   Tint color = lit(c, .55f + .78f * roll + .23f * sod);
   if (route == CROWNLINE)
     return (Hillside){p, faceLight(color, nrm, cloudCover(p), rangeShelter(side, s, j, end, nrm)), sod};
+  float shade = needleBed[side > 0][s + LEAD_IN][j] / 255.f;
+  color = lit(color, 1 - .69f * shade);
   return (Hillside){p, daylight(color, nrm, cloudCover(p)), sod};
 }
 static void ridgeCorner(Hillside a, int side, int s, int j) {
@@ -175,6 +194,7 @@ static void ridgeCorner(Hillside a, int side, int s, int j) {
     trailCoord[n - 1] = (t3_vec4){a.cover, 1, (s + 24) / 1536.f, .5f + side * rangeSpan[j] / 320.f};
 }
 static void treeLine(int end) {
+  memset(needleBed, 0, sizeof needleBed);
   // On the wooded routes, let small stands take root on the less
   // exposed facets. Sample actual triangles to keep trunks on the slope.
   if (route < TIDEFALL || route == CROWNLINE) {
@@ -192,12 +212,17 @@ static void treeLine(int end) {
             continue;
           float stand = .48f * sinf(.164f * s + .21f * d + side) + .34f * cosf(.076f * s - .15f * d) +
                         .18f * cosf(.48f * s + .72f * d);
+          if (route != CROWNLINE) {
+            float hill = tuftField(.061f * s, .053f * d * side + route * 4);
+            float gully = tuftField(.148f * s - .69f * hill, .193f * d * side + .27f * hill);
+            stand = .71f * hill + .47f * gully + .13f * tuftField(.55f * s, .419f * d);
+          }
           if (stand < .19f || rnd() > .14f + stand * .5f)
             continue;
           int l = j + (side < 0), r = j + (side > 0);
           P a = section(side, s)[l], b = section(side, s)[r], c = section(side, s + 1)[l];
           P across = t3_vec3_sub(b, a), down = t3_vec3_sub(c, a);
-          if (t3_vec3_normalize(cross(across, down)).y < .48f)
+          if (t3_vec3_normalize(cross(across, down)).y < (route == CROWNLINE ? .48f : .54f))
             continue;
           float t = rnd();
           float v = (1 - t) * rnd();
@@ -205,7 +230,9 @@ static void treeLine(int end) {
           float h = (2.6f + 5.8f * rnd()) * (.8f + .57f * stand);
           if (route == CROWNLINE)
             parkShade(s + v, side * (rangeSpan[l] + (rangeSpan[r] - rangeSpan[l]) * t), h, h * .247f);
-          pine(add(root, PT(0, -.14f * h, 0)), h);
+          else
+            groundShade(side, s, j, root, h);
+          pine(add(root, PT(0, -.14f * h, 0)), h, d < 16 ? SLOPE_FIR : WOOD_FIR);
         }
       }
   }

@@ -13,11 +13,22 @@ export function surface(ctx) {
   const land = attribute('tread', 'vec4');
   const lanes = attribute('lanes', 'vec2');
   const q = land.xy;
-  const noise = (st) => texture(p.field, st.div(256)).sub(0.5).toVar();
+  // The relief normal differentiates these samples. A linear ramp
+  // changes slope abruptly at a texel centre, especially under the
+  // 7x lens. Ease across the join on resolved grains. Retain the
+  // original derivatives at distance for the anisotropic sampler.
+  const sampleSize = TSL.max(TSL.length(TSL.dFdx(q)), TSL.length(TSL.dFdy(q))).toVar();
+  const smoothGrain = smoothstep(.00067,.0043,sampleSize).oneMinus().toVar();
+  const noise = (st) => {
+    const part = TSL.fract(st.sub(.5)).toVar();
+    const delta = smoothstep(0,1,part).sub(part);
+    return texture(p.field, st.add(delta.mul(smoothGrain)).div(256)).sub(.5).toVar();
+  };
   const broad = noise(q.mul(vec2(0.69, 0.36)));
   const folds = noise(q.mul(vec2(3.4, 2.7)).add(broad.xy));
   const scuffs = noise(q.mul(vec2(16, 11)).add(folds.yw));
-  const sand = noise(q.mul(71.5));
+  const sand = noise(vec2(q.x.mul(62.71).sub(q.y.mul(29.34)),q.x.mul(29.34).add(q.y.mul(62.71)))
+    .add(folds.wy.mul(1.56)).add(scuffs.yz.mul(.18)));
   const drift = noise(vec2(q.x.mul(.81), q.y.mul(.17)));
   const wash = noise(vec2(q.x.mul(6.83), q.y.mul(1.14)).add(drift.xz.mul(1.32)));
   const warp = drift.xw.mul(.42).add(broad.zw.mul(.15)).add(folds.xy.mul(.019));
@@ -37,7 +48,7 @@ export function surface(ctx) {
   // One pair of surveyed wheel lines per station, including the
   // merge. Signed distance to either channel remains continuous as
   // a second one opens. Smooth only their influence on the dirt.
-  const { dot, dFdx, dFdy, max, min, abs, floor, fract, clamp } = TSL;
+  const { max, min, abs, floor, fract, clamp } = TSL;
   const edge = vec2(q.x).sub(lanes).add(wash.w.mul(.033)).add(scuffs.z.mul(.018));
   const gap = min(abs(edge.x),abs(edge.y)).toVar();
   const line = gap.add(sand.x.mul(.012)).toVar();
@@ -46,9 +57,11 @@ export function surface(ctx) {
   const lip = smoothstep(.013,.087,abs(line.sub(pinch))).oneMinus().toVar();
   const packed = smoothstep(.049,.231,line.add(scuffs.x.mul(.062))).oneMinus().toVar();
   // Strands of moss break up the margin between clay and grass.
+  const sod = smoothstep(1.42,3.87,land.w);
   const boundary = land.z.add(broad.x.mul(.177)).add(folds.y.mul(.29))
     .add(scuffs.z.mul(.17)).add(sand.x.mul(.103)).add(land.w.mul(.129)).sub(.031)
     .add(stems.g.mul(.339)).sub(grit.r.mul(.29))
+    .add(sod.mul(scuffs.x.mul(.22).add(stems.r.mul(.24)).sub(.024)))
     .sub(press.mul(.128)).sub(packed.mul(.027));
   const veil = smoothstep(-.189,.068,boundary).toVar();
   const grass = smoothstep(-.055,.035,boundary).toVar();
@@ -73,6 +86,9 @@ export function surface(ctx) {
   // Fine grains settle in the deepest part of a wet rut. Mix
   // the two samples in course metres so even a long sight down
   // the channel never reveals a repeating patch of sand.
+  const mineral = noise(vec2(q.x.mul(1179).add(q.y.mul(358)),q.x.mul(387).sub(q.y.mul(1240)))
+    .add(scuffs.wz.mul(7.1)).add(sand.xz.mul(.86)));
+  const grain = mineral.x.mul(.48).add(mineral.w.mul(.81)).mul(smoothstep(.0004,.0016,sampleSize).oneMinus());
   const granules = noise(vec2(q.x.mul(265).add(q.y.mul(102)), q.y.mul(192).sub(q.x.mul(87)))
     .add(scuffs.wz.mul(3.6)).add(sand.xz.mul(.47)));
   const powder = noise(vec2(q.y.mul(516).sub(q.x.mul(126)), q.x.mul(488).add(q.y.mul(314)))
@@ -81,7 +97,7 @@ export function surface(ctx) {
   const exposed = smoothstep(.16, .48, speck.add(scuffs.w.mul(.21))
     .sub(silt.mul(.077))).toVar();
   const cleft = smoothstep(.19,.51,granules.w.sub(powder.x.mul(.43)).sub(sand.x.mul(.38)));
-  const crust = speck.mul(.43).add(exposed.mul(.51)).sub(cleft.mul(.24)).add(1);
+  const crust = speck.mul(.52).add(exposed.mul(.57)).sub(cleft.mul(.32)).add(1).add(grain.mul(.49));
   const compact = mix(earth,earth.mul(.62).add(vec3(.071,.039,.023)),press.mul(.71));
   const bed = compact.mul(crust).mul(mix(vec3(1,1,1),vec3(.62,1.03,.53),veil)).mul(damp)
     .mul(dust.add(1.023)).mul(furrow.mul(.49).add(ridges.mul(.57))
@@ -89,8 +105,7 @@ export function surface(ctx) {
   // Two populations of angular, partially buried chips. The field
   // gives each piece its shape, offset, orientation and mineral.
   // Shrink the relief with the pixel footprint as it recedes.
-  const dx = dFdx(q), dy = dFdy(q);
-  const footprint = TSL.sqrt(max(dot(dx, dx), dot(dy, dy))).toVar();
+  const footprint = sampleSize;
   const fracture = (st, scale) => {
     const pos = st.mul(scale).add(folds.zx.mul(.53)).add(scuffs.yw.mul(.19)).toVar();
     const r = texture(p.field, floor(pos).add(.5).div(256)).level(0).toVar();
@@ -112,8 +127,37 @@ export function surface(ctx) {
   const coarse = fracture(vec2(q.x.sub(q.y.mul(.27)), q.y.add(q.x.mul(.27))), 6.13);
   const fines = fracture(vec2(q.x.add(q.y.mul(.83)), q.y.sub(q.x.mul(.83))), 13.61);
   const stone = mix(bed, fines.hue, fines.area.mul(.74)).mul(fines.crevice.mul(-.34).add(1));
-  const clay = mix(stone, coarse.hue, coarse.area.mul(.82))
+  // The tyre sorts grit. A compact running surface sheds fines into
+  // elongated fans on either side. Use a sheared basis for the flakes
+  // so the grain follows the runoff across a patch of bare ground.
+  const channel = mix(edge.x, edge.y, smoothstep(-.04, .04, abs(edge.x).sub(abs(edge.y)))).toVar();
+  const cast = clamp(channel.mul(6.9), -1, 1);
+  const flow = vec2(channel.add(cast.mul(wash.y).mul(.08)).add(wash.x.mul(.026)),
+    q.y.sub(abs(channel).mul(.83)).add(drift.w.mul(.14)));
+  const aggregate = noise(flow.mul(vec2(129.7, 38.91)).add(folds.zy.mul(3.12)).add(scuffs.xy.mul(1.17)));
+  const gouge = noise(vec2(flow.x.mul(26.7).add(flow.y.mul(2.83)),
+    flow.y.mul(9.84).sub(flow.x.mul(12.7))).add(sand.xy.mul(.21)));
+  const loose = smoothstep(.03,.31, gap).mul(veil.oneMinus()).toVar();
+  const ridge = smoothstep(.15,.55, gouge.w.add(wash.y.mul(.91)).add(folds.z.mul(.59)));
+  const dustBed = smoothstep(-.12,.42, drift.y.add(broad.x.mul(.49)).sub(silt.mul(.39))
+    .add(gouge.z.mul(.41)).add(folds.x.mul(.53))).toVar();
+  const shale = fracture(flow, 29.7);
+  const sandMix = mix(vec3(.21,.144,.097),vec3(.478,.392,.291),aggregate.w.mul(.72).add(.41));
+  const mica = mix(sandMix, shale.hue, .48);
+  const bedrock = mix(stone, coarse.hue, coarse.area.mul(.84))
     .mul(coarse.crevice.mul(-.53).add(1)).toVar();
+  const crack = smoothstep(.019,.092, abs(gouge.y.add(wash.z.mul(.38)).add(scuffs.x.mul(.28))))
+    .oneMinus().mul(loose).mul(ridge).mul(smoothstep(.005,.028,footprint).oneMinus()).toVar();
+  const sandy = mix(bedrock, mica, shale.area.mul(.37).mul(loose.add(.29)))
+    .mul(shale.crevice.mul(-.23).add(1)).mul(crack.mul(-.63).add(1));
+  const abrasion = dustBed.mul(press.mul(.34).add(.47)).add(ridge.mul(.22).mul(loose));
+  const spread = aggregate.y.mul(.57).add(gouge.z.mul(.41)).mul(loose.mul(.47).add(.23));
+  // The mineral scatter washes out the red iron oxide in exposed
+  // clay. Retain its warmer undertone in the cooler sky-lit hollows.
+  const exposure = smoothstep(.67,1.43,attribute('sunfall','vec3').r);
+  const pigment = mix(vec3(1.15,1.065,.99),vec3(.965,1.018,1.057),exposure);
+  const clay = sandy.mul(spread.add(1.114)).mul(pigment)
+    .add(vec3(.105,.062,.033).mul(abrasion)).toVar();
   // Ambient occlusion belongs to the rut itself, even in a banked
   // turn or on a slope too steep for a floating transparent decal.
   const r = q.sub(p.contact.xy);
@@ -134,7 +178,11 @@ export function surface(ctx) {
     .mul(press.mul(-.55).add(1)).add(folds.z.mul(.021)).add(furrow.mul(.0071))
     .add(ridges.mul(.007)).add(lip.mul(.009)).sub(press.mul(.015))
     .add(coarse.height).add(fines.height).sub(silt.mul(.005))
+    .add(shale.height.mul(.83)).add(aggregate.x.mul(.0021)).sub(crack.mul(.0057)).add(grain.mul(.00056))
+    .add(gouge.w.mul(loose).mul(.0073))
     .add(exposed.mul(.0009)).add(granules.z.mul(.0018)).add(powder.w.mul(.00083)).sub(cleft.mul(.0011));
   const specular = mix(silt.mul(press.mul(.065).add(.039)).add(.018), .033, grass);
-  return relief(ctx, albedo, mix(reliefClay, stems.g.mul(.051), grass), specular);
+  const basin = smoothstep(.095,.61,silt.add(press.mul(.27)).sub(lip.mul(.18)));
+  const moisture = grass.oneMinus().mul(basin).mul(packed.mul(.57).add(.36));
+  return relief(ctx, albedo, mix(reliefClay, stems.g.mul(.051), grass), specular, null, moisture);
 }

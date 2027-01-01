@@ -16,6 +16,40 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Chasing the red jersey onto the sunlit clay above The Plunge](games/skybreak/art/earth-clay.jpg)
+
+**Over the lip at The Plunge.** Take the middle of the wheel track
+and follow the other bike out of the long grass. The valley disappears
+behind the crest for a moment. Then the whole city comes into view.
+
+![The red jersey launches as the city comes into view](games/skybreak/art/earth-lip.jpg)
+
+<details>
+<summary>Ride Crownline from the shaded hollow to the outside fork</summary>
+
+Start in **Trail** with the **Helmet** camera. Ride up the bank
+on the right and lean back down the slope to cut across the bend.
+
+![Looking down the grass bank above the river](games/skybreak/art/earth-bank.jpg)
+
+The grass grows back over the ruts here. Look across to the next
+sunlit ridge to see where the trail is going.
+
+![The trail curves back up out of the hollow](games/skybreak/art/earth-hollow.jpg)
+
+![The eagle crosses the first jump](games/skybreak/art/earth-eagle.jpg)
+
+![The trail drops to the tip of a chalk spur](games/skybreak/art/earth-spur.jpg)
+
+![Rounding the spur above the clouds](games/skybreak/art/earth-bend.jpg)
+
+Take the left fork to hug the cliff or follow the red jersey
+around the inside. They join again below the bend.
+
+![The two lines split above the river](games/skybreak/art/earth-fork.jpg)
+
+</details>
+
 ![An off-axis flip above River Bend](games/skybreak/art/diamond-axis.jpg)
 
 [Watch the backflip and trackside replay at River Bend, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.50.0/skybreak-preview-diamond.mp4)

@@ -44,10 +44,19 @@ static P flipCamera(float s, float angle, float *facing, float *pitch) {
   if (route != CROWNLINE)
     wrap -= .51f * turnProgress((u - .57f) / .39f);
   float reach = 3.93f + .84f * u;
-  P side = lateral(angle, mountainSide() * sinf(wrap));
-  P arm = add(mul(down, -cosf(wrap)), side);
-  P eyePoint = add(target, add(mul(arm, reach), mul(up, 1.52f + .63f * u - 2.11f * bank)));
-  eyePoint = clearBoom(s, target, eyePoint);
+  P pivot = add(target, mul(up, 1.52f + .63f * u - 2.11f * bank));
+  P arm = add(mul(down, -cosf(wrap)), lateral(angle, mountainSide() * sinf(wrap)));
+  P lens = add(pivot, mul(arm, reach));
+  P eyePoint = clearBoom(s, target, lens);
+  // A wall can demand so much vertical clearance that the rider shrinks
+  // to a dot. Move around the rider toward the open trail, then test
+  // that sightline too. The same turn is reproducible after a seek.
+  float clearance = eyePoint.y - lens.y;
+  if (clearance > 1.18f) {
+    float angleBack = wrap * (1 - .81f * turnProgress((clearance - 1.18f) * .238f));
+    P back = add(mul(down, -cosf(angleBack)), lateral(angle, mountainSide() * sinf(angleBack)));
+    eyePoint = clearBoom(s, target, add(pivot, mul(back, reach)));
+  }
   P aim = add(target, mul(down, .47f + .45f * u));
   P ray = difference(aim, eyePoint);
   *facing = atan2f(ray.x, -ray.z);

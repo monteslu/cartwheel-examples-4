@@ -262,6 +262,22 @@ static float wheelRut(float s) {
   float weave = tuftField(s * .39f + .39f * bend, 4.4f);
   return .091f * bend + .088f * weave + .025f * tuftField(.93f * s, 7.3f);
 }
+// The outside of a bend carries the widest band of disturbed soil.
+// Cache the approach and exit of each turn at the spacing of the
+// tread vertices. Stone, turf and both edges of the rut share it.
+enum { LEAD_IN = 120, MAX_STATIONS = 3200 };
+typedef struct {
+  float left, right, load, recovery;
+} Wear;
+static Wear polished[MAX_STATIONS * 4];
+static Wear trailWear(float s) {
+  float q = fmaxf(0, fminf(MAX_STATIONS * 4 - 2, 4 * (LEAD_IN + s)));
+  int i = (int)q;
+  Wear a = polished[i], b = polished[i + 1];
+  float t = q - i;
+  return (Wear){a.left + t * (b.left - a.left), a.right + t * (b.right - a.right),
+                a.load + t * (b.load - a.load), a.recovery + t * (b.recovery - a.recovery)};
+}
 static float margin(float s, int side) {
   float cut =
       .08f * sinf(2.17f * s + side) + .065f * cosf(6.33f * s - side) + .051f * sinf(11.13f * s + side * 2.2f);
@@ -280,8 +296,14 @@ static float margin(float s, int side) {
   if (route == CROWNLINE) {
     float mat = regrow;
     float furrow = (.858f - .278f * mat) * tread + (1 - .46f * mat) * cut;
+    Wear pressed = trailWear(s);
+    float spill = side < 0 ? pressed.left : pressed.right;
+    // Scraped turns widen abruptly. Tufts hold on inside the sheltered
+    // pocket between the water channel and the piled outer shoulder.
     float line = wheelRut(s);
-    return fminf(edge(route, s) * .83f, fmaxf(.127f, furrow + side * line));
+    float width = furrow + side * line + spill * (.81f + .38f * cut) + .071f * pressed.load;
+    width -= pressed.recovery * (.49f * furrow + .73f * spill);
+    return fminf(edge(route, s) * .86f, fmaxf(.117f, width));
   }
   float line = bareRock() ? .11f * sinf(.79f * s) : wheelRut(s);
   return fminf(edge(route, s) * .83f, fmaxf(.21f, tread + cut + side * line));
@@ -291,7 +313,6 @@ static float margin(float s, int side) {
 static float run(float s) { return courseRun(route, s); }
 // Integrate horizontal distance along the heading, keeping the width of
 // every cross section perpendicular to the winding centreline.
-enum { LEAD_IN = 120, MAX_STATIONS = 3200 };
 static P linePoints[MAX_STATIONS];
 static float odometer[MAX_STATIONS];
 static float wheelDistance(float s) {
@@ -303,6 +324,32 @@ static float headings[MAX_STATIONS * 4];
 static void traceCourse(void) {
   for (int i = 0; i < MAX_STATIONS * 4; i++)
     headings[i] = courseHeading(route, .25f * i - LEAD_IN);
+  if (route == CROWNLINE) {
+    for (int i = 0; i < MAX_STATIONS * 4; ++i) {
+      float s = i * .25f - LEAD_IN;
+      float yaw =
+          headings[i + 14 < MAX_STATIONS * 4 ? i + 14 : MAX_STATIONS * 4 - 1] - headings[i > 7 ? i - 7 : 0];
+      float scuff = tuftField(s * .106f, 5.51f);
+      float grain = tuftField(s * .51f + .16f * scuff, -1.84f);
+      float rain = tuftField(1.66f * s + grain * .38f, 3.86f);
+      float pitch = elevation(route, s - 1) - elevation(route, s + 1);
+      float load = turnProgress(.32f + .36f * scuff + .33f * grain + .09f * rain +
+                                fminf(.59f, .14f * pitch + 1.41f * fabsf(yaw)));
+      float turn = fminf(1, fmaxf(-1, yaw * 3.1f));
+      float line = .032f + load * (.196f + .068f * rain + .056f * grain);
+      float skid = .176f * turn + .052f * tuftField(s * 1.33f, -4.38f);
+      // Short turf can close over both tracks in a damp fold or a
+      // sheltered saddle. A skidding wheel tears it back off the bend.
+      float hollow = turnProgress((s - 15) / 6) * turnProgress((37 - s) / 5);
+      float spur = turnProgress((s - 47) / 6) * turnProgress((81 - s) / 12);
+      float shelf = turnProgress((s - 409) / 9) * turnProgress((467 - s) / 18);
+      float patch = tuftField(s * .19f, 5.15f + .44f * grain);
+      float moss = fmaxf(hollow + spur + shelf, .72f * turnProgress(1.32f * wheelGrass(s) - .37f));
+      float recovery =
+          fminf(1, moss * (.86f + .39f * patch + .19f * rain)) * (1 - .72f * fabsf(turn) - .22f * load);
+      polished[i] = (Wear){fmaxf(.013f, line + skid), fmaxf(.013f, line - skid), load, recovery};
+    }
+  }
   linePoints[LEAD_IN] = PT(0, 0, 0);
   for (int dir = -1; dir <= 1; dir += 2) {
     for (int i = LEAD_IN + dir; i >= 0 && i < MAX_STATIONS; i += dir) {
@@ -364,6 +411,20 @@ static P ground(float s, float x) {
     rough = (.013f + .101f * shoulder) * (.81f * scour + .46f * tuft);
     rut *= 1 + .22f * scour;
   }
+  if (route == CROWNLINE && fabsf(line) < 1.32f) {
+    Wear wear = trailWear(s);
+    float out = line < 0 ? wear.left : wear.right;
+    float u = fabsf(line);
+    float ditch = u - .22f - .69f * out;
+    float spill = u - .31f - out;
+    float shelf = (1 - turnProgress((u - .06f) * 2.8f)) * wear.load;
+    float cast = (1 - turnProgress((u - .78f) * 2)) * out;
+    // Soil pushed sideways by a loaded rear tyre accumulates in a
+    // fragile berm. Leave the centre lower and less broken.
+    rough *= 1 - .55f * shelf;
+    rut += .023f * shelf + .087f * cast / (1 + 124 * ditch * ditch) - .168f * cast / (1 + 81 * spill * spill);
+    rut *= 1 - .48f * wear.recovery;
+  }
   P p = add(centerline(s), lateral(bearing(s), x));
   float fall = d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x);
   if (route == CROWNLINE && x < 0) {
@@ -408,8 +469,10 @@ static void turf(float s, int i, int layer) {
     vertex(a, WHITE, lane, branch + (1 - split) * lane);
     float border = fabsf(x) - track;
     float fill = regrowth(s, side);
-    if (route == CROWNLINE)
-      fill += wheelGrass(s) * .81f;
+    if (route == CROWNLINE) {
+      Wear wear = trailWear(s);
+      fill = fill * (1 - .61f * wear.load) + .67f * wheelGrass(s) - .42f * wear.load + 2.86f * wear.recovery;
+    }
     if (route == CROWNLINE && x < 0) {
       float cut = fabsf(x - branch) - branchWidth(s) * split;
       if (cut < border) {
@@ -449,7 +512,7 @@ static void forest(int end) {
       if (washout(t) || edge(route, t) < 2)
         continue;
       P root = flank(t, side, row);
-      pine(add(root, PT(0, -.9f, 0)), 3 + rnd() * 5);
+      pine(add(root, PT(0, -.9f, 0)), 3 + rnd() * 5, NEAR_FIR);
     }
   }
   // A small stand above the lip catches the sun at the edge of the
@@ -458,7 +521,7 @@ static void forest(int end) {
     const float station[] = {3.5f, 8.25f, 9, 11.75f, 36.25f, 37.5f, 57.75f, 61, 62.25f, 76, 78.5f, 79.25f};
     for (unsigned j = 0; j < sizeof station / sizeof station[0]; j++) {
       P base = flank(station[j], 1, 3 + (int)(rnd() * 3));
-      pine(add(base, PT(0, -.6f, 0)), 5.4f + rnd() * 4.1f);
+      pine(add(base, PT(0, -.6f, 0)), 5.4f + rnd() * 4.1f, NEAR_FIR);
     }
   }
   scree(end);
@@ -876,7 +939,7 @@ static void wash(int id) {
                                                : 0x715749);
     int fragments = 5 + (int)(rnd() * 26);
     bool branch = outsideLine(route, id * METRES + t0) < -.62f && rnd() < .46f;
-    for (int j = 0; j < fragments && n <= MAXV - 57; j++) {
+    for (int j = 0; j < fragments && n <= MAXV - 63; j++) {
       float t = t0 + extent * (rnd() + rnd() - 1);
       float s = id * METRES + t;
       if (t < 0 || t >= METRES || washout(s))
@@ -918,13 +981,19 @@ static void wash(int id) {
         continue;
       int side = rnd() < .5f ? -1 : 1;
       float green = regrowth(s, side);
-      float fraction = 1.14f - (.21f + .43f * green) * rnd();
+      float moss = 0;
+      if (route == CROWNLINE) {
+        Wear wear = trailWear(s);
+        moss = wear.recovery;
+        green = fminf(1, green * (1 - .57f * wear.load) + .98f * moss);
+      }
+      float fraction = 1.14f - (.21f + .43f * green + .37f * moss) * rnd();
       if (rnd() > green + .24f || fraction < .18f)
         continue;
       float x = side * margin(s, side) * fraction;
       Footing foot = footing(t, x);
       float light = cloudCover(foot.base);
-      float h = (.018f + .058f * rnd()) * fraction;
+      float h = (.018f + .058f * rnd()) * (fraction + .39f * moss);
       float sweep = .57f * cosf(2.2f * s + x) - .52f * side;
       float shade = tuftField(.92f * s + .73f * x, 2.4f * x - 1.24f * s);
       float worn = turnProgress(1.17f - fraction + .16f * shade);
@@ -932,8 +1001,12 @@ static void wash(int id) {
                                 : rnd() < .11f + .25f * worn ? 0xb09b60
                                 : shade > .13f               ? 0x86953d
                                                              : 0x708631);
-      if (route == CROWNLINE)
+      if (route == CROWNLINE) {
         sweep = .43f * sweep + .87f * shade;
+        float crease = turnProgress(1 - 4.81f * fabsf(x - wheelRut(s)));
+        worn = fminf(1, worn + moss * crease);
+        h *= 1 + moss * (.85f * shade - .42f * crease);
+      }
       Tint top = daylight(lit(straw, .62f + .46f * rnd()), foot.normal, light);
       imprint(t, x, foot, .022f, h * .6f, light);
       // The blades nearest the wheel have a crease where the tyre
@@ -943,7 +1016,8 @@ static void wash(int id) {
       for (int j = 0; j < count; ++j) {
         float spread = rnd() - .5f, along = rnd() - .5f;
         float tall = h * (.43f + .85f * rnd()), arch = .23f + .3f * rnd();
-        P base = add(crown, add(mul(foot.across, spread * .046f), mul(foot.uphill, along * .034f)));
+        P base = add(crown, add(mul(foot.across, spread * (.046f + moss * .032f)),
+                                mul(foot.uphill, along * (.034f + moss * .048f))));
         P slide =
             add(mul(foot.across, 1.33f * spread + sweep), mul(foot.uphill, 1.48f * along - .54f - worn));
         P mid = add(base, mul(add(mul(foot.normal, .66f - .24f * worn), mul(slide, arch)), tall));
@@ -1143,7 +1217,7 @@ static void ravine(int end) {
       P p = spur(station, lateral);
       float height = size * (.47f + .75f * rnd());
       shadeSpur(station, lateral, height);
-      pine(add(p, PT(0, -1.4f, 0)), height);
+      pine(add(p, PT(0, -1.4f, 0)), height, FAR_FIR);
     }
   }
   for (int k = 0; k < 3; k++) {
@@ -1394,9 +1468,7 @@ static void view(void) {
     treeLine(end);
     if (route == CROWNLINE)
       parkGrove();
-    castingForest = true;
     forest(end);
-    castingForest = false;
     ridge(end);
     if (route == CLOUDSPIRE)
       ravine(end);
