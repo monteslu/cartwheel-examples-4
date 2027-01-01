@@ -5,10 +5,10 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
-    { "path": "crest-moon.jpg", "label": "Follow the red jersey over Crownline in Trail" },
+    { "path": "waterfront-takeoff.jpg", "label": "Leap above the river on Crownline" },
     { "path": "links-stadium.jpg", "label": "Land a double above the stadium" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
-    { "path": "ridge-195.jpg", "label": "Drop onto the spine of Saint Vertigo" },
+    { "path": "waterfront-drop.jpg", "label": "Lean out over the cliff in Helmet" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }
   ]

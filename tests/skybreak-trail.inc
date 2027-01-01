@@ -95,6 +95,12 @@ static void checkTrail(void) {
       high = fmaxf(high, r.guide.height);
       if (tick == 447)
         assert(r.bike.span == 114 && r.guide.span > 125);
+      // Stay within sight over the lip and leave space to spot the landing.
+      if (tick == 494 || tick == 516) {
+        float run = courseRun(CROWNLINE, r.rival) - courseRun(CROWNLINE, r.s);
+        float height = elevation(CROWNLINE, r.rival) - elevation(CROWNLINE, r.s) + r.guide.height - r.height;
+        assert(run > 4 && hypotf(run, height) < 8.5f && r.guide.airTicks);
+      }
       if (tick == 501)
         assert(r.kick < -.93f && r.height > 2);
     }

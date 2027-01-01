@@ -117,7 +117,10 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     float fan = tuftField(.015f * s + .17f * rock, .0034f * below);
     float strata = tuftField(.033f * s + .011f * below, .062f * below + .14f * rock);
     float span = height - TOWN_Y;
-    float wall = below * tanhf(.39f * below) * (2.46f + .6f * rib + .27f * rock) / fmaxf(1, span);
+    // Across the steep inland faces the samples are far apart. Keep
+    // successive beds in order even in a near-vertical gully.
+    float fall = side > 0 ? 2.67f + .32f * tuftField(.021f * s, 4.17f) : 2.46f + .6f * rib + .27f * rock;
+    float wall = below * tanhf(.39f * below) * fall / fmaxf(1, span);
     float foot = turnProgress((d - 152) / 568);
     float depth = (wall + foot) / (1 + wall);
     y -= depth * span;
@@ -130,8 +133,12 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     if (side > 0) {
       float split = tuftField(.021f * s - .004f * below, .0204f * below + .006f * s);
       float seam = tuftField(.063f * s - .019f * below, .051f * below + .45f * split);
-      float deep = turnProgress(below / 51) * (1 - foot);
-      reach += deep * (27 * split + 15 * seam + 8 * rock + 4 * joint - (rim - 94) * .765f);
+      float deep = turnProgress(below / 95) * (1 - foot);
+      float ravine = tuftField(.012f * s + .26f * fan, .0054f * below + .13f * rib);
+      float crown = turnProgress(below / 36);
+      float bulge = 5.8f * rib + 8 * ravine + 2.3f * rock + 1.26f * joint + 5.9f * fin * fin;
+      reach = crest + 6.4f * tanhf(below * .17f) + below * .094f + foot * 56;
+      reach += crown * (7.8f + bulge) + deep * (24 * split + 8 * seam + 8 * ravine - (rim - 94) * .64f);
     }
   }
   // Ease out the tighter bends below the cliff lip. The face follows

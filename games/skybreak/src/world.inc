@@ -1521,13 +1521,20 @@ static void view(void) {
   }
   float descent = fminf(1, elevation(route, s) / elevation(route, length(route)));
   if (glance && cameraMode == HELMET) {
-    // The bars and wheel stay fixed to the fork as the rider turns
-    // to look down the slope. Only the view rotates around the eye.
+    // Mount the controls to the bike before the rider leans out to
+    // look over a shoulder. Turning the head never moves the fork.
     P stem = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
     t3_object_look_at(eye, x + stem.x, y + stem.y, z + stem.z);
     t3_object_set_quaternion(
         eye, t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), bank)));
     cockpit(angle, facing, pitch, incline(s));
+    float side = turnProgress(fabsf(g.lookX));
+    float down = turnProgress(g.lookY);
+    P lean = add(lateral(facing, .20f * g.lookX), along(facing, .092f * side + .075f * down));
+    x += lean.x;
+    y += .13f * side + .079f * down;
+    z += lean.z;
+    t3_object_set_position(eye, x, y, z);
     facing += 1.38f * g.lookX;
     float vertical = g.lookY * .48f;
     pitch = fminf(1.48f, fmaxf(-.89f, pitch + vertical - .21f * turnProgress(fabsf(g.lookX)) * pitch));

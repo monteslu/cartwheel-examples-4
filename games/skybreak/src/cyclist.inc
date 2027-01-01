@@ -151,7 +151,6 @@ static t3_object *bike(int j) {
     t3_mesh *copy = t3_mesh_new(m->geometry, m->materials[0]);
     t3_object_add(helmetWheel, copy);
     t3_release(copy);
-    t3_object_set_scale(helmetWheel, 1.155f, .885f, .885f);
   }
   rig->rear = mount(body, 0, .372f, .433f);
   fittings(rig, &cursor, rig->rear);

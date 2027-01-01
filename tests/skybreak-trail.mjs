@@ -11,21 +11,8 @@ const camera = flag('chase') ? 2 : flag('shoulder') ? 1 : 0;
 const root = ROOT + '/out/gate/skybreak/';
 mkdirSync(root, { recursive: true });
 const section = ['chain', 'meadow', 'crossing', 'double', 'headwall', 'river', 'shelves'].find(flag);
-const key =
-  'trail-' +
-  (section
-    ? section + '-'
-    : flag('whip')
-      ? 'whip-'
-      : flag('skid')
-        ? 'skid-'
-        : flag('tour')
-          ? 'tour-'
-          : flag('hop')
-            ? 'hop-'
-            : '') +
-  ['helmet', 'shoulder', 'chase'][camera] +
-  '-';
+const rideName = section || ['whip', 'skid', 'tour', 'hop', 'quays'].find(flag);
+const key = 'trail-' + (rideName ? rideName + '-' : '') + ['helmet', 'shoulder', 'chase'][camera] + '-';
 const upgrade = flag('upgrade');
 const full = flag('finish') || upgrade;
 const cartridge = cartPath('skybreak');
@@ -258,6 +245,31 @@ async function main() {
       if (pose.trailAir > 0) jumps++;
     }
     if (!flag('video')) assert.ok(jumps > 2);
+  } else if (flag('quays')) {
+    // The river should remain registered to its bridges as the rider
+    // goes over the lip and turns to look past the left grip.
+    for (const t of [173, 282, 366, 438, 446]) await stateAt(t);
+    await stateAt(449, { south: true, west: true });
+    for (const t of [466, 480, 494, 516, 531]) await stateAt(t);
+    await stateAt(535, { south: true, down: true });
+    await stateAt(560);
+    const pan = (t, rx, ry) => stateAt(t, { south: true, axes: { rx, ry } });
+    await pan(591, -0.21, 0.11);
+    await pan(620, -0.43, 0.31);
+    const bend = await pan(665, -0.56, 0.56);
+    await pan(697, -0.62, 0.68);
+    await pan(735, -0.49, 0.58);
+    await pan(771, -0.35, 0.32);
+    await pan(809, -0.17, 0.17);
+    await stateAt(859);
+    const exit = await stateAt(919);
+    if (exit) {
+      assert.ok(bend.lookX < -0.38 && bend.lookY > 0.4);
+      assert.equal(exit.lookX, 0);
+      assert.equal(exit.lookY, 0);
+      assert.equal(exit.trailPumps, 1);
+      assert.ok(exit.distance > bend.distance + 10);
+    }
   } else if (flag('whip') || flag('skid')) {
     // Press Jump on the curved face of the takeoff. Swing out across
     // the hill, then try with and without the catch before landing.
@@ -346,7 +358,7 @@ async function main() {
     assert.equal(ride.hidden, +!flag('hud'));
     if (section === 'chain') assert.equal(ride.longest, 3);
     if (flag('tour')) assert.equal(ride.camera, 2);
-    if (flag('hop') || flag('whip')) assert.equal(ride.trailPumps, 1);
+    if (flag('hop') || flag('whip') || flag('quays')) assert.equal(ride.trailPumps, 1);
     if (flag('whip')) assert.equal(ride.whips, 1);
   }
 }

@@ -2,8 +2,10 @@
 import { call, openCart } from './lib/romdev.mjs';
 import assert from 'node:assert/strict';
 
-const crown = process.argv.includes('--crown');
+const trail = process.argv.includes('--trail');
+const crown = trail || process.argv.includes('--crown');
 const cup = process.argv.includes('--cup');
+if (cup && trail) throw new Error('Choose one mode, --cup or --trail.');
 const helmet = process.argv.includes('--helmet');
 for (const gpu of ['webgpu', 'gl']) {
   const h = await openCart('skybreak', {
@@ -21,9 +23,9 @@ for (const gpu of ['webgpu', 'gl']) {
       await call('input', { op: 'set', ports: [{}] }, h.session);
       await h.step(3);
     }
-    if (cup) {
+    if (cup || trail) {
       for (let tap = 0; tap < 2; tap++) {
-        await call('input', { op: 'set', ports: [{ down: true }] }, h.session);
+        await call('input', { op: 'set', ports: [{ down: cup, up: trail }] }, h.session);
         await h.step(3);
         await call('input', { op: 'set', ports: [{}] }, h.session);
         await h.step(3);
@@ -32,14 +34,23 @@ for (const gpu of ['webgpu', 'gl']) {
     await call('input', { op: 'set', ports: [{ r: !helmet }] }, h.session);
     await h.step(3);
     await call('input', { op: 'set', ports: [{ south: true }] }, h.session);
-    await h.step(16);
+    if (trail) {
+      // Time the full city and river reflections, over the lip into
+      // the wind and looking through the bend on the landing.
+      await h.step(447);
+      await call('input', { op: 'set', ports: [{ south: true, west: true }] }, h.session);
+      await h.step(3);
+      await call('input', { op: 'set', ports: [{ south: true }] }, h.session);
+    } else await h.step(16);
     const result = await h.timing({ frames: 130, warmup: 25, series: true });
     const state = await h.state();
     assert.equal(state['game.phase'], 1);
     assert.equal(state['game.route'], crown ? 6 : 0);
     assert.equal(state['game.camera'], helmet ? 0 : 1);
     assert.equal(state['game.cup'], +cup);
-    assert.ok(state['game.tick'] >= 125);
+    assert.equal(state['game.trail'], +trail);
+    assert.ok(state['game.tick'] >= (trail ? 575 : 125));
+    if (trail) assert.ok(state['game.lastJump'] > 17);
     for (const [key, values] of Object.entries(result.series)) {
       const samples = values.filter(Number.isFinite).sort((a, b) => a - b);
       if (!samples.length) continue;

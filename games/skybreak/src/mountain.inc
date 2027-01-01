@@ -176,6 +176,32 @@ static const float rangeSpan[] = {9,   10.3f, 12,  14,  16.5f, 18,  20,    22,  
 enum { RANGE_COLS = sizeof rangeSpan / sizeof rangeSpan[0] };
 static P slopes[2][MAX_STATIONS][RANGE_COLS];
 static P *section(int side, int s) { return slopes[side > 0][s + LEAD_IN]; }
+// The inland wall turns sharply below the meadows. At the edge the
+// stations can be metres apart on one axis and tens of metres on the
+// other. Resolve the long buttresses in all three coordinates before
+// casting shadows. Smoothing height alone leaves overlapping sawteeth.
+static void erodeBluffs(int end) {
+  for (int pass = 0; pass < 4; pass++) {
+    P prev[RANGE_COLS];
+    for (int s = -20; s < end; s++) {
+      P *row = section(1, s);
+      float lip = crownWidth(s, 1);
+      P left = row[0];
+      for (int j = 1; j < RANGE_COLS - 1; ++j) {
+        P p = row[j];
+        float depth = rangeSpan[j] - lip;
+        if (s > -20 && depth > 1) {
+          float weight = turnProgress((depth - 1) / 24);
+          P across = add(left, row[j + 1]);
+          P along = add(prev[j], section(1, s + 1)[j]);
+          P average = add(mul(across, .16f), mul(along, .29f));
+          row[j] = add(mul(p, 1 - .9f * weight), mul(average, weight));
+        }
+        left = prev[j] = p;
+      }
+    }
+  }
+}
 // Remove isolated spires from under-sampled folds. Relax only the
 // upper wall. Its first vertices are shared with the playable bank,
 // while the opposite cliff must retain its sheer unbroken edge.
@@ -219,6 +245,8 @@ static void traceMountain(int end) {
     }
   }
   weatherRidge(end);
+  if (route == CROWNLINE)
+    erodeBluffs(end);
 }
 static P flank(float s, int side, int row) {
   float rim = shoulder(s, side);

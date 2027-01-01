@@ -16,14 +16,20 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Both bikes clearing the second jump above the stadium](games/skybreak/art/links-stadium.jpg)
+![Riding over the river with the red jersey on Crownline](games/skybreak/art/waterfront-takeoff.jpg)
 
-[Watch three linked landings at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4) · [Ride the opening crest](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.33.0/skybreak-preview-crest.mp4)
+[Look over the cliff at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.35.0/skybreak-preview-waterfront.mp4) · [Link three landings](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4)
 
 Leave the title up for five seconds. Choose **Play** as the demo starts
 and hold Pedal to ride [Crownline in Trail](games/skybreak/README.md#trail).
 Follow the red jersey over the first crest. The track splits near the
 next takeoff. Stay on the narrow line and carry your speed over the lip.
+
+In Helmet, point the right stick down and left after landing. Lean out
+over the bars to see the boats below the bridge. Release the stick
+to face the next bend.
+
+![Looking down the bank towards the sunlit quays](games/skybreak/art/waterfront-drop.jpg)
 
 Try to land **three in a row**. Tap Down on the descent to pump.
 On a longer jump, hold Brake and lean sideways to whip the bike.

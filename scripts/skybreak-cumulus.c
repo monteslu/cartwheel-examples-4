@@ -3,6 +3,7 @@
 // OMP_NUM_THREADS=6 /tmp/cumulus games/skybreak/assets/cumulus.png
 // The channels store the line integrals of density, direct sunlight
 // and skylight. The shader supplies extinction and the scattering colours.
+#include "../games/skybreak/src/crownlight.h"
 #include <math.h>
 #include <png.h>
 #include <stdint.h>
@@ -12,7 +13,7 @@
 enum { W = 6144, H = 640, N = 128, MASK = N - 1 };
 static const float tau = 6.28318530718f;
 static float lattice[N][N][N];
-static uint8_t result[H][W][3];
+static uint8_t result[H][W][4];
 static uint32_t state = 0xb393c273u;
 #pragma omp threadprivate(state)
 static float pick(void) {
@@ -75,8 +76,8 @@ static void cloud(Cloud *out, float heading, int foot, int size) {
   }
   // Sun in the local frame of this cloud. Propagate both skylight
   // and oblique sunlight down through the volume one slab at a time.
-  float du = (.908f * cosf(heading) + .113f * sinf(heading)) / .586f;
-  float dv = (.908f * sinf(heading) - .113f * cosf(heading)) / .586f;
+  float du = (CROWN_SUN_X * cosf(heading) + CROWN_SUN_Z * sinf(heading)) / CROWN_SUN_Y;
+  float dv = (CROWN_SUN_X * sinf(heading) - CROWN_SUN_Z * cosf(heading)) / CROWN_SUN_Y;
   float density = (6 + pick() * 6) / size;
   float inv = 1.f / size;
   for (int j = ny - 1; j >= 0; --j) {
@@ -169,7 +170,7 @@ static void cirrus(void) {
   for (int j = 0; j < H - 1; j++) {
     float angle = tau * (H - j) / W;
     float d = 1 / tanf(angle);
-    float coverage = .111f * smooth(saturate((angle - .046f) * 6)) * smooth(saturate((.638f - angle) * 5));
+    float coverage = .177f * smooth(saturate((angle - .046f) * 6)) * smooth(saturate((.638f - angle) * 5));
     for (int i = 0; i < W; ++i) {
       float a = tau * (i / (float)W - .5f), x = d * sinf(a), z = d * cosf(a);
       float c = field(.45f * x, .43f * z, 9.2f);
@@ -185,6 +186,41 @@ static void cirrus(void) {
     }
   }
 }
+// A small albedo map for the daytime moon fits in the unused alpha
+// channel. Keep light and phase out of the bake. A fractured boundary
+// separates the highlands from the darker lava plains.
+static void lunarTerrain(void) {
+  static const float sea[][3] = {
+      {-.37f, .49f, .36f}, {-.64f, .15f, .31f}, {-.48f, -.29f, .187f},
+      {-.17f, -.14f, .21f}, {.15f, .37f, .221f}, {.34f, .157f, .225f},
+      {.6f, .014f, .16f},   {.71f, .3f, .126f}, {.375f, -.19f, .166f},
+  };
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++)
+      result[y][x][3] = 255;
+  for (int j = -128; j < 128; j++)
+    for (int i = -128; i < 128; i++) {
+      float x = (i + .5f) / 120.f, y = (j + .5f) / 120.f;
+      float z = sqrtf(fmaxf(0, 1 - x * x - y * y));
+      float plate = field(x * 11, y * 11, 17 + z * 11);
+      float rock = field(z * 37, x * 34, 11 + y * 35);
+      float dust = field(x * 71, y * 73, 3 + z * 76);
+      float scatter = .35f * plate + .23f * rock + .17f * dust;
+      float dark = 0;
+      for (unsigned n = 0; n < sizeof sea / sizeof *sea; ++n) {
+        float dx = x - sea[n][0], dy = y - sea[n][1];
+        float dist = hypotf(dx, dy) / sea[n][2];
+        dark = fmaxf(dark, smooth(saturate(3.9f * (1.05f - dist + 1.18f * scatter))));
+      }
+      // Impact ejecta spread across the rim of the highlands.
+      float a = x + .089f, b = y + .626f;
+      float radius = hypotf(a, b), angle = atan2f(b, a);
+      float ray = field(32 * cosf(angle), 32 * sinf(angle), 41 + radius * 2.63f);
+      float ejecta = expf(-radius * 6) * (.1f + .72f * fmaxf(0, ray + .19f));
+      float albedo = .874f - .46f * dark + .43f * scatter + ejecta;
+      result[H / 2 - j - 1][W / 2 + i][3] = (uint8_t)roundf(255 * saturate(albedo));
+    }
+}
 int main(int argc, char **argv) {
   if (argc != 2)
     return 2;
@@ -195,7 +231,25 @@ int main(int argc, char **argv) {
   cirrus();
   // Scatter the clusters by their apparent distance, with wide
   // breaks in the direction of the incoming front.
-  enum { COUNT = 194 };
+  // A far bank is seen almost edge on across the plain. Keep the
+  // small updrafts clustered around a few regions of rising air.
+  enum { COUNT = 194, DISTANT = 183 };
+  Cloud bank[DISTANT];
+  uint32_t far = state;
+#pragma omp parallel for schedule(dynamic)
+  for (int i = 0; i < DISTANT; i++) {
+    state = far ^ ((i + 67u) * 0xc96c331du);
+    float az = tau * (pick() - .5f);
+    float front = field(4.73f * cosf(az), 4.19f * sinf(az), 14) + .28f;
+    float column = smooth(saturate(.44f + front * .86f));
+    float rise = 16 + 27 * column + pick() * (21 + column * 76);
+    float shear = .19f * field(3.6f * sinf(az), 3.91f * cosf(az), 2);
+    int size = 3 + (int)(rise * (.046f + .217f * pick()) * (.44f + column));
+    cloud(&bank[i], az + shear, (int)rise, size);
+  }
+  for (int i = 0; i < DISTANT; i++)
+    composite(bank[i]);
+  state = far;
   Cloud clouds[COUNT];
   uint32_t next = state;
 #pragma omp parallel for schedule(dynamic)
@@ -217,7 +271,8 @@ int main(int argc, char **argv) {
   }
   for (int i = 0; i < COUNT; i++)
     composite(clouds[i]);
-  png_image image = {.version = PNG_IMAGE_VERSION, .width = W, .height = H, .format = PNG_FORMAT_RGB};
+  lunarTerrain();
+  png_image image = {.version = PNG_IMAGE_VERSION, .width = W, .height = H, .format = PNG_FORMAT_RGBA};
   if (!png_image_write_to_file(&image, argv[1], 0, result, 0, NULL)) {
     fprintf(stderr, "%s\n", image.message);
     return 1;

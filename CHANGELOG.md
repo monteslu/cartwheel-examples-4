@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.0
+
+**Skybreak** brings the lead rider closer on Crownline’s first jump.
+Look down from Helmet with the right stick to lean out over the cliff.
+The front tyre now has the same proportions in all three views.
+Sunlight cuts across the river, glass catches light from nearby roofs
+and the water reflects the bridges and towers above it.
+
 ## 0.34.0
 
 **Skybreak** gives Crownline a run of rolling takeoffs through

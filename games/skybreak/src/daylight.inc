@@ -1,3 +1,4 @@
+#include "crownlight.h"
 // Linear colour. The sun is fixed in the world, even through a switchback.
 // Diffuse skylight survives in shadow and the grass supplies a small
 // amount of green bounce to downward-facing surfaces.
@@ -12,7 +13,7 @@ static const Daylight weather[ROUTES] = {
     {{-.57f, .81f, .13f}, {1.26f, 1.15f, .94f}, {.28f, .43f, .55f}},
     {{-.82f, .52f, -.24f}, {1.73f, .98f, .56f}, {.37f, .35f, .43f}},
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
-    {{.908f, .586f, .113f}, {2.57f, 2.21f, 1.55f}, {.102f, .176f, .351f}},
+    {{CROWN_SUN_X, CROWN_SUN_Y, CROWN_SUN_Z}, {2.44f, 2.18f, 1.59f}, {.118f, .192f, .327f}},
 };
 static Daylight day;
 // Work in horizontal coordinates parallel and perpendicular to the

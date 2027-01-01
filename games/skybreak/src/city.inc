@@ -1,21 +1,24 @@
 // The city stays on one level beneath the entire course. Streets and
 // shadows share the same coordinate transform as the 3D architecture.
 // Keep the shadow extents in sync with the district surveys in sbsky and sbmetro.
-enum { DISTRICT = 2048, SHADOW_SPAN = TOWN_SPAN * 376 / 100 };
+enum { TERRACE = 1536, DISTRICT = 2048, SHADOW_SPAN = TOWN_SPAN * 376 / 100 };
 static uint8_t silhouettes[DISTRICT][DISTRICT][4];
 static t3_material *citySky;
-static t3_texture *cityShade;
+static t3_texture *cityShade, *rooftops;
 static cw_res addresses, outerPlan, streets, villagePlan;
 
 static void registerCity(void) {
   static const cw_surface_param skyParams[] = {
       {"estuary", CW_SURFACE_TEXTURE}, {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
       {"county", CW_SURFACE_TEXTURE},  {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
-      {"mapBox", CW_SURFACE_VEC4},     {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE}};
-  static const cw_surface_param urban[] = {
-      {"sun", CW_SURFACE_VEC3}, {"mapBox", CW_SURFACE_VEC4}, {"shade", CW_SURFACE_TEXTURE}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = "sbsky", .params = skyParams, .param_count = 9}) ||
-      !cw_surface_register(&(cw_surface_desc){.name = "sbmetro", .params = urban, .param_count = 3}))
+      {"mapBox", CW_SURFACE_VEC4},     {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE},
+      {"rooftops", CW_SURFACE_TEXTURE}};
+  static const cw_surface_param urban[] = {{"sun", CW_SURFACE_VEC3},
+                                           {"mapBox", CW_SURFACE_VEC4},
+                                           {"shade", CW_SURFACE_TEXTURE},
+                                           {"rooftops", CW_SURFACE_TEXTURE}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = "sbsky", .params = skyParams, .param_count = 10}) ||
+      !cw_surface_register(&(cw_surface_desc){.name = "sbmetro", .params = urban, .param_count = 4}))
     CW_FATAL("Could not register the city surfaces");
 }
 static void makeDistrict(void) {
@@ -51,6 +54,17 @@ static void makeDistrict(void) {
       plan->anisotropy = 12;
     cw_surface_set_texture(citySky, "sbsky", keys[i], plan);
   }
+  // A second, vertical view gives the height and colour of the first
+  // surface above each street. The dome and all the glass share it.
+  // Reuse the zeroed start of the shadow buffer for the initial copy.
+  _Static_assert(TERRACE <= DISTRICT, "Roof buffer must fit the initial copy");
+  rooftops = t3_data_texture_new(TERRACE, TERRACE, &silhouettes[0][0][0]);
+  rooftops->generate_mipmaps = true;
+  rooftops->min_filter = T3_LINEAR_MIPMAP_LINEAR;
+  rooftops->mag_filter = T3_LINEAR;
+  rooftops->wrap_s = rooftops->wrap_t = T3_CLAMP_TO_EDGE;
+  cw_surface_set_texture(citySky, "sbsky", "rooftops", rooftops);
+  cw_surface_set_texture(metro, "sbmetro", "rooftops", rooftops);
   cityShade = t3_data_texture_new(DISTRICT, DISTRICT, &silhouettes[0][0][0]);
   cityShade->generate_mipmaps = true;
   cityShade->min_filter = T3_LINEAR_MIPMAP_LINEAR;
@@ -71,6 +85,7 @@ static void freeDistrict(void) {
   t3_release(metro);
   t3_release(citySky);
   t3_release(cityShade);
+  t3_release(rooftops);
   cw_res_release(addresses);
   cw_res_release(outerPlan);
   cw_res_release(streets);
@@ -94,15 +109,16 @@ static void skyline(void) {
 // the highest surface along that ray so a tower can shade its neighbours.
 // The second pair of channels covers the inner 3.9 km with the same
 // number of samples. Encode sqrt(height) to keep individual storeys.
-static t3_vec2 shadowPoint(P p, float span) {
-  float h = (p.y - TOWN_Y) / day.direction.y;
-  return (t3_vec2){DISTRICT * (.5f + (p.x - day.direction.x * h - TOWN_X) / span),
-                   DISTRICT * (.5f + (p.z - day.direction.z * h - TOWN_Z) / span)};
+static t3_vec2 mapPoint(P p, float span, int size, bool overhead) {
+  float h = overhead ? 0 : (p.y - TOWN_Y) / day.direction.y;
+  return (t3_vec2){size * (.5f + (p.x - day.direction.x * h - TOWN_X) / span),
+                   size * (.5f + (p.z - day.direction.z * h - TOWN_Z) / span)};
 }
-static void townLayer(P a, P b, P c, int alpha, int layer, float span) {
-  t3_vec2 p[3] = {shadowPoint(a, span), shadowPoint(b, span), shadowPoint(c, span)};
-  if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) ||
-      (p[0].x >= DISTRICT && p[1].x >= DISTRICT && p[2].x >= DISTRICT))
+static void townLayer(P a, P b, P c, int alpha, int layer, float span, const Tint *colour) {
+  int size = colour ? TERRACE : DISTRICT;
+  t3_vec2 p[3] = {mapPoint(a, span, size, colour != NULL), mapPoint(b, span, size, colour != NULL),
+                  mapPoint(c, span, size, colour != NULL)};
+  if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].x >= size && p[1].x >= size && p[2].x >= size))
     return;
   float x1 = p[1].x - p[0].x, x2 = p[2].x - p[0].x, y1 = p[1].y - p[0].y, y2 = p[2].y - p[0].y;
   float det = x1 * y2 - x2 * y1;
@@ -111,8 +127,8 @@ static void townLayer(P a, P b, P c, int alpha, int layer, float span) {
   float dx = ((b.y - a.y) * y2 - (c.y - a.y) * y1) / det;
   float dy = ((c.y - a.y) * x1 - (b.y - a.y) * x2) / det;
   float top = fminf(p[0].y, fminf(p[1].y, p[2].y)), bottom = fmaxf(p[0].y, fmaxf(p[1].y, p[2].y));
-  for (int row = (int)fmaxf(0, top); row < DISTRICT && row + .5f < bottom; ++row) {
-    float start = DISTRICT, stop = 0;
+  for (int row = (int)fmaxf(0, top); row < size && row + .5f < bottom; ++row) {
+    float start = size, stop = 0;
     for (int i = 0; i < 3; i++) {
       t3_vec2 u = p[i], v = p[(i + 1) % 3];
       if ((u.y <= row + .5f) == (v.y <= row + .5f))
@@ -122,10 +138,20 @@ static void townLayer(P a, P b, P c, int alpha, int layer, float span) {
       stop = fmaxf(stop, x);
     }
     float level = a.y - TOWN_Y + dy * (row + .5f - p[0].y);
-    for (int col = (int)fmaxf(0, start + .5f); col < DISTRICT && col + .5f < stop; ++col) {
-      uint8_t *s = &silhouettes[row][col][layer];
+    for (int col = (int)fmaxf(0, start + .5f); col < size && col + .5f < stop; ++col) {
       float h = level + dx * (col + .5f - p[0].x);
       int height = (int)fminf(255, sqrtf(fmaxf(0, h) * 32.f) + .5f);
+      if (colour) {
+        uint8_t *pixel = (uint8_t *)rooftops->pixels + 4 * (row * TERRACE + col);
+        if (height > pixel[0]) {
+          pixel[0] = height;
+          pixel[1] = (uint8_t)fminf(255, 255 * colour->r + .5f);
+          pixel[2] = (uint8_t)fminf(255, 255 * colour->g + .5f);
+          pixel[3] = (uint8_t)fminf(255, 255 * colour->b + .5f);
+        }
+        continue;
+      }
+      uint8_t *s = &silhouettes[row][col][layer];
       if (height > s[1])
         s[1] = height;
       if (alpha > *s)
@@ -134,12 +160,18 @@ static void townLayer(P a, P b, P c, int alpha, int layer, float span) {
   }
 }
 static void townShade(P a, P b, P c, int alpha) {
-  townLayer(a, b, c, alpha, 0, SHADOW_SPAN);
-  townLayer(a, b, c, alpha, 2, TOWN_SPAN);
+  townLayer(a, b, c, alpha, 0, SHADOW_SPAN, NULL);
+  townLayer(a, b, c, alpha, 2, TOWN_SPAN, NULL);
+  if (alpha < 200) {
+    Tint colour = alpha <= 155 ? (Tint){.123f, .146f, .104f} : (Tint){.04f, .088f, .021f};
+    townLayer(a, b, c, 0, 0, TOWN_SPAN, &colour);
+  }
 }
 static void townWall(P a, P b, P c, P d, Tint hue, float width, float height) {
   townShade(a, b, c, 236);
   townShade(a, c, d, 236);
+  townLayer(a, b, c, 0, 0, TOWN_SPAN, &hue);
+  townLayer(a, c, d, 0, 0, TOWN_SPAN, &hue);
   vertex(a, hue, 0, 0);
   vertex(b, hue, width, 0);
   vertex(c, hue, width, height);
@@ -573,6 +605,7 @@ static void northRidge(void);
 static void crossings(void);
 static void metropolis(int end) {
   memset(silhouettes, 0, sizeof silhouettes);
+  memset(rooftops->pixels, 0, TERRACE * TERRACE * 4);
   northRidge();
   crossings();
   for (int i = -19; i <= end; i++) {
@@ -638,4 +671,5 @@ static void metropolis(int end) {
   flush();
   memcpy(cityShade->pixels, silhouettes, sizeof silhouettes);
   cityShade->version++;
+  rooftops->version++;
 }

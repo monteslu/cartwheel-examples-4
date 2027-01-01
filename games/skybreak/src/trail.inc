@@ -123,6 +123,10 @@ static void guideTrail(Ride *r, float travel) {
   if (s < r->s)
     lead = -lead;
   float target = 5.15f + .097f * r->bike.speed + .46f * sinf(s * .049f);
+  // Come in tight before the first launch. The lead bike starts
+  // accelerating down the far slope while the player is still climbing.
+  if (k == CROWNLINE)
+    target -= 1.86f * ease(s, 8, 28) * (1 - ease(s, 47, 64));
   // Leave space to brake on the high-gradient routes.
   if (k == NARROWS || k == VERTIGO || k == CATHEDRAL || k == ICEFALL)
     target += 2.25f + .093f * r->bike.speed;
@@ -135,7 +139,7 @@ static void guideTrail(Ride *r, float travel) {
   // onward both bikes lift naturally on the same sequence of shelves.
   float hop = 0;
   if (k == CROWNLINE && r->guide.speed > 7.2f && s >= 42.5f && s - r->rivalSpeed / 60 < 42.5f)
-    hop = 3.63f * g.forward * (1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
+    hop = 4.4f * g.forward * (1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
   rollTrail(&r->guide, k, &r->rival, g, change - 9.81f * g.down, hop);
   r->rivalSpeed = 60 * (r->rival - s);
   float pedal = 1 - ease(g.down, .024f, .43f);

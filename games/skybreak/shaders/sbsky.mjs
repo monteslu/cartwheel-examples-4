@@ -6,13 +6,14 @@ export const name = 'sbsky';
 const page = { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true, srgb: true };
 export const params = {
   estuary: page, lowlands: page, quays: page, county: page, valley: page,
+  rooftops: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   shadow: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   mapBox: 'vec4', sun: 'vec3',
   clouds: {texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true},
 };
 // The bright side of the moon faces the same sun as the cliffs.
 // Tangent coordinates keep the disc round through bank and pitch.
-function moon(TSL, ray, sun) {
+function moon(TSL, ray, sun, atlas) {
   const { normalize, dot, cross, clamp, max, smoothstep, sqrt, vec3 } = TSL;
   const centre = normalize(vec3(-.265, .271, -1));
   const east = normalize(cross(centre, vec3(0, 1, 0)));
@@ -22,20 +23,17 @@ function moon(TSL, ray, sun) {
   const z = sqrt(max(0, radius.oneMinus()));
   const normal = point.sub(centre.mul(z));
   const phase = max(0, dot(normal, sun));
-  const basin = (x, y, r) => {
-    const a = dot(point, east).sub(x);
-    const b = dot(point, north).sub(y);
-    return smoothstep(r*r*.65, r*r*1.24, a.mul(a).add(b.mul(b))).oneMinus();
-  };
-  const sea = basin(.24, .33, .31).add(basin(.61, .16, .22)).add(basin(-.18, .48, .355))
-    .add(basin(.09, -.14, .24)).add(basin(.61, -.28, .177));
-  const dust = clamp(sea.mul(.37).oneMinus(), .46, 1);
+  // A 240-pixel lunar disc in the centre of the cloud map's alpha
+  // channel keeps both the phase and the fine texture at wide angles.
+  const offset = TSL.vec2(dot(point, east), dot(point, north).negate());
+  const lunar = offset.mul(TSL.vec2(120 / 6144, 120 / 640)).add(.5);
+  const dust = TSL.texture(atlas, clamp(lunar, .04, .96)).a;
   const rim = smoothstep(.87, 1.04, radius).oneMinus();
   return vec3(.477, .434, .358).mul(rim).mul(dust).mul(sqrt(phase));
 }
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
-  const { cameraPosition, positionWorld, normalize, clamp, dot, atan, asin, max, abs, texture,
+  const { Fn, If, Loop, float, fract, cameraPosition, positionWorld, normalize, clamp, dot, atan, asin, max, abs, texture,
     smoothstep, mix, pow, vec2, vec3, vec4, length } = TSL;
   const ray = normalize(positionWorld.sub(cameraPosition)).toVar();
   const distance = cameraPosition.y.sub(p.mapBox.z).div(max(0.001, ray.y.negate())).toVar();
@@ -68,20 +66,31 @@ export function surface({ TSL, p, base, caster }) {
   const cosine = max(0, dot(ray, p.sun)).toVar();
   const az = atan(ray.x, ray.z.negate()).mul(.159154943).add(.5);
   const deck = texture(p.clouds, vec2(az, clamp(lat.mul(1.52789).oneMinus(), .004, .996))).rgb.toVar();
-  const column = smoothstep(.007, .145, lat).mul(smoothstep(.59,.644,lat).oneMinus());
-  const extinction = column.mul(.82).add(.18).mul(smoothstep(.002, .021, lat));
-  const direct = vec3(.95, .843, .73).mul(deck.g);
-  const diffuse = vec3(.183, .225, .262).mul(deck.b);
-  const shaded = vec3(.12, .175, .247).mul(deck.r);
+  const column = smoothstep(.004, .127, lat).mul(smoothstep(.59,.644,lat).oneMinus());
+  const extinction = column.mul(.76).add(.24).mul(smoothstep(.002, .021, lat));
+  const direct = vec3(1.08, .91, .703).mul(deck.g);
+  const diffuse = vec3(.19, .211, .243).mul(deck.b);
+  const shaded = vec3(.073, .127, .195).mul(deck.r);
   const lining = pow(cosine, 16).mul(.74).add(1);
-  const upper = mix(vec3(.057, .258, .545), vec3(.018, .125, .313), smoothstep(.15, .985, ray.y));
-  const blue = mix(vec3(.228,.437,.615), upper, smoothstep(-.118, .341, ray.y));
+  const upper = mix(vec3(.033, .207, .43), vec3(.018, .125, .313), smoothstep(.15, .985, ray.y));
+  const blue = mix(vec3(.209,.399,.522), upper, smoothstep(-.118, .341, ray.y));
   const scatter = direct.mul(lining).add(diffuse).add(shaded);
-  const open = blue.add(moon(TSL,ray,p.sun));
+  const open = blue.add(moon(TSL,ray,p.sun,p.clouds));
   const clear = open.mul(deck.r.mul(extinction).oneMinus()).add(scatter.mul(extinction));
   const tintFar = vec3(0.07, 0.129, 0.197);
-  const terrain = horizon.mul(vec3(.254, .269, .284)).add(tintFar.mul(.541));
-  const sky = mix(clear, terrain, smoothstep(-.001, .006, dip.sub(lat))).toVar();
+  // Coloured haze over the last rows of fields. The air is deeper
+  // where we see along the plane, thinning above the distant hills.
+  const terrain = horizon.mul(vec3(.301, .314, .32)).add(tintFar.mul(.487));
+  // The skyline must remain continuous across the texture seam. A
+  // broad chain has many smaller folds, all in angular coordinates.
+  const fold = (x, z) => TSL.sin(dot(level, vec2(x, z)));
+  const sweep = fold(9.44, -3.12).add(fold(6.9, 11.12).mul(.65)).toVar();
+  const crest = fold(19.8, 23.33).add(fold(32.6, -16).mul(.57)).add(fold(-77, 85).mul(.27));
+  const ridge = sweep.mul(.0032).add(crest.mul(.00179)).add(fold(216, -139).mul(.00032)).add(.002);
+  const veil = smoothstep(-.002, .046, dip.sub(lat)).oneMinus();
+  const haze = mix(tintFar, blue, cosine.mul(.38).add(.394));
+  const hillsFar = mix(terrain, haze, veil.mul(.76));
+  const sky = mix(clear, hillsFar, smoothstep(-.0025, .005, dip.sub(lat).add(ridge))).toVar();
   // Register the three aerial surveys by the bridges, stadium, park
   // and railway. There is only one coordinate for each address.
   const uv = point.div(p.mapBox.w).toVar();
@@ -105,15 +114,70 @@ export function surface({ TSL, p, base, caster }) {
   const { shade } = districtLight(TSL, p.shadow, uv);
   const cloud = cloudLight(TSL, point);
   const sun = shade.oneMinus().mul(cloud);
-  const tint = vec3(.99, .92, .737).mul(sun).add(vec3(.316, .36, .402));
+  const tint = vec3(1.27, 1.14, .867).mul(sun).add(vec3(.371, .427, .52));
   // The deep green-blue river is present on both maps. Water
   // reflects a colder sky when looking out along the valley.
   const water = smoothstep(.003, .021, floor.b.sub(floor.r))
     .mul(smoothstep(.018, .033, abs(floor.g.sub(floor.b))).oneMinus())
     .mul(smoothstep(.028, .081, floor.r).oneMinus());
-  const reflected = vec3(.035, .097, .123).mul(down.oneMinus()).add(floor.mul(.52));
-  const surface = mix(floor.mul(.916), reflected, water);
-  const houses = aerial(TSL, surface.mul(tint), distance, cosine);
+  // Walk a reflected ray up through the height map of the actual
+  // waterfront. Only water in the central survey needs this work.
+  // A filtered hit near the edge of a roof leaves the next bank
+  // partly visible. The stride widens as the reflection gets rougher.
+  const reflection = Fn(() => {
+    const skyLight = mix(vec3(.42, .628, .837), vec3(.117, .27, .457), down).toVar();
+    const result = vec3(0).toVar();
+    const pass = float(1).toVar();
+    // Disturb the surface only on the river. Warp the short capillary
+    // waves by a longer wind field so no constant spacing survives
+    // between the banks. Fade them out as their footprint shrinks.
+    const ripple = float(0).toVar();
+    const noise = q => {
+      const seed = cell => {
+        const h = fract(vec3(cell.xyx).mul(vec3(.1271, .1136, .0973))).toVar();
+        const k = h.add(dot(h, h.yzx.add(31.71))).toVar();
+        return fract(k.x.add(k.z).mul(k.y));
+      };
+      const st = TSL.floor(q).toVar();
+      const f = smoothstep(0, 1, fract(q)).toVar();
+      return mix(mix(seed(st), seed(st.add(vec2(1, 0))), f.x),
+        mix(seed(st.add(vec2(0, 1))), seed(st.add(1)), f.x), f.y).sub(.5);
+    };
+    If(water.greaterThan(.06).and(edge.lessThan(.5)), () => {
+      const drift = noise(point.mul(.043)).toVar();
+      const short = vec2(dot(point, vec2(.113, .027)), dot(point, vec2(-.053, .326)));
+      const chop = noise(short.add(drift.mul(2.1))).toVar();
+      ripple.assign(chop.mul(smoothstep(1050, 4050, distance).oneMinus()).mul(2.35)
+        .add(drift.mul(.69)).mul(smoothstep(2390, 6610, distance).oneMinus()));
+      const start = grid.toVar();
+      const direction = ray.xz.add(vec2(ripple.mul(.024), ripple.mul(-.011))).div(p.mapBox.w).toVar();
+      const at = float(7).toVar();
+      const stride = float(5).toVar();
+      Loop(16, () => {
+        const tap = start.add(direction.mul(at)).toVar();
+        const sample = texture(p.rooftops, tap).level(.35).toVar();
+        const height = sample.r.mul(sample.r).mul(255*255/32);
+        const inside = abs(tap.sub(.5));
+        const coverage = smoothstep(.486, .5, max(inside.x, inside.y)).oneMinus();
+        const hit = smoothstep(-3, 7, height.sub(at.mul(down))).mul(coverage).toVar();
+        const stone = sample.gba.mul(vec3(.39,.46,.52)).add(vec3(.026,.045,.071));
+        result.addAssign(stone.mul(pass).mul(hit));
+        pass.mulAssign(hit.oneMinus());
+        at.addAssign(stride);
+        stride.mulAssign(1.239);
+      });
+    });
+    const fresnel = pow(down.oneMinus(), 4).mul(.57).add(.169);
+    const mirror = result.add(skyLight.mul(pass));
+    const incoming = vec3(ray.x, down, ray.z);
+    const alignment = max(0, dot(incoming, p.sun));
+    const glitter = pow(alignment, 61).mul(sun).mul(ripple.mul(.41).add(.83));
+    const bed = vec3(.012, .067, .078).mul(tint).add(floor.mul(.31));
+    return mix(bed, mirror, fresnel).mul(ripple.mul(.106).add(1))
+      .add(vec3(2.37, 1.95, 1.34).mul(glitter));
+  });
+  const surface = mix(floor.mul(.943).mul(tint), reflection(), water);
+  const houses = aerial(TSL, surface, distance, cosine);
   const view = mix(sky, houses, blend).toVar();
   const halo = pow(cosine, 13).mul(0.165).add(pow(cosine, 275).mul(1.6))
     .add(smoothstep(0.99994, 0.99999, cosine).mul(4.2));

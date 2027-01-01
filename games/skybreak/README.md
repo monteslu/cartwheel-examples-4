@@ -1,13 +1,19 @@
 # Skybreak
 
-![Both bikes clearing the second jump above the stadium](art/links-stadium.jpg)
+![Riding over the river with the red jersey on Crownline](art/waterfront-takeoff.jpg)
 
-[Watch three linked landings at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4) · [Ride the opening crest](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.33.0/skybreak-preview-crest.mp4)
+[Look over the cliff at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.35.0/skybreak-preview-waterfront.mp4) · [Link three landings](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4)
 
 Leave the title up for five seconds. Choose **Play** as the demo starts
 and hold Pedal to ride [Crownline in Trail](#trail).
 Follow the red jersey over the first crest. The track splits near the
 next takeoff. Stay on the narrow line and carry your speed over the lip.
+
+In Helmet, point the right stick down and left after landing. Lean out
+over the bars to see the boats below the bridge. Release the stick
+to face the next bend.
+
+![Looking down the bank towards the sunlit quays](art/waterfront-drop.jpg)
 
 Try to land **three in a row**. Tap Down on the descent to pump.
 On a longer jump, hold Brake and lean sideways to whip the bike.
@@ -113,6 +119,18 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### The river bend
+
+![The guide pulls up against the clouds above the first rise](art/waterfront-sky.jpg)
+
+Jump just before the path drops out of sight. Follow the red jersey
+towards the river. Pull the bike straight and pump before touchdown.
+On the grassy ridge below, look for the fork and a second takeoff.
+
+![The ridge drops away below both wheels](art/waterfront-river.jpg)
+
+![Following the exposed line on the upper meadow](art/waterfront-spur.jpg)
 
 #### Three in a row
 
@@ -399,8 +417,8 @@ Press it again to bring them back. You can still see the finish banner and race 
 ![The exposed turn between the second and third jumps](art/helmet-705.jpg)
 
 Tap Camera to change views on the route screen or during a descent.
-The right stick turns your head in Helmet and moves the camera around
-the rider in Shoulder and Chase. The left stick still steers. The view stays selected
+In Helmet the right stick turns your head and shifts your weight over the bars.
+In Shoulder and Chase it orbits the rider. The left stick still steers. The view stays selected
 when you retry or switch routes.
 
 [Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
@@ -408,7 +426,7 @@ when you retry or switch routes.
 ![Riding through the lower turns in Shoulder view](art/shoulder.webp)
 [Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-shoulder.mp4)
 
-![Shoulder view on Cloudspire](art/shoulder.jpg)
+![Looking over the rider’s shoulder at the river on Crownline](art/shoulder.jpg)
 
 ![The first crest in Chase view](art/chase-wide.jpg)
 
@@ -766,6 +784,25 @@ colour of the air at each elevation. The source for the cloud map is
 [`skybreak-cumulus.c`](../../scripts/skybreak-cumulus.c). Its first
 lines give the build commands for regenerating `assets/cumulus.png`
 with OpenMP and libpng. Normal cart builds use the checked-in map.
+
+The cloud bake and the runtime read the same sun direction from
+[`crownlight.h`](src/crownlight.h). Rebuild the map after changing that direction.
+An overhead view of the actual roofs and cliffs stores the height
+and colour at each point. The river traces reflections across this map.
+Windows sample nearby roofs for reflected light and sky visibility.
+The alpha channel of the cloud map stores a small lunar surface. Its
+phase changes with the direction of the sun.
+
+Reproduce the helmet view over the water and measure the first jump on both renderers.
+
+```sh
+node tests/skybreak-trail.mjs webgpu --quays --clean
+node tests/skybreak-trail.mjs webgpu --quays --video
+node tests/skybreak-trail.mjs webgpu --quays --shoulder --clean
+node tests/skybreak-trail.mjs webgpu --crossing --clean
+node tests/skybreak-perf.mjs --trail --helmet
+scripts/skybreak-waterfront.sh
+```
 
 To check the streak, ride out the rest of the trail and reload the record,
 run `node tests/skybreak-trail.mjs gl --chain --finish`. Record the same

@@ -50,8 +50,10 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
     dip += loft * (.039f * extension - .032f * drop);
     dip -= .021f * drop * turnProgress((g.height + .25f) / .76f);
   }
-  P hub = PT(.23f * barTurn, -.315f + dip + .00046f * barLift, -.385f);
-  hub = add(eye->base.position, t3_vec3_apply_quat(mul(hub, 1.5f), eye->base.quaternion));
+  // Use the wheel's true diameter and width. Set it forward of the
+  // bar so the tread stays narrow against the distant landing.
+  P hub = PT(.43f * barTurn, -.574f + 1.88f * dip + .00086f * barLift, -.791f);
+  hub = add(eye->base.position, t3_vec3_apply_quat(hub, eye->base.quaternion));
   t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
   t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), -barRoll));
   q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(0, 1, 0), -barTurn));
