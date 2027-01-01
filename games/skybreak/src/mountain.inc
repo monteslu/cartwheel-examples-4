@@ -22,7 +22,7 @@ static float pasture(float s, int side) {
 // Broad lobes of sod spill across the exposed side and pinch out at rock ribs.
 static float meadowCover(float s, int side) {
   if (route == CROWNLINE)
-    return .69f + .31f * pasture(s, side);
+    return side < 0 ? .28f + .65f * pasture(s, side) : .69f + .31f * pasture(s, side);
   if (bareRock())
     return 0;
   float t = s + route * 39 + side * 5;
@@ -219,7 +219,7 @@ static void traceMountain(int end) {
   weatherRidge(end);
 }
 static P flank(float s, int side, int row) {
-  float rim = edge(route, s);
+  float rim = shoulder(s, side);
   P p = ground(s, side * rim);
   if (!row)
     return p;

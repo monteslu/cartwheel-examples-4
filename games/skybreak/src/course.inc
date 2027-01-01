@@ -7,7 +7,7 @@ static P fabric(P pole, P up, P across, P wind, float u, float v, float phase) {
   p = add(p, mul(across, .4f * u * (1 - .18f * v)));
   return add(p, mul(wind, .13f * u + curl));
 }
-static void pennant(P pole, P up, float lip, int side, bool warning) {
+static void pennant(P pole, P up, float lip, int side, bool warning, bool bonus) {
   P across = lateral(bearing(lip), side);
   P wind = unit(cross(across, up));
   if (side > 0)
@@ -26,7 +26,7 @@ static void pennant(P pole, P up, float lip, int side, bool warning) {
       float glow = fabsf(dot(day.direction, normal));
       float sun = .52f + beam * (.16f + .63f * glow);
       float seam = (j == 1 || j == 9 || i == 0 || i == 9) ? .59f : 1;
-      Tint dye = t3_color_hex(j == 8 ? 0xffe7b8 : warning ? 0xff2634 : 0xff7912);
+      Tint dye = t3_color_hex(j == 8 ? 0xffe7b8 : bonus ? 0x21ffed : warning ? 0xff2634 : 0xff7912);
       panel(a, b, d, c, lit(dye, sun * seam));
       a = c;
       b = d;

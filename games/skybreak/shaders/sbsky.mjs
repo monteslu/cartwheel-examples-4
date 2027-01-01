@@ -20,12 +20,16 @@ export function surface({ TSL, p, base, caster }) {
   // during a turn. Above the horizon the projection follows direction.
   const point = hit.sub(p.mapBox.xy);
   const down = max(0, ray.y.negate());
-  const aerial = smoothstep(0.001, 0.09, down);
-  const dir = mix(ray.xz, point.mul(0.0004), aerial);
+  // The azimuth of a ground hit can be computed without dividing
+  // by its very small vertical component near the horizon. Use a
+  // signed latitude through zero, so we never stretch a single row
+  // of distant haze into a screen-wide band under the clouds.
+  const offset = cameraPosition.xz.sub(p.mapBox.xy);
+  const parallax = down.mul(smoothstep(0.0, 0.057, down)).div(max(1, cameraPosition.y.sub(p.mapBox.z)));
+  const dir = ray.xz.add(offset.mul(parallax));
   const level = dir.div(max(length(dir), 0.0001)).toVar();
-  const skyLat = asin(clamp(ray.y, 0, 0.99999));
-  const landLat = atan(478, max(1, length(point)));
-  const h = clamp(skyLat.mul(-0.83).add(0.414).add(landLat.mul(0.89).mul(aerial)), 0.006, 0.978);
+  const lat = asin(clamp(ray.y, -0.99999, 0.99999));
+  const h = clamp(lat.mul(-0.81).add(0.406).sub(down.mul(smoothstep(0.012, 0.17, down)).mul(0.226)), 0.006, 0.978);
   const u = atan(level.x, level.y.negate()).mul(0.282).add(0.5);
   const v = atan(level.x.negate(), level.y).mul(0.282).add(0.5);
   const city = texture(p.estuary, vec2(u, h)).rgb;
@@ -35,7 +39,7 @@ export function surface({ TSL, p, base, caster }) {
   const clear = mix(horizon, zenith, smoothstep(0.29, 0.49, ray.y));
   const tintFar = vec3(0.07, 0.129, 0.197);
   const terrain = horizon.mul(vec3(0.152, 0.22, 0.28)).add(tintFar.mul(0.69));
-  const sky = mix(clear, terrain, smoothstep(-0.012, 0.108, down)).toVar();
+  const sky = mix(clear, terrain, smoothstep(-0.024, 0.098, ray.y.negate())).toVar();
   // Register the three aerial surveys by the bridges, stadium, park
   // and railway. There is only one coordinate for each address.
   const uv = point.div(p.mapBox.w).toVar();

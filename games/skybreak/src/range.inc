@@ -110,10 +110,11 @@ static void mountainRange(int end) {
 // meet the same vertices as the trail. The upper bank continues across it.
 static void chute(float s, int col, float t) {
   int side = col < 0 ? -1 : 1, k = abs(col);
-  float rim = edge(route, s), width = margin(s, side);
-  float x = k <= 4 ? k * width * .25f : width + (rim - width) * (k - 4) * .2f;
-  P p = k > 9 ? flank(s, side, k - 9) : ground(s, side * x);
-  float w = k <= 9 ? 1 : 1 - (k - 9) / 6.f;
+  int last = 4 + cuts(side);
+  float width = margin(s, side);
+  float x = k <= 4 ? k * width * .25f : side * shoulderX(s, side, k - 4, width);
+  P p = k > last ? flank(s, side, k - last) : ground(s, side * x);
+  float w = k <= last ? 1 : 1 - (k - last) / 6.f;
   float wall = fmaxf(0, 1 - t * t);
   float flute = .73f * sinf(4.36f * p.x + .51f * s) + .27f * cosf(3.58f * p.z + .88f * p.x);
   float depth = 34 * sqrtf(wall) * w * (1 + .15f * flute);
@@ -131,13 +132,13 @@ static void chute(float s, int col, float t) {
     // This is pale, exposed bedrock. Erode sideways from the grass
     // towards the lip, leaving small fingers of turf between fractures.
     float scallop = tuftField(.66f * p.x, .81f * p.z);
-    float fringe = turnProgress((15 - k) * (.16f + .047f * scallop) + .25f * wall * (1 + flute) - .36f);
-    if (k > 9)
+    float fringe = turnProgress((last + 6 - k) * (.16f + .047f * scallop) + .25f * wall * (1 + flute) - .36f);
+    if (k > last)
       depth *= fringe * fringe;
     depth *= .65f + .24f * tuftField(.071f * s, k * .09f);
     p.y -= depth;
     float sod = k > 3 ? turnProgress(1 - depth * (.58f + .21f * scallop)) : 0;
-    if (k == 15)
+    if (k == last + 6)
       sod = pasture(s, side);
     float h = (1.12f + .23f * flute + .19f * scallop) / (1 + .064f * depth);
     Tint tone = {1.89f - .92f * sod, 1.68f - .61f * sod, 1.46f - .41f * sod};
@@ -161,7 +162,7 @@ static void gullies(int end) {
     bool softLip = route == CLOUDSPIRE || route == CROWNLINE || (route == VERTIGO && i < 150);
     float step = softLip ? .0625f : .25f;
     for (float s = i - half; s < i + half; s += step)
-      for (int k = -15; k < 15; k++) {
+      for (int k = -10 - cuts(-1); k < 10 + cuts(1); k++) {
         float u = (s - i) / half, v = (s + step - i) / half;
         chute(s, k, u);
         chute(s, k + 1, u);

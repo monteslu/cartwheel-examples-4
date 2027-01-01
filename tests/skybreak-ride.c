@@ -61,7 +61,64 @@ static void checkFlow(int route, int output) {
   assert(fall.phase == FALL && !fall.missedGap);
 }
 
+// Every one of the 64 combinations must be reachable with digital
+// steering. No jumps are removed. Saving the outer line has a real
+// time advantage, even when compared with a clean run down the middle.
+static int choices(int mask, int output, int mode) {
+  Ride r;
+  reset(&r, CROWNLINE, true);
+  r.freeride = mode == FREERIDE_MODE;
+  int forks = 0, count = 0;
+  int take[34] = {0};
+  for (int i = 1; i < 32; i++) {
+    float x = outsideGate(CROWNLINE, i);
+    if (!x)
+      continue;
+    assert(x < gate(CROWNLINE, i) - 2.2f && !gap(CROWNLINE, i));
+    assert(-x + .76f < downhillEdge(CROWNLINE, i * 45));
+    take[i] = (mask >> forks++) & 1;
+    count += take[i];
+  }
+  assert(forks == 6);
+  while (r.phase == RACING && r.tick < 5200) {
+    int i = r.marker;
+    float left = 45 * i - r.s;
+    float aim = gate(CROWNLINE, i) * fmaxf(0, 1 - fmaxf(0, left - 3) / 16);
+    if (take[i] || take[i - 1]) {
+      float ahead = outsideLine(CROWNLINE, r.s + .24f * r.speed);
+      if (ahead < -.06f || outsideLine(CROWNLINE, r.s) < -.08f)
+        aim = ahead;
+    }
+    float err = aim - r.x - .21f * r.slide;
+    int steering = (err > .09f) - (err < -.09f);
+    bool jump = left < 6 && left > 5 && !r.height;
+    if (output)
+      putchar("L.Rl_r"[steering + 1 + 3 * jump]);
+    advance(&r, steering, true, false, jump);
+  }
+  if (output)
+    putchar(10);
+  assert(r.phase == FIRST && r.cleared == 14 && r.gates == 31 && r.outsideGates == count);
+  return mode == FREERIDE_MODE ? r.points : r.tick;
+}
+
 int main(int argc, char **argv) {
+  if (argc > 1 && !strcmp(argv[1], "--outside")) {
+    choices(63, 1, RACE_MODE);
+    return 0;
+  }
+  if (argc == 1) {
+    int best = choices(63, 0, RACE_MODE);
+    int centre = choices(0, 0, RACE_MODE);
+    for (int i = 1; i < 63; i++) {
+      int ticks = choices(i, 0, RACE_MODE);
+      assert(ticks > best && ticks < centre);
+    }
+    int points = choices(63, 0, FREERIDE_MODE);
+    assert(points > choices(0, 0, FREERIDE_MODE));
+    printf("Crownline lines 64/64, centre %d, outside %d, points %d\n", centre, best, points);
+  }
+
   int used[MODES * ROUTES] = {0};
   for (int k = 0; k < ROUTES; ++k)
     for (int m = 0; m < MODES; ++m) {

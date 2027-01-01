@@ -8,7 +8,12 @@ static float crownWidth(float s, int side) {
   if (side > 0)
     return 81 + 29 * spur + 16 * sinf(.043f * s) + 18 * basin + 42 * high;
   float crest = .5f + .5f * cosf(.058f * s + .86f * sinf(.093f * s));
-  return fmaxf(3.05f, 6.75f + 3.2f * spur + 4.7f * crest + 12 * basin + 14 * high);
+  float lip = downhillEdge(route, s) + .21f + .18f * crest;
+  float bench = fmaxf(lip, 3.14f + 2.54f * spur + 3.4f * crest + 10 * basin + 2.6f * high);
+  // Once a second line opens, show the actual edge of the bluff just
+  // outside it. A gentle apron widens the hill below each merge.
+  float exposed = turnProgress(-outsideLine(route, s) * .57f);
+  return bench + (lip - bench) * exposed;
 }
 static float crownSod(float s, int side, float d) {
   float rim = crownWidth(s, side);
@@ -34,6 +39,12 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
   float lift =
       crest * (bank + .235f * fold) + .4f * small + 1.9f * sinf(u * .082f + .047f * s) * turnProgress(d / 18);
   lift -= side * .83f * tanhf(slope) * 14 * tanhf(crest / 14);
+  if (side < 0) {
+    // The shelf is on the low side of the cut. The terrain below the
+    // turn mustn't come up through the bike when the slope reverses.
+    float highPoint = -.22f * crest - .075f * crest * crest;
+    lift = fminf(lift, highPoint + .95f * fold);
+  }
   float height = elevation(route, s) + lift;
   float y = height;
   float reach = d;

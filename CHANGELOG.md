@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.22.0
+
+**Skybreak** adds Crownline, a 1,260 metre descent around a river city.
+Go left once from Cloudspire. The first jump reveals the long bend above
+the river. Take the orange gates to stay on the main trail or risk the
+teal flags on the cliff side for an extra boost. Six forks give you
+64 ways to race the ridge.
+
+The trail, walking paths and groves follow one continuous mountain.
+Below the cliffs, the river, streets and skyline stay in place as the
+camera turns. Crownline saves Race, Flow and Freeride records alongside
+the previous six routes.
+
+[See the first drop](https://github.com/monteslu/cartwheel-examples-4/blob/v0.22.0/games/skybreak/art/crownline.jpg) · [Watch the outside pass](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-outside.mp4)
+
 ## 0.21.1
 
 **Skybreak** now animates and lights both riders on the GPU. The helmet

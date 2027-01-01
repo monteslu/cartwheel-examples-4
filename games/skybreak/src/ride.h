@@ -3,7 +3,7 @@
 enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, CROWNLINE, ROUTES };
 enum { RACE_MODE, FREERIDE_MODE, FLOW_MODE, MODES };
 enum { SELECT, RACING, FIRST, SECOND, FALL };
-enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT };
+enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT, OUTSIDE };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
@@ -12,6 +12,7 @@ typedef struct {
   int pumpReady, pumped, carves, bankTicks, bankSector;
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
   int whips, whipNotice, sideways;
+  int outsideGates, outsideBoost;
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
   int crouch, passes, passNotice, passSide;
   float tuck, draft;
@@ -33,6 +34,9 @@ float bankRise(float s, float offset);
 void saveCheckpoint(Ride *saved, const Ride *r);
 void demoStep(Ride *r);
 float edge(int route, float s);
+float outsideGate(int route, int index);
+float outsideLine(int route, float s);
+float downhillEdge(int route, float s);
 float riderLine(const Ride *r, float t, float s);
 float rivalAir(int route, float s);
 float gap(int route, int index);

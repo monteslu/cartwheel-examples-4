@@ -73,8 +73,6 @@ static void makePark(void) {
     static const Knot ridgeWalk[] = {{298, 21}, {310, 31}, {324, 48}, {336, 53}, {354, 47}, {359, 31}};
     static const Knot loop[] = {{393, 19}, {384, 40}, {389, 53}, {418, 66}, {431, 58}, {431, 36}};
     static const Knot pond[] = {{446, 29}, {458, 42}, {459, 53}, {483, 50}, {508, 33}, {518, 22}};
-    static const Knot west[] = {{97, -13},  {120, -15}, {134, -21}, {141, -18},
-                                {171, -16}, {183, -18}, {193, -12}};
     static const Knot picnic[] = {{843, 18}, {871, 28}, {896, 25}, {913, 34},
                                   {919, 58}, {902, 63}, {875, 48}, {871, 28}};
 #define WALK(p, w) footpath(p, sizeof(p) / sizeof(p[0]), w)
@@ -86,7 +84,6 @@ static void makePark(void) {
     WALK(ridgeWalk, .74f);
     WALK(loop, 1.02f);
     WALK(pond, .83f);
-    WALK(west, .67f);
     WALK(picnic, .85f);
 #undef WALK
     parkMaterial = landMaterial("sbcrown", ROCK, soilNoise, walkways);

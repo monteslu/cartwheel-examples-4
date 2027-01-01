@@ -1,6 +1,8 @@
 // Project each rider's light-space render target onto the same grid
 // as the tread. Ambient tyre contact uses a smaller analytical mask.
-enum { RES = 384, ROWS = 24, COLS = 18, SHADOW_VERTS = ROWS * COLS * 6 };
+enum { RES = 384, ROWS = 24, MAX_COLS = 26, SHADOW_VERTS = ROWS * MAX_COLS * 6 };
+static int contactCols(void) { return 8 + cuts(-1) + cuts(1); }
+static int contactCentre(void) { return 4 + cuts(-1); }
 static P shadowX, shadowY;
 static t3_mesh *projectionMesh(t3_texture *map) {
   material(PUFF);
@@ -27,10 +29,10 @@ static t3_mesh *newShadow(int width, const uint8_t *bytes) {
 }
 static t3_vec2 shadowUV(P p) { return (t3_vec2){.5f + dot(p, shadowX) * .22f, .5f + dot(p, shadowY) * .22f}; }
 static float trailColumn(float t, int i) {
-  int k = i - COLS / 2;
+  int k = i - contactCentre();
   int side = k < 0 ? -1 : 1;
   float width = margin(t, side);
-  float x = abs(k) <= 4 ? k * width * .25f : side * (width + (edge(route, t) - width) * (abs(k) - 4) * .2f);
+  float x = abs(k) <= 4 ? k * width * .25f : shoulderX(t, side, abs(k) - 4, width);
   return x;
 }
 static void projectShadow(t3_mesh *mesh, P origin, float s) {
@@ -41,18 +43,18 @@ static void projectShadow(t3_mesh *mesh, P origin, float s) {
   P *p = pos->array;
   t3_vec2 *st = coords->array;
   int count = 0;
-  P row[2][COLS + 1];
+  P row[2][MAX_COLS + 1];
   for (int j = 0; j <= ROWS; j++) {
     float t = .25f * (floorf(s * 4) + j - ROWS / 2);
     P *now = row[j % 2], *prev = row[1 - j % 2];
-    for (int i = 0; i <= COLS; i++) {
+    for (int i = 0; i <= contactCols(); i++) {
       float x = trailColumn(t, i);
       now[i] = ground(t, x);
       now[i].y += .009f;
     }
     if (!j || voidAt(route, t - .125f))
       continue;
-    for (int i = 0; i < COLS; i++) {
+    for (int i = 0; i < contactCols(); i++) {
       P quad[] = {prev[i], prev[i + 1], now[i], now[i], prev[i + 1], now[i + 1]};
       for (int k = 0; k < 6; k++) {
         t3_vec2 q = shadowUV(t3_vec3_sub(quad[k], origin));

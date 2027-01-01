@@ -18,12 +18,14 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Looking down from the first jump above the river on Crownline](games/skybreak/art/crownline.jpg)
 
-[Watch Crownline from the handlebars at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-crownline-a5bbb0ea79.mp4)
+[Watch Crownline from the handlebars at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-crownline-618baaffcd.mp4)
 
 Race a mountain bike down narrow trails cut into mountainsides above valleys, coral reefs and glaciers. Steer into the
 bends, jump the washouts at red flags and chain orange gates for speed. Beat the rider
 in red on seven descents with drops from 1,260 to 10,800 metres.
 Go left once from Cloudspire to race above the city on **Crownline**.
+On six bends you can [take the teal gate for a boost](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-outside.mp4)
+or stay on the main trail.
 Switch between three camera views and land a 360 for a speed boost.
 Choose Freeride to link bank carves, spins and timed landings for a medal.
 
@@ -34,7 +36,7 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 [Watch a Freeride run over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-freeride.mp4)
 
-![Following the ridge in Chase view](games/skybreak/art/chase-wide.jpg)
+![Choosing the outside line above the river](games/skybreak/art/outside-split.jpg)
 
 [Ride both banks](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-banks.mp4) · [Watch the title and idle demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-attract-97d2f3c2da.mp4) · [Watch the camera switch and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
 

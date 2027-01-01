@@ -5,14 +5,17 @@ typedef struct {
   float x;
   P p;
 } Anchor;
-static Anchor bed[STRIP_ROWS + 1][COLS + 1];
+static Anchor bed[STRIP_ROWS + 1][MAX_COLS + 1];
 static t3_mesh *contact[PATCHES];
 static uint8_t contactMap[CONTACT][CONTACT][4];
+// Preserve the centre's texel density. Compress the extra strip on
+// the left into the unused margin, keeping all UVs inside the texture.
+static float contactX(float x) { return route == CROWNLINE && x < -1.58f ? -1.58f + .32f * (x + 1.58f) : x; }
 static void beginStrip(int id) {
   memset(contactMap, 0, sizeof contactMap);
   for (int row = 0; row <= STRIP_ROWS; row++) {
     float s = id * METRES + row * .25f;
-    for (int j = 0; j <= COLS; j++) {
+    for (int j = 0; j <= contactCols(); j++) {
       float x = trailColumn(s, j);
       bed[row][j] = (Anchor){x, ground(s, x)};
     }
@@ -28,7 +31,7 @@ static Footing footing(float alongStrip, float x) {
   f -= j;
   Anchor *nearRow = bed[j], *farRow = bed[j + 1];
   int i = 0;
-  while (i < COLS - 1 && x > nearRow[i + 1].x * (1 - f) + farRow[i + 1].x * f)
+  while (i < contactCols() - 1 && x > nearRow[i + 1].x * (1 - f) + farRow[i + 1].x * f)
     i++;
   Anchor a = nearRow[i], b = nearRow[i + 1], c = farRow[i], d = farRow[i + 1];
   float delta = x - ((1 - f) * b.x + f * c.x);
@@ -49,14 +52,15 @@ static void imprint(float s, float x, Footing foot, float radius, float height, 
   float reach = height / fmaxf(.32f, sun);
   float dx = -dot(day.direction, foot.across) * reach;
   float ds = dot(day.direction, foot.uphill) * reach;
-  float u = (.5f + x / 7.f) * CONTACT;
+  float u = (.5f + contactX(x) / 7.f) * CONTACT;
   float v = s * CONTACT / METRES;
-  float w = fmaxf(1.15f, radius * CONTACT / 7.f);
+  float scale = (route == CROWNLINE && x < -1.58f) ? .32f : 1;
+  float w = fmaxf(1.15f, scale * radius * CONTACT / 7.f);
   float h = fmaxf(1.15f, radius * CONTACT / (METRES * foot.stride));
   for (int j = 0; j < 4; j++) {
     float t = j / 3.f;
     float strength = j == 0 ? .55f : .51f * beam * fminf(1, fmaxf(0, sun * 4)) * (1 - .54f * t);
-    float px = u + t * dx * CONTACT / 7.f;
+    float px = u + t * scale * dx * CONTACT / 7.f;
     float py = v + t * ds * CONTACT / (METRES * foot.stride);
     for (int y = (int)(py - h); y <= py + h; y++) {
       if (y < 1 || y >= CONTACT - 1)
@@ -109,7 +113,9 @@ static void rearPrint(int id, int slot) {
       float slip = a.smear + (b.smear - a.smear) * f;
       float load = fminf(1.6f, a.force + (b.force - a.force) * f);
       float width = .044f + .085f * slip + .012f * load;
-      float u = CONTACT * (.5f + x / 7);
+      if (route == CROWNLINE && x < -1.58f)
+        width *= .32f;
+      float u = CONTACT * (.5f + contactX(x) / 7);
       seed = (unsigned)(id * CONTACT + y) * 0x75bcd15u ^ 0x984bd6u;
       float roll = wheelDistance(s) * 14.3f;
       for (int i = (int)u - 10; i <= (int)u + 10; ++i) {
@@ -162,7 +168,7 @@ static void tyrePrint(int id, int slot) {
     if (dirt <= 0)
       continue;
     seed = 0xa319c8d7u ^ (unsigned)(id * CONTACT + y) * 0x9e3779b9u;
-    float u = CONTACT * (.5f + x / 7.f);
+    float u = CONTACT * (.5f + contactX(x) / 7.f);
     float soft = .56f + .23f * sinf(s * 2.2f) + .14f * cosf(6.7f * s) + .09f * sinf(17 * s);
     float roll = wheelDistance(s) * 12.7f;
     for (int i = (int)u - 4; i <= (int)u + 4; i++) {
@@ -198,11 +204,11 @@ static void finishStrip(int id, int slot) {
   for (int j = 0; j < STRIP_ROWS; j++) {
     if (voidAt(route, id * METRES + j * .25f + .125f))
       continue;
-    for (int i = 0; i < COLS; i++)
+    for (int i = 0; i < contactCols(); i++)
       for (int k = 0; k < 6; k++) {
         int row = j + (k == 2 || k == 3 || k == 5);
         Anchor a = bed[row][i + (k == 1 || k == 4 || k == 5)];
-        coords[count] = (t3_vec2){.5f + a.x / 7.f, (float)row / STRIP_ROWS};
+        coords[count] = (t3_vec2){.5f + contactX(a.x) / 7.f, (float)row / STRIP_ROWS};
         vertices[count++] = add(a.p, PT(0, .005f, 0));
       }
   }

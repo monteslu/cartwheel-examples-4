@@ -11,14 +11,20 @@ static void flowLine(void) {
   if (g.marker > count)
     return;
   float target = gate(g.route, g.marker);
-  float offset = fminf(2.5f, fmaxf(-2.5f, g.x));
+  float outer = outsideGate(g.route, g.marker);
+  float half = outer ? 4.32f : 2.5f, scale = outer ? 36 : 62;
+  float origin = outer ? -1.94f : 0;
+  float offset = fmaxf(-half, fminf(half, g.x - origin));
   float remaining = 45 * g.marker - g.s;
   box(1696, 227, 362, 116, INK);
   snprintf(text, sizeof text, "GATE  %02d    /   %.1f s", g.marker, remaining / g.speed);
   label(heavy, text, 1696, 201, 26, 1, CW_WHITE);
   box(1696, 249, 312, 8, C(0x4c667eff));
-  box(1696 + target * 62, 249, 124 * gateTolerance(), 13, C(0x78f4b7ff));
-  box(1696 + offset * 62, 249, 7, 34, CW_WHITE);
-  if (remaining < 22 && fabsf(g.x - target) < gateTolerance())
-    box(1696 + offset * 62, 249, 14, 16, CW_WHITE);
+  if (outer)
+    box(1696 + (outer - origin) * scale, 249, 2 * scale * gateTolerance(), 13, C(0x52ffebff));
+  box(1696 + (target - origin) * scale, 249, 2 * scale * gateTolerance(), 13, C(0x78f4b7ff));
+  box(1696 + offset * scale, 249, 7, 34, CW_WHITE);
+  if (remaining < 22 &&
+      (fabsf(g.x - target) < gateTolerance() || (outer && fabsf(g.x - outer) < gateTolerance())))
+    box(1696 + offset * scale, 249, 14, 16, CW_WHITE);
 }

@@ -46,7 +46,7 @@ static void weatherTread(int id, int first, int past) {
     P down = add(along(heading, cosf(slope)), PT(0, -sinf(slope), 0));
     float forward = dot(day.direction, down);
     float stride = fmaxf(1, wheelDistance(s + .5f) - wheelDistance(s - .5f));
-    float light = .28f + .72f * cloudCover(bed[j * STRIP_ROWS / CONTACT][COLS / 2].p);
+    float light = .28f + .72f * cloudCover(bed[j * STRIP_ROWS / CONTACT][contactCentre()].p);
     int begin = lo[j] + 1, end = hi[j] - 1;
     if (lo[j - 1] > begin)
       begin = lo[j - 1];

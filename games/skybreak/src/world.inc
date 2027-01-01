@@ -246,15 +246,48 @@ static float incline(float s) {
   return atan2f(elevation(route, s - 1) - elevation(route, s + 1), run(s + 1) - run(s - 1));
 }
 static int mountainSide(void) { return bankSide(route); }
+static float turnProgress(float t);
+#include "field.inc"
+// Keep the terrain, collision, loose grit and tyre contact on the same
+// cross-section, including the extra width of an outside line.
+static float shoulder(float s, int side) {
+  return route == CROWNLINE && side < 0 ? downhillEdge(route, s) : edge(route, s);
+}
+static int cuts(int side) { return route == CROWNLINE && side < 0 ? 13 : 5; }
+static float shoulderX(float s, int side, int k, float track) {
+  float rim = shoulder(s, side);
+  if (cuts(side) == 5)
+    return side * (track + (rim - track) * k * .2f);
+  float u = k / (float)cuts(side);
+  return side * (track + u * (rim - track));
+}
+static float branchWidth(float s) {
+  return .43f + .068f * sinf(.76f * s) + .087f * tuftField(s * .168f, 2.65f);
+}
 static P ground(float s, float x) {
   float d = fmaxf(0, -x * mountainSide() - .8f);
-  float cliff = fmaxf(0, fabsf(x) - edge(route, s));
+  float cliff = fmaxf(0, fabsf(x) - shoulder(s, x < 0 ? -1 : 1));
   float line = x - .12f * sinf(.79f * s);
   float rut = .061f / (1 + 33 * line * line) + .029f / (1 + 230 * (line + .17f) * (line + .17f));
   float rough = fminf(.074f, fabsf(x) * .073f) * sinf(9 * x + 2.5f * s) * cosf(4 * x - 4.8f * s);
   P p = add(centerline(s), lateral(bearing(s), x));
-  p.y = elevation(route, s) - bankAngle(s) * x + rough - rut - 4.4f * cliff * cliff -
-        d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x) - .013f * cosf(x * 8 + s * .3f);
+  float fall = d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x);
+  if (route == CROWNLINE && x < 0) {
+    // The outer tread is cut into the round shoulder, with a narrow
+    // raised strip of unbroken grass between the two sets of ruts.
+    float split = outsideLine(route, s);
+    float y = x - split;
+    float r = d * d / (1 + .041f * d * d);
+    fall = r * (.087f + .023f * sinf(.33f * s + x)) + .031f * d;
+    if (split < -.38f) {
+      float track = 1 / (1 + 7 * y * y);
+      rut += .093f * track;
+      rough *= 1 - .43f * track;
+      fall -= .13f * sinf(3.14159f * fminf(1, x / split)) * fminf(1, -split * .43f);
+    }
+  }
+  p.y = elevation(route, s) - bankAngle(s) * x + rough - rut - 4.4f * cliff * cliff - fall -
+        .013f * cosf(x * 8 + s * .3f);
   // Bench the compacted line into the hillside. The uphill verge rises
   // into the cut, while the downhill shoulder rounds off into the drop.
   p.y += bankRise(s, x * mountainSide());
@@ -264,21 +297,29 @@ static float turnProgress(float t) {
   t = fmaxf(0, fminf(1, t));
   return t * t * (3 - 2 * t);
 }
-#include "field.inc"
 #include "crown.inc"
 #include "mountain.inc"
 #include "city.inc"
 static void turf(float s, int i, int layer) {
-  float rim = edge(route, s);
   int side = i < 0 ? -1 : 1;
   float track = margin(s, side);
   float x = i * track * .25f;
   if (layer == 1)
-    x = side * (track + (rim - track) * (abs(i) - 1) * .2f);
+    x = shoulderX(s, side, abs(i) - 1, track);
   P a = layer >= 2 ? flank(s, side, abs(i) - 6) : ground(s, x);
   if (tex == TRAIL) {
     vertex(a, WHITE, 0, 0);
-    trailCoord[n - 1] = (t3_vec4){x, wheelDistance(s), fabsf(x) - track, regrowth(s, side)};
+    float border = fabsf(x) - track;
+    float fill = regrowth(s, side);
+    if (route == CROWNLINE && x < 0) {
+      float branch = outsideLine(route, s);
+      float cut = fabsf(x - branch) - branchWidth(s) * turnProgress(-branch * 2);
+      if (cut < border) {
+        border = cut;
+        fill *= .63f;
+      }
+    }
+    trailCoord[n - 1] = (t3_vec4){x, wheelDistance(s), border, fill};
     return;
   }
   if (tex == SOIL) {
@@ -346,7 +387,8 @@ static void ridge(int length) {
         continue;
       P smooth = unit(add(uphillNormal(a, incline(a)), lateral(bearing(a), bankAngle(a))));
       int limit = j == 0 ? 4 : j == 1 ? 6 : 12;
-      for (int i = -limit; i < limit; i++) {
+      int left = j == 1 ? cuts(-1) + 1 : limit;
+      for (int i = -left; i < limit; i++) {
         if (j == 1 && (i == -1 || i == 0))
           continue;
         if (j == 2 && i >= -6 && i < 6)
@@ -375,6 +417,15 @@ static void ridge(int length) {
     }
     float span = gap(route, i / 45), lip = i - span;
     float centre = end ? 0 : gate(route, i / 45);
+    float bonus = outsideGate(route, i / 45);
+    if (bonus) {
+      for (int side = -1; side <= 1; side += 2) {
+        P p = ground(i, bonus + .76f * side);
+        P up = uphillNormal(i, incline(i)), tip = add(p, mul(up, 1.62f));
+        rod(add(p, PT(0, -.31f, 0)), tip, .039f, .025f, 0x13373d, 6);
+        pennant(tip, up, i, side, false, true);
+      }
+    }
     if (span) {
       // Broken red takeoff line and bright arrows on the approach.
       for (int side = -1; side <= 1; side += 2) {
@@ -402,7 +453,7 @@ static void ridge(int length) {
       if (end)
         p.y -= 6;
       rod(add(p, PT(0, -.4f, 0)), a, .035f, .027f, 0x182438, 6);
-      pennant(a, up, lip, side, span > 0);
+      pennant(a, up, lip, side, span > 0, false);
       if (end && side == 1)
         for (int j = 0; j < 16; j++)
           for (int k = 0; k < 2; k++) {
@@ -458,13 +509,18 @@ static void plant(int id, int batch) {
     if (voidAt(route, s))
       continue;
     int side = rnd() < .5f ? -1 : 1;
-    float rim = edge(route, s), border = margin(s, side);
+    float rim = shoulder(s, side), border = margin(s, side);
     bool gravel = i % 14 == 0 || bareRock();
     float r = rnd();
     float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r))
                              : border - .09f + (rim - border + .09f) * r * (.79f + .21f * r));
     if (fabsf(x) > rim)
       continue;
+    if (route == CROWNLINE && side < 0) {
+      float split = outsideLine(route, s);
+      if (split < -.26f && fabsf(x - split) < branchWidth(s) - .054f)
+        gravel = true;
+    }
     float alongStrip = s - id * METRES;
     Footing foot = footing(alongStrip, x);
     // Young leaves grow against gravity as well as out of the soil.
@@ -895,7 +951,7 @@ static void view(void) {
     cancelStrip();
     world = t3_scene_new();
     world->fog = t3_fog_linear(
-        ((unsigned[]){0x517484, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9, 0x5c7890})[g.route], 60,
+        ((unsigned[]){0x517484, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9, 0x425e78})[g.route], 60,
         2480);
     parent = (t3_object *)world;
     route = g.route;

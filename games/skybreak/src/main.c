@@ -257,6 +257,10 @@ static void draw(void *u, double dt) {
     if (!g.freeride && !g.flow)
       box(715 + 490 * g.rival / length(k), 60, 6, 21, CW_WHITE);
     jumpGuide(k);
+    if (outsideGate(k, g.marker) && g.marker * 45 - g.s < 39 && !g.height) {
+      box(244, 210, 386, 78, INK);
+      label(heavy, g.x < -1.5f ? "AIM FOR TEAL" : "LEFT FOR BOOST", 244, 209, 30, 1, C(0x52ffebff));
+    }
     if (g.sideways) {
       box(960, 156, 488, 74, INK);
       label(heavy, "SKID  /  SPEED LOST", 960, 156, 33, 1, ORANGE);
@@ -289,8 +293,8 @@ static void draw(void *u, double dt) {
     } else if (g.setDown && !g.freeride) {
       label(heavy, "MANUAL   /   BOOST", 960, 157, 38, 1, C(0x94ffceff));
     } else if (g.freeride && g.showAward && !g.spin) {
-      const char *moves[] = {"BANK CARVE", "AIR",    "360",  "PUMP",        "GATE",
-                             "360 + PUMP", "MANUAL", "WHIP", "WHIP + PUMP", "DRIFT"};
+      const char *moves[] = {"BANK CARVE", "AIR",  "360",         "PUMP",  "GATE",   "360 + PUMP",
+                             "MANUAL",     "WHIP", "WHIP + PUMP", "DRIFT", "OUTSIDE"};
       snprintf(str, sizeof str, "%s    +%d", moves[g.lastMove], g.award);
       box(960, 156, 486, 68, INK);
       label(heavy, str, 960, 156, 34, 1, C(0x98ffdaff));
@@ -302,6 +306,10 @@ static void draw(void *u, double dt) {
       label(heavy, "360   /   BOOST", 960, 157, 39, 1, C(0x94ffceff));
     } else if (g.spin) {
       label(heavy, "360", 960, 157, 45, 1, CW_WHITE);
+    } else if (g.outsideBoost && !g.freeride) {
+      box(960, 158, 514, 76, INK);
+      snprintf(str, sizeof str, "OUTSIDE   %d / 6   + BOOST", g.outsideGates);
+      label(heavy, str, 960, 158, 33, 1, C(0x52ffebff));
     } else if (g.notice && g.flow) {
       if (g.streak) {
         box(960, 158, 438, 76, INK);
@@ -350,6 +358,11 @@ static void draw(void *u, double dt) {
       prompt("{jump}  Checkpoint        {pedal}  Restart        {back}  Routes", 960, 560, 35);
     else
       prompt("{pedal}  Retry         {back}  Routes", 960, 565, 36);
+    if (!g.flow && !g.freeride && g.route == CROWNLINE && g.phase != FALL) {
+      box(960, 674, 780, 76, INK);
+      snprintf(str, sizeof str, "%d / 6   OUTSIDE GATES       %d / 14   JUMPS", g.outsideGates, g.cleared);
+      label(heavy, str, 960, 674, 30, 1, C(0x70ffedff));
+    }
     if (g.flow && g.phase == FIRST) {
       box(960, 674, 1066, 76, INK);
       snprintf(str, sizeof str, "STREAK  %d    /    %d JUMPS    /    %.2f s    /    BEST  %d", g.longest,
@@ -619,6 +632,8 @@ static void init(void *u) {
   cw_debug_i32("game.cleared", &g.cleared);
   cw_debug_i32("game.missed", &g.missedGap);
   cw_debug_i32("game.gates", &g.gates);
+  cw_debug_i32("game.outsideGates", &g.outsideGates);
+  cw_debug_i32("game.outsideBoost", &g.outsideBoost);
 }
 cw_app_desc cw_main(int argc, char **argv) {
   (void)argc;

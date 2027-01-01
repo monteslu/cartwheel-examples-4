@@ -12,7 +12,7 @@ static const Daylight weather[ROUTES] = {
     {{-.57f, .81f, .13f}, {1.26f, 1.15f, .94f}, {.28f, .43f, .55f}},
     {{-.82f, .52f, -.24f}, {1.73f, .98f, .56f}, {.37f, .35f, .43f}},
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
-    {{.63f, .86f, -.36f}, {1.85f, 1.64f, 1.16f}, {.217f, .318f, .427f}},
+    {{.762f, .68f, -.265f}, {2.02f, 1.78f, 1.32f}, {.147f, .213f, .337f}},
 };
 static Daylight day;
 // Work in horizontal coordinates parallel and perpendicular to the

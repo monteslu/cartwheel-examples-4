@@ -172,6 +172,60 @@ float edge(int route, float s) {
   float blade = .97f - .14f * route + .11f * sinf(.49f * s);
   return blade + (full - blade) * u * u * (3 - 2 * u);
 }
+// Six optional lines around the outside of Crownline. Each has a
+// narrower scoring gate and a different approach. These do not overlap
+// takeoffs or landings. Negative offsets face the river.
+float outsideGate(int route, int i) {
+  if (route != CROWNLINE)
+    return 0;
+  switch (i) {
+  case 3:
+    return -3.64f;
+  case 6:
+    return -4.19f;
+  case 9:
+    return -3.45f;
+  case 15:
+    return -3.97f;
+  case 21:
+    return -3.54f;
+  case 28:
+    return -4.34f;
+  default:
+    return 0;
+  }
+}
+float outsideLine(int route, float s) {
+  if (route != CROWNLINE)
+    return 0;
+  int i = floorf(s / 45);
+  if (!outsideGate(route, i))
+    ++i;
+  float aim = outsideGate(route, i);
+  if (!aim)
+    return 0;
+  float u = s - 45 * i;
+  if (u < -37 || u > 37)
+    return 0;
+  float shape = ease(u, -37, -3) * (1 - ease(u, 3, 37));
+  return shape * (aim + .34f * sinf(.22f * u) * sinf(i * 1.7f + .09f * u));
+}
+float downhillEdge(int route, float s) {
+  float primary = edge(route, s);
+  if (route != CROWNLINE)
+    return primary;
+  float d = -outsideLine(route, s);
+  float width = 1.24f + .19f * sinf(.32f * s) + .11f * cosf(.69f * s);
+  float past = s - floorf(s / 45) * 45;
+  if (outsideGate(route, (int)floorf(s / 45)))
+    width += .95f * ease(past, 2, 15);
+  if (s > 1260 && s < 1297) {
+    // The sixth exit bends away from the bike. Carry a shoulder
+    // through the turn while the camber brings the two lines together.
+    width += 1.4f * ease(past, 10, 24);
+  }
+  return primary + ease(d, .04f, 1.04f) * (fmaxf(primary, d + width) - primary);
+}
 float gate(int route, int i) {
   return (sinf(5.1f * i + route * 2) + .2f * cosf(i * 2.73f)) * (.85f + .32f * (route % 3));
 }
@@ -447,6 +501,16 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     if (risk > 0 && pinch < 1.75f)
       force += bank * 35 * risk * (1 - ease(-bank * steer, .42f, .97f));
   }
+  float fork = outsideLine(k, s);
+  // The bank of the second trail helps turn the tyres back towards
+  // the join without taking steering away while the rider is choosing.
+  float lane = fork < -.15f ? ease(-r->x, 1.31f, 2.15f) : 0;
+  if (lane > 0 && !air) {
+    float ahead = outsideLine(k, s + .29f * r->speed);
+    force += lane * (.42f + .58f * (1 - fabsf(steer))) * (8.2f * (ahead - r->x) - 1.29f * r->slide);
+  }
+  if (r->outsideBoost)
+    --r->outsideBoost;
   int uphill = bankSide(k);
   float offset = uphill * r->x;
   float rim = edge(k, s);
@@ -480,6 +544,10 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     }
   } else {
     float rough = fminf(1, fmaxf(0, (fabsf(r->x) - .87f) * 1.15f));
+    // The alternate strip is hardpack. Cutting directly across the grass
+    // loses momentum on either side of it.
+    if (fork < -.26f && r->x < -1.31f)
+      rough = fminf(rough, ease(fabsf(r->x - fork), .59f, 1.46f));
     float target = 9.05f + fminf(6, grade * 1.3f) + (pedal ? 6 : 0) - rough * (9 - 5 * high);
     target += (2.16f * r->tuck + 3.48f * r->draft) * (1 - rough);
     r->speed = fmaxf(3, r->speed + (brake ? -17 : (target - r->speed) * .97f) / 60);
@@ -537,7 +605,10 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->notice)
     r->notice--;
   if (r->s >= 45 * r->marker && 45 * r->marker < length(k)) {
-    float dx = fabsf(r->x - gate(k, r->marker++));
+    float outer = outsideGate(k, r->marker);
+    bool bonus = outer != 0 && fabsf(r->x - outer) < .76f;
+    float dx = fabsf(r->x - (bonus ? outer : gate(k, r->marker)));
+    r->marker++;
     if (r->flow) {
       if (dx < gateTolerance()) {
         ++r->centres;
@@ -549,11 +620,16 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     if (dx < 1.05f) {
       r->chain++;
       r->gates++;
-      score(r, GATE, 100);
+      score(r, bonus ? OUTSIDE : GATE, bonus ? 520 : 100);
       r->result = air ? 2 : 1;
       r->speed = fminf(26, r->speed + 2 + r->result + fminf(2, r->chain * .5f));
       if (r->flow && r->streak)
         r->speed = fminf(30, r->speed + 1 + .65f * r->streak);
+      if (bonus) {
+        ++r->outsideGates;
+        r->outsideBoost = 66;
+        r->speed = fminf(33, r->speed + 7.5f);
+      }
     } else {
       r->chain = 0;
       r->combo = r->expires = r->showAward = 0;
@@ -628,7 +704,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       score(r, CARVE, 250);
     }
   }
-  if (uphill * r->x < -rim)
+  if (uphill * r->x < -downhillEdge(k, r->s))
     r->phase = FALL;
   else if (r->s >= length(k))
     r->phase = r->flow || r->s > r->rival ? FIRST : SECOND;

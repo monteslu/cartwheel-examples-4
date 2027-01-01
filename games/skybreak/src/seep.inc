@@ -23,7 +23,7 @@ static void seepStrip(int id, int slot) {
   for (int j = 0; j < STRIP_ROWS; ++j) {
     if (voidAt(route, id * METRES + .25f * j + .125f))
       continue;
-    for (int i = COLS / 2 - 4; i < COLS / 2 + 4; ++i) {
+    for (int i = contactCentre() - 4; i < contactCentre() + 4; ++i) {
       for (int k = 0; k < 6; ++k) {
         int row = j + (k == 2 || k == 3 || k == 5);
         Anchor a = bed[row][i + (k == 1 || k == 4 || k == 5)];

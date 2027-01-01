@@ -5,9 +5,9 @@
 **Ride Crownline** by going left once from Cloudspire on the route screen.
 Climb the far wall of the bowl and jump just before the crest. The city comes
 into view while you are airborne. Look for the long bend past the line of trees.
-The second jump is a chance to pass the red jersey.
+Go left for the teal flags after the second gate to pass the red jersey.
 
-[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-crownline-a5bbb0ea79.mp4)
+[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-crownline-618baaffcd.mp4)
 
 ![Looking over the front wheel at the city below Crownline](art/crownline.jpg)
 
@@ -42,6 +42,24 @@ Tidefall sweeps around a tropical bay. Red Cathedral threads
 short turns through red sandstone. Icefall plunges into a glacial valley.
 
 ### Crownline
+
+![The teal gate on the left and the orange gate on the right](art/outside-split.jpg)
+
+[Watch the pass from Chase view with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-outside.mp4)
+
+Six times on Crownline, a second dirt track peels away on the left.
+Stay right for the orange gate, or follow the thinner track to the teal flags.
+Either gate keeps your chain. Teal gives you an extra push, with a shorter
+run back to the main trail. The first fork comes after gate two.
+Start steering back as soon as you pass the flags.
+
+![Using the first boost to catch rider eight](art/outside-pass.jpg)
+
+In Flow, the gate display shows both targets. In Freeride, a teal gate
+earns 520 points before the combo multiplier. Race shows your outside
+gate count on the finish screen. You can mix the two lines on one run.
+
+![The second outside gate above the city](art/outside-drop.jpg)
 
 ![Entering the bowl above the river](art/crown-bowl.jpg)
 
@@ -404,8 +422,15 @@ Add `--shoulder` or `--chase` to change cameras, `--hud` to show the display,
 `--flow` to follow the rival or `--finish` to check the result and saved record.
 Run `node tests/skybreak-crown.mjs webgpu --video` for the recording
 and `scripts/skybreak-crown.sh` to package it with the GL stills.
-Regenerate the two Crownline input files with `tests/skybreak-rules.sh --inputs 6`
-and `tests/skybreak-rules.sh --flow 6` respectively.
+Add `--outside` in Race to take all six alternate gates. Use
+`node tests/skybreak-crown.mjs gl --outside --chase --hud --video`
+and `scripts/skybreak-outside.sh` to package the overtake.
+With `CW_GPU_FETCH_NEW_MAX_MB=920`, run
+`node tests/skybreak-crown.mjs webgpu --outside --full` followed by
+`scripts/skybreak-full.sh webgpu crownline` for a complete race with three cameras.
+Regenerate the Crownline input files with `tests/skybreak-rules.sh --inputs 6`,
+`tests/skybreak-rules.sh --flow 6` and `tests/skybreak-rules.sh --outside`.
+Run the rules script with no arguments to check all 64 combinations of gates.
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
 input fixtures come from `tests/skybreak-rules.sh --inputs` and
 `tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery
