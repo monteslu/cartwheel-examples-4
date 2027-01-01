@@ -51,7 +51,7 @@ enum {
   PARK,
   MAXV = 75000
 };
-static cw_res surface[PLAIN], townImages[5];
+static cw_res surface[PLAIN], townImages[6];
 static t3_material *metro;
 static float opacity = 1;
 static int n, tex, route = -1;
@@ -174,6 +174,19 @@ static void rod(P a, P b, float base, float top, unsigned col, int sides) {
     q = m;
   }
 }
+#include "field.inc"
+// Turf thrives on the rolling shoulders but wears down to clay on
+// the steeper slopes. Let damp ground run across the wheel track.
+static float wheelGrass(float s) {
+  if (route != CROWNLINE)
+    return 0;
+  float hollow = turnProgress((s - 4) / 10) * turnProgress((35 - s) / 7);
+  float spur = turnProgress((s - 46) / 7) * turnProgress((81 - s) / 14);
+  float wet = tuftField(s * .038f + 6, -4.7f);
+  float broken = tuftField(s * .207f, 9 + wet);
+  float sod = turnProgress(.35f + .92f * wet + .31f * broken);
+  return fmaxf(sod, (hollow + spur) * (.96f + .28f * broken));
+}
 static float width(float s) {
   return .43f + .047f * sinf(s * 1.18f) + .025f * cosf(s * 3.6f) + .11f * cosf(.38f * s);
 }
@@ -185,6 +198,8 @@ static float regrowth(float s, int side) {
   float t = s + 91 * route;
   float green = .44f + .31f * sinf(.37f * t + .9f * cosf(.71f * t)) + .21f * cosf(.16f * t + side) +
                 .15f * sinf(1.9f * t + side * 2);
+  if (route == CROWNLINE)
+    green += (.97f - .72f * green) * wheelGrass(s);
   return fminf(1, fmaxf(0, green));
 }
 static float margin(float s, int side) {
@@ -193,11 +208,16 @@ static float margin(float s, int side) {
   float tread = width(s);
   if (!bareRock())
     tread *= 1.13f + .24f * sinf(.29f * s + route + .9f * sinf(.12f * s)) + .15f * cosf(.87f * s);
-  tread *= 1 - .21f * regrowth(s, side);
+  float regrow = regrowth(s, side);
+  tread *= 1 - .21f * regrow;
   if (route == VERTIGO && s < 148)
     tread *= .66f + .34f * fminf(1, fmaxf(0, (s - 108) / 40));
-  if (route == CROWNLINE)
-    tread *= .78f;
+  if (route == CROWNLINE) {
+    float mat = regrow;
+    float furrow = (.858f - .278f * mat) * tread + (1 - .46f * mat) * cut;
+    float line = .077f * tuftField(s * .48f, 4.4f) + .084f * sinf(.79f * s);
+    return fminf(edge(route, s) * .83f, fmaxf(.127f, furrow + side * line));
+  }
   return fminf(edge(route, s) * .83f, fmaxf(.21f, tread + cut + side * .11f * sinf(.79f * s)));
 }
 // Course stations measure progress for gates and physics. Open out the steep
@@ -249,7 +269,6 @@ static float incline(float s) {
   return atan2f(elevation(route, s - 1) - elevation(route, s + 1), run(s + 1) - run(s - 1));
 }
 static int mountainSide(void) { return bankSide(route); }
-#include "field.inc"
 // Keep the terrain, collision, loose grit and tyre contact on the same
 // cross-section, including the extra width of an outside line.
 static float shoulder(float s, int side) {
@@ -313,6 +332,8 @@ static void turf(float s, int i, int layer) {
     vertex(a, WHITE, 0, 0);
     float border = fabsf(x) - track;
     float fill = regrowth(s, side);
+    if (route == CROWNLINE)
+      fill += wheelGrass(s) * .81f;
     if (route == CROWNLINE && x < 0) {
       float branch = outsideLine(route, s);
       float cut = fabsf(x - branch) - branchWidth(s) * turnProgress(-branch * 2);
@@ -617,6 +638,16 @@ static void plant(int id, int batch) {
     // Exposed hummocks dry into pale seed grass. The thin outer
     // leaves twist across the slope, while sheltered grass stays lush.
     float dry = turnProgress(.22f + .79f * tuftField(x * .71f + 3, s * .46f) + .21f * clump);
+    float mat = 0;
+    if (route == CROWNLINE) {
+      // Cushion growth forms short, soft hummocks. Taller leaves
+      // survive in the lee of these patches and against the rock.
+      float ledge = tuftField(s * .37f + 2, x * .96f);
+      float pad = tuftField(s * 1.61f + ledge, x * 3.6f - ledge);
+      mat = turnProgress(.43f + .46f * wheelGrass(s) + ledge * .64f + pad * .31f);
+      h *= 1 - mat * (.66f - .29f * bank - .13f * clump);
+      dry *= (1 - .67f * mat);
+    }
     float sweep = .28f * sinf(s * 1.4f + x * 2) + .28f * clump + .39f * tuftField(x, s * .82f);
     Tint top = t3_color_hex(route == NARROWS ? 0xffbb48
                             : rnd() < .09f   ? 0xf0d481
@@ -628,8 +659,14 @@ static void plant(int id, int batch) {
       top.b *= 1.15f - .37f * dry;
     }
     Tint root = lit(t3_color_hex(route == NARROWS ? 0x603314 : 0x273b10), .57f + .39f * transmission);
+    if (route == CROWNLINE) {
+      top.r *= .92f + .31f * mat;
+      top.g *= .93f + .24f * mat;
+      top.b *= .97f - .34f * mat;
+      root = daylight(t3_color_hex(mat > .68f ? 0x415119 : 0x263610), normal, transmission * .45f);
+    }
     imprint(alongStrip, x, foot, .043f + .19f * h, h * .64f, transmission);
-    base = add(base, mul(normal, -.018f));
+    base = add(base, mul(normal, -.018f + .012f * mat));
     stems[slot][stemCount[slot]++] = (GrassStem){n, s, x, h, normal, mul(forward, -1), {0}, false};
     bool awn = h > .122f && dry > .29f && tuftValue(id, i) > .87f - .13f * dry;
     for (int j = 0; j < 6; j++) {
@@ -641,7 +678,7 @@ static void plant(int id, int batch) {
           p, add(mul(normal, l), add(mul(foot.across, l * (dx + sweep)), mul(forward, l * (rnd() - .5f)))));
       P mid = add(mul(add(p, tip), .5f), mul(normal, .19f * l));
       float twist = .8f * dx + .48f * clump;
-      P w = mul(add(foot.across, mul(forward, twist)), .0035f + .0065f * rnd());
+      P w = mul(add(foot.across, mul(forward, twist)), (.0035f + .0065f * rnd()) * (1 + .24f * mat));
       if (awn && !j)
         w = mul(w, .44f);
       P thin = mul(w, .64f);
@@ -747,6 +784,10 @@ static void wash(int id) {
       float h = (.018f + .058f * rnd()) * fraction;
       float sweep = .57f * cosf(2.2f * s + x) - .52f * side;
       Tint straw = t3_color_hex(route == NARROWS ? 0xe2ae5d : rnd() < .25f ? 0xcbaf6a : 0x9ea447);
+      if (route == CROWNLINE && green > .81f) {
+        straw = t3_color_hex(fraction > .6f ? 0x91ad3f : 0xb1b147);
+        sweep *= .53f;
+      }
       Tint top = daylight(lit(straw, .74f + .54f * rnd()), foot.normal, light);
       imprint(t, x, foot, .021f, h * .65f, light);
       for (int j = 0; j < 6; ++j) {
@@ -1200,6 +1241,10 @@ static void view(void) {
     float lip = turnProgress((s - 32) / 8) * turnProgress((49 - s) / 8);
     pitch -= .21f * lip;
     pitch += .048f * (1 - turnProgress(s / 29));
+    // The head stays up as the front wheel leaves the crest.
+    // Take in the skyline over the river before picking up the runout.
+    float crest = turnProgress((s - 42) / 10) * turnProgress((71 - s) / 16);
+    pitch -= crest * (.173f + .061f * g.height);
   }
   if (route == VERTIGO) {
     float reveal = turnProgress((s - 29) / 9) * turnProgress((53 - s) / 11);
@@ -1221,8 +1266,10 @@ static void view(void) {
   float facing = .35f * angle + .65f * bearing(s + 6) + .035f * g.lean;
   P eyePos = add(p, along(angle, .84f * sinf(pitch)));
   float bank = headBank(s) * (cameraMode == HELMET ? 1 : .42f);
-  if (cameraMode == HELMET)
-    eyePos = add(eyePos, lateral(angle, -.94f * bank));
+  if (cameraMode == HELMET) {
+    float hips = g.phase == RACING ? .058f * tanhf(.44f * g.slide) + .033f * g.lean : 0;
+    eyePos = add(eyePos, lateral(angle, -.94f * bank + hips));
+  }
   float x = eyePos.x, z = eyePos.z;
   float y = p.y + 1.62f + .43f * grade + g.height;
   pitch += .39f * g.compression - .36f * climb;

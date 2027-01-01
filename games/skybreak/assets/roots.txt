@@ -25,6 +25,7 @@ rival.png
 tidal.png
 amber.png
 estuary.png
+cumulus.png
 lowlands.png
 quays.png
 roofs.bin

@@ -488,6 +488,14 @@ int main(int argc, char **argv) {
     assert(!r.missedGap && !r.fallTicks && r.phase == RACING);
     assert(!voidAt(k, 43) && voidAt(k, 43.1f) && !voidAt(k, 47));
     if (k == CLOUDSPIRE) assert(elevation(k,42) > elevation(k,36) + 3);
+    if (k == CROWNLINE) {
+      // The first rider crests the hollow in view of the pack. Keep
+      // both reversals and the climb before the first washout.
+      float middle = courseHeading(k, 26);
+      assert(courseHeading(k, 10) - middle > .77f);
+      assert(courseHeading(k, 40) - middle > .49f);
+      assert(elevation(k, 43) > elevation(k, 29) + 5);
+    }
     float steepest = 0, turns = 0;
     for (int i = 0; i < length(k); i++) {
       float grade = elevation(k, i) - elevation(k, i + 1);

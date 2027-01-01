@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.0
+
+**Skybreak** opens Crownline with a dive through a shaded S-bend.
+Follow the wheel rut through short grass and out into the sun.
+The helmet camera looks over the lip as the fork unloads. Watch
+the rider in red flip against a daylight moon before the river
+comes into view.
+
 ## 0.30.0
 
 **Skybreak** lets you retry a jump or turn with one tap. Press Down

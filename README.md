@@ -16,13 +16,17 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Following the red jersey over the lip above the river](games/skybreak/art/river-park.jpg)
+![Riding out over the valley with the red jersey in sight](games/skybreak/art/river-park.jpg)
 
-[Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.28.0/skybreak-preview-river-5a81507497.mp4)
+[Ride the opening S-bend and first three jumps at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.31.0/skybreak-preview-river.mp4)
 
-Go left once from Cloudspire and down twice from Race for Crownline Cup.
-Pass the first two riders on the ridge. Give the red jersey room at the
-first lip to see a backflip against the sky.
+**Crownline Cup** starts with a fast right turn and a dive into shadow.
+Follow the narrow brown line up the other side. Leave the red jersey
+a little room at the crest to see a backflip over the river.
+
+From Cloudspire, go left once. From Race, go down twice. Press Pedal to ride.
+
+![The trail curls out of shadow high above the city](games/skybreak/art/river-hollow.jpg)
 
 **[Missed the jump?](games/skybreak/README.md#retry-a-jump)** Press down after a fall,
 then hold Pedal to try again in practice.
@@ -34,7 +38,7 @@ Press Brake, then Pedal. Watch #8 and repeat each trick after takeoff.
 
 [Watch a spin, whip and backflip with three pump bonuses at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.29.0/skybreak-preview-copycat.mp4)
 
-![Number eight upside down over the first gap](games/skybreak/art/river-flight.jpg)
+![Rider eight upside down under the daylight moon](games/skybreak/art/river-flight.jpg)
 
 ![Backflip above Crownline with the red jersey just ahead](games/skybreak/art/flip-city.jpg)
 

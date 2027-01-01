@@ -1,7 +1,7 @@
 // Enter the Cup from the same title screen as the player. The opening
 // lets us see every rival up close in a slipstream and at the first lip.
 import assert from 'node:assert/strict';
-import { checkCrownline, checkWorld } from './lib/skybreak-frame.mjs';
+import { checkCrownline, checkFlight, checkWorld } from './lib/skybreak-frame.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { ROOT, call, openCart } from './lib/romdev.mjs';
 
@@ -35,6 +35,7 @@ const shot = async name => {
   const path = dir + '/' + file + '-' + name + '-' + gpu + '.png';
   await h.shot(path);
   checkWorld(path);
+  if (line && route === 6 && lens === 0 && name === 158 && flag('clean')) checkFlight(path);
   if (line && route === 6 && lens === 0 && name === 187 && flag('clean')) checkCrownline(path);
   const state = await h.state();
   console.log(name, ...['phase', 'tick', 'route', 'mode', 'place', 'passes', 'wake', 'draft', 'distance', 'teal', 'gold', 'cupRounds', 'cupBest', 'cupPoints']

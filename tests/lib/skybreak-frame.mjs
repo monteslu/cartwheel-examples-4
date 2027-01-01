@@ -65,7 +65,29 @@ export function checkCrownline(file) {
     return { contrast: contrast / count, haze: haze / count };
   }
   const blocks = detail(67, 412, 644, 721);
-  const ridge = detail(972, 116, 1461, 316);
+  // The rider looks above the landing until the bike clears the crest.
+  // Sample the sunlit meadow and cliffs below the river bend.
+  const ridge = detail(1170, 371, 1590, 577);
   assert.ok(blocks.contrast > 11, 'Missing riverfront detail in ' + file);
   assert.ok(ridge.contrast > 10 && ridge.haze < .48, 'Obscured headland in ' + file);
+}
+
+// At the apex check the three independent renders in the clean view.
+// A blank sky, a cloud texture with a broken channel or a missing rig
+// can all pass a whole-frame contrast check with this much terrain.
+export function checkFlight(file) {
+  const { w, h, rgb } = readPng(file);
+  assert.deepEqual([w, h], [1920, 1080]);
+  let clouds = 0, blue = 0, moon = 0, jersey = 0;
+  for (let y = 0; y < 575; ++y) for (let x = 0; x < w; ++x) {
+    const i = 3 * (w * y + x);
+    const r = rgb[i], g = rgb[i + 1], b = rgb[i + 2];
+    if (r > 216 && g > 220 && b > 222) clouds++;
+    if (g > 1.3 * r && b > 1.1 * g) blue++;
+    if (x >= 547 && x < 622 && y >= 365 && y < 428 && r > 150 && g > 180 && b > 205) moon++;
+    if (x >= 966 && x < 1210 && y > 86 && y < 391 && r > 1.6 * g && r > 1.3 * b && r >= 96) jersey++;
+  }
+  assert.ok(clouds > 30000 && blue > 650000, 'Missing contrast between sky and clouds in ' + file);
+  assert.ok(moon > 290 && moon < 790, 'Daylight moon obscured in ' + file);
+  assert.ok(jersey > 280, 'Rider missing over crest in ' + file);
 }

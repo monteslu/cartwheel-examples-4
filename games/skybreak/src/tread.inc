@@ -48,7 +48,7 @@ static void makeLand(void) {
 static void lightLand(const char *name) {
   Tint leaf = route == NARROWS ? (Tint){1.97f, .64f, .25f} : (Tint){.92f, 1.16f, .8f};
   if (route == CROWNLINE)
-    leaf = (Tint){1.04f, 1.08f, .78f};
+    leaf = (Tint){.934f, 1.07f, .887f};
   Tint fog = world->fog.color;
   cw_surface_set_global(name, "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
   cw_surface_set_global(name, "grass", (float[]){leaf.r, leaf.g, leaf.b}, 3);

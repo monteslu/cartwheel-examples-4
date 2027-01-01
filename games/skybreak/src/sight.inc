@@ -18,7 +18,21 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   barRoll = -.31f * g.bankRoll + .095f * tanhf(2.5f * turn) + .09f * g.lean + .29f * whip;
   barLift = 52 * g.tuck + 67 * tanhf(2.2f * (pitch - slope)) + 58 * g.height + 144 * g.frontLift -
             268 * g.compression;
-  if (g.phase != RACING && g.phase != FALL)
+  if (g.phase == RACING) {
+    // The fork follows the switchback before the rider's shoulders.
+    // Use tyre travel and the sprung fork, including on replayed inputs.
+    float running = turnProgress((g.speed - 4) / 10);
+    float grip = running * (1 - turnProgress(g.height / .65f));
+    float stride = wheelDistance(g.s);
+    float bump = tuftField(stride * .91f, g.x * .81f) + .42f * tuftField(stride * 2.9f, g.x * 1.4f);
+    float flick = tuftField(stride * .43f + 10, g.x * .34f + 9);
+    float out = tanhf(.4f * g.slide);
+    barTurn += .048f * out + .013f * grip * flick;
+    barRoll += .061f * out + .017f * grip * bump + .021f * g.lean;
+    barLift += grip * (9 * bump + 6 * flick) + 6 * tanhf(g.forkVelocity);
+    float flight = turnProgress(g.height / .69f);
+    barLift -= flight * (33 - 12 * tanhf(g.lift));
+  } else
     barTurn = barRoll = barLift = 0;
   pullLevers(barTurn, barRoll, barLift);
   // The fork drops away under the rider on steep ground. Looking up

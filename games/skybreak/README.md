@@ -1,12 +1,16 @@
 # Skybreak
 
-![Following the red jersey over the lip above the river](art/river-park.jpg)
+![Riding out over the valley with the red jersey in sight](art/river-park.jpg)
 
-[Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.28.0/skybreak-preview-river-5a81507497.mp4)
+[Ride the opening S-bend and first three jumps at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.31.0/skybreak-preview-river.mp4)
 
-Choose Crownline and Cup. Leave the red jersey room at the first
-lip to see a backflip against the sky. Close the gap before takeoff
-and the rider keeps both wheels in line.
+**Crownline Cup** starts with a fast right turn and a dive into shadow.
+Follow the narrow brown line up the other side. Leave the red jersey
+a little room at the crest to see a backflip over the river.
+
+From Cloudspire, go left once. From Race, go down twice. Press Pedal to ride.
+
+![The trail curls out of shadow high above the city](art/river-hollow.jpg)
 
 **[Missed the jump?](#retry-a-jump)** Press down after a fall,
 then hold Pedal to try again in practice.
@@ -18,7 +22,7 @@ Press Brake, then Pedal. Watch #8 and repeat each trick after takeoff.
 
 [Watch a spin, whip and backflip with three pump bonuses at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.29.0/skybreak-preview-copycat.mp4)
 
-![Number eight upside down over the first gap](art/river-flight.jpg)
+![Rider eight upside down under the daylight moon](art/river-flight.jpg)
 
 ![Following the red jersey across Crownline’s fourth gate](art/flip-city.jpg)
 
@@ -679,6 +683,13 @@ Regenerate the two input fixtures with `tests/skybreak-rules.sh --cup` and
 `node tests/skybreak-cup.mjs webgpu --full`, then
 join the segments with `scripts/skybreak-full.sh webgpu cup`.
 Run `scripts/skybreak-cup.sh` to export the four stills and the 19-second preview.
+Crownline uses a 360° sky with a daylight moon. Sunlight and skylight
+pass through the clouds separately. The game combines both with the
+colour of the air at each elevation. The source for the cloud map is
+[`skybreak-cumulus.c`](../../scripts/skybreak-cumulus.c). Its first
+lines give the build commands for regenerating `assets/cumulus.png`
+with OpenMP and libpng. Normal cart builds use the checked-in map.
+
 For the current opening clip and river stills, run the following from the repository root.
 
 ```sh

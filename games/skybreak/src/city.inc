@@ -11,10 +11,10 @@ static void registerCity(void) {
   static const cw_surface_param skyParams[] = {
       {"estuary", CW_SURFACE_TEXTURE}, {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
       {"county", CW_SURFACE_TEXTURE},  {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
-      {"mapBox", CW_SURFACE_VEC4},     {"sun", CW_SURFACE_VEC3}};
+      {"mapBox", CW_SURFACE_VEC4},     {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE}};
   static const cw_surface_param urban[] = {
       {"sun", CW_SURFACE_VEC3}, {"mapBox", CW_SURFACE_VEC4}, {"shade", CW_SURFACE_TEXTURE}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = "sbsky", .params = skyParams, .param_count = 8}) ||
+  if (!cw_surface_register(&(cw_surface_desc){.name = "sbsky", .params = skyParams, .param_count = 9}) ||
       !cw_surface_register(&(cw_surface_desc){.name = "sbmetro", .params = urban, .param_count = 3}))
     CW_FATAL("Could not register the city surfaces");
 }
@@ -36,15 +36,18 @@ static void makeDistrict(void) {
   metro->side = T3_DOUBLE_SIDE;
   if (!cw_surface_apply(citySky, "sbsky") || !cw_surface_apply(metro, "sbmetro"))
     CW_FATAL("Could not apply the city surfaces");
-  const char *keys[] = {"estuary", "lowlands", "quays", "county", "valley"};
-  const char *paths[] = {"estuary.png", "lowlands.png", "quays.png", "county.png", "valley.png"};
-  for (int i = 0; i < 5; ++i) {
-    cw_res_texture_set_srgb(paths[i], true);
+  const char *keys[] = {"estuary", "lowlands", "quays", "county", "valley", "clouds"};
+  const char *paths[] = {"estuary.png", "lowlands.png", "quays.png",
+                         "county.png",  "valley.png",   "cumulus.png"};
+  for (int i = 0; i < 6; ++i) {
+    cw_res_texture_set_srgb(paths[i], i != 5);
     townImages[i] = cw_res_load(paths[i], CW_RES_TEXTURE);
     // The short screen axis can see across a whole block, while
     // its neighbour still resolves windows across the same street.
     t3_texture *plan = cw_res_texture(townImages[i]);
-    if (i >= 2)
+    if (i == 5)
+      plan->wrap_s = T3_REPEAT;
+    else if (i >= 2)
       plan->anisotropy = 12;
     cw_surface_set_texture(citySky, "sbsky", keys[i], plan);
   }
@@ -72,7 +75,7 @@ static void freeDistrict(void) {
   cw_res_release(outerPlan);
   cw_res_release(streets);
   cw_res_release(villagePlan);
-  for (int i = 0; i < 5; ++i)
+  for (int i = 0; i < 6; ++i)
     cw_res_release(townImages[i]);
 }
 static void skyline(void) {

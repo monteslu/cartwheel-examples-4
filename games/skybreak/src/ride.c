@@ -24,13 +24,23 @@ float path(int route, float s) {
   float t = s * (1 + .13f * route) + route * 89;
   return 5 * sinf(t * .037f) + 1.65f * sinf(t * .083f) + .59f * sinf(t * .164f);
 }
+// A compact change of heading with a level tangent at both ends.
+// Open a grassy hollow between two spurs before the first crest.
+static float spurTurn(float s, float centre, float span) {
+  float t = (s - centre) / span;
+  float f = fmaxf(0, 1 - t * t);
+  return f * f;
+}
 // Blend long traverses with tighter bends. The varying phase keeps the
 // reversals out of sync with the regular downhill gate spacing.
 float courseHeading(int route, float s) {
   float q = s + 57 * route;
   float tangent = (path(route, s + 3) - path(route, s - 3)) / 6;
-  if (route == CROWNLINE)
-    return crownAxis(s) + 1.19f * tangent + .124f * sinf(.051f * s - 2.4f);
+  if (route == CROWNLINE) {
+    float direction = crownAxis(s) + 1.19f * tangent + .124f * sinf(.051f * s - 2.4f);
+    float bowl = .226f * spurTurn(s, 10, 10) - .339f * spurTurn(s, 26, 11) + .147f * spurTurn(s, 40, 10);
+    return direction + bowl;
+  }
   float sweep = .55f * sinf(.081f * q + .81f * sinf(.039f * q) + 2.37f);
   return 1.22f * atanf(1.86f * tangent + sweep + .33f * sinf(.031f * q - 1.1f));
 }
@@ -90,7 +100,8 @@ float elevation(int route, float s) {
         -2.9f * ease(s, 7, 29) + 3.4f * ease(s, 29, 38) + 4.6f * ease(s, 36, 45) - 5.1f * ease(s, 46, 61);
     float roll =
         4.9f * sinf(.064f * s + .45f * sinf(.017f * s)) + 1.66f * sinf(.154f * s) + .93f * cosf(.237f * s);
-    return y + lip + roll * ease(s, 53, 78) * (1 - ease(s, 1370, 1440));
+    float hollow = .74f * spurTurn(s, 7, 6.5f) - 1.86f * spurTurn(s, 23, 12) + .48f * spurTurn(s, 33, 5);
+    return y + lip + hollow + roll * ease(s, 53, 78) * (1 - ease(s, 1370, 1440));
   }
   if (route == VERTIGO && s >= 0 && s < 150) {
     // The hanging valley drops into a grass bowl. Carry speed up a

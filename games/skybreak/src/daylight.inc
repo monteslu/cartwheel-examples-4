@@ -12,7 +12,7 @@ static const Daylight weather[ROUTES] = {
     {{-.57f, .81f, .13f}, {1.26f, 1.15f, .94f}, {.28f, .43f, .55f}},
     {{-.82f, .52f, -.24f}, {1.73f, .98f, .56f}, {.37f, .35f, .43f}},
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
-    {{.908f, .586f, .113f}, {2.54f, 2.187f, 1.52f}, {.161f, .228f, .345f}},
+    {{.908f, .586f, .113f}, {2.57f, 2.21f, 1.55f}, {.102f, .176f, .351f}},
 };
 static Daylight day;
 // Work in horizontal coordinates parallel and perpendicular to the
@@ -143,7 +143,7 @@ static float cloudCover(P p) {
     float mist = tuftField(.0197f * x + .53f * bank, .0142f * z - .45f * bank);
     float wisps = tuftField(.044f * z - .21f * mist, .048f * x - .13f * bank);
     float cover = turnProgress(1.04f + .93f * bank + .46f * mist + .21f * wisps);
-    return localLight(p) * ridgeLight(p) * (.196f + .804f * cover);
+    return localLight(p) * ridgeLight(p) * (.127f + .873f * cover);
   }
   float field = sinf(.051f * x + .037f * z) + .58f * cosf(.079f * z - .104f * x) +
                 .23f * sinf(.171f * z + .13f * x + .9f * sinf(.31f * x));
@@ -157,6 +157,13 @@ static inline float dot(P a, P b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static inline Tint irradiance(Tint c, float direct, float height) {
   float sky = .54f + .46f * height;
   float bounce = 1 - sky;
+  if (route == CROWNLINE) {
+    // Saturated turf returns more green light to downward-facing
+    // surfaces. The sky stays blue in the shadow of the headwall.
+    return (Tint){c.r * (direct * day.beam.r + sky * day.sky.r + .081f * bounce),
+                  c.g * (direct * day.beam.g + sky * day.sky.g + .154f * bounce),
+                  c.b * (direct * day.beam.b + sky * day.sky.b + .087f * bounce)};
+  }
   return (Tint){c.r * (direct * day.beam.r + sky * day.sky.r + .15f * bounce),
                 c.g * (direct * day.beam.g + sky * day.sky.g + .17f * bounce),
                 c.b * (direct * day.beam.b + sky * day.sky.b + .11f * bounce)};

@@ -40,9 +40,10 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
   if (side > 0) {
     // The skyline should cross the running line rather than wrap
     // each undulation in the tread into another concentric band.
-    float wall = turnProgress((s + 7) / 23) * turnProgress((48 - s + .18f * crest + 5 * fold) / 29);
+    float wall =
+        turnProgress((s + 1 + .12f * crest) / 13) * turnProgress((45 - s + .16f * crest + 5 * fold) / 19);
     float lee = tuftField(s * .0092f, 5.17f);
-    bank += .61f * wall * (1 - .79f * turnProgress((crest - 10) / 53)) + .3f * lee +
+    bank += .84f * wall * (1 - .88f * turnProgress((crest - 9) / 46)) + .3f * lee +
             .096f * cosf(.046f * s + .024f * u);
   }
   float slope = grade * sinf(bearing(s) - axis);
@@ -62,6 +63,14 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     float mound = (s - 43 + .16f * crest + 5 * small) / 13;
     float toe = turnProgress((crest - 5) / 24);
     lift += first * toe * (-8 / (1 + gully * gully) + 3.2f / (1 + mound * mound) + 2.4f * fold - 2);
+    // The windward spur crosses the trail obliquely. Its lee
+    // shelters the trough. Wind scallops the exposed rim above it.
+    float saddleCrest = (s - 26 + .19f * crest - 2.6f * fold) / 8;
+    float behind = (s - 18 - .15f * crest + 3.1f * small) / 11;
+    float shoulder = (crest - 20 + 6 * fold) / 19;
+    lift += toe * first *
+            (6.8f / (1 + saddleCrest * saddleCrest + shoulder * shoulder) -
+             4.3f / (1 + behind * behind + shoulder * shoulder));
     // A chain of lower corries follows the ridge around the water.
     // Keep the runoff channel below its flanking spurs. The folds are
     // measured from the high ground, independently of the riding line.
