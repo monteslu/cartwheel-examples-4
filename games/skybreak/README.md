@@ -2,6 +2,8 @@
 
 ![Over the lip at The Plunge in Helmet view](art/bigair-plunge.jpg)
 
+[Watch the jump and slow-motion landing on The Plunge, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/skybreak-preview-bigair.mp4)
+
 **Big Air** puts you a few seconds from takeoff at 28 jumps on
 seven mountains. Pick **Trail**, open the guide with **Jump** and
 press **Brake** for Big Air. On Crownline, try **The Plunge**.
@@ -311,7 +313,11 @@ fast enough to put you 21 metres up on Saint Vertigo.
 ![The Plunge, 6.15 metres up for 2.17 seconds](art/bigair-gold.jpg)
 
 Stay on the trail for 0.7 seconds after landing to bank the result.
-The replay starts automatically at half speed. Use Left and Right
+The replay starts automatically at half speed. Listen for the
+freehub as you pass the camera and the fork as the tyres come
+back down. Only forward playback triggers these sounds.
+
+Use Left and Right
 to move the Trackside camera, Up and Down to zoom or Camera to
 change the lens. Tap Display for a clean frame. Brake shows the
 jump again. Pedal retries, Jump returns to the jumps and Back

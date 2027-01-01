@@ -18,6 +18,8 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Over the lip at The Plunge in Helmet view](games/skybreak/art/bigair-plunge.jpg)
 
+[Watch the jump and slow-motion landing on The Plunge, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/skybreak-preview-bigair.mp4)
+
 **Big Air** puts you a few seconds from takeoff at 28 jumps on
 seven mountains. Pick **Trail**, open the guide with **Jump** and
 press **Brake** for Big Air. On Crownline, try **The Plunge**.

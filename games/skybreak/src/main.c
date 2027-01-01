@@ -605,7 +605,7 @@ static void fixed(void *u, double dt) {
     mountainSound(roadSpeed(), .6f * (1 - g.fallTicks / 72.f), true);
   else if (active && (g.phase == FIRST || g.phase == SECOND) && !replay)
     mountainSound(roadSpeed(), 0, true);
-  else
+  else if (!active || !replay || !replayRun)
     stopBeds();
   if (!active)
     return;

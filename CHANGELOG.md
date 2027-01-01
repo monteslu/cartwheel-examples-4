@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.48.0
+
+**Skybreak** adds 28 Big Air challenges across seven mountains.
+On the Trail menu, tap Jump for the guide, then Brake for Big Air.
+Try The Plunge on Crownline. The click and the first pulse warn
+you to jump. Tap Down on the second pulse to pump the landing.
+Stay on the trail to save your height and medal. Each steering
+setting has its own records.
+
+Every landing gets a half-speed Trackside replay. Listen to the
+freehub change pitch as the bike passes the camera. Pedal retries
+the same jump. Brake repeats the replay and Jump picks another
+spot. Light now scatters through sunlit and shaded air over the
+city, following the shape of the ridge and the clouds above it.
+
+**Foreshore** follows the last light along a 1.12 km coast road.
+Tuck behind the blue rider, pass oncoming cars and time your slide
+exits all the way to the lighthouse. Pick Open or Pro for a race,
+or Cruise for an empty road. A live demonstration and three camera
+views show the new rider, cliff road, harbour and sunset.
+
 ## 0.47.0
 
 **Skybreak** adds a bank pump to Trail on every mountain. Hold Down as

@@ -20,6 +20,55 @@ static void watchFrame(int tick) {
     reviewing = 0;
   }
 }
+// Only a forward step makes sound. Seeking, scrubbing and changing lenses
+// never replay an impact or feed anything back to the live bike.
+static float microphoneDistance(void) {
+  if (replayShot != TRACKSIDE)
+    return replayShot == TELEPHOTO ? 7 : orbitRange;
+  P d = t3_vec3_sub(sightBike(&g), tracksideEye);
+  return sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+}
+static void rollFilm(void) {
+  float s = g.s, height = g.height;
+  float before = microphoneDistance();
+  watchFrame(g.tick + 1);
+  float range = microphoneDistance();
+  // Pitch follows the change in source distance, measured using the
+  // same eye on both frames so a tripod move cannot detune the bike.
+  float radial = fminf(51, fmaxf(-51, 60 * (before - range)));
+  float pitch = .5f * 343 / (343 - radial);
+  float reach = 1 / sqrtf(1 + range * range / 155);
+  float speed = turnProgress(roadSpeed() / (g.trail ? 29.f : 51.f));
+  float pan =
+      replayShot == TRACKSIDE ? -.38f * bankSide(g.route) * radial / (7 + fabsf(radial)) : -.18f * g.lean;
+  float off = turnProgress(g.height * 4.7f);
+  float contact = reach * (1 - off);
+  // Leave some mountain wind at the microphone as the freehub recedes.
+  float gust = tuftField(g.s * .15f, g.tick * .004f);
+  rushGain += .17f * (.143f + .033f * gust + reach * (.16f * speed + .14f * off) - rushGain);
+  hubGain += .25f * (reach * (.079f + .13f * off) * speed - hubGain);
+  soilGain += .39f * (contact * (.07f + .39f * speed) * turnProgress(roadSpeed() * .21f) - soilGain);
+  cw_voice_set_volume(headwind, rushGain);
+  cw_voice_set_pitch(headwind, .58f + .046f * gust + .088f * speed);
+  cw_voice_set_pan(headwind, .22f * pan);
+  cw_voice_set_volume(freewheel, hubGain);
+  cw_voice_set_pitch(freewheel, pitch * (.64f + .98f * speed));
+  cw_voice_set_pan(freewheel, pan);
+  cw_voice_set_volume(trail, soilGain);
+  cw_voice_set_pitch(trail, pitch * (.76f + .58f * speed));
+  cw_voice_set_pan(trail, pan);
+  if (!height && g.height > 0)
+    hitSound(CHAIN, .18f * reach, pitch * 1.34f, pan);
+  if (replayShot == TRACKSIDE && s < tracksideStation && g.s >= tracksideStation)
+    hitSound(WHOOSH, .49f * reach * speed, pitch * 1.32f, pan);
+  if (height > 0 && !g.height) {
+    float load = g.trail ? turnProgress(g.contactSpeed / 6.5f) : .78f;
+    float level = reach * (.17f + .6f * load);
+    hitSound(REAR_TYRE, level, pitch * (1.06f - .2f * load), pan);
+    hitSound(FORK, level * .72f, pitch * 1.14f, pan);
+    hitSound(GRIT, level * .34f, pitch * 1.47f, pan);
+  }
+}
 static bool replayInput(const bool *tap, const bool *held) {
   if (!replay) {
     if (g.phase == SELECT || waitingToRide || reviewing) {
@@ -58,6 +107,7 @@ static bool replayInput(const bool *tap, const bool *held) {
     return true;
   }
   if (tap[2] || tap[5]) {
+    stopBeds();
     watchFrame(liveBike.tick);
     replay = replayRun = replayShot = 0;
     return true;
@@ -95,10 +145,12 @@ static bool replayInput(const bool *tap, const bool *held) {
     watchFrame(g.tick - (tap[3] ? 1 : 3));
   } else if (replayRun && (replayHalf ^= 1)) {
     if (g.tick < replayEnd())
-      watchFrame(g.tick + 1);
+      rollFilm();
     if (g.tick == replayEnd())
       replayRun = 0;
   }
+  if (!replayRun)
+    stopBeds();
   return true;
 }
 static void replayPanel(void) {
