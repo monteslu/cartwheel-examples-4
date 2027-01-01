@@ -14,7 +14,7 @@ export const paint = {
   depth: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
 };
 
-function pedalCycle({ TSL, p }, shade) {
+export function pedalCycle({ TSL, p }, shade) {
   const { attribute, texture, vec2, vec3, mix, max, smoothstep } = TSL;
   const sample = attribute('sampleAt', 'vec3');
   const fetch = (i, offset) => texture(p.poses,

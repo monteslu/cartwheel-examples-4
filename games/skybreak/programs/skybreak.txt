@@ -47,3 +47,9 @@ lambert+ds+l0000+xsbcrown
 
 # extend: ../shaders/sbpilot.mjs
 lambert+ds+l0000+xsbpilot
+
+# extend: ../shaders/sbghost.mjs
+lambert+trans+ds+l0000+xsbghost
+
+# extend: ../shaders/sbgwheel.mjs
+lambert+trans+ds+l0000+xsbgwheel

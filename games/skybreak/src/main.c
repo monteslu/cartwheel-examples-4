@@ -23,6 +23,22 @@ static int cameraMode, hideDisplay;
 static int titleTicks, demo, replay, longLens;
 static float orbitYaw, orbitRange;
 
+#include "ghost.inc"
+_Static_assert(sizeof(RecordBook) <= CW_SHELL_GAME_SAVE_MAX - CW_SHELL_SETTINGS_SAVE_BYTES,
+               "Skybreak save overflow");
+static RecordBook *records;
+static Recording currentLine;
+static GhostLap personal;
+static GhostPose ghost;
+static int ghostEnabled = 1, ghostActive, ghostVisible, ghostAvailable, newBest, oldBest;
+static float deltaSeconds;
+static void ghostClock(void) {
+  ghostAvailable = hasGhost(records, g.route);
+  ghostActive = ghostEnabled && !demo && g.phase != SELECT && !g.freeride && !g.flow && personal.count;
+  ghost = ghostActive ? ghostAt(&personal, g.tick) : (GhostPose){0};
+  deltaSeconds = ghostActive ? raceDelta(&personal, &g) : 0;
+}
+
 #include "world.inc"
 #include "foley.inc"
 static cw_voice trail;
@@ -128,6 +144,7 @@ static void draw(void *u, double dt) {
     cameraMode = CHASE;
     hideDisplay = 1;
   }
+  ghostClock();
   view();
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
   char str[96];
@@ -181,6 +198,10 @@ static void draw(void *u, double dt) {
                900 * (length(k) / 45));
       label(heavy, str, 367, 705, 28, 1, C(0x98ffdaff));
     } else {
+      if (ghostAvailable) {
+        box(1660, 648, 410, 72, INK);
+        prompt(ghostEnabled ? "{brake}  Ghost on" : "{brake}  Ghost off", 1660, 630, 31);
+      }
       box(367, 650, 628, 117, INK);
       if (best[recordIndex(k, RACE_MODE)])
         snprintf(str, sizeof str, "BEST    %.2f s", best[recordIndex(k, RACE_MODE)] / 60.f);
@@ -246,6 +267,12 @@ static void draw(void *u, double dt) {
       box(715 + progress / 2, 60, progress, 9, ORANGE);
     if (!g.freeride && !g.flow)
       box(715 + 490 * g.rival / length(k), 60, 6, 21, CW_WHITE);
+    if (ghostActive) {
+      box(1364, 72, 260, 55, INK);
+      snprintf(str, sizeof str, "BEST   %+.2f s", fabsf(deltaSeconds) < .005f ? 0.f : deltaSeconds);
+      label(heavy, str, 1364, 72, 26, 1, deltaSeconds > .008f ? C(0xffbf64ff) : C(0x74eaffff));
+      box(715 + 490 * ghost.s / length(k), 75, 7, 14, C(0x74eaffff));
+    }
     jumpGuide(k);
     if (outsideGate(k, g.marker) && g.marker * 45 - g.s < 39 && !g.height) {
       box(244, 210, 386, 78, INK);
@@ -365,6 +392,18 @@ static void draw(void *u, double dt) {
                "%d CARVES   /   %d DRIFTS   /   %d SPINS   /   %d WHIPS   /   %d MANUALS   /   BEST  %d",
                g.carves, g.drifts, g.tricks, g.whips, g.manuals, best[recordIndex(k, FREERIDE_MODE)]);
       label(heavy, str, 960, 674, 30, 1, CW_WHITE);
+    }
+    if (g.phase == FIRST && !g.practice && !g.flow && !g.freeride) {
+      box(960, 258, 740, 78, INK);
+      if (newBest && oldBest)
+        snprintf(str, sizeof str, "NEW BEST    /    %.2f s FASTER", (oldBest - g.tick) / 60.f);
+      else if (newBest && ghostAvailable)
+        snprintf(str, sizeof str, "NEW BEST    /    GHOST SAVED");
+      else if (!personal.finish && ghostAvailable && oldBest == g.tick)
+        snprintf(str, sizeof str, "MATCHED BEST    /    GHOST SAVED");
+      else
+        snprintf(str, sizeof str, "PERSONAL BEST    /    %.2f s", best[recordIndex(k, RACE_MODE)] / 60.f);
+      label(heavy, str, 960, 258, 33, 1, C(0x74eaffff));
     }
     if (g.practice)
       label(heavy, "PRACTICE   /   NO RECORD", 960, 336, 24, 2, C(0xffaf57ff));
@@ -493,12 +532,18 @@ static void fixed(void *u, double dt) {
   } else if (g.phase != RACING) {
     if (g.phase == SELECT && (tap[8] || tap[9]))
       mode = (mode + MODES + tap[8] - tap[9]) % MODES;
+    if (g.phase == SELECT && mode == RACE_MODE && tap[3] && hasGhost(records, g.route))
+      ghostEnabled = !ghostEnabled;
     // Steering on the launch frame must not switch courses.
     if (tap[2]) {
       checkpoint = (Ride){0};
       reset(&g, g.route, true);
       g.freeride = mode == FREERIDE_MODE;
       g.flow = mode == FLOW_MODE;
+      newBest = 0;
+      oldBest = best[recordIndex(g.route, RACE_MODE)];
+      currentLine = (Recording){0};
+      readLap(&personal, records, g.route);
       memset(track, 0, sizeof track);
       startHistory();
     } else if (g.phase == SELECT && (tap[0] || tap[1]))
@@ -516,6 +561,7 @@ static void fixed(void *u, double dt) {
     g.crouch = held[8];
     float oldS = g.s;
     advance(&g, steer, held[2], held[3], tap[4]);
+    recordCrossing(&currentLine, &g);
     if (held[3] && g.drift)
       g.lockedDistance += turnProgress(fabsf(g.drift) * 1.85f) * (wheelDistance(g.s) - wheelDistance(oldS));
     if (raised > 0 && !g.frontLift && !g.height && g.phase == RACING) {
@@ -534,9 +580,8 @@ static void fixed(void *u, double dt) {
                g.points > best[recordIndex(g.route, FREERIDE_MODE)]) {
       best[recordIndex(g.route, FREERIDE_MODE)] = g.points;
       cw_shell_save_commit();
-    } else if (g.phase == FIRST && !g.flow && !g.freeride && !g.practice &&
-               (!best[recordIndex(g.route, RACE_MODE)] || g.tick < best[recordIndex(g.route, RACE_MODE)])) {
-      best[recordIndex(g.route, RACE_MODE)] = g.tick;
+    } else if (storeRace(records, &currentLine, &g)) {
+      newBest = oldBest != g.tick;
       cw_shell_save_commit();
     }
   }
@@ -558,7 +603,7 @@ static void init(void *u) {
                                  .max_players = 1,
                                  .shared_screen = true,
                                  .prompts_setting = true,
-                                 .game_save_size = MODES * ROUTES * sizeof(int),
+                                 .game_save_size = sizeof(RecordBook),
                                  .game_save_version = 3,
                                  .start = begin,
                                  .menu_update = menu,
@@ -566,7 +611,18 @@ static void init(void *u) {
                                  .accent = ORANGE});
   makeFoley();
   trail = cw_audio_play(cw_sound_load("trail.wav", NULL), &(cw_play_desc){.loop = true, .volume = .001f});
-  best = cw_shell_game_save();
+  records = cw_shell_game_save();
+  best = records->best;
+  cw_debug_i32("game.ghostEnabled", &ghostEnabled);
+  cw_debug_i32("game.ghostActive", &ghostActive);
+  cw_debug_i32("game.ghostAvailable", &ghostAvailable);
+  cw_debug_i32("game.ghostVisible", &ghostVisible);
+  cw_debug_i32("game.ghostTime", &personal.finish);
+  cw_debug_i32("game.newBest", &newBest);
+  cw_debug_f32("game.ghostDistance", &ghost.s);
+  cw_debug_f32("game.ghostX", &ghost.x);
+  cw_debug_f32("game.ghostHeight", &ghost.height);
+  cw_debug_f32("game.delta", &deltaSeconds);
   cw_debug_i32("game.mode", &mode);
   cw_debug_i32("game.flow", &g.flow);
   cw_debug_i32("game.flowBest", &best[recordIndex(CLOUDSPIRE, FLOW_MODE)]);

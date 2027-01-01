@@ -640,6 +640,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->speed *= missedGateSpeed;
     }
     r->notice = 52;
+    r->splitTick = r->tick;
   }
   int i = r->marker - 1;
   float span = gap(k, i);

@@ -8,7 +8,8 @@ course=${2:-cloudspire}
 case "$course" in
   cloudspire) clips=4; prefix=run ;;
   crownline) clips=7; prefix=crown-run ;;
-  *) echo "Choose cloudspire or crownline" >&2; exit 1 ;;
+  personal) clips=8; prefix=personal-run ;;
+  *) echo "Choose cloudspire, crownline or personal" >&2; exit 1 ;;
 esac
 streams=''
 for ((i=0;i<clips;i++)); do

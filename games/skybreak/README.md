@@ -7,7 +7,7 @@ Climb the far wall of the bowl and jump just before the crest. The city comes
 into view while you are airborne. Look for the long bend past the line of trees.
 Go left for the teal flags after the second gate to pass the red jersey.
 
-[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-crownline-a887d92f37.mp4)
+[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-crownline-a887d92f37.mp4) · [Watch the complete Crownline race at 1080p60 (v0.22.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-crownline-0.22.0.mp4)
 
 ![Looking over the front wheel at the city below Crownline](art/crownline.jpg)
 
@@ -120,6 +120,28 @@ Each route remembers your highest number of perfect gates in a completed descent
 your fastest winning Race time and your best Freeride score separately.
 
 ![Finishing with 23 perfect gates and eight jumps](art/flow-finish.jpg)
+
+## Beat your best time
+
+Win a Race from the start to save a ghost on that route. The blue rider
+follows your fastest winning line. Catch up and it fades so you can see
+the trail. You can still draft behind the red jersey. Only the red jersey
+decides whether you win.
+
+The blue mark on the progress bar tracks your ghost. A negative time beside
+**BEST** means you are ahead. The clock holds the exact split at each gate
+for a moment before it returns to a live estimate. Try staying on the main
+trail while your ghost takes Crownline's outside line.
+
+![Your ghost takes the outside of the bend at the third gate](art/ghost-pass.jpg)
+![Chasing both riders into the next jump](art/ghost-merge.jpg)
+![Airborne at the next gap, half a second behind](art/ghost-jump.jpg)
+[See the split and the pass in motion at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-ghost.mp4)
+
+Press Brake at route selection to hide or show the ghost. You can still
+set a record with the ghost hidden. Rewinding or starting at a checkpoint
+puts you in practice. Earlier versions saved your time alone. Match or beat
+that time once to add the ghost.
 
 ## Camera views
 
@@ -393,6 +415,17 @@ Use `node tests/skybreak-drift.mjs webgpu --video` to compare a catch and an unc
 Use `node tests/skybreak-manual.mjs webgpu --video` to test both set-downs and
 overbalancing and record the rear-wheel run.
 Use `node tests/skybreak-play.mjs webgpu --recovery` to record a fall, checkpoint restore and successful jump.
+Use `node tests/skybreak-ghost.mjs gl` to win a race, reload a private copy of the cart,
+check the gap to the ghost and crash. Add `--crown` for two different lines on Crownline.
+Add `--upgrade` to set the first record with an older cart in `build/skybreak-previous/skybreak.wasc`.
+Add `--video` to the WebGPU Crownline check and run `scripts/skybreak-ghost.sh` to refresh its gallery.
+For a complete rematch use `node tests/skybreak-ghost.mjs webgpu --full` with
+`CW_GPU_FETCH_NEW_MAX_MB=965` on the remote runner, then
+`scripts/skybreak-full.sh webgpu personal`. Run `scripts/skybreak-ghost.sh --full`
+to take the clip from that race. The two inputs come from
+`tests/skybreak-rules.sh --outside 5` and `tests/skybreak-rules.sh --outside 62`.
+Each bit chooses the faster side of one fork in order from the start.
+
 Use `node tests/skybreak-play.mjs webgpu --practice` to restore twice, win the race and check that the saved best stays unchanged.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
 Use `node tests/skybreak-play.mjs webgpu --scenery` for twelve HUD-free trail views at fixed positions.

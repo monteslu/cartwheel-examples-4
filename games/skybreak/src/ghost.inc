@@ -1,0 +1,175 @@
+// A race leaves one sample every five metres. Each gate and the finish
+// fall exactly on a sample. Keep the original time, points and Flow
+// records at the start of the save so earlier carts can be upgraded.
+#include <stdint.h>
+#include <stdlib.h>
+enum { STEP_M = 5, LONGEST_LINE = 2700 / STEP_M, ALL_LINES = 12150 / STEP_M, TRICK_BYTES = 16 };
+typedef struct {
+  int best[ROUTES * MODES];
+  uint16_t time[ROUTES], lines[ALL_LINES];
+  uint8_t tricks[ROUTES][TRICK_BYTES];
+} RecordBook;
+
+typedef struct {
+  int count, last;
+  uint16_t sample[LONGEST_LINE];
+  uint8_t tricks[TRICK_BYTES];
+} Recording;
+
+typedef struct {
+  float x, y;
+  int tick;
+} Crossing;
+
+typedef struct {
+  Crossing marks[LONGEST_LINE + 1];
+  uint8_t tricks[TRICK_BYTES];
+  int count, finish;
+} GhostLap;
+
+typedef struct {
+  float s, x, height, slide, spin;
+} GhostPose;
+
+static int firstSample(int course) {
+  int offset = 0;
+  for (int i = 0; i < course; i++)
+    offset += length(i) / STEP_M;
+  return offset;
+}
+
+// Place the finest spacing around the racing line, with a longer
+// range on the cliff side to include Crownline's six outside gates.
+static int quantizeLine(float x) {
+  float q = fabsf(x) <= 2 ? x * 8 : copysignf(fabsf(x) * 4 + 8, x);
+  return (int)fminf(63, fmaxf(0, floorf(q + 34.5f)));
+}
+static float decodeLine(int bits) {
+  int q = bits - 34;
+  return abs(q) <= 16 ? q * .125f : copysignf((abs(q) - 8) * .25f, q);
+}
+
+static void recordCrossing(Recording *r, const Ride *bike) {
+  if (bike->practice || bike->freeride || bike->flow || r->count < 0)
+    return;
+  int gateNo = (int)((bike->s + 22.5f) / 45);
+  if (gateNo < 64 && (bike->spin || fabsf(bike->kick) > .56f)) {
+    unsigned trick = bike->spin ? (bike->spin < 0 ? 1 : 2) : 3;
+    int shift = 2 * (gateNo % 4);
+    r->tricks[gateNo / 4] = (r->tricks[gateNo / 4] & ~(3u << shift)) | (trick << shift);
+  }
+  if (bike->s < STEP_M * (r->count + 1))
+    return;
+  int dt = bike->tick - r->last;
+  if (r->count >= LONGEST_LINE || dt <= 0 || dt > 127) {
+    r->count = -1;
+    return;
+  }
+  int side = quantizeLine(bike->x * bankSide(bike->route));
+  int air = (int)fminf(7, floorf(bike->height * 8 + .5f));
+  r->sample[r->count++] = dt | (side << 7) | (air << 13);
+  r->last = bike->tick;
+}
+
+static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
+  if (bike->phase != FIRST || bike->flow || bike->freeride || bike->practice)
+    return false;
+  int k = bike->route, at = recordIndex(k, RACE_MODE);
+  if (book->best[at] && (bike->tick > book->best[at] || (bike->tick == book->best[at] && book->time[k])))
+    return false;
+  book->best[at] = bike->tick;
+  book->time[k] = 0;
+  int offset = firstSample(k);
+  if (r->last == bike->tick && r->count == length(k) / STEP_M && offset + r->count <= ALL_LINES) {
+    memcpy(book->lines + offset, r->sample, r->count * sizeof(uint16_t));
+    memcpy(book->tricks[k], r->tricks, TRICK_BYTES);
+    book->time[k] = bike->tick;
+  }
+  return true;
+}
+
+static bool hasGhost(const RecordBook *book, int k) {
+  return book->time[k] && book->time[k] == book->best[recordIndex(k, RACE_MODE)];
+}
+static bool readLap(GhostLap *lap, const RecordBook *book, int k) {
+  lap->finish = lap->count = 0;
+  if (!hasGhost(book, k))
+    return false;
+  int count = length(k) / STEP_M, base = firstSample(k), tick = 0;
+  if (count > LONGEST_LINE || base + count > ALL_LINES)
+    return false;
+  lap->marks[0] = (Crossing){0};
+  for (int i = 1; i <= count; i++) {
+    unsigned v = book->lines[base + i - 1];
+    if (!(v & 127))
+      return false;
+    tick += v & 127;
+    lap->marks[i] = (Crossing){bankSide(k) * decodeLine((v >> 7) & 63), (v >> 13) * .125f, tick};
+  }
+  if (tick != book->time[k])
+    return false;
+  memcpy(lap->tricks, book->tricks[k], TRICK_BYTES);
+  lap->count = count;
+  lap->finish = tick;
+  return true;
+}
+
+// Distance along the saved run is monotone. Blending the speed at
+// either end of a segment keeps the wheels turning through a boost.
+static float bridge(float a, float b, float start, float end, float t) {
+  return a + (b - a) * t * t * (3 - 2 * t) + t * (1 - t) * ((1 - t) * start - t * end);
+}
+static GhostPose ghostAt(const GhostLap *lap, int tick) {
+  if (!lap->count)
+    return (GhostPose){0};
+  int lo = 0, hi = lap->count;
+  const Crossing *m = lap->marks;
+  while (hi - lo > 1) {
+    int middle = (lo + hi) / 2;
+    if (m[middle].tick <= tick)
+      lo = middle;
+    else
+      hi = middle;
+  }
+  int prev = lo ? lo - 1 : lo, next = hi < lap->count ? hi + 1 : hi;
+  float dt = m[hi].tick - m[lo].tick;
+  float t = fminf(1, fmaxf(0, (tick - m[lo].tick) / dt));
+  float u = bridge(0, 1, lo ? 2 * dt / (m[hi].tick - m[prev].tick) : 1,
+                   hi < lap->count ? 2 * dt / (m[next].tick - m[lo].tick) : 1, t);
+  float s = STEP_M * (lo + u);
+  float a = .5f * (m[hi].x - m[prev].x), b = .5f * (m[next].x - m[lo].x);
+  float x = bridge(m[lo].x, m[hi].x, a, b, u);
+  float slide = 60 * (a * (1 - u) + b * u) / dt;
+  float y = bridge(m[lo].y, m[hi].y, .5f * (m[hi].y - m[prev].y), .5f * (m[next].y - m[lo].y), t);
+  int gateNo = (int)((s + 22.5f) / 45);
+  unsigned stunt = (lap->tricks[gateNo / 4] >> (2 * (gateNo % 4))) & 3;
+  float spin = 0;
+  if (stunt && y > 0) {
+    float phase = fminf(1, fmaxf(0, (s - gateNo * 45 + 5) / 11));
+    spin =
+        stunt == 3 ? .14f * sinf(phase * 3.141593f) : (stunt == 1 ? -1 : 1) * phase * phase * (3 - 2 * phase);
+  }
+  return (GhostPose){s, x, fminf(.87f, fmaxf(0, y)), slide, spin};
+}
+
+// Gate splits compare the two exact crossing ticks. Between them,
+// estimate the time at the rider's current station on the trail.
+static float raceDelta(const GhostLap *lap, const Ride *bike) {
+  if (!lap->count)
+    return 0;
+  if (bike->phase == FIRST || bike->s >= length(bike->route))
+    return (bike->tick - lap->finish) / 60.f;
+  int start = (int)(bike->s / STEP_M);
+  if (start < 0 || start >= lap->count)
+    return 0;
+  if (bike->notice && bike->marker > 1) {
+    int gateNo = bike->marker - 1;
+    return (bike->splitTick - lap->marks[gateNo * (45 / STEP_M)].tick) / 60.f;
+  }
+  float part = bike->s / STEP_M - start;
+  int a = lap->marks[start].tick, b = lap->marks[start + 1].tick;
+  // Interpolation is uncertain by one tick. Do not alternate between
+  // ahead and behind when the player is exactly on the recorded line.
+  float ticks = bike->tick - (a + (b - a) * part);
+  return fabsf(ticks) < 1 ? 0 : ticks / 60.f;
+}

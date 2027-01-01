@@ -470,6 +470,8 @@ static void ridge(int length) {
 #include "shadows.inc"
 #include "cyclist.inc"
 #include "controls.inc"
+static void pose(t3_object *body, float slope, float heading, float spin, float lean);
+#include "ghostbike.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean) {
   t3_quat q = t3_quat_from_axis_angle(PT(0, 1, 0), heading);
   q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(1, 0, 0), -slope));
@@ -943,6 +945,7 @@ static void view(void) {
     makeBlades();
     registerKit();
     makeControls();
+    prepareGhost();
     registerCity();
   }
   if (route != g.route) {
@@ -1012,6 +1015,7 @@ static void view(void) {
     racer = bike(false);
     player = bike(true);
     fitControls();
+    makeGhost();
     cw_surface_set_texture(blades, "sbblade", "bike", rigs[1].shadow->materials[0]->map);
     cw_surface_set_texture(blades, "sbblade", "rival", rigs[0].shadow->materials[0]->map);
     cw_surface_set(blades, "sbblade", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
@@ -1251,6 +1255,7 @@ static void view(void) {
   else
     relight(&rigs[0], g.rivalCrank, t, true);
   relight(&rigs[1], g.crank, s, !g.fallTicks);
+  rideGhost();
   flattenGrass();
   shadeMeadow();
   for (int i = 0; i < PATCHES; ++i)
@@ -1303,6 +1308,7 @@ static void shutdownGame(void *u) {
     t3_release(eye);
   if (render) {
     freeDistrict();
+    releaseGhost();
     cw_surface_remove(blades, "sbblade");
     t3_release(blades);
     cw_surface_remove(trailMaterial, "sbtread");

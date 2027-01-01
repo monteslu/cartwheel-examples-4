@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.23.0
+
+**Skybreak** saves a ghost of your best winning run on each of the seven
+routes. The blue rider takes the line you chose and fades when you catch
+up. Compare exact splits at the gates. Stay on the main trail while the
+ghost takes the cliff edge, then try to win the time back lower down.
+Press Brake on the route screen to switch the ghost off or on.
+
+Earlier times, Freeride scores and Flow records carry over. Match or beat
+an old time to add its first ghost. Practice leaves your best run alone.
+
+Helmet view now has 3D hands and handlebars. Pull the brake to curl the
+index fingers around the levers. Sunlight travels along the metal and
+the hoses bend with the suspension.
+
+[See the new cockpit](https://github.com/monteslu/cartwheel-examples-4/blob/v0.23.0/games/skybreak/art/crown-spin.jpg) · [Watch a ghost take the outside line](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-ghost.mp4)
+
 ## 0.22.0
 
 **Skybreak** adds Crownline, a 1,260 metre descent around a river city.

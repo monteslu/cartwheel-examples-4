@@ -2,7 +2,69 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include "../games/skybreak/src/ghost.inc"
+
+static RecordBook records;
+static Recording current;
+static struct { float x, height, s; } actual[12001];
+static int gateTime[64];
+
+static void savePoint(const Ride *bike) {
+  if (bike->tick == 1)
+    current = (Recording){0};
+  recordCrossing(&current, bike);
+  actual[bike->tick].x = bike->x;
+  actual[bike->tick].height = bike->height;
+  actual[bike->tick].s = bike->s;
+  if (bike->splitTick == bike->tick)
+    gateTime[bike->marker - 1] = bike->tick;
+}
+
+static void checkGhost(Ride end, RecordBook *book) {
+  assert(sizeof(RecordBook) <= 5120);
+  assert(current.count == length(end.route) / STEP_M);
+  int k = end.route;
+  GhostLap lap = {0};
+  assert(!readLap(&lap, book, k));
+  Ride invalid = end;
+  invalid.practice = 1;
+  assert(!storeRace(book, &current, &invalid));
+  invalid = end;
+  invalid.phase = SECOND;
+  assert(!storeRace(book, &current, &invalid));
+  assert(storeRace(book, &current, &end));
+  assert(readLap(&lap, book, k));
+  assert(lap.finish == end.tick);
+  assert(!storeRace(book, &current, &end));
+  assert(raceDelta(&lap, &end) == 0);
+  float last = -1, xError = 0, sError = 0, hError = 0;
+  for (int t = 0; t <= end.tick; ++t) {
+    GhostPose p = ghostAt(&lap, t);
+    assert(p.s > last && p.height >= 0 && p.height < 1);
+    last = p.s;
+    xError += fabsf(actual[t].x - p.x);
+    sError += fabsf(actual[t].s - p.s);
+    hError += fabsf(actual[t].height - p.height);
+  }
+  assert(last == length(k));
+  assert(xError < end.tick * .055f && sError < end.tick * .28f && hError < end.tick * .05f);
+  for (int i = 1; i < length(k) / 45; ++i) {
+    end.phase = RACING;
+    end.s = 45 * i;
+    end.marker = i + 1;
+    end.notice = 51;
+    end.splitTick = gateTime[i];
+    assert(raceDelta(&lap, &end) == 0);
+    end.splitTick += 30;
+    assert(raceDelta(&lap, &end) == .5f);
+  }
+  RecordBook broken = *book;
+  broken.lines[firstSample(k)] = 0;
+  assert(!readLap(&lap, &broken, k) && !lap.count);
+}
+
 // Without steering, Flow takes the rider down the mountain. The green
 // targets reward actively steering and must all remain reachable, even
 // with the speed bonus from a perfect streak on the narrowest courses.
@@ -95,16 +157,24 @@ static int choices(int mask, int output, int mode) {
     if (output)
       putchar("L.Rl_r"[steering + 1 + 3 * jump]);
     advance(&r, steering, true, false, jump);
+    if (mode == RACE_MODE)
+      savePoint(&r);
   }
   if (output)
     putchar(10);
   assert(r.phase == FIRST && r.cleared == 14 && r.gates == 31 && r.outsideGates == count);
+  if (mode == RACE_MODE) {
+    RecordBook privateBook = {0};
+    checkGhost(r, &privateBook);
+  }
   return mode == FREERIDE_MODE ? r.points : r.tick;
 }
 
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "--outside")) {
-    choices(63, 1, RACE_MODE);
+    int mask = argc > 2 ? atoi(argv[2]) : 63;
+    assert(mask >= 0 && mask < 64);
+    choices(mask, 1, RACE_MODE);
     return 0;
   }
   if (argc == 1) {
@@ -410,6 +480,8 @@ int main(int argc, char **argv) {
           putchar("L.Rl_r"[steer + 1 + 3 * (d < 6 && d > 5)]);
         float before = r.rival;
         advance(&r, steer, test != 2, false, test == 3 && d < 6 && d > 5 && r.height == 0);
+        if (test == 3)
+          savePoint(&r);
         int last = saved.tick;
         saveCheckpoint(&saved, &r);
         if (saved.tick != last) {
@@ -441,6 +513,8 @@ int main(int argc, char **argv) {
       if (argc > 1 && k == replay && test == 3)
         putchar(10);
       if (test == 3)
+        checkGhost(r, &records);
+      if (test == 3)
         assert(checkpoints >= length(k) / 45 - 1);
       if (test == 0 || test == 2)
         assert(r.missedGap && !r.cleared);
@@ -457,5 +531,10 @@ int main(int argc, char **argv) {
       if (argc == 1)
         printf("%d %d phase %d tick %d s %.1f gates %d\n", k, test, r.phase, r.tick, r.s, r.gates);
     }
+  }
+  for (int k = 0; k < ROUTES; ++k) {
+    GhostLap saved;
+    assert(readLap(&saved, &records, k));
+    assert(saved.finish == records.best[recordIndex(k, RACE_MODE)]);
   }
 }

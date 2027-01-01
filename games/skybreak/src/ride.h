@@ -12,7 +12,7 @@ typedef struct {
   int pumpReady, pumped, carves, bankTicks, bankSector;
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
   int whips, whipNotice, sideways;
-  int outsideGates, outsideBoost;
+  int outsideGates, outsideBoost, splitTick;
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
   int crouch, passes, passNotice, passSide;
   float tuck, draft;

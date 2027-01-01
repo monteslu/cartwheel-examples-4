@@ -18,7 +18,7 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Looking down from the first jump above the river on Crownline](games/skybreak/art/crownline.jpg)
 
-[Watch Crownline from the handlebars at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-crownline-a887d92f37.mp4)
+[Watch Crownline from the handlebars at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-crownline-a887d92f37.mp4) · [Watch the complete Crownline race at 1080p60 (v0.22.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-crownline-0.22.0.mp4)
 
 Race a mountain bike down narrow trails cut into mountainsides above valleys, coral reefs and glaciers. Steer into the
 bends, jump the washouts at red flags and chain orange gates for speed. Beat the rider
@@ -27,6 +27,7 @@ Go left once from Cloudspire to race above the city on **Crownline**.
 On six bends you can [take the teal gate for a boost](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-outside.mp4)
 or stay on the main trail.
 Switch between three camera views and land a 360 for a speed boost.
+Win a race to save your line. On the next descent you can [chase your own ghost](games/skybreak/README.md#beat-your-best-time) as well as the red jersey.
 Choose Freeride to link bank carves, spins and timed landings for a medal.
 
 For a first descent, press up from Race to try **Flow**. Hold Pedal to follow
