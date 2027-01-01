@@ -33,3 +33,6 @@ lambert+trans+ds+l0000+xfsboard
 lambert+ds+l0000+xfsfrond
 # extend: ../shaders/fsdapple.mjs
 lambert+ds+l0000+xfsdapple
+# extend: ../shaders/fsdock.mjs
+lambert+ds+l0000+xfsdock
+lambert+trans+ds+l0000+xfsdock

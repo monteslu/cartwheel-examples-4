@@ -94,27 +94,32 @@ static void setupAudio(void) {
   motorPitch = 1;
 }
 static void foley(bool active) {
-  bool riding = active && g.phase == RIDING;
-  float v = g.speed, wind = ease((v - 5) / 26);
-  cw_voice_set_volume(sound[WHEELS], riding ? .22f + .12f * wind + .174f * g.penalty : 0);
-  cw_voice_set_pitch(sound[WHEELS], .32f + .037f * v);
-  cw_voice_set_volume(sound[SLIP], riding ? (.449f * g.slide + .136f * g.penalty) : 0);
-  cw_voice_set_pitch(sound[SLIP], .66f + v * .019f);
-  cw_voice_set_pan(sound[SLIP], g.side * .311f);
+  const Race *run = replay.active ? &replay.run : &g;
+  float rate = replay.active ? 1.f / replay.rate : 1;
+  bool riding = active && run->phase == RIDING && !(replay.active && replay.paused);
+  float v = run->speed, wind = ease((v - 5) / 26);
+  float rollOutGain = active && !replay.active && g.phase == WON ? .161f * expf(-finishTicks * .008f) : 0;
+  cw_voice_set_volume(sound[WHEELS], riding ? .22f + .12f * wind + .174f * run->penalty : rollOutGain);
+  if (rollOutGain > 0)
+    rate = .338f + .326f * expf(-finishTicks * .009f);
+  cw_voice_set_pitch(sound[WHEELS], rate * (.32f + .037f * v));
+  cw_voice_set_volume(sound[SLIP], riding ? (.449f * run->slide + .136f * run->penalty) : 0);
+  cw_voice_set_pitch(sound[SLIP], rate * (.66f + v * .019f));
+  cw_voice_set_pan(sound[SLIP], run->side * .311f);
   cw_voice_set_volume(sound[AIRFLOW],
-                      riding ? (.094f + .496f * wind) * (1 - .44f * g.tow) * (1 - .187f * g.tuck) : 0);
-  cw_voice_set_pitch(sound[AIRFLOW], .756f + .48f * wind);
-  cw_voice_set_volume(sound[SURF], !active            ? 0
-                                   : g.phase == TITLE ? .201f
-                                                      : .047f + .15f * ease((g.s - 836) / 247));
+                      riding ? (.094f + .496f * wind) * (1 - .44f * run->tow) * (1 - .187f * run->tuck) : 0);
+  cw_voice_set_pitch(sound[AIRFLOW], rate * (.756f + .48f * wind));
+  cw_voice_set_volume(sound[SURF], !active               ? 0
+                                   : run->phase == TITLE ? .201f
+                                                         : .047f + .15f * ease((run->s - 836) / 247));
   cw_voice_set_pan(sound[SURF], .419f);
   float nearest = 500, pan = 0, pitch = 1;
-  if (riding && !solo(&g))
+  if (riding && !solo(run))
     for (int i = 0; i < CARS; i++) {
-      float along = traffic(i, g.ticks) - g.s;
+      float along = traffic(i, run->ticks) - run->s;
       if (fabsf(along) < fabsf(nearest)) {
         nearest = along;
-        float across = lane(i) - g.x;
+        float across = lane(i) - run->x;
         pan = across / hypotf(across, .262f * fabsf(along) + .84f);
         float radial = along / hypotf(along, 2.92f);
         pitch = (.792f + .137f * (i % 4)) * (1 + .003f * (12 + i % 3 + v) * radial);
@@ -122,12 +127,12 @@ static void foley(bool active) {
     }
   motorPitch += .124f * (pitch - motorPitch);
   float gain = ease((87 - fabsf(nearest)) / 71);
-  cw_voice_set_pitch(sound[MOTOR], motorPitch);
+  cw_voice_set_pitch(sound[MOTOR], rate * (motorPitch));
   cw_voice_set_volume(sound[MOTOR], gain * (.076f + .257f * ease((32 - fabsf(nearest)) / 29)));
   cw_voice_set_pan(sound[MOTOR], pan);
   cw_voice_set_pan(sound[PASSBY], pan);
   cw_voice_set_volume(sound[PASSBY], .727f * ease((12 - fabsf(nearest)) / 11));
-  cw_voice_set_pitch(sound[PASSBY], motorPitch * .81f);
+  cw_voice_set_pitch(sound[PASSBY], rate * (motorPitch * .81f));
 }
 static void impact(int id, float strength, float pitch) {
   cw_audio_play(sample[id], &(cw_play_desc){.volume = strength, .pitch = pitch});

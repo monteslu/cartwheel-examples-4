@@ -2,7 +2,7 @@ import { sunlight, lighting } from './fsshadow.mjs';
 import { image, random, air } from './fsair.mjs';
 export const name = 'fsseal';
 export const params = {
-  aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', echo:'vec4', axles:'vec4', contactPoint:'vec4',blueAxles:'vec4',blueContact:'vec4',
+  aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', echo:'vec4', frontPair:'vec4',backPair:'vec4',palm:'vec2',blueFront:'vec4',blueRear:'vec4',
   tracks:{...random,mipmaps:false},
 };
 
@@ -142,16 +142,13 @@ export function surface(ctx) {
     return smoothstep(.17,1,length(vec2(side.div(w),along.div(h)))).oneMinus();
   };
   const ao = max(contact(p.racer,.49,.91),contact(p.rival,.49,.91));
-  const wheels = (point, basis) => {
-    const d = positionWorld.xz.sub(point);
-    const side = abs(dot(d,basis.zw));
-    const reach = abs(dot(d,vec2(basis.w,basis.z.negate())));
-    const distance = length(vec2(side.sub(.123),reach));
-    return smoothstep(.006,.089,distance).oneMinus().add(smoothstep(.05,.216,distance).oneMinus().mul(.39));
-  };
-  const pair = (axles,basis) => max(wheels(axles.xy,basis),wheels(axles.zw,basis));
-  const tyre = max(pair(p.axles,p.contactPoint),pair(p.blueAxles,p.blueContact));
-  const palm = smoothstep(.03,.142,length(positionWorld.xz.sub(p.contactPoint.xy))).oneMinus();
+  const patch = point => length(positionWorld.xz.sub(point));
+  const wheels = axle => min(patch(axle.xy),patch(axle.zw));
+  const distance = min(min(wheels(p.frontPair),wheels(p.backPair)),
+    min(wheels(p.blueFront),wheels(p.blueRear)));
+  const tyre = smoothstep(.016,.047,distance).oneMinus().mul(.59)
+    .add(smoothstep(.018,.107,distance).oneMinus().mul(.36));
+  const palm = smoothstep(.03,.142,patch(p.palm)).oneMinus();
   const rolling = max(palm,tyre);
   // Low beams and tyre contact follow the nearest car through the
   // bends. The spot is wider and weaker at the end of each light cone.

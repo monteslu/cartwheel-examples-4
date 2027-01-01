@@ -29,7 +29,7 @@ static void named(t3_geometry *g, const char *key, const void *data, int count, 
 }
 static void gear(Rig *r, bool local) {
   const cw_blob *asset = cw_res_blob(kit);
-  if (!asset || asset->len < 16 || memcmp(asset->data, "FS03", 4))
+  if (!asset || asset->len < 16 || memcmp(asset->data, "FS04", 4))
     CW_FATAL("Missing Foreshore race suit");
   const uint32_t *header = (const uint32_t *)asset->data;
   uint32_t vertices = header[1], indices = header[2], frames = header[3];
@@ -87,7 +87,7 @@ static void skater(Rig *r) {
   gear(r, local);
   board(r, local);
 }
-static void motion(Rig *r, float tuck, float slide, float steer, int tick, bool won) {
+static void motion(Rig *r, float tuck, float slide, float steer, int tick, float salute) {
   float weights[POSES] = {0};
   float carve = fminf(1, fabsf(steer));
   float lean = carve * (1 - .52f * tuck) * (1 - slide);
@@ -105,9 +105,10 @@ static void motion(Rig *r, float tuck, float slide, float steer, int tick, bool 
     weights[poses[k]] += (1 - at + k) * fade;
     weights[poses[k + 1]] += (at - k) * fade;
   }
-  if (won) {
-    memset(weights, 0, sizeof weights);
-    weights[10] = 1;
+  if (salute > 0) {
+    for (int i = 0; i < POSES; i++)
+      weights[i] *= 1 - salute;
+    weights[10] = salute;
   }
   P *position = r->positions->array;
   t3_vec4 *normal = r->normals->array;
@@ -136,23 +137,4 @@ static void motion(Rig *r, float tuck, float slide, float steer, int tick, bool 
   cw_surface_set(r->finish, "fsboard", "front", contact, 4);
   cw_surface_set(r->finish, "fsboard", "rear", contact + 4, 4);
   cw_surface_set(r->finish, "fsboard", "pressure", contact + 8, 4);
-}
-// Centre the contact shade on the actual wheels and the lowest point
-// on the glove, independently of the board's slip angle.
-static void truckShadows(Rig *r, bool blue) {
-  const t3_mat4 *basis = &r->body->matrix_world;
-  P a = t3_vec3_apply_mat4(PT(0, 0, -.344f), basis);
-  P b = t3_vec3_apply_mat4(PT(0, 0, .344f), basis);
-  P width = t3_vec3_transform_direction(PT(1, 0, 0), basis);
-  P glove = PT(-1200, .032f, 0);
-  P *points = r->positions->array;
-  if (!r->body->visible || r->paint->transparent)
-    a = b = PT(-1200, 0, 0);
-  for (int k = 0; !blue && k < r->count; k++)
-    if (points[k].y < glove.y)
-      glove = points[k];
-  P patch = t3_vec3_apply_mat4(glove, basis);
-  cw_surface_set(seal, "fsseal", blue ? "blueAxles" : "axles", (float[]){a.x, a.z, b.x, b.z}, 4);
-  cw_surface_set(seal, "fsseal", blue ? "blueContact" : "contactPoint",
-                 (float[]){patch.x, patch.z, width.x, width.z}, 4);
 }

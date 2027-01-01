@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the WebGPU practice, Open, Slalom and ghost tests first. All gameplay stills keep the original
+# Run the WebGPU practice, Open, Slalom, ghost and review tests first. All gameplay stills keep the original
 # resolution and framing. The cover and icon crop a coast frame from Open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,7 +20,9 @@ capture paceTurn ghost
 capture cliff
 capture overtake
 capture harbour
-capture finish
+capture rail1072 duel
+capture rail2602 replay
+capture salute240 finish
 magick -background none -font "$font" -pointsize 280 -fill white label:FORESHORE \
   -trim +repage -bordercolor none -border 16 -resize 1500x "$art/logo.png"
 magick "$src/coast-webgpu.png" -crop 570x855+665+70 +repage -resize 800x1200 \

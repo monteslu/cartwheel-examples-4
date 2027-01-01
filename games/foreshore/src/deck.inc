@@ -152,10 +152,3 @@ static void board(Rig *r, bool local) {
   coating = 0;
 }
 static float axleTurn(int dir, float lean, float slide) { return dir * lean * (.127f - .063f * slide); }
-static void spin(Rig *r, float lean, float slide, float distance) {
-  for (int k = 0; k < 2; k++) {
-    t3_object_set_rotation(r->axle[k], 0, axleTurn(k * 2 - 1, lean, slide), 0);
-    for (int j = 0; j < 2; j++)
-      t3_object_set_rotation(r->roller[k][j], -distance / .047f, 0, 0);
-  }
-}

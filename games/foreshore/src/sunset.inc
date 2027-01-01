@@ -3,7 +3,9 @@
 #include "cartwheel/surface.h"
 static t3_material *foliage, *dapple;
 static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint, *carWindow;
-static t3_render_target *surround;
+static t3_render_target *surround, *reflection;
+static t3_camera *mirrorEye;
+static t3_scene *marina;
 static t3_camera *oncoming;
 static t3_render_target *depths;
 static t3_camera *solar;
@@ -62,20 +64,26 @@ static void sunset(void) {
   grain->min_filter = T3_LINEAR_MIPMAP_LINEAR;
   grain->mag_filter = T3_LINEAR;
   grain->wrap_s = grain->wrap_t = T3_REPEAT;
-  static const cw_surface_param skyParams[] = {{"panorama", CW_SURFACE_TEXTURE},
-                                               {"grain", CW_SURFACE_TEXTURE},
-                                               {"sun", CW_SURFACE_VEC3},
-                                               {"seconds", CW_SURFACE_FLOAT}};
-  sea = layer("fscoast", skyParams, 4);
+  static const cw_surface_param skyParams[] = {
+      {"panorama", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},      {"sun", CW_SURFACE_VEC3},
+      {"seconds", CW_SURFACE_FLOAT},    {"reflection", CW_SURFACE_TEXTURE}, {"horizon", CW_SURFACE_VEC2}};
+  t3_render_target_options wave = t3_render_target_options_default();
+  wave.type = T3_HALF_FLOAT_TYPE;
+  reflection = t3_render_target_new(1024, 512, &wave);
+  marina = t3_scene_new();
+  marina->fog = t3_fog_linear(0x915f66, 23, 481);
+  mirrorEye = t3_perspective_camera_new(74, 2, .38f, 840);
+  sea = layer("fscoast", skyParams, sizeof skyParams / sizeof *skyParams);
+  cw_surface_set_texture(sea, "fscoast", "reflection", reflection->texture);
   cw_surface_set_texture(sea, "fscoast", "panorama", cw_res_texture(surface[VISTA]));
   cw_surface_set_texture(sea, "fscoast", "grain", grain);
   direction("fscoast", "sun", sun);
   static const cw_surface_param roadParams[] = {
-      {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},    BEAM_PARAMS,
-      {"frontTyres", CW_SURFACE_VEC4},   {"rearTyres", CW_SURFACE_VEC4},   {"racer", CW_SURFACE_VEC4},
-      {"rival", CW_SURFACE_VEC4},        {"axles", CW_SURFACE_VEC4},       {"contactPoint", CW_SURFACE_VEC4},
-      {"blueAxles", CW_SURFACE_VEC4},    {"blueContact", CW_SURFACE_VEC4}, {"tracks", CW_SURFACE_TEXTURE},
-      {"echo", CW_SURFACE_VEC4}};
+      {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},  BEAM_PARAMS,
+      {"frontTyres", CW_SURFACE_VEC4},   {"rearTyres", CW_SURFACE_VEC4}, {"racer", CW_SURFACE_VEC4},
+      {"rival", CW_SURFACE_VEC4},        {"frontPair", CW_SURFACE_VEC4}, {"backPair", CW_SURFACE_VEC4},
+      {"palm", CW_SURFACE_VEC2},         {"blueFront", CW_SURFACE_VEC4}, {"blueRear", CW_SURFACE_VEC4},
+      {"tracks", CW_SURFACE_TEXTURE},    {"echo", CW_SURFACE_VEC4}};
   seal = layer("fsseal", roadParams, sizeof roadParams / sizeof *roadParams);
   cw_res_texture(surface[ROAD])->anisotropy = 12;
   cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));
@@ -187,6 +195,9 @@ static void clearSunset(void) {
   cw_surface_remove(carWindow, "fstraffic");
   t3_release(carWindow);
   t3_release(surround);
+  t3_release(marina);
+  t3_release(mirrorEye);
+  t3_release(reflection);
   t3_release(oncoming);
   t3_release(casters);
   t3_release(seal);

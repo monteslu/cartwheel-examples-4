@@ -414,6 +414,16 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ## Foreshore
 
+![Two riders racing down the headland towards the lighthouse](games/foreshore/art/duel.jpg)
+
+**Watch your run from the roadside.** Press West after a finish
+or crash to watch the replay. Follow both riders from the Rail
+camera, then tap North to get down to wheel level. Press West
+for slow motion. Pause with South and tap Left or Right to see
+exactly when the board starts to slide.
+
+![Passing the boats with the replay timeline open](games/foreshore/art/replay.jpg)
+
 ![Following the cyan ghost through the rocks above Gull Point](games/foreshore/art/ghost.jpg)
 
 [Race the ghost along the coast, 24 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.51.0/foreshore-preview-personal-best.mp4)

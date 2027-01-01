@@ -274,7 +274,103 @@ static void slalom(bool record, bool chase) {
           r.trial.missed, r.points);
 }
 
+static void sameRun(const Race *a, const Race *b) {
+  assert(a->phase == b->phase && a->ticks == b->ticks && a->mode == b->mode);
+  assert(a->points == b->points && a->event == b->event && a->exits == b->exits && a->passes == b->passes);
+  assert(a->speed == b->speed && a->s == b->s && a->x == b->x && a->vx == b->vx);
+  assert(a->rolling == b->rolling && a->lean == b->lean && a->tuck == b->tuck && a->slide == b->slide);
+  assert(a->rival == b->rival && a->rivalX == b->rivalX && a->rivalSpeed == b->rivalSpeed);
+  assert(a->trial.clock == b->trial.clock && a->trial.missed == b->trial.missed);
+  for (int i = 0; i < GATES; i++) {
+    assert(a->trial.split[i] == b->trial.split[i]);
+    assert(a->trial.line[i] == b->trial.line[i]);
+  }
+}
+static int traceStart, traceEnd;
+static void traced(const Race *a) {
+  if (!traceStart)
+    traceStart = a->ticks;
+  else
+    assert(traceEnd + 1 == a->ticks);
+  traceEnd = a->ticks;
+}
+static void watchRace(int mode) {
+  static Recording tape;
+  static Race poses[REPLAY_LIMIT + 1];
+  Race r, copy;
+  raceClass(&r, mode);
+  tape.length = 0;
+  poses[0] = r;
+  while (r.phase == RIDING) {
+    int tick = r.ticks;
+    assert(tick < REPLAY_LIMIT);
+    // Exercise fractional stick values, quick successive presses and
+    // the full duration of a slide at the lower speed limit.
+    float axis = .85f * sinf(.0573f * tick) + .12f * cosf(.311f * tick);
+    bool slide = mode == CRUISE || tick % 83 >= 62;
+    bool tuck = tick % 17 < 11;
+    recordRide(&tape, &r, axis, tuck, slide);
+    assert(tape.event[tick] == (r.notice == 75 ? r.event : NONE));
+    poses[r.ticks] = r;
+  }
+  assert(r.ticks == tape.length && tape.length > 0);
+  if (mode == CRUISE)
+    assert(r.ticks > 9400);
+  seekRide(&tape, &copy, -19, NULL);
+  sameRun(&copy, &poses[0]);
+  float previousYaw = 0;
+  while (playRide(&tape, &copy)) {
+    sameRun(&copy, &poses[copy.ticks]);
+    float lead = railLead(&tape, copy.s);
+    float dx = road(copy.s) + copy.x - road(copy.s + lead) + 4.016f;
+    float yaw = atan2f(dx, -lead);
+    assert(hypotf(dx, lead) > 2.2f);
+    if (copy.ticks > 1)
+      assert(fabsf(remainderf(yaw - previousYaw, 6.283185f)) < .146f);
+    previousYaw = yaw;
+  }
+  assert(!playRide(&tape, &copy));
+  sameRun(&copy, &r);
+  for (int tick = r.ticks + 72; tick >= 0; tick -= 17) {
+    traceStart = traceEnd = 0;
+    seekRide(&tape, &copy, tick, traced);
+    int end = tick > r.ticks ? r.ticks : tick;
+    sameRun(&copy, &poses[end]);
+    assert(traceEnd == end);
+    if (end > 144)
+      assert(traceStart == end - 144);
+    if (copy.ticks < r.ticks) {
+      assert(playRide(&tape, &copy));
+      sameRun(&copy, &poses[end + 1]);
+    }
+  }
+  fprintf(stderr, "review mode %d exact through %d ticks and reverse seeks\n", mode, r.ticks);
+}
+
+// Aggressive alternating turns put the board near the uphill rail
+// just as the replay would swing past. Check the whole downhill run.
+static void reviewClearance(void) {
+  Recording tape = {0};
+  Race r;
+  raceClass(&r, CRUISE);
+  while (r.phase == RIDING)
+    recordRide(&tape, &r, sinf(.019f * r.ticks) > .13f ? 1 : -1, true, false);
+  seekRide(&tape, &r, 0, NULL);
+  float last = 0;
+  while (playRide(&tape, &r)) {
+    float lead = railLead(&tape, r.s);
+    float x = road(r.s) + r.x - road(r.s + lead) + 4.016f;
+    float yaw = atan2f(x, -lead);
+    assert(hypotf(x, lead) > 2.2f);
+    if (r.ticks > 1)
+      assert(fabsf(remainderf(yaw - last, 6.283185f)) < .06f);
+    last = yaw;
+  }
+}
 int main(int argc, char **argv) {
+  reviewClearance();
+  for (int mode = 0; mode < CLASSES; mode++)
+    watchRace(mode);
   slalom(argc > 1 && !strcmp(argv[1], "slalom"), argc > 1 && !strcmp(argv[1], "ghost"));
   longRun();
   coach();

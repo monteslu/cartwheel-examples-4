@@ -238,6 +238,81 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   if (r->phase == RIDING && (r->s >= FINISH || (!solo(r) && r->rival >= FINISH)))
     r->phase = solo(r) || r->s >= r->rival ? WON : BEATEN;
 }
+// Work out where the Rail camera can safely move alongside the rider.
+// Its trajectory is a function of the whole recorded line. Steering
+// toward the bank cannot suddenly swing the lens through the rider.
+static const float sweeps[][4] = {{18, 48, 147, 43}, {342, 65, 602, 78}, {711, 76, 999, 66}};
+static const float offsets[] = {0, 13, -13, 24, -18, 33, 42};
+enum { SWEEPS = sizeof sweeps / sizeof *sweeps, OFFSETS = sizeof offsets / sizeof *offsets };
+_Static_assert(SWEEPS == sizeof((Recording *)0)->blocked && OFFSETS <= 8, "Invalid replay camera mask");
+static float sweep(int band, int offset, float station) {
+  const float *edge = sweeps[band];
+  float s = station - offsets[offset];
+  return easeIn((s - edge[0]) / edge[1]) * easeIn((edge[2] - s) / edge[3]);
+}
+float railLead(const Recording *tape, float station) {
+  for (int i = 0; i < SWEEPS; i++) {
+    for (int k = 0; k < OFFSETS; k++) {
+      if (tape->blocked[i] & (1u << k))
+        continue;
+      float t = sweep(i, k, station);
+      if (t > 0)
+        return 3.56f - 8.662f * t;
+      break;
+    }
+  }
+  return 3.56f;
+}
+void recordRide(Recording *tape, Race *r, float steer, bool tuck, bool slide) {
+  int tick = r->ticks;
+  if (!tick)
+    for (int i = 0; i < SWEEPS; i++)
+      tape->blocked[i] = 0;
+  if (r->phase == RIDING && tick < REPLAY_LIMIT) {
+    if (tick % CHECKPOINT == 0)
+      tape->state[tick / CHECKPOINT] = *r;
+    tape->steer[tick] = steer;
+    tape->buttons[tick] = tuck + 2 * slide;
+    tape->length = tick + 1;
+  }
+  ride(r, steer, tuck, slide);
+  if (r->x < -1.19f)
+    for (int i = 0; i < SWEEPS; i++)
+      for (int k = 0; k < OFFSETS; k++)
+        if (fabsf(3.56f - 8.662f * sweep(i, k, r->s)) < 2.47f)
+          tape->blocked[i] |= 1u << k;
+  if (r->ticks != tick && tick < REPLAY_LIMIT)
+    tape->event[tick] = r->notice == 75 ? r->event : NONE;
+}
+
+bool playRide(const Recording *tape, Race *copy) {
+  int tick = copy->ticks;
+  if (tick >= tape->length || copy->phase != RIDING)
+    return false;
+  int keys = tape->buttons[tick];
+  ride(copy, tape->steer[tick], keys & 1, keys & 2);
+  return true;
+}
+
+void seekRide(const Recording *tape, Race *copy, int target, void (*trace)(const Race *)) {
+  if (!tape->length)
+    return;
+  if (target < 0)
+    target = 0;
+  if (target > tape->length)
+    target = tape->length;
+  // 144 ticks cover the full 16 m tyre texture even at minimum
+  // speed, plus every particle still in flight at the requested tick.
+  int first = target > 144 ? (target - 144) / CHECKPOINT : 0;
+  *copy = tape->state[first];
+  if (trace && copy->ticks > 0 && copy->ticks == target - 144)
+    trace(copy);
+  while (copy->ticks < target && playRide(tape, copy)) {
+    if (trace && copy->ticks >= target - 144)
+      trace(copy);
+  }
+}
+
 // An unattended title run takes its line from the same bends and
 // traffic as a player. It exercises both slides and the tuck.
 void exhibition(Race *r) {

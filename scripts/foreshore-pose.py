@@ -78,7 +78,27 @@ for level,skew,width in [(.312,-.31,.012),(.358,.154,.009),(.423,-.68,.015),(.56
 # Raised protector and shoulder foam spread the outline of the armour.
 fabric+=.021*soft((-z-.026)*16)*np.exp(-((y-1.298)/.184)**4-(x/.088)**4)
 fabric+=.0115*np.exp(-((side-.186)/.063)**2-((y-1.46)/.123)**2)
+# Keep the rear of the jacket outside the waistband when the spine
+# folds over. The extra ease gathers into the stretch panels at the side.
+back=soft((-z-.019)*13)
+side_panel=soft((side-.076)*16)
+hem=y-.966+z*.16
+fabric+=back*(.012*soft((y-.927)*21)*soft((1.189-y)*13)+.0062*crease(hem,.018))
+fabric+=side_panel*.0037*crease(y-1.03-.154*x-.341*z,.012)
 point+=normal0*fabric[:,None]
+
+# On the suit the dye channels carry actual skin weights and tailors'
+# coordinates. A shirt seam must follow the upper arm into a slide
+# without ever crossing the hips, even where both have the same width.
+arm_bones=A([k.startswith(("upperarm","forearm","hand")) for k in model["bones"]])
+sleeve_weight=(arm_bones[A(mesh["JOINTS_0"])]*A(mesh["WEIGHTS_0"])).sum(1)
+shoulder=joints["upperarm_L"]
+toward=unit(joints["forearm_L"]-shoulder)
+axis=(np.column_stack((side,y,z))-shoulder)@toward
+span=np.clip((axis+.094)/.724,0,1)
+rib=soft((side-.083)*13)*soft((.18-side)*12)*soft((y-.89)*15)*soft((1.342-y)*11)
+tailoring=np.column_stack((np.clip(sleeve_weight,0,1),span,rib,np.zeros(len(point))))[used]
+assert len(tailoring)==len(used) and np.isfinite(tailoring).all()
 
 def pitch(a):
     return A([[1,0,0],[0,cos(a),-sin(a)],[0,sin(a),cos(a)]])
@@ -432,6 +452,11 @@ def helmet(t,kit):
         for step in (.54,1.01):
             b=np.linspace(pi+sign*step-.13,pi+sign*step+.13,11)
             kit.rings(A([shell(b,h,w+.002,d+.002,e) for h,w,d,e,c in profile[16:20]]),[carbon])
+        # Side intake and three recessed vents below the visor.
+        for k in range(3):
+            beta=np.linspace(sign*.47+.104*sign*k,sign*.527+.104*sign*k,7)
+            rows=[shell(beta,h,.11,.182) for h in (-.109,-.105,-.091,-.088)]
+            kit.rings(A(rows)[:,::sign,:],[trim,carbon,carbon,trim])
         # Pinstripes converge towards the exhaust in plan view.
         for start,end,c in [(.0,.139,red),(.176,.226,carbon)]:
             rows=[]
@@ -552,12 +577,52 @@ def gauntlet(kit,hand):
             (.52*length,.011,.013,amber),(length-.007,.01,.012,coal),(length,.001,.001,trim)],12)
     kit.sleeve(palm-right*(sign*.033)+axis*.031,axis*.79-right*(sign*.59)+normal*.22,normal,
         [(0,.022,.019,coal),(.025,.017,.017,trim),(.064,.014,.015,coal),(.077,.001,.001,trim)],14)
+    # Moulded knuckle armour and the contrasting break in its binding.
+    for i in range(4):
+        position=palm+axis*.063+right*((i-1.5)*.02*sign)+normal*.027
+        kit.sleeve(position,normal,right,[
+            (-.012,.011,.014,coal),(.002,.011,.015,trim),(.007,.009,.013,coal),
+            (.009,.005,.008,carbon),(.009,.001,.001,carbon)],12)
     # The bottom of the nylon slider is 64 mm below the palm. Both
     # hand-down slides place that contact face on the road.
     kit.sleeve(palm+axis*.047,-normal,right,[
         (.018,.051,.049,coal),(.036,.053,.052,coal),(.039,.052,.052,trim),
         (.042,.049,.049,amber),(.045,.049,.049,bone),(.061,.048,.048,bone),
         (.064,.044,.044,bone),(.064,.001,.001,bone)],28)
+
+def impact_cap(kit, transforms, suffix):
+    """Replaceable slider above each knee cup, with ribs and recessed fasteners."""
+    def at(joint):
+        name=joint+suffix
+        r,d=transforms[name]
+        return r@joints[name]+d
+    hip,knee,foot=map(at,("thigh","calf","foot"))
+    upper=unit(knee-hip)
+    lower=unit(foot-knee)
+    front=unit(upper-lower)
+    right=unit(np.cross(lower,front))
+    along=np.cross(front,right)
+    dark=(.017,.021,.028,4)
+    edge=(.112,.121,.134,4)
+    plate=(.031,.04,.052,4)
+    # Each lip has a full bevel so the silhouette survives side lighting.
+    kit.sleeve(knee,front,right,[
+        (.049,.058,.073,dark),(.069,.062,.071,coal),(.075,.060,.069,edge),
+        (.077,.059,.068,trim),(.078,.058,.067,coal),(.083,.054,.063,dark),
+        (.092,.049,.055,plate),(.098,.039,.046,plate),(.102,.024,.029,dark),
+        (.104,.011,.014,dark),(.104,.001,.001,dark)],40)
+    for sign in (-1,1):
+        # Slightly curved replaceable skid ribs bracketing the central channel.
+        center=knee+right*(sign*.023)+front*.102
+        kit.sleeve(center,along,right,[
+            (-.038,.004,.002,dark),(-.032,.008,.005,trim),(-.028,.008,.005,plate),
+            (.024,.008,.005,plate),(.027,.008,.004,red),(.032,.006,.003,red),
+            (.034,.002,.002,dark)],14)
+        for up in (-1,1):
+            pivot=knee+right*(sign*.042)+along*(up*.027)
+            kit.sleeve(pivot,front,along,[
+                 (.081,.006,.006,dark),(.094,.006,.006,trim),(.095,.004,.004,dark),
+                 (.095,.001,.001,dark)],12)
 
 def arrange(stance):
     kit=Parts()
@@ -571,11 +636,12 @@ def arrange(stance):
         np.add.at(smooth,corner,triangle)
     sign=np.where(np.sum(smooth*n,axis=1)<0,-1,1)[:,None]
     n=unit(.17*n+.83*unit(smooth)*sign)
-    kit.add(p,n,np.tile([1.,1.,1.,0],(len(p),1)),suit_faces)
+    kit.add(p,n,tailoring.copy(),suit_faces)
     p,n,idx,c=guards(joints,t)
     kit.add(p,n,np.column_stack((c,np.full(len(p),4))),idx)
     helmet(t,kit)
     for sign in (-1,1):
+        impact_cap(kit,t,"_L" if sign==1 else "_R")
         skate_shoe(t,kit,sign)
     for h in hands:
         gauntlet(kit,h)
@@ -629,7 +695,7 @@ def bake(output):
     anchor[:len(used)]=point[used]
     stride=48+((len(p)*10+3)&~3)
     with open(output,"wb") as f:
-        f.write(struct.pack("<4sIII",b"FS03",len(p),idx.size,len(poses)))
+        f.write(struct.pack("<4sIII",b"FS04",len(p),idx.size,len(poses)))
         f.write(idx.astype("<u4").tobytes())
         f.write(anchor.astype("<f4").tobytes())
         colors[:,:3]=np.sqrt(np.clip(colors[:,:3],0,1))*255

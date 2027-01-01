@@ -15,19 +15,19 @@ export function surface({ TSL, p, caster }) {
   return { output: vec4(floor(z).div(255), fract(z), 0, 1) };
 }
 
-export function sunlight({ TSL, p }, bias, penumbra = false) {
+export function sunlight({ TSL, p }, bias, penumbra = false, reach = 96, height = 1536) {
   const { positionWorld, clamp, dot, texture, abs, vec2, max, smoothstep } = TSL;
   const w = positionWorld.sub(p.lightAt).toVar();
-  const depth = dot(w,p.sun).div(96).add(.5);
+  const depth = dot(w,p.sun).div(reach).add(.5);
   const x = dot(w,p.crossU);
   const y = dot(w,p.crossV);
   const uv = vec2(x,y).add(.5).toVar();
   const shade = (u,v,radius=1) => {
-    const light = texture(p.depths,uv.add(vec2(u/3072,v/1536).mul(radius))).toVar();
+    const light = texture(p.depths,uv.add(vec2(u/3072,v/height).mul(radius))).toVar();
     // Outside a silhouette the clear texels carry neither depth nor
     // coverage. Undo the filtering by coverage before the depth test.
     const z = light.r.add(light.g.div(255)).div(max(.001,light.a));
-    const distance = z.sub(depth).mul(96).toVar();
+    const distance = z.sub(depth).mul(reach).toVar();
     const amount = smoothstep(bias,bias+.042,distance).mul(light.a).toVar();
     return {amount, distance};
   };

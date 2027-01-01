@@ -1,6 +1,6 @@
 # Foreshore
 
-![Meeting an oncoming hatchback at sunset](art/hatch.jpg)
+![Chasing the blue rider along the headland in a replay with the controls hidden](art/duel.jpg)
 
 [Watch the first 22 seconds of the earlier v0.48.0 race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4) · [Download the cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/foreshore.wasc)
 
@@ -32,7 +32,7 @@ Use left or right on the title screen to pick a class. The demonstration changes
 | Left stick or D-pad left and right | Carve, or select a class on the title screen |
 | D-pad up | Show or hide your Slalom ghost on the title screen or mid-run |
 | South face button | Start, retry or hold to tuck |
-| West face button | Learn to ride from the title or hold to slide in a bend |
+| West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
 | North face button | Switch between Chase, Trucks and High |
 | East face button | Return to the title |
 | Start | Pause |
@@ -80,7 +80,26 @@ Look for the four pale streaks behind a slide. Each wheel leaves a mark where it
 
 The cars approach from either lane. As they draw near, a second camera looks uphill from the windscreen to capture the road, riders and trees reflected in the glass and paint. The front wheels steer through each bend and all four follow the bank independently.
 
+![Meeting an oncoming hatchback at sunset](art/hatch.jpg)
+
 ![The lighthouse and moorings on the final approach](art/harbour.jpg)
+
+## Watch your run
+
+Press **West** on the results screen to replay the run you just finished. It works after a crash, too. Follow your line from the **Rail** camera, pause on a missed pass or use the bar to find a clean slide. White marks show clean exits. Cyan marks show passes, drafting and clean gates. Red marks show missed gates.
+
+![Racing the blue rider past the moorings in the Rail camera](art/replay.jpg)
+
+| Gamepad | Replay controls |
+|---|---|
+| South | Pause or play. At the end, restart from the top. |
+| Left or right | Jump three seconds. While paused, move one frame at a time. |
+| West | Cycle between full, half and quarter speed |
+| North | Switch between Rail, Chase, Trucks and High |
+| D-pad up | Hide or show the controls and timeline |
+| East | Return to your results |
+
+The race clock stays stopped. Watching a run leaves your scores, records and Slalom ghost alone. The replay lasts until you retry or return to the title.
 
 ## Build and verify
 
@@ -93,6 +112,7 @@ node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
 node tests/foreshore-slalom.mjs
 node tests/foreshore-ghost.mjs
+node tests/foreshore-review.mjs
 scripts/foreshore-make-art.sh
 scripts/build.sh foreshore
 node tests/cart-art.mjs foreshore
@@ -106,6 +126,8 @@ The lesson test checks analogue steering, interrupted camera moves, rumble, retr
 The Slalom test runs a gold time of 41.38 seconds, misses a gate on a retry and checks the stored splits on another attempt. Regenerate its input trace with `tests/foreshore-rules.sh slalom > tests/foreshore-slalom.inputs`. To record the full gold run in `out/gate/foreshore/slalom-webgpu.mp4`, use `node tests/foreshore-slalom.mjs webgpu --film`.
 
 The ghost test sets a 41.38 s best in a private copy of the cart and shuts the host down. It reloads the save, toggles the ghost from the menu and while steering, then chases it through a clean 41.58 s run. The earlier record must survive. Pass `--from-cart=/path/to/v0.50.0/foreshore.wasc` to earn the initial time in an older cart and check the upgrade. Use `tests/foreshore-rules.sh ghost > tests/foreshore-ghost.inputs` to regenerate that second trace. Use `node tests/foreshore-ghost.mjs webgpu --film` to capture the pursuit in `out/gate/foreshore/personal-best-webgpu.mp4`.
+
+The replay test runs Open to the finish, checks the moving celebration and compares the replay against the race at the same ticks. It also checks camera and speed changes, exact stepping, seeking, a collision and retry. Use `node tests/foreshore-review.mjs webgpu --film` to record one continuous capture from the finish into the full replay and back to the harbour in `out/gate/foreshore/instant-replay-webgpu.mp4`.
 
 The race test checks the Open finish, 4 clean exits, 4 close passes and 4,850 points on GL and WebGPU. Each input lasts six ticks. Changing the screenshot list leaves the inputs on the same simulation frames.
 
@@ -125,10 +147,12 @@ The starting mesh is the [CC0 cyclist by tevy](https://tevy.dev/models/cyclist).
 python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/skate.bin
 ```
 
-The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The board has a concave maple deck, steering trucks and four rotating wheels.
+The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The board has a concave maple deck, steering trucks and four rotating wheels. Each truck tilts independently to put both tyres on the road triangles beneath them.
 
-[foreshore-flora.mjs](../../scripts/foreshore-flora.mjs) draws the conifer sprays, grass, ferns and sea thrift. Run `node scripts/foreshore-flora.mjs` with ImageMagick installed to rebuild the foliage texture. The roadside trees grow from the actual bank triangles. Each branch casts sunlight through its needles.
+The water reflects a second view of the headland, lantern, boats and piers from below sea level. The buildings and moorings share a shadow map across the inlet. The nearer shadow map follows both riders through the bends.
+
+[foreshore-flora.mjs](../../scripts/foreshore-flora.mjs) draws the conifer sprays, grass, ferns and sea thrift. Run `node scripts/foreshore-flora.mjs` with ImageMagick installed to rebuild the foliage texture. The roadside trees grow from the actual bank triangles. Sunlight passes between the needles and casts dappled shadows on the road.
 
 The scene shares Skybreak’s distant pines, meadow, gneiss and [Lato Black Italic](assets/fonts/LICENSE). The sunset panorama was generated with OpenAI image generation. [foreshore-road.py](../../scripts/foreshore-road.py) builds the aggregate texture and rolling sound with NumPy and Pillow. Run it in the assets directory. The game synthesizes wind, wheel slip, surf, engines, impacts and pass sounds at startup.
 
-![Crossing the line at Gull Point](art/finish.jpg)
+![Rolling through the finish above the lighthouse](art/finish.jpg)

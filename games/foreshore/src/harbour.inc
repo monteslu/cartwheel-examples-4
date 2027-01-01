@@ -5,7 +5,44 @@ static const float anchors[][3] = {{217, 212, 17}, {318, 325, 23}, {182, 632, 15
 enum { FLEET = sizeof anchors / sizeof *anchors };
 static t3_object *port, *sails[FLEET];
 static P quay(float x, float h, float s) { return PT(x, h - 138, -s); }
+enum { IRON, TIMBER, WHITEWASH, BREAKWATER, SLATE, CLOTH, WINDOW_LIGHT, LANTERN, PANE };
+static t3_scene *portShade;
+static t3_camera *portSun;
+static t3_render_target *portDepths;
+static t3_material *roofShade;
+static P bay;
+
+static void dockGeometry(t3_geometry *geo) {
+  static t3_vec4 paint[MAXV];
+  static P face[MAXV];
+  for (int i = 0; i < n; i += 3) {
+    P a = t3_vec3_sub(xyz[i + 1], xyz[i]), b = t3_vec3_sub(xyz[i + 2], xyz[i]);
+    P norm = cross(a, b);
+    norm = dot(norm, norm) > 1.e-13f ? unit(norm) : PT(0, 1, 0);
+    for (int j = i; j < i + 3; j++) {
+      paint[j] = (t3_vec4){rgb[j].r, rgb[j].g, rgb[j].b, uv[j].x};
+      face[j] = norm;
+    }
+  }
+  named(geo, "marine", paint, n, 4);
+  named(geo, "pierNormal", face, n, 3);
+}
+static void waterlinePaint(void) {
+  static const cw_surface_param params[] = {
+      BEAM_PARAMS, {"grain", CW_SURFACE_TEXTURE}, {"haze", CW_SURFACE_FLOAT}, {"seconds", CW_SURFACE_FLOAT}};
+  portPaint = layer("fsdock", params, sizeof params / sizeof *params);
+  direction("fsdock", "sun", sun);
+  direction("fsdock", "crossU", mul(across, 1.f / 358));
+  direction("fsdock", "crossV", mul(below, 1.f / 96));
+  direction("fsdock", "lightAt", bay);
+  cw_surface_set_texture(portPaint, "fsdock", "grain", grain);
+  cw_surface_set_texture(portPaint, "fsdock", "depths", portDepths->texture);
+  cw_surface_set_float(portPaint, "fsdock", "haze", 1);
+  coating = IRON;
+}
+#include "boatyard.inc"
 static void pier(float x, float s, float u, float t, float w) {
+  coating = TIMBER;
   float distance = hypotf(u - x, t - s);
   P across = PT((t - s) / distance, 0, (u - x) / distance);
   P a = quay(x, 1.32f, s), b = quay(u, 1.32f, t);
@@ -17,132 +54,261 @@ static void pier(float x, float s, float u, float t, float w) {
     panel(left, add(left, low), add(right, low), right, t3_color_hex(0x534340));
     rod(left, right, .143f, .143f, 0x876953, 6);
   }
+  P span = t3_vec3_sub(b, a);
+  float height = w > 2 ? 1.0f : .57f;
+  P postHeight = PT(0, height, 0);
+  if (w < 6) {
+    int boards = (int)(distance / .345f);
+    for (int k = 0; k < boards; k++) {
+      P p = add(a, mul(span, (float)k / boards));
+      P next = add(p, mul(span, .051f / distance));
+      P edge = mul(side, .979f);
+      p.y += .018f;
+      next.y += .018f;
+      panel(add(p, edge), add(p, mul(edge, -1)), add(next, mul(edge, -1)), add(next, edge),
+            lit(t3_color_hex(0x453738), .57f + .646f * rnd()));
+    }
+    int posts = (int)(distance / 3.1f);
+    for (int k = -1; k <= 1; k += 2) {
+      for (int l = 0; l <= posts; l++) {
+        P p = add(add(a, mul(span, (float)l / posts)), mul(side, k * .944f));
+        rod(add(p, low), add(p, postHeight), .147f, .12f, 0x372724, 6);
+        if (w > 2 && l < posts) {
+          P upper = add(p, postHeight);
+          rod(upper, add(upper, mul(span, 1.f / posts)), .064f, .063f, 0xd9c198, 6);
+        }
+        if (w > 2 && l % 3 == 1) {
+          P p2 = add(p, mul(side, k * .41f));
+          riprap(p2.x, -p2.z, 1.24f + .693f * rnd(), .17f);
+          coating = TIMBER;
+        }
+      }
+    }
+  }
   int count = (int)floorf(distance / 7);
   for (int i = 0; i < count; i++) {
     P p = add(add(a, mul(t3_vec3_sub(b, a), (i + .5f) / count)), mul(side, .863f));
     rod(add(p, low), add(p, PT(0, .56f, 0)), .17f, .163f, 0x432f2b, 6);
     if (i % 3)
       continue;
-    rod(p, add(p, PT(0, 5, 0)), .061f, .052f, 0x272431, 7);
-    rod(add(p, PT(0, 4.66f, 0)), add(p, PT(0, 5.24f, 0)), .151f, .228f, 0xffcc6b, 9);
+    coating = IRON;
+    rod(p, add(p, PT(0, 5, 0)), .081f, .069f, 0x272431, 7);
+    rod(add(p, PT(0, 5.24f, 0)), add(p, PT(0, 5.58f, 0)), .33f, .027f, 0x34272b, 7);
+    coating = WINDOW_LIGHT;
+    rod(add(p, PT(0, 4.66f, 0)), add(p, PT(0, 5.24f, 0)), .17f, .262f, 0xffcc6b, 9);
+    coating = TIMBER;
   }
 }
 static void beacon(void) {
   float x = 94, s = 1229;
+  for (int i = 0; i < 112; i++) {
+    float angle = rnd() * 6.283185f;
+    float d = 6.33f + rnd() * 4.85f;
+    float dx = x + cosf(angle) * d, z = s + sinf(angle) * d;
+    if (fabsf(.834f * (dx - x) - .553f * (z - s)) < 3.34f && z < s)
+      continue;
+    riprap(dx, z, .51f + rnd() * 1.69f, .17f + .57f * rnd());
+    riprap(dx + (rnd() - .5f) * 3.1f, z + (rnd() - .5f) * 3.1f, .48f + .83f * rnd(), .31f);
+  }
+  coating = WHITEWASH;
   rod(quay(x, -.3f, s), quay(x, 2.68f, s), 8.2f, 6.89f, 0x574946, 17);
-  rod(quay(x, 2.64f, s), quay(x, 4.98f, s), 5.3f, 4.74f, 0xab8870, 19);
+  rod(quay(x, 2.64f, s), quay(x, 4.98f, s), 5.3f, 4.74f, 0xab8870, 38);
+  rod(quay(x, 2.61f, s), quay(x, 2.89f, s), 5.74f, 5.74f, 0x583d34, 42);
+  rod(quay(x, 4.83f, s), quay(x, 5.11f, s), 5.27f, 5.15f, 0x644734, 46);
+  for (int k = 0; k < 14; k++) {
+    float d = 8.107f - .243f * k;
+    P step = quay(x - d * .711f, 1.4f + .259f * k, s - d * .705f);
+    block(step.x, step.y, step.z, .872f, .244f, .881f, 0x96735d);
+  }
   for (int k = 0; k < 5; k++) {
     float h = 4.88f + 4.3f * k, w = 4.64f - .421f * k;
-    rod(quay(x, h, s), quay(x, h + 4.3f, s), w, w - .421f, k == 1 || k == 3 ? 0xa73822 : 0xf0d7b4, 25);
-    P low = quay(x, h + 1.4f, s - w + .176f), high = add(low, PT(0, 1.114f, .154f));
-    rod(low, high, .316f, .277f, 0x231c27, 7);
+    rod(quay(x, h, s), quay(x, h + 4.3f, s), w, w - .421f, k == 1 || k == 3 ? 0xa73822 : 0xfde4c7, 52);
+    for (int j = 0; j < 3; j++) {
+      float angle = .364f - j * 1.831f;
+      P across = PT(cosf(angle), 0, -sinf(angle)), radial = PT(sinf(angle), 0, cosf(angle));
+      P low = add(quay(x, h + 1.23f, s), mul(radial, w + .04f));
+      P width = mul(across, .42f);
+      P top = add(add(low, PT(0, 1.24f, 0)), mul(radial, -.114f));
+      P a = add(low, width), b = add(low, mul(width, -1)), c = add(top, mul(width, -1)), d = add(top, width);
+      coating = (k == 2 && j == 1) ? WINDOW_LIGHT : PANE;
+      panel(a, b, c, d, t3_color_hex(coating == WINDOW_LIGHT ? 0xc57f38 : 0x241927));
+      coating = IRON;
+      rod(a, d, .077f, .077f, 0x634f42, 5);
+      rod(b, c, .077f, .077f, 0x634f42, 5);
+      rod(a, b, .119f, .119f, 0x684a3f, 6);
+      rod(c, d, .091f, .093f, 0x52382f, 6);
+      rod(low, top, .036f, .031f, 0x9a8879, 5);
+    }
+    coating = WHITEWASH;
   }
   rod(quay(x, 26.37f, s), quay(x, 27.77f, s), 2.6f, 3.84f, 0x483337, 26);
   rod(quay(x, 27.73f, s), quay(x, 28.08f, s), 4.013f, 3.98f, 0xe9c5a4, 27);
+  coating = LANTERN;
   rod(quay(x, 28.08f, s), quay(x, 32.06f, s), 2.15f, 2.15f, 0xffec9c, 21);
+  coating = IRON;
   for (int j = 0; j < 16; j++) {
     float a = j * .3926991f;
     P r = PT(cosf(a), 0, sinf(a));
     P p = add(quay(x, 28.04f, s), mul(r, 3.75f));
     rod(p, add(p, PT(0, 1.11f, 0)), .049f, .048f, 0x1e1821, 5);
+    for (int k = 0; k < 2; k++) {
+      P ring = add(p, PT(0, .53f + .56f * k, 0));
+      P end = add(quay(x, 28.57f + .56f * k, s), mul(PT(cosf(a + .3926991f), 0, sinf(a + .3926991f)), 3.75f));
+      rod(ring, end, .048f, .048f, 0x241e26, 5);
+    }
+    P brace = add(quay(x, 24.74f, s), mul(r, 2.68f));
+    rod(brace, add(p, PT(0, -.36f, 0)), .09f, .126f, 0x251719, 6);
     if (j % 2 == 0) {
       P post = add(quay(x, 28.04f, s), mul(r, 2.25f));
       rod(post, add(post, PT(0, 4.07f, 0)), .113f, .112f, 0x282029, 6);
     }
   }
-  rod(quay(x, 29.11f, s), quay(x, 29.19f, s), 3.838f, 3.838f, 0x291c28, 28);
+  rod(quay(x, 27.71f, s), quay(x, 27.82f, s), 4.08f, 4.08f, 0x211a1f, 42);
+  rod(quay(x, 31.91f, s), quay(x, 32.14f, s), 3.12f, 3.16f, 0x28191b, 38);
   rod(quay(x, 32.07f, s), quay(x, 34.14f, s), 3.01f, .65f, 0x9b2d16, 22);
   rod(quay(x, 34.1f, s), quay(x, 35.9f, s), .132f, .073f, 0x201820, 8);
 }
-static void boat(P p, float length, float angle, int sail, unsigned paint) {
-  P forward = PT(sinf(angle), 0, -cosf(angle)), right = PT(cosf(angle), 0, sinf(angle));
-  P up = PT(0, 1, 0);
-  P bow = add(p, mul(forward, .54f * length)), stern = add(p, mul(forward, -.46f * length));
-  for (int side = -1; side <= 1; side += 2) {
-    P a = add(stern, mul(right, side * .155f * length)), b = add(p, mul(right, side * .19f * length));
-    P c = add(bow, mul(up, .137f * length)), d = add(b, mul(up, .09f * length)),
-      e = add(a, mul(up, .081f * length));
-    panel(a, b, d, e, t3_color_hex(paint));
-    panel(b, bow, c, d, t3_color_hex(paint));
-    P rail = mul(up, .26f);
-    rod(e, d, .08f, .08f, 0xf5e6c9, 5);
-    rod(d, c, .08f, .08f, 0xf5e6c9, 5);
-    panel(add(e, rail), add(d, rail), add(p, rail), add(stern, rail), t3_color_hex(0x957359));
-  }
-  P h = add(p, mul(up, length * (.92f + .53f * rnd())));
-  rod(p, h, .069f, .037f, 0xede4d3, 7);
-  P boom = add(p, mul(up, .181f * length));
-  P tack = add(boom, mul(forward, -.408f * length));
-  rod(boom, tack, .058f, .047f, 0x6f4b35, 5);
-  rod(bow, h, .009f, .009f, 0xa79783, 4);
-  if (sail) {
-    P cinch = add(h, mul(up, -.091f * length));
-    tri(boom, cinch, tack, t3_color_hex(0xffe2b1));
-    tri(add(boom, mul(forward, .06f * length)), add(cinch, mul(up, -.084f * length)),
-        add(bow, mul(up, .16f * length)), t3_color_hex(sail == 1 ? 0xe68040 : 0xead0bc));
+#include "rigging.inc"
+// Mirror just the boats and the shoreline into a second scene. Meshes
+// share the source geometry and materials. Water never samples itself.
+static Projection reflectors[96];
+static int reflectionCount;
+static void reflectGroup(t3_object *o) {
+  for (int k = 0; k < o->child_count; k++) {
+    if (reflectionCount >= (int)(sizeof reflectors / sizeof *reflectors))
+      CW_FATAL("Too many harbour batches");
+    t3_mesh *m = (t3_mesh *)o->children[k];
+    t3_mesh *copy = t3_mesh_new(m->geometry, m->materials[0]);
+    t3_object_add((t3_object *)marina, copy);
+    t3_release(copy);
+    reflectors[reflectionCount++] = (Projection){m, copy};
+    if (o == port && m->materials[0] == portPaint) {
+      t3_mesh *shadow = t3_mesh_new(m->geometry, roofShade);
+      t3_object_add((t3_object *)portShade, shadow);
+      t3_release(shadow);
+    }
   }
 }
-static void boathouse(float x, float z, float w, float h, unsigned wall) {
-  unsigned roof = rnd() < .39f ? 0x843920 : 0x4c3734;
-  block(x, -136.7f + h * .5f, -z, w, h * .5f, 5.97f, wall);
-  P a = quay(x - w - .21f, h + 1.31f, z - 6.23f), b = quay(x + w + .21f, h + 1.31f, z - 6.23f);
-  P c = quay(x, h + 4.36f, z - 6.23f), d = PT(0, 0, -12.46f);
-  tri(a, b, c, t3_color_hex(wall));
-  panel(a, c, add(c, d), add(a, d), t3_color_hex(roof));
-  panel(b, c, add(c, d), add(b, d), lit(t3_color_hex(roof), 1.4f));
-  block(x, -135.f, -z + 6.07f, 1.7f, 1.7f, .1f, 0x28303a);
-  for (int i = -1; i <= 1; i++)
-    for (float k = 5.4f; k < h + .61f; k += 2.8f)
-      block(x + i * w * .57f, -138 + k, -z + 6.03f, .622f, .928f, .094f, rnd() < .37f ? 0xffad51 : 0x2e2b39);
+
+static void reflectSea(P eye, float angle) {
+  // Mirror the camera below mean sea level and centre the reflected
+  // field slightly above the horizon to keep steep angles in frame.
+  P right = PT(cosf(angle), 0, sinf(angle));
+  P to = PT(right.z, .312f, -right.x);
+  P p = PT(eye.x, -276 - eye.y, eye.z);
+  P look = add(p, to);
+  t3_object_set_position(mirrorEye, p.x, p.y, p.z);
+  t3_object_look_at(mirrorEye, look.x, look.y, look.z);
+  cw_surface_set(sea, "fscoast", "horizon", (float[]){right.x, right.z}, 2);
+  for (int k = 0; k < reflectionCount; k++) {
+    Projection o = reflectors[k];
+    o.shade->base.visible = o.mesh->base.parent->visible;
+    if (o.shade->base.visible)
+      t3_object_set_matrix_world(o.shade, &o.mesh->base.matrix_world);
+  }
+  t3_renderer_set_clear_color(render, 0, 0);
+  t3_renderer_set_render_target(render, reflection);
+  t3_renderer_render(render, marina, mirrorEye);
+  t3_renderer_set_render_target(render, NULL);
+  t3_renderer_reset_bindings(render);
 }
+
 static void buildHarbour(void) {
+  reflectionCount = 0;
+  bay = quay(90, 16, 1246);
+  portShade = t3_scene_new();
+  portSun = t3_orthographic_camera_new(-179, 179, 48, -48, .01f, 400);
+  P light = add(bay, mul(sun, 200));
+  portSun->base.up = mul(below, -1);
+  t3_object_set_position(portSun, light.x, light.y, light.z);
+  t3_object_look_at(portSun, bay.x, bay.y, bay.z);
+  t3_render_target_options depth = t3_render_target_options_default();
+  portDepths = t3_render_target_new(3072, 768, &depth);
+  roofShade = t3_mesh_lambert_material_new(0xffffff);
+  roofShade->side = T3_DOUBLE_SIDE;
+  roofShade->fog = false;
+  if (!cw_surface_apply(roofShade, "fsshadow"))
+    CW_FATAL("Foreshore harbour shade unavailable");
+  P lightScale = mul(sun, 96.f / 400);
+  cw_surface_set(roofShade, "fsshadow", "sun", (float[]){lightScale.x, lightScale.y, lightScale.z}, 3);
+  cw_surface_set(roofShade, "fsshadow", "lightAt", (float[]){bay.x, bay.y, bay.z}, 3);
   port = parent = mount((t3_object *)world, 0, 0, 0);
-  material(PLAIN);
+  material(MARINE);
+  waterlinePaint();
   seed = 0xb4726d39;
-  pier(31, 1276, 162, 1276, 11);
+  pier(6, 1276, 162, 1276, 11);
   pier(146, 1276, 217, 1207, 4.53f);
   pier(217, 1207, 208, 1158, 3.42f);
   pier(41, 1149, 94, 1229, 3.23f);
   pier(127, 1265, 127, 1218, 1.15f);
   beacon();
-  float x = 24;
-  for (int i = 0; i < 12; i++) {
-    float w = 4.157f + 2.541f * rnd();
-    x += w;
-    boathouse(x, 1275 + 1.47f * rnd(), w, 5.71f + 5.46f * rnd(),
-              (unsigned[]){0xc17c49, 0x833626, 0xbfaf8f, 0x709184, 0xba8e76}[i % 5]);
-    x += w + .4f + rnd();
-  }
-  for (int k = 0; k < 10; k++) {
-    float x = (k % 2) ? 134.2f : 119.8f;
-    boat(quay(x, .046f, 1219 + 8.4f * (k / 2) + rnd()), 7.3f + 4.57f * rnd(), 1.397f + rnd() * .28f, 0,
-         (unsigned[]){0x715551, 0xbd6841, 0x383547, 0xeee1cd}[k % 4]);
+  boatyard();
+  const float slips[][4] = {{119.2f, 1220, 11.4f, 1.456f}, {134.3f, 1224, 8.1f, 4.68f},
+                            {117.4f, 1232, 13.14f, 1.54f}, {136.2f, 1233, 11.87f, 1.46f},
+                            {134.1f, 1242, 8.48f, 4.54f},  {119.61f, 1249, 9.73f, 4.76f},
+                            {117.7f, 1256, 13.08f, 1.39f}, {133.2f, 1259, 6.82f, 1.85f}};
+  unsigned hull[] = {0xf4d9a4, 0x9e442c, 0x152747, 0xe1ded2, 0x562021, 0x3b7569, 0xc3c6c5, 0x5e2419};
+  for (unsigned i = 0; i < sizeof slips / sizeof *slips; i++) {
+    const float *m = slips[i];
+    boat(quay(m[0], .036f, m[1]), m[2], m[3], i == 1 || i == 2 || i == 5 || i == 7 ? -1 : 0, hull[i]);
   }
   for (int k = 0; k < 4; k++)
     boat(quay(138 + 23 * rnd() + k * 26, .067f, 1091 + 53 * rnd()), 11 + 5 * rnd(), 2.71f + .72f * rnd(),
          1 + k % 2, 0xe97939);
   flush();
+  reflectGroup(port);
+  t3_release(portPaint);
+  // The buildings, pontoons and moored fleet stay put. Their casting
+  // geometry is in world coordinates, so one pass covers the harbour.
+  t3_renderer_set_clear_color(render, 0, 0);
+  t3_renderer_set_render_target(render, portDepths);
+  t3_renderer_render(render, portShade, portSun);
+  t3_renderer_set_render_target(render, NULL);
+  t3_renderer_reset_bindings(render);
   for (int i = 0; i < FLEET; i++) {
+    waterlinePaint();
     parent = sails[i] = mount((t3_object *)world, anchors[i][0], -138, -anchors[i][1]);
     boat(PT(0, 0, 0), anchors[i][2], .75f + rnd() * 1.76f, 1 + i % 3, 0xc79c79);
     flush();
+    reflectGroup(sails[i]);
+    t3_release(portPaint);
   }
+  coating = 0;
+  tex = PLAIN;
+}
+static void clearHarbour(void) {
+  for (int i = -1; i < FLEET; i++) {
+    t3_object *group = i < 0 ? port : sails[i];
+    t3_mesh *mesh = (t3_mesh *)group->children[0];
+    cw_surface_remove(mesh->materials[0], "fsdock");
+  }
+  cw_surface_remove(roofShade, "fsshadow");
+  t3_release(roofShade);
+  t3_release(portSun);
+  t3_release(portShade);
+  t3_release(portDepths);
 }
 // Fade distant vessels into the same haze as the far headlands.
-// The group only owns plain meshes built by boat, pier and beacon.
 static void nauticalHaze(t3_object *group, float range) {
   float alpha = ease((475 - range) / 226);
   group->visible = alpha > .008f;
   if (!group->visible)
     return;
-  for (int j = 0; j < group->child_count; j++) {
-    t3_mesh *mesh = (t3_mesh *)group->children[j];
-    t3_material *paint = mesh->materials[0];
-    paint->transparent = alpha < .999f;
-    paint->opacity = alpha;
-  }
+  t3_mesh *mesh = (t3_mesh *)group->children[0];
+  t3_material *paint = mesh->materials[0];
+  paint->transparent = alpha < .999f;
+  cw_surface_set_float(paint, "fsdock", "haze", alpha);
+  if (group == port)
+    for (int i = 1; i < group->child_count; i++) {
+      t3_material *leaf = ((t3_mesh *)group->children[i])->materials[0];
+      if (leaf != paint) {
+        leaf->transparent = paint->transparent;
+        leaf->opacity = alpha;
+      }
+    }
 }
 static void tide(float s, float time) {
+  cw_surface_set_global("fsdock", "seconds", &time, 1);
   nauticalHaze(port, hypotf(road(s) - 94, 1212 - s));
   for (int i = 0; i < FLEET; i++) {
     float x = anchors[i][0], z = anchors[i][1];

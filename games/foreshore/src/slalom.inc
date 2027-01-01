@@ -68,5 +68,5 @@ static void slalomResult(void) {
   else
     snprintf(line, sizeof line, "%s", next[award]);
   textLeft(sans, line, 90, 652, 33, 0, CREAM);
-  action("{tuck}    Retry          {back}    Title", 91, 788, 37);
+  action("{tuck}   Retry       {slide}   Replay       {back}   Title", 91, 788, 37);
 }

@@ -13,6 +13,33 @@ static void fade(float x, float y, float w, float h, cw_color a, cw_color b, boo
   static const uint32_t indices[] = {0, 1, 2, 0, 2, 3};
   cw_r2d_triangles((cw_texture){0}, v, 4, indices, 6);
 }
+// Keep small text legible over the low sun without cutting a straight
+// dark rectangle across the sky. Negative width puts it on the right.
+static void cornerShade(float x, float width, float height) {
+  enum { COL = 8, ROW = 6 };
+  cw_vertex2d v[(COL + 1) * (ROW + 1)];
+  uint32_t indices[6 * COL * ROW];
+  int index = 0, vertex = 0;
+  for (int j = 0; j <= ROW; j++) {
+    float t = (float)j / ROW;
+    float opacity = 222 * (1 - ease((t - .48f) / .52f));
+    for (int i = 0; i <= COL; i++) {
+      float u = (float)i / COL;
+      unsigned alpha = (unsigned)roundf(opacity * (1 - ease(u)));
+      v[vertex++] = (cw_vertex2d){V(x + u * width, t * height), {0}, C(0x080c1900 | alpha)};
+      if (!i || !j)
+        continue;
+      uint32_t a = vertex - COL - 3, b = a + 1, c = vertex - 1, d = c - 1;
+      indices[index++] = a;
+      indices[index++] = b;
+      indices[index++] = c;
+      indices[index++] = a;
+      indices[index++] = c;
+      indices[index++] = d;
+    }
+  }
+  cw_r2d_triangles((cw_texture){0}, v, vertex, indices, index);
+}
 static void slash(float x, float y, float w, float h, cw_color color) {
   float skew = h * .212f;
   cw_vec2 v[] = {V(x + skew, y), V(x + w + skew, y), V(x + w, y + h), V(x, y + h)};
@@ -80,7 +107,7 @@ static void pressure(float value, float x, float y, float w, cw_color colour) {
 }
 static void speedo(void) {
   char text[86];
-  fade(0, 0, 501, g.mode == SLALOM && ghost.ready ? 252 : 215, C(0x090c18dc), C(0x090c1800), false);
+  cornerShade(0, 541, g.mode == SLALOM && ghost.ready ? 336 : 301);
   slash(38, 41, 7, 97, ORANGE);
   int speed = (int)(g.speed * 3.6f + .5f);
   snprintf(text, sizeof text, "%02d", speed);
@@ -89,7 +116,7 @@ static void speedo(void) {
   pressure(speed / 120.f, 42, 145, 249, ORANGE);
   snprintf(text, sizeof text, "%05.2f s", (g.mode == SLALOM ? g.trial.clock : g.ticks) / 60.f);
   textLeft(heavy, text, 50, 178, 29, .5f, CREAM);
-  fade(1433, 0, 487, 167, C(0x0a0c1700), C(0x0a0c17ca), false);
+  cornerShade(1920, -528, 229);
   snprintf(text, sizeof text, "%d m", (int)ceilf(FINISH - g.s));
   label(heavy, text, 1735, 66, 49, -1, CW_WHITE);
   if (!solo(&g)) {
@@ -203,16 +230,61 @@ static void result(void) {
              book->score[g.mode]);
     textLeft(heavy, text, 91, 637, 33, 1, AQUA);
   }
-  action("{tuck}    Retry          {back}    Title", 91, 783, 37);
+  action("{tuck}   Retry       {slide}   Replay       {back}   Title", 91, 783, 37);
 }
 #include "lesson.inc"
+static void reviewOverlay(void) {
+  if (replay.hidden)
+    return;
+  char text[112];
+  const Race *r = &replay.run;
+  const char *lens = replay.camera == 3 ? "Rail" : lensName[replay.camera];
+  const char *rate = replay.rate == 1 ? "1x" : replay.rate == 2 ? "1/2x" : "1/4x";
+  bool end = r->ticks == recording.length;
+  cornerShade(0, 836, 192);
+  slash(61, 44, 9, 56, ORANGE);
+  textLeft(heavy, "REPLAY", 97, 73, 42, 2, CW_WHITE);
+  snprintf(text, sizeof text, "%s    /    %s%s", lens, end ? "End" : rate,
+           replay.paused && !end ? "    Paused" : "");
+  textLeft(heavy, text, 311, 77, 33, 1, AQUA);
+  fade(0, 840, 1920, 240, C(0x080c1900), C(0x080c19f8), true);
+  snprintf(text, sizeof text, "%d km/h    /    %d m", (int)(r->speed * 3.6f + .5f), (int)r->s);
+  textLeft(heavy, text, 62, 916, 31, 1, CREAM);
+  snprintf(text, sizeof text, "%05.2f    /    %05.2f s", r->ticks / 60.f, recording.length / 60.f);
+  textLeft(heavy, text, 1574, 916, 31, 1, CW_WHITE);
+  if (r->notice && r->phase == RIDING) {
+    static const char *events[] = {"",          "DRAFT", "OVERTAKE", "CLOSE PASS", "CLEAN EXIT",
+                                   "RECOVERED", "CLEAR", "CENTRE",   "MISS"};
+    cw_color ink = r->event == WIDE ? ORANGE : AQUA;
+    label(heavy, events[r->event], 959, 916, 31, 2, ink);
+  }
+  float t = r->ticks / (float)recording.length;
+  pressure(t, 61, 949, 1798, ORANGE);
+  for (int i = 0; i < recording.length; i++) {
+    int event = recording.event[i];
+    if (event == NONE || event == SAVED)
+      continue;
+    float x = 61 + (i + 1) * 1798.f / recording.length;
+    cw_color color = event == WIDE ? C(0xff3d25ff) : event == EXIT ? CREAM : AQUA;
+    slash(x - 2.5f, 944, 5, 18, color);
+  }
+  slash(55 + t * 1798, 940, 12, 26, CREAM);
+  action(end ? "{tuck}   Restart" : replay.paused ? "{tuck}   Play" : "{tuck}   Pause", 63, 995, 31);
+  action(replay.paused ? "{left} {right}   Frame" : "{left} {right}   Skip 3 s", 366, 995, 31);
+  action("{slide}   Speed", 732, 995, 31);
+  action("{camera}   Camera", 1011, 995, 31);
+  action("{ghost}   Hide", 1342, 995, 31);
+  action("{back}   Results", 1612, 995, 31);
+}
 static void draw(void *u, double dt) {
   (void)u;
   (void)dt;
   bool demo = g.phase == TITLE;
-  view(demo ? &attract : &g, demo ? titleTicks : -1);
+  view(replay.active ? &replay.run : demo ? &attract : &g, demo ? titleTicks : -1);
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
-  if (demo)
+  if (replay.active)
+    reviewOverlay();
+  else if (demo)
     entrance();
   else if (practice.lesson)
     lessonCard();

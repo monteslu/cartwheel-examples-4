@@ -5,15 +5,17 @@ export const params = { ...lighting, grain: random, panorama: image, team: 'vec4
 
 // Seams, piping and numbers use the leather's bind coordinates, so the
 // pieces stay sewn when elbows fold or a glove drops to the pavement.
-function suit({ TSL, p }, a) {
+function suit({ TSL, p }, a, tailoring) {
   const { vec2, vec3, abs, dot, clamp, mix, min, max, smoothstep } = TSL;
   const ink = vec3(.014,.019,.03);
   const red = p.team.rgb;
   const white = vec3(.831,.767,.641);
   const x = abs(a.x), y = a.y;
-  const stripe = (d, w) => smoothstep(w-.0013,w+.0013,abs(d)).oneMinus();
+  const pixel = clamp(max(TSL.length(TSL.dFdx(a)),TSL.length(TSL.dFdy(a))).mul(.353),.0011,.009).toVar();
+  const stripe = (d,w) => smoothstep(pixel.negate(),pixel,abs(d).sub(w)).oneMinus().mul(min(1,TSL.float(w*1.4).div(pixel)));
   const stripePair = d => max(stripe(d,.0017),stripe(d.sub(.005),.0012));
-  const arm = smoothstep(.176,.232,x);
+  const arm = smoothstep(.131,.741,tailoring.x);
+  const length = tailoring.y.mul(.724).sub(.094);
   const back = smoothstep(-.068,-.031,a.z).oneMinus();
   const shoulder = y.sub(1.454).add(x.mul(.41));
   const shoulderCap = smoothstep(1.378,1.405,y).mul(smoothstep(.143,.184,x));
@@ -25,24 +27,29 @@ function suit({ TSL, p }, a) {
   const collar = smoothstep(1.496,1.535,y).mul(smoothstep(.077,.13,x).oneMinus());
   // A stitched shoulder yoke closes over both sleeves. The dark
   // stretch inserts carry the arm from the armpit into the elbow cap.
-  const bicep = y.sub(x.mul(.42)).sub(1.189);
-  const racingStripe = stripe(bicep,.028).mul(arm);
-  const elbow = smoothstep(.041,.058,bicep).mul(arm);
-  const armFlash = stripePair(bicep.sub(.034)).mul(arm);
+  const bicep = length.add(a.z.mul(.291)).sub(.167).toVar();
+  const racingStripe = stripe(bicep,.014).mul(arm);
+  const elbow = smoothstep(-.038,-.029,bicep).oneMinus().mul(arm);
+  const seam = max(stripe(bicep.add(.027),.004), stripePair(bicep.sub(.024)));
+  const cuff = stripePair(length.sub(.469).add(a.z.mul(.272)));
+  const armFlash = max(seam,cuff).mul(arm);
   const yoke = smoothstep(.004,.014,shoulder).mul(smoothstep(.203,.271,x).oneMinus());
   const yokePiping = stripe(shoulder,.004).mul(smoothstep(.184,.311,x).oneMinus());
   const dart = stripePair(x.sub(.103).add(y.sub(1.127).mul(.36))).mul(back);
   const high = max(max(shoulderCap,elbow),max(racingStripe,jacketMask));
   const main = mix(ink,red,high);
-  const cap = mix(main,red.mul(.318),yoke);
+  const cap = mix(main,red.mul(.418),yoke);
   const zip = a.x.abs().mul(1).add(smoothstep(-.03,.019,a.z).oneMinus());
   const zipFront = stripe(zip,.006).mul(smoothstep(1.007,1.061,y));
   const binder = max(max(armFlash,yokePiping),border);
   const sleeves = mix(mix(cap,white,binder),ink,max(collar,zipFront));
-  const belt = y.add(a.z.mul(.12)).sub(1.012);
-  const elastic = smoothstep(.037,.064,belt).mul(smoothstep(.146,.171,belt).oneMinus());
-  const pleats = TSL.sin(belt.mul(523)).mul(.011).add(.036).mul(elastic).mul(back);
-  const waist = mix(ink.add(pleats),vec3(.092,.086,.077),dart.mul(elastic));
+  const belt = y.add(a.z.mul(.149)).sub(.966);
+  const elastic = smoothstep(.041,.064,belt).mul(smoothstep(.181,.207,belt).oneMinus());
+  const lumbar = x.sub(y.sub(.978).mul(.167)).sub(.091);
+  const inset = smoothstep(.004,.014,lumbar).oneMinus().mul(elastic).mul(back);
+  const pleats = TSL.sin(belt.mul(412).add(x.mul(7))).mul(.012).add(.033).mul(inset);
+  const zipLip = max(stripe(lumbar,.0024).mul(back),dart).mul(elastic);
+  const waist = mix(ink.add(pleats),vec3(.126,.107,.084),zipLip);
   // The thigh armour is inset into the leather. Its double stitching
   // runs down the outside of each leg, clear of the flexible knee.
   const pad = x.sub(.143).sub(y.sub(.733).mul(.147)).add(a.z.mul(.22));
@@ -54,9 +61,12 @@ function suit({ TSL, p }, a) {
   const leather = waist.add(vec3(.016,.019,.023).mul(arm.oneMinus()));
   const leg = mix(leather,ink.add(.026),max(reinforcement,knee));
   const lower = mix(leg,red,max(welt,calf.mul(.412)));
-  const beltLip = max(stripePair(belt.add(.024)),stripePair(belt.sub(.012))).mul(arm.oneMinus());
-  const join = smoothstep(.135,.171,belt);
-  const body = mix(mix(lower,sleeves,max(join,arm)),vec3(.153,.127,.112),beltLip);
+  const beltLip = max(stripePair(belt),stripe(belt.sub(.026),.0026)).mul(arm.oneMinus());
+  const join = smoothstep(.172,.195,belt);
+  const sideGusset = tailoring.z.mul(back).mul(arm.oneMinus());
+  const rib = TSL.sin(y.mul(387).add(a.z.mul(63))).mul(.011).add(.024).mul(sideGusset);
+  const waistPanel = mix(lower,ink.add(rib),sideGusset.mul(.759));
+  const body = mix(mix(waistPanel,sleeves,max(join,arm)),vec3(.096,.086,.078),beltLip);
 
   // Slanted racing numbers 73 and 46 cut from individual strokes.
   const v = y.sub(1.33);
@@ -99,7 +109,7 @@ export function surface(ctx) {
   const suede = smoothstep(3.52,3.81,tint.a);
   const fabric = max(coat,suede.mul(.844));
   const skin = mix(vec3(1),p.team.rgb,team);
-  const dye = mix(skin,suit(ctx,bind),coat).mul(tint.rgb).toVar();
+  const dye = mix(skin.mul(tint.rgb),suit(ctx,bind,tint.rgb),coat).toVar();
   const ambient = clamp(raw.w,0,1).mul(.89).add(.11).toVar();
   const q = vec2(bind.x.add(bind.z.mul(.63)),bind.y.add(bind.z.mul(.37)));
   const leather = texture(p.grain,q.mul(2.77)).xyz.sub(.5);
@@ -110,7 +120,7 @@ export function surface(ctx) {
   const up = clamp(normal.y.mul(.5).add(.5),0,1);
   const sky = mix(vec3(.197,.151,.146),vec3(.596,.694,.901),up);
   const beam = vec3(2.187,1.043,.436);
-  const sun = sunlight(ctx,.044);
+  const sun = sunlight(ctx,.032);
   const gloss = max(shell,glass);
   const half = normalize(p.sun.add(eye));
   const highlight = pow(max(0,dot(normal,half)),gloss.mul(108).add(28)).mul(gloss.mul(.64).add(.149)).mul(fabric.mul(.59).oneMinus());

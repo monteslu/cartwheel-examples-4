@@ -24,13 +24,14 @@ static t3_renderer *render;
 static t3_camera *eye;
 static t3_scene *world;
 static t3_object *parent, *sky, *cars[CARS];
-enum { VISTA, GRASS, ROAD, PINE, ROCK, FLORA, PLAIN, AUTO, GLAZING, BOARD, MAXV = 60000 };
+enum { VISTA, GRASS, ROAD, PINE, ROCK, FLORA, PLAIN, AUTO, GLAZING, BOARD, MARINE, MAXV = 60000 };
 static cw_res surface[PLAIN];
 static float opacity = 1;
 static int n, tex, coating;
 static void trafficGeometry(t3_geometry *geo);
 static void boardGeometry(t3_geometry *geo);
-static t3_material *deckPaint;
+static t3_material *deckPaint, *portPaint;
+static void dockGeometry(t3_geometry *geo);
 // Solid amber pairs through blind bends, single dashed lines where
 // there is a clear view along the next stretch of open road.
 static bool doubleLine(float s) {
@@ -47,8 +48,10 @@ static t3_object *flush(void) {
     return NULL;
   t3_geometry *geo = t3_geometry_new();
   bool automotive = tex == AUTO || tex == GLAZING;
-  bool paint = tex == FLORA || automotive || tex == BOARD || tex == ROAD || tex == VISTA || tex == GRASS;
-  t3_material *mat = paint ? t3_retain(tex == FLORA     ? foliage
+  bool paint = tex == MARINE || tex == FLORA || automotive || tex == BOARD || tex == ROAD || tex == VISTA ||
+               tex == GRASS;
+  t3_material *mat = paint ? t3_retain(tex == MARINE    ? portPaint
+                                       : tex == FLORA   ? foliage
                                        : tex == BOARD   ? deckPaint
                                        : tex == GLAZING ? carWindow
                                        : tex == AUTO    ? carPaint
@@ -59,7 +62,9 @@ static t3_object *flush(void) {
   t3_attribute *a = t3_attribute_new(T3_FLOAT32, xyz, n, 3);
   t3_geometry_set_attribute(geo, T3_ATTR_POSITION, a);
   t3_release(a);
-  if (tex == BOARD)
+  if (tex == MARINE)
+    dockGeometry(geo);
+  else if (tex == BOARD)
     boardGeometry(geo);
   else if (automotive)
     trafficGeometry(geo);
@@ -118,7 +123,7 @@ static void vertex(P p, Tint c, float u, float v) {
     flush();
   xyz[n] = p;
   rgb[n] = c;
-  uv[n++] = (t3_vec2){(tex == AUTO || tex == GLAZING || tex == BOARD) ? coating : u, v};
+  uv[n++] = (t3_vec2){(tex == AUTO || tex == GLAZING || tex == BOARD || tex == MARINE) ? coating : u, v};
 }
 static void tri(P a, P b, P c, Tint t) {
   vertex(a, t, 0, 0);
@@ -139,8 +144,9 @@ static void rod(P a, P b, float base, float top, unsigned col, int sides) {
   for (int i = 1; i <= sides; i++) {
     float theta = i * 6.2831853f / sides;
     P m = add(mul(u, cosf(theta)), mul(v, sinf(theta)));
-    Tint c = tex == BOARD ? t3_color_hex(col)
-                          : lit(t3_color_hex(col), .58f + .36f * m.y - .29f * m.x + .13f * m.z);
+    Tint c = tex == BOARD || tex == MARINE
+                 ? t3_color_hex(col)
+                 : lit(t3_color_hex(col), .58f + .36f * m.y - .29f * m.x + .13f * m.z);
     P l = add(a, mul(q, base)), r = add(a, mul(m, base)), h = add(b, mul(m, top)), j = add(b, mul(q, top));
     panel(l, r, h, j, c);
     if (top > 0)
@@ -224,9 +230,9 @@ static void block(float x, float y, float z, float w, float h, float d, unsigned
     e = PT(x - w, y - h, z + d), u = PT(0, 2 * h, 0);
   Tint t = t3_color_hex(col);
   panel(a, b, add(b, u), add(a, u), t);
-  panel(b, c, add(c, u), add(b, u), lit(t, .69f));
-  panel(c, e, add(e, u), add(c, u), lit(t, .46f));
-  panel(e, a, add(a, u), add(e, u), lit(t, .51f));
+  panel(b, c, add(c, u), add(b, u), tex == MARINE ? t : lit(t, .69f));
+  panel(c, e, add(e, u), add(c, u), tex == MARINE ? t : lit(t, .46f));
+  panel(e, a, add(a, u), add(e, u), tex == MARINE ? t : lit(t, .51f));
   panel(add(a, u), add(b, u), add(c, u), add(e, u), t);
 }
 #include "coachwork.inc"
@@ -244,9 +250,30 @@ static void place(t3_object *o, float s, float x, float angle) {
   t3_object_set_quaternion(o, boardFrame(s, x, angle));
 }
 static float slipAngle(float steer, float slide) { return steer * (.917f * slide - .092f); }
+#include "contact.inc"
 #include "timing.inc"
 #include "chippings.inc"
 #include "tracks.inc"
+
+// Continue in slow motion beyond the timing beam. Neither the extra
+// wheel revolutions nor the camera sweep may change a saved time.
+static float rollOut(Race *r) {
+  float seconds = finishTicks / 60.f;
+  float rise = ease(seconds / 1.03f);
+  float stop = expf(-seconds * .201f);
+  float distance = 1.571f * r->speed * (1 - stop);
+  float x = r->x;
+  float settle = ease(distance / 22);
+  r->s += distance;
+  r->x += (.847f - x) * settle;
+  r->rolling += distance;
+  r->lean *= 1 - rise;
+  r->slide *= 1 - rise;
+  r->tuck *= 1 - ease(seconds / .481f);
+  r->rival += distance * .835f;
+  r->rivalX += (-1.93f - r->rivalX) * settle;
+  return ease((seconds - .118f) / .748f);
+}
 
 // Each view keeps the road tangent centred ahead of the board. The
 // truck camera looks past the rear axle while the high view opens
@@ -288,6 +315,18 @@ static void view(const Race *run, int title) {
   }
   if (trace.run != run || run->ticks != trace.tick)
     wipeMarks();
+  Race coast;
+  bool winner = run == &g && run->phase == WON;
+  float salute = 0;
+  float time = run->ticks / 60.f;
+  if (winner) {
+    coast = *run;
+    salute = rollOut(&coast);
+    run = &coast;
+    time += finishTicks / 60.f;
+    if (finishTicks && (grit.count || trace.active))
+      wipeMarks();
+  }
   drawGrit();
   timing(run);
   float nearest = 1.e5f;
@@ -303,9 +342,11 @@ static void view(const Race *run, int title) {
     }
   }
   float s = run->s;
-  tide(s, run->ticks / 60.f);
+  tide(s, time);
+  bool rail = replay.active && replay.camera == 3;
   for (int part = 0; part < COUNT; part++)
-    sections[part]->visible = FIRST + part * SECTION + SECTION > s - 10 && FIRST + part * SECTION < s + 492;
+    sections[part]->visible =
+        FIRST + part * SECTION + SECTION > s - (rail ? 407 : 10) && FIRST + part * SECTION < s + 492;
   for (int j = 0; j < 2; j++) {
     Rig *r = &rigs[j];
     bool echo = !j && run == &g && run->mode == SLALOM && ghost.shown;
@@ -329,16 +370,12 @@ static void view(const Race *run, int title) {
     float x = j ? run->x : echo ? ghost.rider.x : run->rivalX;
     float distance = j ? s : echo ? ghost.rider.s : run->rival;
     float rolling = j ? run->rolling : echo ? ghost.rider.rolling : run->rival;
-    if (j && run->phase == WON)
-      steer = slide = tuck = 0;
     float side = echo ? copysignf(1, ghost.rider.slide) : run->side;
     slide = ease(slide / .891f);
     steer += (side - steer) * slide;
     float angle = slipAngle(steer, slide);
-    motion(r, tuck, slide, steer, (j || echo) && run->phase == RIDING ? run->ticks : -1,
-           j && run->phase == WON);
-    spin(r, steer, slide, rolling);
-    place(r->body, distance, x, angle);
+    motion(r, tuck, slide, steer, (j || echo) && run->phase == RIDING ? run->ticks : -1, j ? salute : 0);
+    setBoard(r, distance, x, angle, steer, slide, rolling);
     if (!echo)
       footprint(j ? "racer" : "rival", x, distance, -angle);
   }
@@ -348,6 +385,11 @@ static void view(const Race *run, int title) {
   cw_surface_set(seal, "fsseal", "echo", (float[]){ghost.rider.x, ghost.rider.s, echo, 0}, 4);
   float yaw = heading(s + 2.55f) + .032f * run->lean;
   float chase = lensWeight[0], truck = lensWeight[1], high = lensWeight[2];
+  if (replay.active) {
+    chase = replay.camera == 0;
+    truck = replay.camera == 1;
+    high = replay.camera == 2;
+  }
   float side = .574f * truck;
   float back = 2.79f * truck + 5.78f * high + (3.606f + .23f * run->tuck) * chase;
   float rise = .816f * truck + 3.876f * high + (1.946f - .416f * run->tuck) * chase;
@@ -410,7 +452,16 @@ static void view(const Race *run, int title) {
     pitch = (cut == 1 ? .212f : .071f) + .5f * (grade(s - 1) - grade(s + 1));
     span = cut == 1 ? 57 : 53;
     pan = -.279f - atan2f(side, back);
-  } else if (run->phase != RIDING) {
+  } else if (winner) {
+    // Keep the lantern in the shot as the board follows the bend.
+    yaw = atan2f(94 - road(s) - run->x, 1229 - s) - .246f;
+    back = 3.39f + .79f * ease(finishTicks / 182.f);
+    side = 0;
+    pan = -.283f;
+    span = 59;
+    rise = 1.64f + .342f * ease(finishTicks / 143.f);
+    pitch = .172f + .053f * ease(finishTicks / 143.f);
+  } else if (run->phase != RIDING && !replay.active) {
     pan = -.237f;
     rise = 1.72f;
     back = 3.32f;
@@ -422,22 +473,57 @@ static void view(const Race *run, int title) {
   float z = -s + back * cosf(yaw) + side * sinf(yaw);
   float y = surfaceHeight(s, run->x) + rise;
   float roll = (title >= 0 ? .023f : .044f) * run->lean;
+  if (rail) {
+    // Pace the board from the uphill verge. An approaching car lifts
+    // the camera out of its roof and over the other rider's helmet.
+    // On the open straights sweep past the board to see the sunset
+    // over its nose. Preserve a front quarter view near the cliff edge.
+    float ahead = railLead(&recording, s);
+    float move = s + ahead;
+    float lift = 0;
+    if (!solo(run)) {
+      for (int i = 0; i < CARS; i++)
+        if (lane(i) < 0)
+          lift = fmaxf(lift, ease((33 - fabsf(traffic(i, run->ticks) - move)) / 24.f));
+      float other = fabsf(run->rival - s - .5f * ahead);
+      float cross = ease((4.1f - other) / 2.37f);
+      lift = fmaxf(lift, cross * ease((2 - fabsf((run->x - 4) * .5f - run->rivalX)) / 1.28f));
+    }
+    if (run->mode == SLALOM)
+      for (int i = 0; i < GATES; i++)
+        lift = fmaxf(lift, .64f * ease((14 - fabsf(gates[i].station - move)) / 10.f));
+    x = road(move) - 4.016f;
+    z = -move;
+    y = surfaceHeight(move, -4.016f) + 1.37f + lift * 1.973f;
+    float dx = road(s) + run->x - x;
+    yaw = atan2f(dx, -ahead);
+    float range = hypotf(dx, ahead);
+    float support = fmaxf(range, 1.37f);
+    span = 2 * atanf(1.52f / support) * 57.29578f + 6;
+    pan = -.063f;
+    float aim = surfaceHeight(s, run->x) + .885f - .26f * run->tuck - .323f * run->slide;
+    pitch = (y - aim) / fmaxf(.24f, range);
+    roll = 0;
+  }
   eye->base.up = PT(roll * cosf(yaw), 1, roll * sinf(yaw));
   eye->fov = span;
   t3_camera_update_projection_matrix(eye);
   t3_object_set_position(eye, x, y, z);
   t3_object_look_at(eye, x + sinf(yaw + pan), y - pitch, z - cosf(yaw + pan));
   t3_object_set_position(sky, x, y, z);
-  cw_surface_set_float(sea, "fscoast", "seconds", run->ticks / 60.f);
+  cw_surface_set_float(sea, "fscoast", "seconds", time);
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   projectSun(at(s + 7, 0, 1));
   truckShadows(&rigs[0], true);
   truckShadows(&rigs[1], false);
   groundWheels(leadCar, !solo(run));
+  reflectSea(PT(x, y, z), yaw + pan);
   reflectTraffic(run, leadCar);
   cw_render3d_window_target(render);
   float speed = run->phase == RIDING && title < 0 ? run->speed : 0;
+  if (replay.active)
+    speed = rail || replay.paused ? 0 : speed / replay.rate;
   if (practice.lesson)
     speed = practice.state == TRYING ? speed / (practice.lesson == LESSON_SLIDE ? 3 : 2) : 0;
   expose(w, h, (heading(s) - yaw) * .5f, .108f, speed, 1.077f);
@@ -445,6 +531,7 @@ static void view(const Race *run, int title) {
 static void shutdownGame(void *u) {
   (void)u;
   if (world) {
+    clearHarbour();
     for (int i = 0; i < 2; i++) {
       cw_surface_remove(rigs[i].paint, "fsleathers");
       cw_surface_remove(rigs[i].finish, "fsboard");

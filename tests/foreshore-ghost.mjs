@@ -120,6 +120,19 @@ for (const gpu of hosts.length?hosts:['gl','webgpu']) {
       }
       if(gallery&&end>=633)break;
     }
+    if(!gallery) {
+      // Inspect a slower run after the result. Entering review or
+      // skipping to a gate must not toggle the ghost or post a time.
+      const done={...finish,trialCount:won['game.trialCount']+1};
+      await play(2);
+      await play(1,{west:true});
+      await check('slalomReview',{...done,review:1,reviewCamera:3,reviewTicks:0});
+      await play(1,{right:true,up:true});
+      await check('inspectGate',{...done,review:1,reviewTicks:180,reviewHidden:1,ghostOn:1});
+      await play(1,{east:true});
+      await play(2);
+      await check('returnToGold',{...done,review:0,ghostOn:1});
+    }
     // The translucent rider is strictly cosmetic. The original Open
     // rider, camera and traffic must be restored on returning to Open.
     await play(3,{east:true});

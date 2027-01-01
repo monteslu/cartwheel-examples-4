@@ -17,6 +17,12 @@
 #define V cw_v2
 #include <stdlib.h>
 static Race g, attract;
+static Recording recording;
+static struct {
+  Race run;
+  int active, paused, rate, subTick, camera, hidden, seekDir, held;
+} replay;
+static int finishTicks;
 static Practice practice;
 static float lensWeight[3] = {1, 0, 0}, lensOrigin[3];
 static int lensTicks, menuAxis;
@@ -128,6 +134,8 @@ static void begin(int players, void *u) {
   (void)players;
   (void)u;
   practice = (Practice){0};
+  replay.active = recording.length = finishTicks = 0;
+  maxWheelGap = 0;
   oldBest = award = delta = 0;
   menuAxis = 0;
   lensTicks = 0;
@@ -163,6 +171,8 @@ static void cameraInput(void) {
 }
 static void startRun(void) {
   practice = (Practice){0};
+  replay.active = recording.length = finishTicks = 0;
+  maxWheelGap = 0;
   oldBest = award = delta = 0;
   lensNotice = 0;
   raceClass(&g, chosen);
@@ -170,6 +180,7 @@ static void startRun(void) {
   if (chosen == SLALOM)
     startLine(&attempt, &g);
 }
+#include "review.inc"
 static void fixed(void *u, double dt) {
   (void)u;
   (void)dt;
@@ -177,6 +188,10 @@ static void fixed(void *u, double dt) {
   foley(active && (!practice.lesson || practice.state == TRYING));
   if (!active)
     return;
+  if (replay.active) {
+    reviewInput();
+    return;
+  }
   if (cw_action_just_pressed(0, buttons[4])) {
     cw_input_rumble_stop(0);
     begin(1, NULL);
@@ -231,6 +246,10 @@ static void fixed(void *u, double dt) {
   if (!practice.lesson && g.phase != RIDING) {
     if (startPressed)
       startRun();
+    else if (g.phase != TITLE && lessonPressed && recording.length)
+      beginReview();
+    else if (g.phase == WON && finishTicks < 36000)
+      finishTicks++;
     return;
   }
   cameraInput();
@@ -241,11 +260,11 @@ static void fixed(void *u, double dt) {
       return;
   } else if (g.mode == SLALOM) {
     Race before = g;
-    ride(&g, stick, tuck, slide);
+    recordRide(&recording, &g, stick, tuck, slide);
     recordLine(&attempt, &before, &g);
     paceGhost();
   } else
-    ride(&g, stick, tuck, slide);
+    recordRide(&recording, &g, stick, tuck, slide);
   skateTrace(&g);
   if (g.ticks == 13 || g.ticks == 29)
     impact(KICK, .42f, g.ticks == 13 ? 1.03f : .88f);
@@ -324,6 +343,18 @@ static void init(void *u) {
   book = cw_shell_game_save();
   setupAudio();
   cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.review", &replay.active);
+  cw_debug_i32("game.reviewPaused", &replay.paused);
+  cw_debug_i32("game.reviewTicks", &replay.run.ticks);
+  cw_debug_i32("game.reviewRate", &replay.rate);
+  cw_debug_i32("game.reviewCamera", &replay.camera);
+  cw_debug_i32("game.reviewHidden", &replay.hidden);
+  cw_debug_i32("game.reviewPhase", &replay.run.phase);
+  cw_debug_i32("game.reviewPoints", &replay.run.points);
+  cw_debug_f32("game.reviewX", &replay.run.x);
+  cw_debug_f32("game.reviewDistance", &replay.run.s);
+  cw_debug_i32("game.finishTicks", &finishTicks);
+  cw_debug_f32("game.wheelGap", &maxWheelGap);
   cw_debug_i32("game.hasGhost", &ghost.ready);
   cw_debug_i32("game.ghostOn", &ghost.enabled);
   cw_debug_i32("game.ghostShown", &ghost.shown);

@@ -40,6 +40,22 @@ int coming(const Race *race, float *metres);
 bool canRelease(const Race *race);
 void exhibition(Race *race);
 
+// The slowest legal speed is 7 m/s. Keep one unrounded analogue input
+// per tick and a complete physics checkpoint every two seconds. This
+// recording is transient and never consumes the Slalom save slot.
+enum { REPLAY_LIMIT = FINISH * 60 / 7 + 60, CHECKPOINT = 120 };
+typedef struct {
+  int length;
+  uint8_t blocked[3];
+  Race state[1 + REPLAY_LIMIT / CHECKPOINT];
+  float steer[REPLAY_LIMIT];
+  uint8_t buttons[REPLAY_LIMIT], event[REPLAY_LIMIT];
+} Recording;
+void recordRide(Recording *tape, Race *r, float steer, bool tuck, bool slide);
+void seekRide(const Recording *tape, Race *copy, int target, void (*trace)(const Race *));
+bool playRide(const Recording *tape, Race *copy);
+float railLead(const Recording *tape, float station);
+
 // One key every 1.6 m keeps the complete line and four pose channels
 // in a single Cartwheel save slot. The timing splits keep full precision.
 enum { LINE_STEPS = 700 };
