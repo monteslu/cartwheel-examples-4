@@ -26,15 +26,16 @@ static cw_res addresses, outerPlan, streets, villagePlan;
 
 static void registerCity(void) {
   static const cw_surface_param skyParams[] = {
-      {"estuary", CW_SURFACE_TEXTURE}, {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
-      {"county", CW_SURFACE_TEXTURE},  {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
-      {"mapBox", CW_SURFACE_VEC4},     {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE},
-      {"rooftops", CW_SURFACE_TEXTURE}};
+      {"estuary", CW_SURFACE_TEXTURE},  {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
+      {"county", CW_SURFACE_TEXTURE},   {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
+      {"mapBox", CW_SURFACE_VEC4},      {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE},
+      {"rooftops", CW_SURFACE_TEXTURE}, {"wind", CW_SURFACE_FLOAT}};
   static const cw_surface_param urban[] = {{"sun", CW_SURFACE_VEC3},
                                            {"mapBox", CW_SURFACE_VEC4},
                                            {"shade", CW_SURFACE_TEXTURE},
                                            {"rooftops", CW_SURFACE_TEXTURE}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = "sbsky", .params = skyParams, .param_count = 10}) ||
+  if (!cw_surface_register(&(cw_surface_desc){
+          .name = "sbsky", .params = skyParams, .param_count = sizeof skyParams / sizeof skyParams[0]}) ||
       !cw_surface_register(&(cw_surface_desc){.name = "sbmetro", .params = urban, .param_count = 4}))
     CW_FATAL("Could not register the city surfaces");
 }

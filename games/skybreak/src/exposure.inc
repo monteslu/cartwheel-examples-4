@@ -26,21 +26,28 @@ static void setupExposure(void) {
 }
 // Intersect each view ray with the local tangent plane. A ray crossing
 // the outside lip sees the distant valley, even at the bottom of the frame.
-static void exposeTrail(P camera, P forward, P right, P up, float heading, float facing, float pitch) {
+static void exposeTrail(P camera, P forward, P right, P up, float heading) {
   float speed = g.trail ? g.bike.speed : g.speed * paceScale(route, g.s);
-  float shutter = .012f * turnProgress((speed - 7) / 36);
+  // Integrate both halves of a short shutter. A slower rider needs
+  // detail at arm's length to steer around loose stones.
+  float halfTime = .00268f * turnProgress((speed - 3.5f) / 14);
   if (cameraMode != HELMET)
-    shutter *= .62f;
-  if (replay || g.phase != RACING || shutter < .0002f)
-    shutter = 0;
+    halfTime *= .67f;
+  if (replay || g.phase != RACING)
+    halfTime = 0;
   float s = g.s, slope = incline(s);
   P crossTrack = lateral(heading, 1);
   P normal = unit(add(uphillNormal(s, slope), mul(crossTrack, bankAngle(s))));
   P offset = t3_vec3_sub(camera, ground(s, 0));
   float height = dot(offset, normal);
   float rim = edge(route, s);
-  float focusX = .81f * (heading - facing);
-  float focusY = fminf(.38f, fmaxf(-.28f, 1.45f * (pitch - slope)));
+  // Project the velocity of the contact patch into the rolled view.
+  // Once airborne the bike follows its own arc above this tangent.
+  P riding = add(along(heading, speed * cosf(slope)), PT(0, -speed * sinf(slope), 0));
+  if (g.trail && g.bike.airTicks)
+    riding = add(along(heading, g.bike.horizontal), PT(0, g.bike.vertical, 0));
+  P motion = mul(add(riding, mul(crossTrack, g.slide)), halfTime);
+  float vx = dot(motion, right) / 1.222f, vy = dot(motion, up) / .687f, vz = dot(motion, forward);
   // Adapt to the light of the stretch being ridden, rather than to
   // every individual shadow crossing the camera. The samples depend
   // only on position, so a paused replay keeps exactly the same light.
@@ -60,10 +67,16 @@ static void exposeTrail(P camera, P forward, P right, P up, float heading, float
     float depth = height / fmaxf(.01f, -dot(ray, normal));
     float side = mountainSide() * dot(add(offset, mul(ray, depth)), crossTrack);
     float land = turnProgress((rim + side + .55f) / 1.45f);
-    float near = turnProgress((9 - depth) / 6);
-    float peripheral = turnProgress((fabsf(x) - .12f) / .68f);
-    float amount = shutter * near * land * peripheral * turnProgress((.19f - y) / .48f);
-    float dx = amount * (x - focusX), dy = amount * (y - focusY);
+    float near = turnProgress((15 - depth) / 10);
+    float peripheral = .29f + .71f * turnProgress((fabsf(x) - .074f) / .63f);
+    float amount = near * land * peripheral * turnProgress((.41f - y) / .69f) / fmaxf(1.52f, depth);
+    float dx = amount * (x * vz - vx), dy = amount * (y * vz - vy);
+    // Limit streak length smoothly so the grass never separates
+    // into a series of discrete copies between the shutter samples.
+    float pixels = hypotf(960 * dx, 540 * dy);
+    float factor = 1 / sqrtf(1 + pixels * pixels / 167);
+    dx *= factor;
+    dy *= factor;
     // Surface textures address the rendered film from its top left.
     coords[k] = (t3_vec4){.5f + .5f * x, .5f - .5f * y, .5f * dx, -.5f * dy};
   }

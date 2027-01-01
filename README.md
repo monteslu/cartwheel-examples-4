@@ -16,6 +16,27 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Climbing the ridge through the wildflowers](games/skybreak/art/grove-ridge.jpg)
+
+[Ride through the grove at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.38.0/skybreak-preview-grove.mp4)
+
+On **Crownline**, follow the red jersey in **Trail**. About 45 seconds
+in, the bike lifts off beside the first stand of trees. Hold Brake and
+steer right in the air. Let go, straighten up and tap Down before landing.
+Try a left whip over the next ridge. Carry the streak over the last lip.
+
+![The next jump above the river](games/skybreak/art/grove-air.jpg)
+
+**Look up at the first crest.** Let the bike roll over the lip and hold
+Brake as the wheels touch down. In Helmet view, push the right stick up.
+The daylight moon sits to the left of the orbital station.
+
+![Crownline under the moon and orbital station](games/skybreak/art/grove-orbit.jpg)
+
+Tap the camera button to move from Helmet to Shoulder and again to Chase.
+
+![The edge of the first drop from Shoulder](games/skybreak/art/grove-shoulder.jpg)
+
 ![Looking past the front wheel into the station district](games/skybreak/art/plunge-station.jpg)
 
 [Ride the station drop at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.37.0/skybreak-preview-plunge.mp4)
@@ -27,7 +48,6 @@ Hop twice more on the steep slope. Pump all three landings to build
 a streak before the next turn.
 
 ![First jump into the station drop](games/skybreak/art/plunge-takeoff.jpg)
-
 
 [Look over the cliff at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.35.0/skybreak-preview-waterfront.mp4) · [Link three landings](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4)
 

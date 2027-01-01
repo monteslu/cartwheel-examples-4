@@ -8,7 +8,7 @@ static void outfield(int id, int slot) {
   seed = 0x8c91974bu ^ (unsigned)id * 0xf9817bu;
   material(PLAIN);
   P north = PT(0, 1, 0);
-  for (int i = 0; i < 2890 && n < MAXV - 22; ++i) {
+  for (int i = 0; i < 4380 && n < MAXV - 16430; ++i) {
     float s = (id + rnd()) * METRES;
     int side = rnd() < .106f ? -1 : 1;
     float r = rnd();
@@ -40,7 +40,7 @@ static void outfield(int id, int slot) {
     Tint paint = blendSun((Tint){.37f, .324f, .052f}, (Tint){.085f, .209f, .027f}, damp);
     Tint sun = leafLight(lit(paint, .49f + .41f * rnd()), normal, light);
     Tint base = lit(sun, .11f);
-    float length = (.147f + .216f * rnd()) * (1 + .33f * roughness) * (1 - trail);
+    float length = (.113f + .196f * rnd()) * (1 + .33f * roughness) * (1 - trail);
     length *= .83f + .17f * turnProgress((d - 9) / 1.7f) - .73f * turnProgress((r - .74f) / .26f);
     float span = .13f + .13f * r;
     int stems = 4 + (int)(rnd() * 4);
@@ -50,11 +50,12 @@ static void outfield(int id, int slot) {
       float h = length * (.69f + .73f * rnd());
       P apex = add(bottom, mul(add(up, add(mul(across, bendAlong + t), mul(run, u * .96f))), h));
       P width = add(mul(across, rnd() - .5f), mul(run, rnd() - .5f));
-      width = mul(width, (.024f + .034f * rnd()) * (1 + .6f * r));
+      width = mul(width, (.013f + .028f * rnd()) * (1 + .6f * r));
       leaf(add(bottom, width), base, 0);
       leaf(t3_vec3_sub(bottom, width), base, 0);
       leaf(apex, lit(sun, .72f + .73f * rnd()), h);
     }
   }
+  undergrowth(id, true);
   storeMeadow(&rough[slot]);
 }

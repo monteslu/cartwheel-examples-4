@@ -27,6 +27,8 @@ static void bindSilhouettes(void) {
 }
 static void shadeMeadow(void) {
   float seconds = (g.tick + g.fallTicks + titleTicks) / 60.f;
+  if (route == CROWNLINE)
+    cw_surface_set_float(citySky, "sbsky", "wind", seconds);
   cw_surface_set_float(blades, "sbblade", "wind", seconds);
   cw_surface_set(blades, "sbblade", "axisU", (float[]){shadowX.x, shadowX.y, shadowX.z}, 3);
   cw_surface_set(blades, "sbblade", "axisV", (float[]){shadowY.x, shadowY.y, shadowY.z}, 3);

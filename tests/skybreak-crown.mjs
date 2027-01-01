@@ -101,7 +101,7 @@ try {
   } else {
     // Follow the sun along two wet channels at ground level and
     // across the landing. Step over the bright stretch in the lower bowl.
-    const sample = flag('soil') ? [161, 327, 371, 385, 415, 448, 479, 576, 612, 620, 626, 634, 648, 659, 785,
+    const sample = flag('soil') ? [161, 327, 371, 385, 387, 415, 446, 448, 479, 576, 612, 620, 626, 634, 648, 659, 785,
       1773, 1786, 1792, 1798, 1804, 1810, 1821] : outside
       ? (flag('finish') ? [478, 857, 1257, 2010, 2741, 3604, 3670, tape.length]
         : [367, 388, 410, 430, 450, 468, 481, 501, 528, 555, 740, 795, 824, 866, 901])

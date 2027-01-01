@@ -62,9 +62,9 @@ static void cloud(Cloud *out, float heading, int foot, int size) {
     sky[i] = beam[i] = 1;
   // Each tower boils up from a shared condensation level. Shear
   // stretches the tops while breaking the smaller cells away.
-  float rise = .54f + pick() * 1.09f;
-  float spread = 1.62f + pick() * 2.18f;
-  float lean = (pick() - .5f) * .55f;
+  float rise = .33f + pick() * 1.39f;
+  float spread = .94f + pick() * 2.8f;
+  float lean = (pick() - .44f) * .87f;
   float a = pick() * 47, b = pick() * 78, c = pick() * 32;
   Updraft cell[15];
   int count = 4 + (int)(pick() * 11);
@@ -78,7 +78,11 @@ static void cloud(Cloud *out, float heading, int foot, int size) {
   // and oblique sunlight down through the volume one slab at a time.
   float du = (CROWN_SUN_X * cosf(heading) + CROWN_SUN_Z * sinf(heading)) / CROWN_SUN_Y;
   float dv = (CROWN_SUN_X * sinf(heading) - CROWN_SUN_Z * cosf(heading)) / CROWN_SUN_Y;
-  float density = (6 + pick() * 6) / size;
+  float density = (3.7f + pick() * 7.8f) / size;
+  // Small tufts peel away downwind. Lower plumes leave ragged
+  // ribbons of translucent cloud below the denser rising towers.
+  float shear = .14f + .37f * pick();
+  float ceil = .45f + .61f * pick();
   float inv = 1.f / size;
   for (int j = ny - 1; j >= 0; --j) {
     float y = (j - size / 2) * inv;
@@ -112,10 +116,14 @@ static void cloud(Cloud *out, float heading, int foot, int size) {
           f += h * field(u, v, w);
           h *= .635f;
         }
-        float top = d + f * .938f;
+        float top = d + f * (.93f + .11f * base);
+        float ripped = field(u * .006f + .87f * z, y * 6.8f, v * .013f - .18f * x);
+        float thinning = smooth(saturate((.27f - y) * 2.7f));
+        top += shear * thinning * (ripped - .22f);
         float floor = y + .037f + .143f * base + .09f * f;
         float water = smooth(saturate((top + .015f) * 5)) * smooth(saturate((floor + .046f) * 9));
-        smoke[at] = density * water;
+        float volume = saturate(.63f + .44f * ceil + .41f * f + .21f * base);
+        smoke[at] = density * water * volume * (1 - .42f * thinning);
       }
     for (int k = 0; k < nz; ++k)
       for (int i = 0; i < nx; ++i) {
@@ -170,15 +178,17 @@ static void cirrus(void) {
   for (int j = 0; j < H - 1; j++) {
     float angle = tau * (H - j) / W;
     float d = 1 / tanf(angle);
-    float coverage = .177f * smooth(saturate((angle - .046f) * 6)) * smooth(saturate((.638f - angle) * 5));
+    float coverage = .069f * smooth(saturate((angle - .046f) * 6)) * smooth(saturate((.638f - angle) * 5));
     for (int i = 0; i < W; ++i) {
       float a = tau * (i / (float)W - .5f), x = d * sinf(a), z = d * cosf(a);
       float c = field(.45f * x, .43f * z, 9.2f);
-      float y = 2.46f * (z + .38f * x + 1.24f * c);
+      float curl = field(x * 1.26f + c, z * 1.15f, 2.4f);
+      float y = 1.69f * (z + .38f * x + 1.24f * c + .39f * curl);
       float f = field(x * .92f, y, 3.4f);
-      float streak = field(x * 1.03f, y * 4.74f + f * 1.44f, 16.3f);
-      float vapour = field(x * 2.01f, y * 16 + streak + f, 44);
-      float h = saturate(.149f + c * .57f + .49f * f + .24f * streak + .17f * vapour);
+      float streak = field(x * 2.73f, y * 3.12f + f * 1.44f, 16.3f);
+      float vapour = field(x * 4.31f, y * 11 + streak + f, 44);
+      float high = field(.94f * x - 3.4f, 1.81f * z + .21f * streak, 7.47f);
+      float h = saturate(.074f + c * .29f + .32f * f + .21f * streak + .24f * vapour + .37f * high);
       float alpha = 255 * coverage * h * h;
       result[j][i][0] = (uint8_t)roundf(alpha);
       result[j][i][1] = (uint8_t)roundf(alpha * .78f);
@@ -191,9 +201,9 @@ static void cirrus(void) {
 // separates the highlands from the darker lava plains.
 static void lunarTerrain(void) {
   static const float sea[][3] = {
-      {-.37f, .49f, .36f}, {-.64f, .15f, .31f}, {-.48f, -.29f, .187f},
+      {-.37f, .49f, .36f},  {-.64f, .15f, .31f}, {-.48f, -.29f, .187f},
       {-.17f, -.14f, .21f}, {.15f, .37f, .221f}, {.34f, .157f, .225f},
-      {.6f, .014f, .16f},   {.71f, .3f, .126f}, {.375f, -.19f, .166f},
+      {.6f, .014f, .16f},   {.71f, .3f, .126f},  {.375f, -.19f, .166f},
   };
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++)
@@ -233,7 +243,7 @@ int main(int argc, char **argv) {
   // breaks in the direction of the incoming front.
   // A far bank is seen almost edge on across the plain. Keep the
   // small updrafts clustered around a few regions of rising air.
-  enum { COUNT = 194, DISTANT = 183 };
+  enum { COUNT = 171, DISTANT = 227 };
   Cloud bank[DISTANT];
   uint32_t far = state;
 #pragma omp parallel for schedule(dynamic)
@@ -258,12 +268,16 @@ int main(int argc, char **argv) {
     float az = tau * (pick() - .5f) - .216f;
     float current = field(sinf(az) * 3.1f, cosf(az) * 2.4f, 1.3f);
     float t = (i + .45f) / COUNT;
-    float height = 16 + 418 * t * t * t;
+    float height = 20 + 412 * t * t * t;
+    // Let the weather front gather individual cells at different
+    // elevations. Keep wide breaks between successive groups.
+    az += .29f * field(2.43f * sinf(az) + t, 2.87f * cosf(az) + .83f * t, 4.72f);
     float energy = .78f + .59f * current;
     // Limit widely scattered fragments to the high cloud base.
-    int size = 5 + (.125f + .381f * pick()) * height * energy;
-    if (size > 82)
-      size = 82;
+    float scale = .077f + .51f * pick();
+    int size = 4 + (int)(113 * tanhf(scale * height * energy / 113));
+    if (height > 227 && current < .28f)
+      size = (int)(size * (.47f + .58f * smooth(saturate(current + .45f))));
     float y = height + size * (.35f * pick() - .11f);
     if (height > 169)
       size = (int)(size * (.71f + .29f * smooth(saturate((y - 169) * .008f))));
@@ -271,6 +285,24 @@ int main(int argc, char **argv) {
   }
   for (int i = 0; i < COUNT; i++)
     composite(clouds[i]);
+  // Sun-warmed slopes lift the cloud base in three places along
+  // the ridge. Small gusts break ahead of the deeper banks.
+  static const struct {
+    float az;
+    int foot, size;
+  } ridge[] = {{.045f, 252, 59}, {-.068f, 262, 24}, {.39f, 382, 53}, {.677f, 214, 28},
+               {.923f, 270, 42}, {1.485f, 385, 84}, {-.51f, 198, 48}};
+  state = 0xa9d78043u;
+  for (unsigned i = 0; i < sizeof ridge / sizeof ridge[0]; i++) {
+    Cloud plume;
+    cloud(&plume, ridge[i].az, ridge[i].foot, ridge[i].size);
+    composite(plume);
+  }
+  // Keep the pole clear where the elevation coordinate stops.
+  for (int y = 0; y < 89; ++y)
+    for (int x = 0; x < W; ++x)
+      for (int k = 0; k < 3; ++k)
+        result[y][x][k] = (uint8_t)roundf(result[y][x][k] * smooth(saturate((y - 6) / 83.f)));
   lunarTerrain();
   png_image image = {.version = PNG_IMAGE_VERSION, .width = W, .height = H, .format = PNG_FORMAT_RGBA};
   if (!png_image_write_to_file(&image, argv[1], 0, result, 0, NULL)) {

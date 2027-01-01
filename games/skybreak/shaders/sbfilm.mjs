@@ -15,12 +15,19 @@ export function surface({ TSL, p, base, caster }) {
   const sample = (at) => texture(p.film, at).rgb;
   // Camera-mounted gear stays sharp while the passing ground blurs.
   const center = texture(p.film, uv).toVar();
+  // Integrate in linear light. Exclude any handlebar or glove caught
+  // by a background ray, including partially covered edge pixels.
   let sum = center.rgb;
-  for (let tap = 1; tap <= 6; tap++) {
-    const shift = ray.zw.mul(center.a).mul(tap / 6);
-    sum = sum.add(sample(uv.add(shift))).add(sample(uv.sub(shift)));
+  let weight = TSL.float(1);
+  for (let tap = 1; tap <= 7; tap++) {
+    const shift = ray.zw.mul(center.a).mul(tap / 7);
+    const a = texture(p.film, uv.add(shift)).toVar();
+    const b = texture(p.film, uv.sub(shift)).toVar();
+    const w = 1 - .41 * (tap / 7) ** 2;
+    sum = sum.add(a.rgb.mul(a.a).add(b.rgb.mul(b.a)).mul(w));
+    weight = weight.add(a.a.add(b.a).mul(w));
   }
-  const exposed = sum.div(13).mul(p.exposure).toVar();
+  const exposed = sum.div(weight).mul(p.exposure).toVar();
   // Thin scatter around bright sky, the sunlit lip and specular glints.
   // Two offset crosses keep the halo round across the 16:9 frame.
   const scatter = (a, b) => {

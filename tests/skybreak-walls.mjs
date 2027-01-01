@@ -55,8 +55,45 @@ const views = [
   [5052, 'valley', [38, 45, 438, 208]],
   [5052, 'station', [829, 109, 460, 262]],
 ];
-for (const [tick, label, box] of views) {
-  const read = gpu => sample(readPng(directory + 'trail-walls-helmet-' + tick + '-' + gpu + '.png'), box);
+if (process.argv.includes('--grove')) {
+  // After --grove --clean and --look --clean, check small details at
+  // tyre distance as well as the open slopes seen from the next crest.
+  views.push(
+    [2731, 'wheel track', [763, 594, 231, 110], 'grove'],
+    [2731, 'seed heads', [1300, 283, 368, 231], 'grove'],
+    [2754, 'far grass', [1250, 517, 343, 158], 'grove'],
+    [3241, 'outer edge', [510, 426, 265, 239], 'grove'],
+  );
+  for (const gpu of ['gl', 'webgpu']) {
+    const { rgb, w } = readPng(directory + 'trail-helmet-up0-' + gpu + '.png');
+    // Measure contrast across the tilted station. The open centre
+    // stays blue. A thin sunlit edge should survive the wide lens.
+    let rail = 0,
+      glint = 0,
+      centre = 0,
+      n = 0;
+    for (let y = -59; y <= 61; y++)
+      for (let x = -114; x <= 117; x++) {
+        const u = 0.91 * x - 0.41 * y,
+          v = 0.91 * y + 0.41 * x;
+        if (Math.abs(u) > 126 || Math.abs(v) > 33) continue;
+        const red = rgb[3 * ((159 + y) * w + 1306 + x)];
+        rail += red > 92;
+        glint += red > 149;
+        if (Math.abs(u) < 44 && Math.abs(v) < 8) {
+          n++;
+          centre += red;
+        }
+      }
+    assert.ok(
+      rail > 830 && rail < 3700 && glint > 82 && centre / n < 86,
+      'Lost the ring or the sky through it on ' + gpu,
+    );
+  }
+}
+for (const [tick, label, box, area = 'walls'] of views) {
+  const read = gpu =>
+    sample(readPng(directory + 'trail-' + area + '-helmet-' + tick + '-' + gpu + '.png'), box);
   const gl = read('gl'),
     wgpu = read('webgpu');
   for (const [backend, m] of [

@@ -8,7 +8,7 @@ export const params = {
   estuary: page, lowlands: page, quays: page, county: page, valley: page,
   rooftops: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   shadow: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
-  mapBox: 'vec4', sun: 'vec3',
+  mapBox: 'vec4', sun: 'vec3', wind: 'float',
   clouds: {texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true},
 };
 // The bright side of the moon faces the same sun as the cliffs.
@@ -30,6 +30,39 @@ function moon(TSL, ray, sun, atlas) {
   const dust = TSL.texture(atlas, clamp(lunar, .04, .96)).a;
   const rim = smoothstep(.87, 1.04, radius).oneMinus();
   return vec3(.477, .434, .358).mul(rim).mul(dust).mul(sqrt(phase));
+}
+// The high orbit is seen nearly edge-on. Intersect the view ray with
+// the inclined plane so the far rim foreshortens in a banked turn.
+// Both rails and the wider docking bays fade under the cloud layer.
+function orbital(TSL, ray, sun) {
+  const { vec2, vec3, dot, cross, normalize, abs, max, min, length, dFdx, dFdy, smoothstep } = TSL;
+  const centre = normalize(vec3(.448, .335, -.881));
+  const east = normalize(cross(centre, vec3(0, 1, 0)));
+  const north = cross(east, centre);
+  const major = normalize(east.add(north.mul(.317)));
+  const minor = cross(major, centre);
+  const z = dot(ray, centre);
+  const m = dot(ray, minor);
+  const inv = max(.23, z.sub(m.mul(3.663)));
+  const x = dot(ray, major).mul(9.16).div(inv).toVar();
+  const y = m.mul(34.79).div(inv).toVar();
+  const radius = length(vec2(x, y)).toVar();
+  // Preserve the sun-facing lip even as its coverage drops below a pixel.
+  const pixel = max(.005, abs(dFdx(radius)).add(abs(dFdy(radius))).mul(.62)).toVar();
+  const rail = (r, width) => {
+    const half = max(pixel, width);
+    return smoothstep(half.sub(pixel), half.add(pixel), abs(radius.sub(r))).oneMinus()
+      .mul(min(1, TSL.float(width).div(pixel)));
+  };
+  const face = major.mul(x).add(minor.mul(y.mul(.263))).add(centre.mul(y.mul(.965)));
+  const side = dot(face, sun);
+  const lit = smoothstep(-.39, .85, side).mul(.69).add(.31);
+  const bay = smoothstep(.11, .19, abs(y.add(.32))).oneMinus().mul(smoothstep(.2, .8, x));
+  const dock = smoothstep(.037, .13, abs(x.add(.71))).oneMinus().mul(smoothstep(.2, .55, y));
+  const hull = rail(1, .027).mul(.84).add(rail(.898, .012).mul(.68))
+    .add(rail(.954, .092).mul(bay.add(dock).mul(.79)));
+  const glow = hull.mul(lit).mul(smoothstep(.972, .988, z));
+  return vec3(.249, .218, .177).mul(glow);
 }
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
@@ -65,7 +98,11 @@ export function surface({ TSL, p, base, caster }) {
   // between the mountain and the more distant banks softens both.
   const cosine = max(0, dot(ray, p.sun)).toVar();
   const az = atan(ray.x, ray.z.negate()).mul(.159154943).add(.5);
-  const deck = texture(p.clouds, vec2(az, clamp(lat.mul(1.52789).oneMinus(), .004, .996))).rgb.toVar();
+  // Higher elevations see the nearer, faster-moving cells. An
+  // explicit footprint keeps the azimuth seam out of the mip chain.
+  const drift = p.wind.mul(.0000509).mul(lat.mul(1.73).add(.42));
+  const cloudUV = vec2(az.sub(drift), clamp(lat.mul(1.52789).oneMinus(), .004, .996));
+  const deck = texture(p.clouds, cloudUV).level(.23).rgb.toVar();
   const column = smoothstep(.004, .127, lat).mul(smoothstep(.59,.644,lat).oneMinus());
   const extinction = column.mul(.76).add(.24).mul(smoothstep(.002, .021, lat));
   const direct = vec3(1.08, .91, .703).mul(deck.g);
@@ -75,7 +112,7 @@ export function surface({ TSL, p, base, caster }) {
   const upper = mix(vec3(.033, .207, .43), vec3(.018, .125, .313), smoothstep(.15, .985, ray.y));
   const blue = mix(vec3(.209,.399,.522), upper, smoothstep(-.118, .341, ray.y));
   const scatter = direct.mul(lining).add(diffuse).add(shaded);
-  const open = blue.add(moon(TSL,ray,p.sun,p.clouds));
+  const open = blue.add(moon(TSL,ray,p.sun,p.clouds)).add(orbital(TSL,ray,p.sun));
   const clear = open.mul(deck.r.mul(extinction).oneMinus()).add(scatter.mul(extinction));
   const tintFar = vec3(0.07, 0.129, 0.197);
   // Coloured haze over the last rows of fields. The air is deeper

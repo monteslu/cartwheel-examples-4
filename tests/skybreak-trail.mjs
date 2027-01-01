@@ -19,6 +19,7 @@ const section = [
   'river',
   'shelves',
   'walls',
+  'grove',
   'station',
   'plunge',
 ].find(flag);
@@ -120,6 +121,7 @@ async function main() {
   const windows = {
     chain: [945],
     plunge: [4700],
+    grove: [2680],
     crossing: [
       2190, 2275, 2315, 2359, 2382, 2399, 2407, 2414, 2419, 2426, 2431, 2439, 2445, 2450, 2456, 2461, 2471,
       2482, 2491, 2504, 2518, 2550, 2588, 2651, 2716, 2748, 2763, 2780, 2794, 2810, 2852, 2910, 2980,
@@ -256,7 +258,35 @@ async function main() {
     assert.equal(resumed.trail, 1);
     return;
   }
-  if (section === 'plunge') {
+  if (section === 'grove') {
+    // Swing right at the trees, look across the grove from the shelf,
+    // then flick left on the next crest. Pump all three landings.
+    const load = { ...pedal, down: true };
+    const whip = { ...pedal, north: true };
+    for (const t of [2711, 2731, 2747, 2754]) await stateAt(t);
+    await stateAt(2773, { ...whip, right: true });
+    await stateAt(2790);
+    await stateAt(2802, load);
+    const first = await stateAt(2820);
+    for (const t of [2855, 2880, 2914]) await stateAt(t);
+    const glance = camera === 0 ? { ...pedal, axes: { rx: -0.246, ry: 0.139 } } : pedal;
+    for (const t of [2939, 2960, 2997, 3020]) await stateAt(t, glance);
+    for (const t of [3045, 3069, 3105, 3136, 3170, 3192, 3206, 3222]) await stateAt(t);
+    await stateAt(3241, { ...whip, left: true });
+    await stateAt(3258);
+    await stateAt(3265, load);
+    const second = await stateAt(3280);
+    for (const t of [3302, 3344, 3391, 3433, 3450, 3474, 3500, 3518]) await stateAt(t);
+    await stateAt(3526, load);
+    const third = await stateAt(3543);
+    await stateAt(3580);
+    if (third) {
+      assert.equal(first.whips, 1);
+      assert.equal(second.whips, 2);
+      assert.equal(third.streak, 3);
+      assert.equal(third.trailPumps, 3);
+    }
+  } else if (section === 'plunge') {
     // Jump on the lip above the station, whip, catch and pump.
     // A second hop on the steepening face and a third above the
     // railway link the whole descent into a single streak.
@@ -418,7 +448,11 @@ async function main() {
     assert.equal(ride.tick, at);
     assert.equal(ride.hidden, +!flag('hud'));
     if (section === 'chain' || section === 'plunge') assert.equal(ride.longest, 3);
-    if (section === 'plunge') assert.equal(ride.trailPumps, 3);
+    if (section === 'grove') {
+      assert.equal(ride.whips, 2);
+      assert.equal(ride.longest, 3);
+    }
+    if (section === 'plunge' || section === 'grove') assert.equal(ride.trailPumps, 3);
     if (flag('tour')) assert.equal(ride.camera, 2);
     if (flag('hop') || flag('whip') || flag('quays')) assert.equal(ride.trailPumps, 1);
     if (flag('whip')) assert.equal(ride.whips, 1);

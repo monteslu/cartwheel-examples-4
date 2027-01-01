@@ -2,6 +2,7 @@
 // may be several metres wider than the path, or vanish at a sheer face.
 static t3_mesh *meadow[PATCHES];
 #include "alpine.inc"
+#include "undergrowth.inc"
 #include "outfield.inc"
 static void growBank(int id, int slot) {
   if (bareRock())
@@ -29,9 +30,8 @@ static void growBank(int id, int slot) {
         P normal = unit(add(unit(cross(dx, ds)), uphillNormal(s, incline(s))));
         P across = unit(dx);
         P tangent = unit(cross(normal, across));
-        // Budget for both sides at the widest turf section. Even before
-        // thinning, 24 rows x 165 tufts x 6 blades fit in the strip.
-        int tufts = 30 - j;
+        // Fine ryegrass forms denser fans on the high meadows.
+        int tufts = (route == CROWNLINE ? 38 : 30) - j;
         for (int i = 0; i < tufts && n <= MAXV - 30; i++) {
           float u = rnd(), v = rnd();
           P base = u + v < 1 ? add(a, add(mul(dx, u), mul(ds, v)))
@@ -44,6 +44,13 @@ static void growBank(int id, int slot) {
                                    .24f * patch);
           float height = (.059f + .157f * rnd()) * (1 + .62f * patch) * (1 + .143f * j);
           float wind = .36f * sinf(1.4f * s + base.x) + .53f * patch;
+          if (route == CROWNLINE) {
+            float eddy = tuftField(.174f * base.x - .33f * base.z, .51f * base.y + .28f * base.z);
+            float damp = tuftField(.06f * base.x + .37f * eddy, .105f * base.z - .093f * base.y);
+            wind = .49f * eddy + .41f * patch - .25f * damp;
+            dry *= .69f - .35f * damp;
+            height *= .94f + .28f * eddy + .22f * damp;
+          }
           Tint top = t3_color_hex(route == NARROWS ? 0xf5af47 : patch > .22f ? 0x98ac55 : 0x709140);
           if (route != NARROWS) {
             top.r *= .72f + .81f * dry;
@@ -53,7 +60,8 @@ static void growBank(int id, int slot) {
           Tint sun = leafLight(lit(top, (.71f + .48f * rnd()) / (1 + .14f * j)), normal, cloudCover(base));
           Tint root = lit(sun, .093f);
           base = add(base, mul(normal, -.021f));
-          for (int k = 0; k < 6; k++) {
+          int fan = route == CROWNLINE ? 6 + (int)(rnd() * 4) : 6;
+          for (int k = 0; k < fan; k++) {
             float lean = rnd() - .5f;
             P foot = add(base, mul(across, lean * (.15f + .055f * j)));
             P tip = add(foot, mul(add(normal, add(mul(across, lean + wind), along(bearing(s), rnd() - .5f))),
@@ -62,6 +70,8 @@ static void growBank(int id, int slot) {
             float twist = (rnd() - .5f) * 3.14f;
             P widthDir = add(mul(across, cosf(twist)), mul(tangent, sinf(twist)));
             P half = mul(widthDir, (.0045f + .009f * rnd()) * (1 + .15f * j));
+            if (route == CROWNLINE)
+              half = mul(half, .46f + .31f * rnd());
             vertex(add(foot, half), root, 0, 0);
             vertex(t3_vec3_sub(foot, half), root, 0, 0);
             leaf(tip, lit(sun, .65f + .75f * rnd()), height);

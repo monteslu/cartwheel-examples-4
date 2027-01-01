@@ -1,12 +1,14 @@
-// Each tuft has two long blades (nine vertices each) and four short
-// blades. Only move tips and knees. Roots stay fixed on the terrain.
+// Each tuft carries its own count of arching ribbons and narrow
+// single-triangle leaves. Roots stay seated while the wheels press
+// down the outer half of a blade and any panicle attached to it.
 typedef struct {
   int first;
   float s, x, h;
   P normal, down, last;
   bool flower;
+  uint8_t longLeaves, shoots;
 } GrassStem;
-enum { TUFTS = 2020 };
+enum { TUFTS = 2540 };
 static GrassStem stems[PATCHES + 1][TUFTS];
 static int stemCount[PATCHES + 1];
 static bool flexed[PATCHES];
@@ -87,11 +89,12 @@ static void flattenGrass(void) {
       P delta = t3_vec3_sub(shift, b->last);
       if (b->first < first)
         first = b->first;
-      past = b->first + (b->flower ? 51 : 30);
+      int end = 3 * b->shoots;
+      past = b->first + 9 * b->longLeaves + end + (b->flower ? 21 : 0);
       b->last = shift;
       P mid = mul(delta, .42f);
       P *p = v + b->first;
-      for (int j = 0; j < 2; j++, p += 9) {
+      for (int j = 0; j < b->longLeaves; j++, p += 9) {
         p[2] = add(p[2], mid);
         p[3] = p[2];
         p[7] = p[2];
@@ -99,10 +102,10 @@ static void flattenGrass(void) {
         p[6] = p[5];
         p[8] = add(p[8], delta);
       }
-      for (int j = 2; j < 12; j += 3)
+      for (int j = 2; j < end; j += 3)
         p[j] = add(p[j], delta);
       if (b->flower)
-        for (int j = 12; j < 33; ++j)
+        for (int j = end; j < end + 21; ++j)
           p[j] = add(p[j], delta);
     }
     if (past > first) {

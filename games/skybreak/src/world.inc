@@ -49,7 +49,7 @@ enum {
   TRAIL,
   METRO,
   PARK,
-  MAXV = 75000
+  MAXV = 127500
 };
 static cw_res surface[PLAIN], townImages[6];
 static t3_material *metro;
@@ -576,8 +576,8 @@ static void cancelStrip(void) {
 }
 static void plant(int id, int batch) {
   int slot = PATCHES;
-  int samples = bareRock() ? 1150 : TUFTS;
-  for (int i = batch * samples / PLANT_STEPS; i < (batch + 1) * samples / PLANT_STEPS && n < MAXV - 60; i++) {
+  int samples = bareRock() ? 1150 : route == CROWNLINE ? TUFTS : 2020;
+  for (int i = batch * samples / PLANT_STEPS; i < (batch + 1) * samples / PLANT_STEPS && n < MAXV - 78; i++) {
     float s = (id + rnd()) * METRES;
     if (washout(s))
       continue;
@@ -656,6 +656,14 @@ static void plant(int id, int batch) {
       dry *= (1 - .67f * mat);
     }
     float sweep = .28f * sinf(s * 1.4f + x * 2) + .28f * clump + .39f * tuftField(x, s * .82f);
+    float curl = 0;
+    if (route == CROWNLINE) {
+      float shelter = tuftField(.093f * s + .15f * clump, .45f * x - s * .031f);
+      float trail = tuftField(.923f * s - x * .416f, .79f * x + .31f * clump);
+      curl = turnProgress(.61f + .48f * trail - .32f * mat);
+      sweep = .426f * shelter + .52f * trail + .39f * clump - .14f;
+      h *= 1.087f + .164f * shelter;
+    }
     Tint top = t3_color_hex(route == NARROWS ? 0xffbb48
                             : rnd() < .09f   ? 0xf0d481
                             : clump > .1f    ? 0xa5b34f
@@ -674,40 +682,63 @@ static void plant(int id, int batch) {
     }
     imprint(alongStrip, x, foot, .043f + .19f * h, h * .64f, transmission);
     base = add(base, mul(normal, -.018f + .012f * mat));
-    stems[slot][stemCount[slot]++] = (GrassStem){n, s, x, h, normal, mul(forward, -1), {0}, false};
+    // Broad leaves are scarce on a close-cropped ledge. Run the
+    // most curved ribbons through its windward margin first.
+    int ribbons = route == CROWNLINE ? 2 + (int)(rnd() * 3) : 2;
+    int shoots = route == CROWNLINE ? 4 + (int)(rnd() * 3) : 4;
+    stems[slot][stemCount[slot]++] =
+        (GrassStem){n, s, x, h, normal, mul(forward, -1), {0}, false, ribbons, shoots};
     bool awn = h > .122f && dry > .29f && tuftValue(id, i) > .87f - .13f * dry;
-    for (int j = 0; j < 6; j++) {
+    for (int j = 0; j < ribbons + shoots; j++) {
       float l = h * (.54f + .85f * rnd()), dx = rnd() - .5f;
       if (awn && !j)
         l = h * (1.52f + .5f * dry);
       P p = add(base, add(mul(foot.across, dx * .13f), mul(forward, .09f * (rnd() - .5f))));
       P tip = add(
           p, add(mul(normal, l), add(mul(foot.across, l * (dx + sweep)), mul(forward, l * (rnd() - .5f)))));
-      P mid = add(mul(add(p, tip), .5f), mul(normal, .19f * l));
+      P mid = add(mul(add(p, tip), .5f), mul(normal, (.19f + curl * .14f) * l));
+      if (j < ribbons && curl > 0) {
+        float lean = dx + sweep;
+        mid = add(mid, mul(foot.across, -.153f * l * lean * curl));
+        tip = add(tip, mul(normal, -.224f * l * curl));
+      }
       float twist = .8f * dx + .48f * clump;
       P w = mul(add(foot.across, mul(forward, twist)), (.0035f + .0065f * rnd()) * (1 + .24f * mat));
+      if (route == CROWNLINE) {
+        float age = rnd();
+        w = mul(w, (j < ribbons ? .69f : .47f) + age * .207f);
+        w = add(w, mul(cross(w, normal), .65f * (rnd() - .5f)));
+      }
       if (awn && !j)
         w = mul(w, .44f);
-      P thin = mul(w, .64f);
+      P thin = mul(w, .64f - .108f * curl);
+      if (curl > 0) {
+        // Older leaves twist around the midrib and turn their silvery
+        // undersides towards the camera as a gust passes through.
+        float twistTip = .393f * curl * (dry + dx + clump);
+        thin = add(thin, mul(cross(w, normal), twistTip));
+      }
       P blade = unit(add(normal, lateral(bearing(s), .65f * (dx + sweep))));
       Tint sun = leafLight(lit(top, light * (.76f + .6f * rnd())), blade, transmission);
       sun.g += .034f * transmission;
       // The longer outer leaves arch over short single-triangle blades.
-      if (j >= 2) {
+      if (j >= ribbons) {
         vertex(add(p, w), root, 0, 0);
         vertex(t3_vec3_sub(p, w), root, 0, 0);
         leaf(tip, sun, l);
         continue;
       }
-      Tint half = lit(sun, .65f);
+      Tint half = lit(sun, .558f + .168f * curl - .12f * mat);
+      float face = route == CROWNLINE ? dot(unit(w), day.direction) * .25f : 0;
+      Tint nearSide = lit(half, 1 + face), farSide = lit(half, 1 - face);
       vertex(add(p, w), root, 0, 0);
       vertex(add(p, mul(w, -1)), root, 0, 0);
-      leaf(add(mid, thin), half, l * .42f);
-      leaf(add(mid, thin), half, l * .42f);
+      leaf(add(mid, thin), nearSide, l * .42f);
+      leaf(add(mid, thin), nearSide, l * .42f);
       vertex(add(p, mul(w, -1)), root, 0, 0);
-      leaf(add(mid, mul(thin, -1)), half, l * .42f);
-      leaf(add(mid, mul(thin, -1)), half, l * .42f);
-      leaf(add(mid, thin), half, l * .42f);
+      leaf(add(mid, mul(thin, -1)), farSide, l * .42f);
+      leaf(add(mid, mul(thin, -1)), farSide, l * .42f);
+      leaf(add(mid, thin), nearSide, l * .42f);
       leaf(tip, sun, l);
     }
     if (awn) {
@@ -828,6 +859,7 @@ static void advanceStrip(int id) {
     weatherTread(id, CONTACT / 2, CONTACT);
     material(PLAIN);
     roots(id);
+    undergrowth(id, false);
     seed = 0x939a6c1u ^ (unsigned)id * 0x9e3779b9u ^ route * 1753u;
   } else if (pending.step < 2 + PLANT_STEPS)
     plant(id, pending.step - 2);
@@ -1570,7 +1602,7 @@ static void view(void) {
   t3_renderer_set_render_target(render, NULL);
   t3_renderer_reset_bindings(render);
   cw_render3d_window_target(render);
-  exposeTrail(PT(x, y, z), forward, right, up, angle, facing, pitch);
+  exposeTrail(PT(x, y, z), forward, right, up, angle);
   t3_renderer_render(render, resolve, screen);
 }
 static void shutdownGame(void *u) {

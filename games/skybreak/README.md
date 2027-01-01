@@ -1,5 +1,26 @@
 # Skybreak
 
+![Climbing the ridge through the wildflowers](art/grove-ridge.jpg)
+
+[Ride through the grove at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.38.0/skybreak-preview-grove.mp4)
+
+On **Crownline**, follow the red jersey in **Trail**. About 45 seconds
+in, the bike lifts off beside the first stand of trees. Hold Brake and
+steer right in the air. Let go, straighten up and tap Down before landing.
+Try a left whip over the next ridge. Carry the streak over the last lip.
+
+![The next jump above the river](art/grove-air.jpg)
+
+**Look up at the first crest.** Let the bike roll over the lip and hold
+Brake as the wheels touch down. In Helmet view, push the right stick up.
+The daylight moon sits to the left of the orbital station.
+
+![Crownline under the moon and orbital station](art/grove-orbit.jpg)
+
+Tap the camera button to move from Helmet to Shoulder and again to Chase.
+
+![The edge of the first drop from Shoulder](art/grove-shoulder.jpg)
+
 ![Looking past the front wheel into the station district](art/plunge-station.jpg)
 
 [Ride the station drop at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.37.0/skybreak-preview-plunge.mp4)
@@ -11,7 +32,6 @@ Hop twice more on the steep slope. Pump all three landings to build
 a streak before the next turn.
 
 ![First jump into the station drop](art/plunge-takeoff.jpg)
-
 
 [Look over the cliff at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.35.0/skybreak-preview-waterfront.mp4) · [Link three landings](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4)
 
@@ -146,6 +166,8 @@ into Crownline. The rider ahead leaves the ground three times.
 Wait until **your front wheel** reaches the same spot to tap Jump.
 Tuck between landings. Release Down before each jump so you can
 press it again to pump the next landing.
+
+![Riding along the tree line between jumps](art/grove-turn.jpg)
 
 ![The guide shows the line down the face of the ridge](art/plunge-face.jpg)
 
@@ -846,6 +868,24 @@ Windows sample nearby roofs for reflected light and sky visibility.
 The alpha channel of the cloud map stores a small lunar surface. Its
 phase changes with the direction of the sun.
 
+The angled ring east of the moon is a distant orbital station.
+The sky shader projects its rails and docking bays into the same
+view as the moon before the clouds drift across both.
+
+The grove recording includes two whips in opposite directions,
+a glance over the edge and three pumped landings.
+
+```sh
+node tests/skybreak-trail.mjs gl --look --clean
+node tests/skybreak-trail.mjs webgpu --look --clean
+node tests/skybreak-trail.mjs gl --grove --clean
+node tests/skybreak-trail.mjs webgpu --grove --clean
+node tests/skybreak-trail.mjs webgpu --grove --video
+node tests/skybreak-trail.mjs webgpu --grove --shoulder --video
+node tests/skybreak-trail.mjs webgpu --grove --chase --video
+bash scripts/skybreak-grove.sh
+```
+
 Ride the station drop with one whip and three linked pumps. Check
 the guide takes off first. Capture the valley on both backends before
 comparing rock relief, grass detail and texture repetition.
@@ -853,7 +893,7 @@ comparing rock relief, grass detail and texture repetition.
 ```sh
 node tests/skybreak-trail.mjs gl --walls --clean
 node tests/skybreak-trail.mjs webgpu --walls --clean
-node tests/skybreak-walls.mjs
+node tests/skybreak-walls.mjs --grove
 node tests/skybreak-trail.mjs gl --plunge --clean
 node tests/skybreak-trail.mjs webgpu --plunge --clean
 node tests/skybreak-trail.mjs webgpu --plunge --video
@@ -994,7 +1034,7 @@ Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, c
 Use `node tests/skybreak-play.mjs webgpu --scenery` for twelve HUD-free trail views at fixed positions.
 Run `node tests/skybreak-crown.mjs gl --soil` and repeat with `webgpu`.
 Use `node tests/skybreak-wet.mjs` to check that the shallow water breaks
-around gravel at gate four and the two renderers agree.
+around gravel on the approach to the ridge and the two renderers agree.
 After `node tests/skybreak-draft.mjs` on GL and WebGPU, run `node tests/skybreak-terrain.mjs` to compare
 gravel, turf and sunlight in the captures. If you edit a surface in `games/skybreak/shaders`, rebuild its
 programs with `node deps/cartwheel-sdk/linux-x64/tools/programs.mjs --table games/skybreak/programs/skybreak.txt`.
@@ -1088,7 +1128,8 @@ falls across the dirt and grass. The knee and elbow cups bend with the limbs.
 Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time.
 The 3D pass uses four samples per pixel and resolves in linear colour before the HUD is drawn.
 The camera estimates where each viewing ray meets the local slope. At speed it
-takes thirteen samples along the projected motion of the grass in one pass.
+takes fifteen weighted samples along the projected path of the passing grass.
+The bars, gloves and front wheel stay in focus.
 The effect fades toward the centre of the trail and beyond the downhill edge.
 Exposure follows the light on the next stretch of dirt. Highlights roll off
 gradually to keep the snow line visible from the shade of the hollow.
@@ -1101,6 +1142,11 @@ On Cloudspire the panorama wraps a 3D mesh. The river, foothills and snow line
 sit at different depths, so the near slopes pass more quickly in a turn.
 Seven horizontal slices sample a turbulent density field for each cloud bank. The game traces sunlight through
 the slices at route load so thin wisps catch light above the denser folds.
+Clumps of bent grass and seed heads follow the prevailing wind.
+At the edge of the rut, ferns and wildflowers grow in sheltered patches.
+The track shader cuts a shallow groove into the clay and shades
+gravel chips of two sizes, each with a lit edge and a darker base.
+
 The riding line cuts across a continuous mountainside. Gravel and worn soil follow
 the actual distance along the trail. The shader blends them into the verge with
 irregular patches of moss. On the cliffs, three projections of gneiss meet at the

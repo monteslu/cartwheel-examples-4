@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.0
+
+**Skybreak** adds windblown grass, ferns and wildflowers to Crownline.
+Look for broken gravel and darker, damp clay in the wheel grooves.
+On the climb out of the grove, clouds drift across the daylight moon
+and a faint orbital station. The bars stay in focus as the verge blurs
+at speed.
+
 ## 0.37.0
 
 **Skybreak** adds three jumps to the guide’s line above the railway
