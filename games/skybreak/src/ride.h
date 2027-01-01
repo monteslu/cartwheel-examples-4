@@ -43,6 +43,11 @@ enum {
 typedef struct {
   int left[SWEEP_MOVES], active, count, best, bank, notice, award;
 } Sweep;
+enum { BERM_PRESS = 10, BERM_REPORT = 53 };
+typedef struct {
+  int load, ready, exit, cooldown, notice, pumps;
+  float peak, gain;
+} Berm;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
@@ -51,6 +56,7 @@ typedef struct {
   Wheels bike, guide;
   Duel duel;
   Sweep sweep;
+  Berm berm;
   int paint;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route

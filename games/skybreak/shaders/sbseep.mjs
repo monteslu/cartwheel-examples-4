@@ -43,6 +43,12 @@ export function surface({ TSL, p, caster }) {
   const earth = vec3(.063, .036, .021).mul(grade.w.mul(.78).add(.38)).mul(bed.z.mul(.47).add(.94));
   const lit = mix(earth, reflected, film);
   const fade = smoothstep(11, 19, length(view)).oneMinus();
-  const cover = flood.mul(.69).mul(fade).mul(water.b.mul(.52).add(.48));
+  // Tiny pieces of grit sit just above the water line. At a normal
+  // viewing angle leave the bottom visible through shallow patches.
+  const grains = texture(p.field, rut.wz.mul(vec2(.943,1.26)).add(grit.zx.mul(.009))).sub(.5);
+  const broken = smoothstep(.041,.42,grains.b.add(grit.x.mul(.39)).add(bed.z.mul(.33)));
+  const exposed = broken.mul(near).mul(flood.mul(-.26).add(.63));
+  const cover = flood.mul(.644).mul(fade).mul(water.b.mul(.52).add(.48))
+    .mul(exposed.oneMinus()).mul(mu.mul(-.22).add(1.056));
   return { output: vec4(lit, cover) };
 }

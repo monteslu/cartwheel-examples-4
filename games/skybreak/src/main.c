@@ -269,6 +269,8 @@ static void draw(void *u, double dt) {
       slideHud();
     else if (g.rear || (!g.bike.airTicks && (g.washout || g.setDown)))
       manualHud();
+    else if (ridingBerm())
+      bermHud();
     else if (g.bike.airTicks && g.bike.span >= TRICK_FLIGHT) {
       // Keep the middle of the view clear. The remaining bar drains
       // at the actual flight rate, including over a falling landing.
@@ -308,11 +310,11 @@ static void draw(void *u, double dt) {
     }
     if (g.linked && !g.bike.airTicks) {
       // Keep the streak clear of the landing distance.
-      int y = sliding                                 ? 312
-              : g.rear                                ? 335
-              : g.setDown && g.manualEntry != MANUAL  ? 312
-              : (g.landing || g.setDown || g.washout) ? 284
-                                                      : 195;
+      int y = sliding                                                 ? 312
+              : g.rear                                                ? 335
+              : g.setDown && g.manualEntry != MANUAL                  ? 312
+              : (g.landing || g.setDown || g.washout || ridingBerm()) ? 284
+                                                                      : 195;
       box(1685, y, 370, 58, INK);
       snprintf(str, sizeof str, "%d IN A ROW", g.streak);
       label(heavy, str, 1685, y, 30, 1, APRICOT);
@@ -750,7 +752,10 @@ static void fixed(void *u, double dt) {
     g.crouch = held[8] && !g.scope;
     float oldMargin = g.direct ? marginAtWheel() : 0;
     float oldS = g.s;
+    bool bermReady = g.berm.ready;
     advance(&g, g.scope ? 0 : steer, held[2] && !g.scope, held[3], tap[4] && !g.scope);
+    if (!bermReady && g.berm.ready)
+      cw_input_rumble(0, .052f, .31f, 56);
     recordCrossing(&currentLine, &g);
     if (held[3] && g.drift)
       g.lockedDistance += turnProgress(fabsf(g.drift) * 1.85f) * (wheelDistance(g.s) - wheelDistance(oldS));
@@ -1016,6 +1021,10 @@ static void init(void *u) {
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
   cw_debug_f32("game.brakePull", &g.brakePull);
+  cw_debug_i32("game.bermLoad", &g.berm.load);
+  cw_debug_i32("game.bermReady", &g.berm.ready);
+  cw_debug_i32("game.bermPumps", &g.berm.pumps);
+  cw_debug_f32("game.bermGain", &g.berm.gain);
   cw_debug_f32("game.bankHeight", &g.bankHeight);
   cw_debug_f32("game.bankRoll", &g.bankRoll);
   cw_debug_i32("game.hidden", &hideDisplay);

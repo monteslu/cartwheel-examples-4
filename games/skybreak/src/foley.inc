@@ -358,6 +358,11 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     } else
       hitSound(WHOOSH, .48f, rate, pan);
   }
+  if (g.trail && g.berm.notice == BERM_REPORT) {
+    hitSound(FORK, .22f + .061f * g.berm.gain, .89f, pan);
+    hitSound(PAWL, .13f + .064f * g.berm.gain, 1.34f, -pan);
+    cw_input_rumble(0, .21f + .14f * g.berm.gain, .13f, 97);
+  }
   if (g.sideways == 42)
     hitSound(GRIT, .67f, .75f, pan);
   if ((g.flipNotice == 54 && g.spot == 1) || g.whipNotice == 45 || g.pumped == 48 ||

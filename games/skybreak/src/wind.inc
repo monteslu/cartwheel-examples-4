@@ -5,8 +5,7 @@ typedef struct {
   int first;
   float s, x, h;
   P normal, down, last;
-  bool flower;
-  uint8_t longLeaves, shoots;
+  uint8_t spikelets, longLeaves, shoots;
 } GrassStem;
 enum { TUFTS = 2540 };
 static GrassStem stems[PATCHES + 1][TUFTS];
@@ -90,7 +89,7 @@ static void flattenGrass(void) {
       if (b->first < first)
         first = b->first;
       int end = 3 * b->shoots;
-      past = b->first + 9 * b->longLeaves + end + (b->flower ? 21 : 0);
+      past = b->first + 9 * b->longLeaves + end + b->spikelets;
       b->last = shift;
       P mid = mul(delta, .42f);
       P *p = v + b->first;
@@ -104,9 +103,8 @@ static void flattenGrass(void) {
       }
       for (int j = 2; j < end; j += 3)
         p[j] = add(p[j], delta);
-      if (b->flower)
-        for (int j = end; j < end + 21; ++j)
-          p[j] = add(p[j], delta);
+      for (int j = end; j < end + b->spikelets; ++j)
+        p[j] = add(p[j], delta);
     }
     if (past > first) {
       t3_attribute_add_update_range(a, first, past - first);

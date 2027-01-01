@@ -73,3 +73,31 @@ static void slideHud(void) {
   box(1685, 256, 322, 6, C(0x48627aff));
   box(1524 + 161 * time, 256, 322 * time, 6, turning && g.driftCatch ? APRICOT : AQUA);
 }
+
+// The moment the bike rolls over the high point, the prompt and
+// controller pulse change together. The marker follows the descent.
+static bool ridingBerm(void) {
+  return !g.bike.airTicks &&
+         (g.berm.notice || g.berm.load ||
+          (g.bankHeight > .18f && !g.berm.cooldown && g.bike.speed > 4.2f && g.brakePull < .12f));
+}
+static void bermHud(void) {
+  if (g.berm.notice) {
+    char text[56];
+    snprintf(text, sizeof text, "BERM   +%.1f km/h", 3.6f * g.berm.gain);
+    box(1685, 195, 370, 62, INK);
+    label(heavy, text, 1685, 195, 30, .5f, AQUA);
+    return;
+  }
+  box(1685, 201, 370, 74, INK);
+  if (g.berm.ready)
+    prompt("Release  {down}  now", 1685, 180, 30);
+  else if (g.berm.load >= BERM_PRESS && g.berm.peak >= .227f)
+    label(heavy, "ROLL BACK IN", 1685, 195, 29, .6f, APRICOT);
+  else
+    prompt("Hold  {down}  on bank", 1685, 180, 29);
+  float fill = g.berm.ready ? fminf(1, g.bankHeight / g.berm.peak) : g.berm.load / (float)BERM_PRESS;
+  box(1685, 225, 330, 6, C(0x48627aff));
+  if (fill > 0)
+    box(1520 + 165 * fill, 225, 330 * fill, 6, g.berm.ready ? AQUA : APRICOT);
+}

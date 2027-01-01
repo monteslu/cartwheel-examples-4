@@ -4,6 +4,17 @@ enum { RES = 384, ROWS = 24, MAX_COLS = 26, SHADOW_VERTS = ROWS * MAX_COLS * 6 }
 static int contactCols(void) { return 8 + cuts(-1) + cuts(1); }
 static int contactCentre(void) { return 4 + cuts(-1); }
 static P shadowX, shadowY;
+// The riding lens stores distance to the surface in scene alpha.
+// A wet glint or the projected silhouette changes the light reaching
+// the lens, but it must leave that distance intact.
+static void coatGround(t3_material *m) {
+  m->blending = T3_CUSTOM_BLENDING;
+  m->blend_src = T3_SRC_ALPHA_FACTOR;
+  m->blend_dst = T3_ONE_MINUS_SRC_ALPHA_FACTOR;
+  m->blend_equation = m->blend_equation_alpha = T3_ADD_EQUATION;
+  m->blend_src_alpha = T3_ZERO_FACTOR;
+  m->blend_dst_alpha = T3_ONE_FACTOR;
+}
 static t3_mesh *projectionMesh(t3_texture *map) {
   material(PUFF);
   opacity = .6f;
@@ -13,6 +24,7 @@ static t3_mesh *projectionMesh(t3_texture *map) {
     rgb[i] = (Tint){.014f, .026f, .055f};
   n = SHADOW_VERTS;
   t3_mesh *mesh = (t3_mesh *)flush();
+  coatGround(mesh->materials[0]);
   mesh->base.frustum_culled = false;
 
   map->min_filter = map->mag_filter = T3_LINEAR;

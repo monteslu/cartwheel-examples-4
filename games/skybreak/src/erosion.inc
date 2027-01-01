@@ -11,7 +11,7 @@ static void weatherTread(int id, int first, int past) {
     float s = id * METRES + (j + .5f) * METRES / CONTACT;
     float left = margin(s, -1), right = margin(s, 1);
     float wet = turnProgress(.44f + .83f * tuftField(s * .36f, 13.4f + route));
-    float line = .11f * sinf(s * .79f) + .065f * tuftField(s * 1.2f, 4.4f);
+    float line = wheelRut(s) + .017f * tuftField(s * 1.2f, 4.4f);
     float branch = line + .22f * tuftField(s * .51f, 1.1f) - .12f;
     lo[j] = (int)fmaxf(1, (.5f - left / 7) * CONTACT);
     hi[j] = (int)fminf(CONTACT - 1, ceilf((.5f + right / 7) * CONTACT));
@@ -79,37 +79,67 @@ static void weatherTread(int id, int first, int past) {
 // Follow the actual triangulated surface with tapered, half-buried roots.
 // Short branches share their parent's centreline at the fork.
 static void rootSegment(int id, float t, float x, float dx, float ds, float radius, bool fork) {
-  P last[7];
-  float phase = rnd() * 6.28f;
-  int split = 3 + (int)(rnd() * 4);
-  for (int j = 0; j <= 13; ++j) {
-    float u = j / 13.f;
-    float at = t + ds * u + .041f * sinf(12 * u + phase) * sinf(3.14159f * u);
+  enum { SPANS = 22, RIBS = 8 };
+  P last[RIBS + 1];
+  Tint bark[RIBS + 1];
+  float at[SPANS + 1], cover[SPANS + 1];
+  int split = 5 + (int)(rnd() * 10);
+  float phase = 20 * rnd(), grain = 20 * rnd();
+  float extent = fminf(.052f, .142f * fabsf(dx));
+  // An exposed root tends to emerge in pieces. Let the cambium
+  // disappear beneath the soil in shallow hollows along its length.
+  for (int j = 0; j <= SPANS; ++j) {
+    float u = (float)j / SPANS;
+    float drift = tuftField(4.39f * u, phase) + .25f * tuftField(11.1f * u, grain);
+    at[j] = t + ds * u + extent * drift * turnProgress(u * 7);
+    cover[j] = .6f + 1.08f * tuftField(6.12f * u + phase, grain) + .19f * tuftField(18 * u, grain);
+  }
+  float rib[RIBS + 1];
+  for (int k = 0; k <= RIBS; ++k)
+    rib[k] = .72f + .42f * rnd();
+  for (int j = 0; j <= SPANS; ++j) {
+    float u = (float)j / SPANS;
     float side = x + dx * u;
-    float s = id * METRES + at;
-    if (at < 0 || at > METRES || washout(s) || fabsf(side) >= edge(route, s))
+    float s = id * METRES + at[j];
+    if (at[j] < 0 || at[j] > METRES || washout(s) || fabsf(side) >= edge(route, s))
       return;
-    Footing foot = footing(at, side);
-    float r = radius * (1 - .75f * u) * (.9f + .22f * rnd());
-    float show = fminf(1, (1 - u) * 6) * fminf(1, (fork ? 0.f : 1.f) + 8 * u);
-    P p = add(foot.base, mul(foot.normal, r * (show - .94f)));
-    P crosswise = unit(add(mul(foot.uphill, dx), mul(foot.across, ds * foot.stride)));
+    Footing foot = footing(at[j], side);
+    int lo = j ? j - 1 : j, hi = j < SPANS ? j + 1 : j;
+    float along = SPANS * foot.stride * (at[hi] - at[lo]) / (hi - lo);
+    P crosswise = unit(add(mul(foot.uphill, dx), mul(foot.across, along)));
+    float r = radius * (1 - .74f * u) * (1 + .137f * tuftField(8.7f * u, phase));
+    float start = fork ? turnProgress(u * 6) : 1;
+    float show = turnProgress((1 - u) * 6) * start * fminf(1.04f, cover[j]);
+    P p = add(foot.base, mul(foot.normal, r * (show - 1)));
     float sun = cloudCover(p);
-    imprint(at, side, foot, 2 * r, r, sun);
-    P ring[7];
-    for (int k = 0; k < 7; ++k) {
-      float angle = 3.14159f * k / 6;
-      ring[k] = add(p, add(mul(crosswise, r * cosf(angle)), mul(foot.normal, r * sinf(angle))));
+    if (show > 0)
+      imprint(at[j], side, foot, 1.42f * r, r * show, sun);
+    P ring[RIBS + 1];
+    Tint next[RIBS + 1];
+    float splitBulge = fork ? fmaxf(0, 1 - .51f * fabsf((float)(j - split))) : 0;
+    for (int k = 0; k <= RIBS; ++k) {
+      float angle = 3.14159f * k / RIBS;
+      P normal = add(mul(crosswise, cosf(angle)), mul(foot.normal, sinf(angle)));
+      float fibre = tuftField(.89f * k + u, 4.3f * u + grain);
+      ring[k] = add(p, mul(normal, r * (.97f + .124f * fibre + .24f * splitBulge)));
+      float exposure = turnProgress(show + .19f * fibre);
+      Tint oak = t3_color_hex(fibre > .38f && exposure > .6f ? 0x927359 : 0x604734);
+      float tone = (.53f + .5f * exposure) * rib[k] * (.86f + .21f * fibre + .24f * rnd());
+      next[k] = daylight(lit(oak, tone), normal, sun);
       if (!j || !k || n > MAXV - 6)
         continue;
-      float mid = angle - .262f;
-      P normal = add(mul(crosswise, cosf(mid)), mul(foot.normal, sinf(mid)));
-      Tint oak = t3_color_hex(k == 3 || k == 4 ? 0xb08a60 : 0x66442b);
-      panel(last[k - 1], last[k], ring[k], ring[k - 1], daylight(lit(oak, .78f + .34f * rnd()), normal, sun));
+      vertex(last[k - 1], bark[k - 1], 0, 0);
+      vertex(last[k], bark[k], 0, 0);
+      vertex(ring[k], next[k], 0, 0);
+      vertex(ring[k], next[k], 0, 0);
+      vertex(ring[k - 1], next[k - 1], 0, 0);
+      vertex(last[k - 1], bark[k - 1], 0, 0);
     }
     memcpy(last, ring, sizeof ring);
-    if (fork && j == split)
-      rootSegment(id, at, side, dx * .44f, ds * .31f + .38f * (ds > 0 ? -1 : 1), radius * .42f, false);
+    memcpy(bark, next, sizeof next);
+    if (fork && j == split && show > .47f)
+      rootSegment(id, at[j], side, dx * (.22f + .3f * rnd()), ds * .31f + .38f * (ds > 0 ? -1 : 1), r * .61f,
+                  false);
   }
 }
 static void roots(int id) {
@@ -125,6 +155,6 @@ static void roots(int id) {
     int side = rnd() < .82f ? mountainSide() : -mountainSide();
     float x = side * margin(id * METRES + t, side);
     rootSegment(id, t, 1.23f * x, -x * (.63f + 1.46f * rnd()), .92f * (rnd() - .5f),
-                (.023f + .037f * rnd()) * (j ? .46f : 1), true);
+                (.013f + .023f * rnd()) * (j ? .46f : 1), true);
   }
 }

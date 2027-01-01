@@ -116,6 +116,11 @@ static t3_object *batchMesh(const uint16_t *index, int size) {
     a = t3_attribute_new(T3_FLOAT32, trailCoord, n, 4);
     t3_geometry_set_named_attribute(geo, tex == PARK ? "shelf" : "tread", a);
     t3_release(a);
+    if (tex == TRAIL) {
+      a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
+      t3_geometry_set_named_attribute(geo, "lanes", a);
+      t3_release(a);
+    }
   } else if (terrain || tex == METRO) {
     a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
     t3_geometry_set_named_attribute(geo, tex == METRO ? "facade" : "shelf", a);
@@ -247,12 +252,27 @@ static float regrowth(float s, int side) {
     green += (.97f - .72f * green) * wheelGrass(s);
   return fminf(1, fmaxf(0, green));
 }
+// The lip, channel, damp hollows and compacted strip must agree even
+// between two turns. Smooth deviations accumulate over several lengths
+// of the bike. Gravel along the lip breaks on a much smaller scale.
+static float wheelRut(float s) {
+  if (bareRock())
+    return .12f * sinf(.79f * s);
+  float bend = tuftField(s * .157f, 1.74f + route);
+  float weave = tuftField(s * .39f + .39f * bend, 4.4f);
+  return .091f * bend + .088f * weave + .025f * tuftField(.93f * s, 7.3f);
+}
 static float margin(float s, int side) {
   float cut =
       .08f * sinf(2.17f * s + side) + .065f * cosf(6.33f * s - side) + .051f * sinf(11.13f * s + side * 2.2f);
   float tread = width(s);
-  if (!bareRock())
-    tread *= 1.13f + .24f * sinf(.29f * s + route + .9f * sinf(.12f * s)) + .15f * cosf(.87f * s);
+  if (!bareRock()) {
+    float shift = tuftField(s * .083f + .31f, route + 4.61f);
+    float bruise = tuftField(.54f * s + .31f * shift, side * 3.17f);
+    float breakage = tuftField(2.71f * s + .38f * bruise, side * 1.89f);
+    cut = .114f * bruise + .101f * breakage + .057f * tuftField(s * 1.64f, side * 7.32f + breakage * .34f);
+    tread = .463f + .17f * shift + .114f * tuftField(.241f * s, route + .84f * shift + 6.49f);
+  }
   float regrow = regrowth(s, side);
   tread *= 1 - .21f * regrow;
   if (route == VERTIGO && s < 148)
@@ -260,10 +280,11 @@ static float margin(float s, int side) {
   if (route == CROWNLINE) {
     float mat = regrow;
     float furrow = (.858f - .278f * mat) * tread + (1 - .46f * mat) * cut;
-    float line = .077f * tuftField(s * .48f, 4.4f) + .084f * sinf(.79f * s);
+    float line = wheelRut(s);
     return fminf(edge(route, s) * .83f, fmaxf(.127f, furrow + side * line));
   }
-  return fminf(edge(route, s) * .83f, fmaxf(.21f, tread + cut + side * .11f * sinf(.79f * s)));
+  float line = bareRock() ? .11f * sinf(.79f * s) : wheelRut(s);
+  return fminf(edge(route, s) * .83f, fmaxf(.21f, tread + cut + side * line));
 }
 // Course stations measure progress for gates and physics. Open out the steep
 // pitches in world space so the neighbouring slopes remain in view.
@@ -333,9 +354,16 @@ static float branchWidth(float s) {
 static P ground(float s, float x) {
   float d = fmaxf(0, -x * mountainSide() - .8f);
   float cliff = fmaxf(0, fabsf(x) - shoulder(s, x < 0 ? -1 : 1));
-  float line = x - .12f * sinf(.79f * s);
+  float line = x - wheelRut(s);
   float rut = .061f / (1 + 33 * line * line) + .029f / (1 + 230 * (line + .17f) * (line + .17f));
   float rough = fminf(.074f, fabsf(x) * .073f) * sinf(9 * x + 2.5f * s) * cosf(4 * x - 4.8f * s);
+  if (!bareRock()) {
+    float scour = tuftField(.65f * s + .53f * x, 1.79f * x + .24f * s);
+    float tuft = tuftField(1.83f * s - 1.33f * x, 3.06f * x + .43f * s);
+    float shoulder = turnProgress((fabsf(line) - .049f) * 2.83f);
+    rough = (.013f + .101f * shoulder) * (.81f * scour + .46f * tuft);
+    rut *= 1 + .22f * scour;
+  }
   P p = add(centerline(s), lateral(bearing(s), x));
   float fall = d * d * (.084f + .037f * sinf(.44f * s + x) + .006f * x * x);
   if (route == CROWNLINE && x < 0) {
@@ -345,9 +373,9 @@ static P ground(float s, float x) {
     float y = x - split;
     float r = d * d / (1 + .041f * d * d);
     fall = r * (.087f + .023f * sinf(.33f * s + x)) + .031f * d;
-    if (split < -.38f) {
-      float track = 1 / (1 + 7 * y * y);
-      rut += .093f * track;
+    if (split < 0) {
+      float track = turnProgress(-split * 1.92f) / (1 + 7 * y * y);
+      rut += (.061f + .049f / (1 + 46 * y * y)) * track;
       rough *= 1 - .43f * track;
       fall -= .13f * sinf(3.14159f * fminf(1, x / split)) * fminf(1, -split * .43f);
     }
@@ -374,14 +402,16 @@ static void turf(float s, int i, int layer) {
     x = shoulderX(s, side, abs(i) - 1, track);
   P a = ground(s, x);
   if (tex == TRAIL) {
-    vertex(a, WHITE, 0, 0);
+    float lane = wheelRut(s);
+    float branch = outsideLine(route, s);
+    float split = turnProgress(-branch * 2);
+    vertex(a, WHITE, lane, branch + (1 - split) * lane);
     float border = fabsf(x) - track;
     float fill = regrowth(s, side);
     if (route == CROWNLINE)
       fill += wheelGrass(s) * .81f;
     if (route == CROWNLINE && x < 0) {
-      float branch = outsideLine(route, s);
-      float cut = fabsf(x - branch) - branchWidth(s) * turnProgress(-branch * 2);
+      float cut = fabsf(x - branch) - branchWidth(s) * split;
       if (cut < border) {
         border = cut;
         fill *= .63f;
@@ -392,7 +422,7 @@ static void turf(float s, int i, int layer) {
   }
   if (tex == SOIL) {
     Tint light = route == CATHEDRAL ? (Tint){1.6f, .58f, .26f} : (Tint){1.25f, 2.3f, 4.5f};
-    float wear = fabsf(x - .12f * sinf(.79f * s));
+    float wear = fabsf(x - wheelRut(s));
     float sun = .93f + .07f * cosf(x * .92f + s * .47f) + .06f * sinf(s * 1.44f - x * 2.4f);
     sun *= (1.04f + .87f / (1 + 12 * wear * wear)) * (abs(i) == 4 ? .54f : 1);
     vertex(a, lit(light, sun), .45f + x * .51f + .16f * sinf(.66f * s) + .024f * s,
@@ -602,8 +632,10 @@ static bool showRival(void) {
 #include "tyre.inc"
 #include "blade.inc"
 #include "bank.inc"
+#include "sward.inc"
 #include "seep.inc"
 #include "erosion.inc"
+#include "shale.inc"
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
 #include "wind.inc"
@@ -624,7 +656,7 @@ static void cancelStrip(void) {
 static void plant(int id, int batch) {
   int slot = PATCHES;
   int samples = bareRock() ? 1150 : route == CROWNLINE ? TUFTS : 2020;
-  for (int i = batch * samples / PLANT_STEPS; i < (batch + 1) * samples / PLANT_STEPS && n < MAXV - 78; i++) {
+  for (int i = batch * samples / PLANT_STEPS; i < (batch + 1) * samples / PLANT_STEPS && n < MAXV - 99; i++) {
     float s = (id + rnd()) * METRES;
     if (washout(s))
       continue;
@@ -653,8 +685,12 @@ static void plant(int id, int batch) {
     float transmission = cloudCover(base);
 
     if (gravel) {
+      if (!bareRock()) {
+        brokenStone(foot, alongStrip, x, s, r, transmission, light);
+        continue;
+      }
       float size = .009f + .053f * r * rnd();
-      if (bareRock() && rnd() < .7f)
+      if (rnd() < .7f)
         continue;
       // Loose chips have tilted facets, a fractured cap and an irregular
       // footprint. Expose more of the coarse aggregate at the trail edges.
@@ -663,10 +699,7 @@ static void plant(int id, int batch) {
       float angle = 6.283185f * rnd(), aspect = .46f + .75f * rnd();
       P axis = add(mul(foot.across, cosf(angle)), mul(forward, sinf(angle)));
       P minor = cross(normal, axis);
-      Tint c = t3_color_hex(route == ICEFALL     ? 0xbbdced
-                            : route == CATHEDRAL ? 0xc27249
-                            : rnd() < .48f       ? 0x785841
-                                                 : 0xc3a689);
+      Tint c = t3_color_hex(route == ICEFALL ? 0xbbdced : 0xc27249);
       P peak = add(add(base, mul(normal, height)), mul(axis, size * (rnd() - .5f)));
       P ring[6];
       int count = 4 + (int)(rnd() * 3);
@@ -734,7 +767,7 @@ static void plant(int id, int batch) {
     int ribbons = route == CROWNLINE ? 2 + (int)(rnd() * 3) : 2;
     int shoots = route == CROWNLINE ? 4 + (int)(rnd() * 3) : 4;
     stems[slot][stemCount[slot]++] =
-        (GrassStem){n, s, x, h, normal, mul(forward, -1), {0}, false, ribbons, shoots};
+        (GrassStem){n, s, x, h, normal, mul(forward, -1), {0}, 0, ribbons, shoots};
     bool awn = h > .122f && dry > .29f && tuftValue(id, i) > .87f - .13f * dry;
     for (int j = 0; j < ribbons + shoots; j++) {
       float l = h * (.54f + .85f * rnd()), dx = rnd() - .5f;
@@ -750,10 +783,10 @@ static void plant(int id, int batch) {
         tip = add(tip, mul(normal, -.224f * l * curl));
       }
       float twist = .8f * dx + .48f * clump;
-      P w = mul(add(foot.across, mul(forward, twist)), (.0035f + .0065f * rnd()) * (1 + .24f * mat));
+      P w = mul(add(foot.across, mul(forward, twist)), (.0024f + .0059f * rnd()) * (1 + .14f * mat));
       if (route == CROWNLINE) {
         float age = rnd();
-        w = mul(w, (j < ribbons ? .69f : .47f) + age * .207f);
+        w = mul(w, (j < ribbons ? .65f : .42f) + age * .182f);
         w = add(w, mul(cross(w, normal), .65f * (rnd() - .5f)));
       }
       if (awn && !j)
@@ -792,22 +825,38 @@ static void plant(int id, int batch) {
       // A breaking panicle catches the low sun. Keep the stem and
       // spikelets in one wind sample so they stay joined as it bends.
       GrassStem *stem = &stems[slot][stemCount[slot] - 1];
-      stem->flower = true;
+      unsigned saved = seed;
       P start = xyz[stem->first + 8];
       float flex = bend[stem->first + 8];
-      P axis = add(mul(normal, .71f), mul(foot.across, sweep + .24f));
-      float length = .055f + .12f * h + .032f * dry;
-      Tint husk = leafLight(t3_color_hex(route == NARROWS ? 0xffc473 : 0xdec686), normal, transmission);
-      for (int k = 0; k < 7; k++) {
-        float f = k / 7.f;
+      float lean = .43f + .67f * rnd();
+      P axis = unit(add(mul(normal, .79f), add(mul(foot.across, lean * sweep + .25f * (rnd() - .5f)),
+                                               mul(forward, .67f * (rnd() - .5f)))));
+      P u = unit(cross(axis, forward)), v = cross(axis, u);
+      float open = rnd(), yaw = rnd() * 6.283185f;
+      float length = (.022f + .11f * h + .032f * dry) * (.61f + .96f * rnd());
+      Tint straw = blendSun(t3_color_hex(0x8a793d), t3_color_hex(route == NARROWS ? 0xf4963e : 0xd9c28a),
+                            .25f + .68f * rnd());
+      Tint husk = leafLight(straw, normal, transmission);
+      int count = 4 + (int)(rnd() * 7);
+      P tip = add(start, mul(axis, length * 1.23f));
+      leaf(add(start, mul(u, .0013f)), lit(husk, .38f), flex);
+      leaf(t3_vec3_sub(start, mul(u, .0013f)), lit(husk, .6f), flex);
+      leaf(tip, husk, flex);
+      stem->spikelets = (uint8_t)(3 + 3 * count);
+      for (int k = 0; k < count; k++) {
+        float f = (k + .62f * rnd()) / count;
+        float angle = yaw + 2.4f * k + .39f * (rnd() - .5f);
+        P ray = add(mul(u, cosf(angle)), mul(v, sinf(angle)));
+        float lengthwise = length * (.165f + .247f * rnd()) * (1 - .43f * f);
+        float spread = lengthwise * (.21f + open * .57f) * (1.15f - f * .61f);
         P a = add(start, mul(axis, length * f));
-        P b = add(start, mul(axis, length * (f + .22f)));
-        float side = (k & 1) ? -1 : 1;
-        P c = add(b, mul(foot.across, side * (.006f + .01f * (1 - f))));
-        leaf(a, lit(husk, .59f), flex);
-        leaf(c, lit(husk, .93f + .38f * f), flex);
-        leaf(add(b, mul(normal, .011f)), husk, flex);
+        P shoot = add(add(a, mul(axis, lengthwise)), mul(ray, spread));
+        P shoulder = add(add(a, mul(axis, lengthwise * .67f)), mul(ray, spread * .81f + .005f));
+        leaf(a, lit(husk, .52f), flex);
+        leaf(shoulder, lit(husk, .67f + .41f * rnd()), flex);
+        leaf(shoot, lit(husk, .97f + .27f * f), flex);
       }
+      seed = saved;
     }
   }
 }
@@ -825,17 +874,25 @@ static void wash(int id) {
                           : rnd() < .5f        ? 0xa88467
                                                : 0x715749);
     int fragments = 5 + (int)(rnd() * 26);
-    for (int j = 0; j < fragments && n <= MAXV - 12; j++) {
+    bool branch = outsideLine(route, id * METRES + t0) < -.62f && rnd() < .46f;
+    for (int j = 0; j < fragments && n <= MAXV - 57; j++) {
       float t = t0 + extent * (rnd() + rnd() - 1);
       float s = id * METRES + t;
       if (t < 0 || t >= METRES || washout(s))
         continue;
-      float x = side * margin(s, side) * fraction + .092f * (rnd() + rnd() - 1);
-      if (fabsf(x) > shoulder(s, side))
+      float line = branch ? outsideLine(route, s) : 0;
+      float width = branch ? branchWidth(s) : margin(s, side);
+      float x = line + side * width * fraction + .092f * (rnd() + rnd() - 1);
+      if (fabsf(x) > shoulder(s, x < 0 ? -1 : 1))
         continue;
       Footing foot = footing(t, x);
       float r = scale * (.15f + .85f * rnd() * rnd());
       float light = cloudCover(foot.base);
+      if (!bareRock() && r > .009f) {
+        float wear = 1 - turnProgress(fabsf(x - (branch ? line : wheelRut(s))) * 6.8f);
+        shale(foot, t, x, r, light, lit(c, .61f + .39f * rnd()), wear);
+        continue;
+      }
       imprint(t, x, foot, r * 1.35f, r * .63f, light);
       float angle = 6.283185f * rnd();
       P axis = add(mul(foot.across, cosf(angle)), mul(foot.uphill, sinf(angle)));
@@ -854,7 +911,7 @@ static void wash(int id) {
   // Bent stubble on the worn margins. Each tuft starts on the actual
   // dirt triangle and lies progressively flatter towards the wheel rut.
   if (!bareRock()) {
-    for (int i = 0; i < 390 && n <= MAXV - 18; ++i) {
+    for (int i = 0; i < 419 && n <= MAXV - 72; ++i) {
       float t = METRES * rnd(), s = id * METRES + t;
       if (washout(s))
         continue;
@@ -868,23 +925,43 @@ static void wash(int id) {
       float light = cloudCover(foot.base);
       float h = (.018f + .058f * rnd()) * fraction;
       float sweep = .57f * cosf(2.2f * s + x) - .52f * side;
-      Tint straw = t3_color_hex(route == NARROWS ? 0xe2ae5d : rnd() < .25f ? 0xcbaf6a : 0x9ea447);
-      if (route == CROWNLINE && green > .81f) {
-        straw = t3_color_hex(fraction > .6f ? 0x91ad3f : 0xb1b147);
-        sweep *= .53f;
-      }
-      Tint top = daylight(lit(straw, .74f + .54f * rnd()), foot.normal, light);
-      imprint(t, x, foot, .021f, h * .65f, light);
-      for (int j = 0; j < 6; ++j) {
-        float spread = rnd() - .5f;
-        P base = add(foot.base, mul(foot.across, spread * .081f));
-        P tip = add(base, mul(add(foot.normal, add(mul(foot.across, spread + sweep),
-                                                   mul(foot.uphill, fraction - 1.13f - rnd()))),
-                              h * (.41f + .89f * rnd())));
-        P half = mul(foot.across, .003f + .006f * rnd());
-        vertex(add(base, half), lit(top, .24f), 0, 0);
-        vertex(t3_vec3_sub(base, half), lit(top, .32f), 0, 0);
-        leaf(tip, top, h);
+      float shade = tuftField(.92f * s + .73f * x, 2.4f * x - 1.24f * s);
+      float worn = turnProgress(1.17f - fraction + .16f * shade);
+      Tint straw = t3_color_hex(route == NARROWS             ? 0xd7a452
+                                : rnd() < .11f + .25f * worn ? 0xb09b60
+                                : shade > .13f               ? 0x86953d
+                                                             : 0x708631);
+      if (route == CROWNLINE)
+        sweep = .43f * sweep + .87f * shade;
+      Tint top = daylight(lit(straw, .62f + .46f * rnd()), foot.normal, light);
+      imprint(t, x, foot, .022f, h * .6f, light);
+      // The blades nearest the wheel have a crease where the tyre
+      // caught them. Curve each blade from a single, buried crown.
+      int count = 3 + (int)(6 * rnd());
+      P crown = add(foot.base, mul(foot.normal, -.003f));
+      for (int j = 0; j < count; ++j) {
+        float spread = rnd() - .5f, along = rnd() - .5f;
+        float tall = h * (.43f + .85f * rnd()), arch = .23f + .3f * rnd();
+        P base = add(crown, add(mul(foot.across, spread * .046f), mul(foot.uphill, along * .034f)));
+        P slide =
+            add(mul(foot.across, 1.33f * spread + sweep), mul(foot.uphill, 1.48f * along - .54f - worn));
+        P mid = add(base, mul(add(mul(foot.normal, .66f - .24f * worn), mul(slide, arch)), tall));
+        P tip = add(base, mul(add(mul(foot.normal, .92f - .61f * worn - .41f * rnd()), slide), tall));
+        float twist = rnd() * 2.9f;
+        P half =
+            mul(add(mul(foot.across, cosf(twist)), mul(foot.uphill, sinf(twist))), .00074f + .00174f * rnd());
+        P thin = add(mul(half, .57f), mul(cross(half, foot.normal), spread));
+        Tint sun = lit(top, .64f + .5f * rnd()), baseColor = lit(sun, .18f);
+        Tint left = lit(sun, .61f), right = lit(sun, .68f + .2f * spread);
+        vertex(add(base, half), baseColor, 0, 0);
+        vertex(t3_vec3_sub(base, half), baseColor, 0, 0);
+        leaf(add(mid, thin), left, tall * .25f);
+        leaf(add(mid, thin), left, tall * .25f);
+        vertex(t3_vec3_sub(base, half), baseColor, 0, 0);
+        leaf(t3_vec3_sub(mid, thin), right, tall * .25f);
+        leaf(t3_vec3_sub(mid, thin), right, tall * .25f);
+        leaf(add(mid, thin), left, tall * .25f);
+        leaf(tip, sun, tall * .72f);
       }
     }
   }
@@ -1244,6 +1321,7 @@ static void view(void) {
     }
     makeLand();
     makeBlades();
+    makeSward();
     registerKit();
     makeControls();
     prepareGhost();
@@ -1334,6 +1412,8 @@ static void view(void) {
     memset(detail, 0, sizeof detail);
     memset(meadow, 0, sizeof meadow);
     memset(rough, 0, sizeof rough);
+    memset(hay, 0, sizeof hay);
+    cw_surface_set(sward, "sbsward", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
     memset(seep, 0, sizeof seep);
     memset(contact, 0, sizeof contact);
   }
@@ -1349,6 +1429,7 @@ static void view(void) {
   for (int j = -2; j < PATCHES - 2; j++)
     patch((int)(g.s / METRES) + j);
   advanceStrip((int)(g.s / METRES) + PATCHES - 2);
+  highGrass();
   float s = g.s;
   P p = ground(s, g.x);
   bool falling = g.phase == FALL;
@@ -1665,6 +1746,7 @@ static void view(void) {
   // looking through the stationary rider's long lens.
   float focus = observing && g.scope > 1 ? 1 : 0;
   cw_surface_set_float(blades, "sbblade", "focus", focus);
+  cw_surface_set_float(sward, "sbsward", "focus", focus);
   cw_surface_set_float(trailMaterial, "sbtread", "focus", focus);
   cw_surface_set_float(cragMaterial, "sbcrag", "focus", focus);
   if (parkMaterial)
@@ -1756,6 +1838,8 @@ static void shutdownGame(void *u) {
     releaseGhost();
     cw_surface_remove(blades, "sbblade");
     t3_release(blades);
+    cw_surface_remove(sward, "sbsward");
+    t3_release(sward);
     cw_surface_remove(trailMaterial, "sbtread");
     t3_release(trailMaterial);
     cw_surface_remove(cragMaterial, "sbcrag");

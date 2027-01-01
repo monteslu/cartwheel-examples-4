@@ -69,29 +69,50 @@ function waveX(shot) {
 try {
   await play(15);
   for (const k of ['south', 'left', 'up', 'up', 'l']) await tap(k);
-  await play(1763, pedal);
+  const tread = process.argv.includes('--tread');
+  await play(tread ? 1242 : 1763, pedal);
   await play(183, brake);
   const { distance: s } = await read();
   await tap('west', brake);
-  await aim(1.04, -0.098);
-  await view('hill', 1, s);
-  await tap('south', brake);
-  for (const [i, x] of [0.77, 1.08, 1.39, 1.7].entries()) {
-    await aim(x, -0.067);
-    await view('line-' + i, 2, s);
+  if (tread) {
+    // Stop near the open fork. Use the player’s own Lookout controls
+    // to follow the groove from its distant shoulder to the front tyre.
+    assert.ok(s > 118 && s < 152);
+    await aim(-0.51, 0.71);
+    await view('fork', 1, s);
+    await tap('south', brake);
+    await aim(-1.11, 0.54);
+    await view('outer', 2, s);
+    await aim(0, 0.79);
+    await view('rut', 2, s);
+    await aim(0.12, 1.24);
+    await view('earth', 2, s);
+    await tap('south', brake);
+    await aim(-0.02, 1.37);
+    await view('gravel', 3, s);
+    await aim(-0.46, 1.29);
+    await view('edge', 3, s);
+  } else {
+    await aim(1.04, -0.098);
+    await view('hill', 1, s);
+    await tap('south', brake);
+    for (const [i, x] of [0.77, 1.08, 1.39, 1.7].entries()) {
+      await aim(x, -0.067);
+      await view('line-' + i, 2, s);
+    }
+    await tap('south', brake);
+    await aim(1.13, -0.107);
+    await view('near', 3, s);
+    await play(16, brake);
+    await view('wave', 3, s);
+    await play(15, brake);
+    await view('later', 3, s);
+    const hands = ['near', 'wave', 'later'].map(waveX);
+    console.log('Wave', hands);
+    assert.ok(Math.max(...hands) - Math.min(...hands) > 14);
+    await aim(0.95, -0.05);
+    await view('tree', 3, s);
   }
-  await tap('south', brake);
-  await aim(1.13, -0.107);
-  await view('near', 3, s);
-  await play(16, brake);
-  await view('wave', 3, s);
-  await play(15, brake);
-  await view('later', 3, s);
-  const hands = ['near', 'wave', 'later'].map(waveX);
-  console.log('Wave', hands);
-  assert.ok(Math.max(...hands) - Math.min(...hands) > 14);
-  await aim(0.95, -0.05);
-  await view('tree', 3, s);
   await play(87, pedal);
   const resumed = await read();
   assert.equal(resumed.scope, 0);

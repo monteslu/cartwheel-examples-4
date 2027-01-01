@@ -346,7 +346,7 @@ static void ridingGuide(void) {
     if (g.direct)
       descent[1] = "Lean into bends. Orange marks the drop.";
     left[3] = "{jump}   Tap to hop. Hold for a manual.";
-    left[4] = "{down}   Tuck behind the leader";
+    left[4] = "{down}   Tuck. Release off the bank.";
     descent[5] = "{brake} + {jump}   Zoom in when stopped";
     descent[2] = "{up}   Start a 20-second Breakaway";
     descent[3] = "{brake} + {left|right}   Slide on dirt. Whip in air.";

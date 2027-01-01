@@ -20,6 +20,7 @@ static t3_mesh *makeSeep(int slot) {
   t3_material *m = t3_mesh_lambert_material_new(0xffffff);
   m->side = T3_DOUBLE_SIDE;
   m->transparent = true;
+  coatGround(m);
   m->depth_write = m->fog = false;
   if (!cw_surface_apply(m, "sbseep"))
     CW_FATAL("Cannot apply wet soil");

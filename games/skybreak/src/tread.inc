@@ -46,6 +46,11 @@ static void makeLand(void) {
   t3_texture *field = t3_data_texture_new(256, 256, grain);
   field->generate_mipmaps = true;
   field->min_filter = T3_LINEAR_MIPMAP_LINEAR;
+  // Preserve cross-trail detail along a grazing sightline.
+  field->anisotropy = 8;
+  cw_res_texture(surface[GRASS])->anisotropy = 12;
+  cw_res_texture(surface[SOIL])->anisotropy = 12;
+  cw_res_texture(surface[ROCK])->anisotropy = 8;
   field->mag_filter = T3_LINEAR;
   field->wrap_s = field->wrap_t = T3_REPEAT;
   trailMaterial = landMaterial("sbtread", SOIL, field, NULL);

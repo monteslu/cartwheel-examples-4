@@ -272,6 +272,7 @@ static float cornerLoad(const Ride *r, Gradient slope) {
 }
 #include "manual.inc"
 #include "sweep.inc"
+#include "berm.inc"
 static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   int k = r->route, uphill = bankSide(k);
   float s = r->s;
@@ -342,6 +343,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   float rise = bankRise(s, uphill * r->x);
   if (!air && bank > 0)
     w->speed = sqrtf(fmaxf(0, w->speed * w->speed - 19.62f * (rise - bankRise(s, offset))));
+  pumpBerm(r, rise, uphill * steer, air || brake || jump || r->rear || lock > .08f);
   float rough = ease(fminf(fabsf(r->x), fabsf(r->x - fork)), .42f, 1.4f);
   float drive = trailDrive(r, slope, pedal && !r->rear, brake, rough);
   if (r->duel.time)
@@ -420,6 +422,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->manualEntry = entry;
   r->fastest = fmaxf(r->fastest, w->speed);
   float load = !w->airTicks ? r->brakePull * .056f * grip : 0;
+  if (r->berm.load)
+    load += .035f * r->berm.load / BERM_PRESS;
   r->forkVelocity += (237 * (load - r->compression) - 19 * r->forkVelocity) / 60;
   r->compression = fminf(.148f, fmaxf(-.022f, r->compression + r->forkVelocity / 60));
   float rim = edge(k, r->s);

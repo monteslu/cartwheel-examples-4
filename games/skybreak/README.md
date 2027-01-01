@@ -1,5 +1,26 @@
 # Skybreak
 
+![Taking the outside line over the city](art/berm-edge.jpg)
+
+**Pump the bank.** On Crownline, steer right and hold Down to
+press the bike into the hillside. Turn left as you climb. Release
+Down on the way back into the rut to carry speed into the next jump.
+
+Choose **Play** during the first demo to ride Crownline in **Trail**.
+Follow the red jersey over the first lip. Tap Camera for Helmet,
+Shoulder or Chase.
+
+![Back over the bars for the next descent](art/berm-helmet.jpg)
+
+Hold Display after a jump to watch it again. Tap Camera twice
+for **Trackside**. Hold Brake to rewind and tap Jump to play
+at half speed. The camera stays on the hillside as the bikes go by.
+
+[Trail](#trail) · [Berm timing](#pump-the-bank) · [Trackside](#trackside) · [Clean Sweep](#clean-sweep) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+
+<details>
+<summary>More rides, camera views and trick videos</summary>
+
 ![Both bikes over the fork on Crownline](art/heath-flight.jpg)
 
 [Ride the high pasture in three views, 26 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.46.0/skybreak-preview-heath.mp4)
@@ -10,20 +31,7 @@
 Follow the red jersey past the spruce, then look down at the two
 dirt tracks as the ground falls away.
 
-Choose **Play** during the first demo to ride Crownline in **Trail**.
-Follow the red jersey over the first lip. Tap Camera for Helmet,
-Shoulder or Chase.
-
 ![The next turn from the bars](art/heath-helmet.jpg)
-
-Hold Display after a jump to watch it again. Tap Camera twice
-for **Trackside**. Hold Brake to rewind and tap Jump to play
-at half speed. The camera stays on the hillside as the bikes go by.
-
-[Trail](#trail) · [Trackside](#trackside) · [Clean Sweep](#clean-sweep) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
-
-<details>
-<summary>More rides, camera views and trick videos</summary>
 
 ![Taking the first drop in the red jersey on an Aurora frame](art/sweep-aurora.jpg)
 
@@ -245,6 +253,7 @@ the race washouts. You can still go over the edge.
 | Use the [lookout](#lookout) | Once stopped, keep Brake held and tap Jump. Use Pedal to zoom. |
 | Look down into the valley | Turn the right stick in any of the three views. Release it to face downhill. |
 | Pick up speed | Hold Down on a straight to tuck. |
+| [Pump a bank](#pump-the-bank) | Hold Down going up the bank. Release on the return. |
 | Challenge the guide | Tap Up when the red jersey is a few metres ahead. |
 | Bunny hop | Tap Jump as the ground rolls away. |
 | Land in a [manual](#manuals) in Trail | Hold Jump through touchdown. Release to lower the front wheel. |
@@ -258,6 +267,38 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### Pump the bank
+
+Start **Trail** on Crownline. Before the first drop, pedal into
+the grass on your right and hold Down. Watch the little bar below
+your speed. When it fills, steer back towards the red jersey.
+
+![Ready to roll back towards the rut](art/berm-load.jpg)
+
+Keep holding Down until the bike starts to descend. A short pulse
+in the pad and a **Release** prompt mark the opening. Let go near
+the foot of the bank for the most speed. The higher you climbed,
+the more speed you can carry out.
+
+![Speed gained as the front wheel comes off the bank](art/berm-return.jpg)
+
+You can practise on every mountain, with either steering setting.
+Look for the high ground on the left on Narrows and Icefall. Jumping,
+braking or lifting the front wheel interrupts the pump.
+
+![Looking across the forks from the saddle](art/berm-fork.jpg)
+
+Follow the darker trench over the next crest or peel off onto the
+exposed fork. Stop with Brake and tap Jump to inspect the dirt.
+Tap Pedal twice to see the gravel and wet patches through the long lens.
+
+![Water and torn grass in the rut through Lookout](art/berm-rut.jpg)
+
+Come back down the bank with enough speed to whip over the crest.
+Hold Brake and turn in the air. Straighten up before you touch down.
+
+![Whipping over the crest](art/berm-air.jpg)
 
 #### Linked slides
 
@@ -1127,6 +1168,13 @@ replay checks that the lens stays fixed in world space, then moves
 it along the route, changes the zoom and returns to the live bike.
 
 ```sh
+node tests/skybreak-ridgewalk.mjs gl --tread
+node tests/skybreak-ridgewalk.mjs webgpu --tread
+node tests/skybreak-berm.mjs gl --clean --helmet
+node tests/skybreak-berm.mjs gl --clean --chase
+node tests/skybreak-berm.mjs webgpu --switch
+node tests/skybreak-berm.mjs webgpu --switch --video
+bash scripts/skybreak-berm.sh
 node tests/skybreak-heath.mjs gl --look
 node tests/skybreak-heath.mjs webgpu --switch
 node tests/skybreak-ridgewalk.mjs gl
