@@ -58,7 +58,7 @@ static void mapFall(void) {
     P *now = row[f & 1] + COLUMNS, *previous = row[1 - (f & 1)] + COLUMNS;
     for (int j = -left; j <= right; j++)
       now[j] = cutPoint(s, j);
-    if (f == here - REGION || s <= -5 || voidAt(route, s - .125f))
+    if (f == here - REGION || s <= -5 || washout(s - .125f))
       continue;
     for (int j = -left; j < right; j++) {
       P a = previous[j], b = previous[j + 1], c = now[j], d = now[j + 1];
@@ -131,7 +131,7 @@ static void loseGrip(void) {
     tip = .22f * t;
     bank = .83f * t * out;
   }
-  float lift = fmaxf(0, g.height * 1.65f + .22f * g.lift * t - .73f * t * t);
+  float lift = fmaxf(0, g.height * (g.trail ? 1 : 1.65f) + .22f * g.lift * t - .73f * t * t);
   p = add(p, mul(uphillNormal(s, slope), lift + .08f * t));
   float yaw = .08f * g.slide + (g.missedGap ? .16f : .53f) * out * t;
   for (int pass = 0; pass < 3; pass++) {

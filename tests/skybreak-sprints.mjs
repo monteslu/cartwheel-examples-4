@@ -75,8 +75,7 @@ async function drive(stage) {
       assert.equal((await shot('prior-cup'))['game.cupBest'], cup.length);
       return;
     }
-    await tap('up');
-    await tap('up');
+    for (let i = 0; i < 3; i++) await tap('up');
     if (crown) await tap('left');
     await tap('r');
     const menu = await shot(stage + '-' + start);

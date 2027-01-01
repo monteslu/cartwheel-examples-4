@@ -34,14 +34,17 @@ static void stopBeds(void) {
   cheering = 0;
 }
 static void mountainSound(float speed, float gain, bool coast) {
-  float wind = fminf(1, speed / 55);
+  // Trail can come to rest on a gradient. The ridge wind continues
+  // after the tread and pawls stop, even under a held brake.
+  float rollingGain = turnProgress(speed / 3.8f);
+  float wind = fminf(1, speed / (g.trail ? 31.f : 55.f));
   float lift = turnProgress(g.height * 3.3f);
   float close = cameraMode == HELMET ? 1 : cameraMode == SHOULDER ? .88f : .77f;
   float wake = 1 - .61f * g.draft - .17f * g.tuck;
   float rush = (.065f + .48f * wind * wind + .14f * lift) * wake * close;
   float hub = (.018f + .14f * (coast || lift > .4f)) * (.51f + .49f * wind) * (1 - .72f * g.brakePull);
   rushGain += .121f * (gain * rush - rushGain);
-  hubGain += .24f * (gain * hub - hubGain);
+  hubGain += .24f * (gain * hub * rollingGain - hubGain);
   cw_voice_set_pitch(headwind, .73f + .46f * wind - .15f * g.draft);
   cw_voice_set_volume(headwind, rushGain);
   cw_voice_set_pan(headwind, -.15f * g.lean);
@@ -49,11 +52,13 @@ static void mountainSound(float speed, float gain, bool coast) {
   cw_voice_set_volume(freewheel, hubGain);
   cw_voice_set_pan(freewheel, .15f * g.lean);
   cw_voice_set_pitch(trail, .64f + .77f * fminf(1, speed / 43));
-  cw_voice_set_volume(trail, gain * (.18f + wind * .59f) * (1 - .97f * lift));
+  cw_voice_set_volume(trail, gain * rollingGain * (.18f + wind * .59f) * (1 - .97f * lift));
 }
 static void finishCrowd(void) {
   int end = g.sprint ? sprintStart(g.route, g.sprint) + SPRINT_LENGTH : length(g.route);
-  float remaining = (end - g.s) / fmaxf(8, g.speed);
+  float remaining = (end - g.s) / fmaxf(g.trail ? .1f : 8.f, g.speed);
+  if (g.trail && g.speed < .1f)
+    return;
   if (cheering || remaining > 1.82f || g.practice || g.phase != RACING)
     return;
   cheering = 1;
@@ -143,8 +148,10 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(TYRES, g.pumped ? .75f : .56f, .77f + .01f * g.speed, pan);
     hitSound(GRIT, .34f, rate, -pan);
   }
-  if ((g.bankHeight > .32f && oldBank <= .32f) || (brake && g.tick % 24 == 1 && !g.height))
+  if (g.bankHeight > .32f && oldBank <= .32f)
     hitSound(GRIT, .46f, rate, pan);
+  else if (brake && g.tick % 24 == 1 && !g.height && roadSpeed() > 1.1f)
+    hitSound(GRIT, .46f * turnProgress(roadSpeed() / 9), rate, pan);
   if (g.driftTicks == 5 && brake)
     hitSound(GRIT, .57f, .73f, -pan);
   if (g.driftBoost == 42) {

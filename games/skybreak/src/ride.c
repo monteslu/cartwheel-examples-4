@@ -380,6 +380,13 @@ static void rearBrake(Ride *r, float steer, bool brake, bool air) {
 }
 #include "cup.inc"
 float riderLine(const Ride *r, float t, float s) {
+  if (r->trail) {
+    float corner = courseHeading(r->route, t + 2) - courseHeading(r->route, t - 2);
+    float inside = .33f * tanhf(corner * 3) + .077f * sinf(t * .74f) + .043f * cosf(.241f * t);
+    if (r->route == CROWNLINE)
+      inside -= .51f * spurTurn(t, 55, 8);
+    return inside;
+  }
   if (r->cup)
     return r->pack[0].x;
   if (r->flow) {
@@ -513,6 +520,7 @@ static void copyLanding(Ride *r, int move) {
   }
 }
 
+#include "trail.inc"
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
@@ -520,6 +528,10 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->brakePull += ((brake ? 1.f : 0) - r->brakePull) * (brake ? .35f : .26f);
   if (r->brakePull < .0001f)
     r->brakePull = 0;
+  if (r->trail) {
+    rideTrail(r, fminf(1, fmaxf(-1, steer)), pedal, brake, jump);
+    return;
+  }
   if (r->responseTicks)
     --r->responseTicks;
   if (r->showAward)

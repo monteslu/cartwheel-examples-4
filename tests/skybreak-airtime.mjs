@@ -71,13 +71,11 @@ async function power(stage) {
       return saved['game.sprintBest'];
     }
     if (flag('upgrade')) {
-      await tap('up');
-      await tap('up');
+      for (let i = 0; i < 3; i++) await tap('up');
       const s = await h.state();
       assert.equal(s['game.sprintBest'], oldTime);
       assert.equal(s['game.sprintTotal'], 1);
-      await tap('down');
-      await tap('down');
+      for (let i = 0; i < 3; i++) await tap('down');
       assert.equal((await h.state())['game.mode'], 0);
     }
     if (stage === 'saved') {

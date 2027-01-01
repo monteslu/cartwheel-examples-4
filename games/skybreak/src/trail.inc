@@ -1,0 +1,233 @@
+// The ridge is continuous in Trail. A wheel can leave the ground under
+// its own momentum at a convex crest. The point of contact on landing
+// comes from the actual hill ahead, including its change in gradient.
+typedef struct {
+  float run, metres, down, forward;
+} Gradient;
+static Gradient trailSlope(int k, float s) {
+  float d = courseRun(k, s + .5f) - courseRun(k, s - .5f);
+  float h = elevation(k, s - .5f) - elevation(k, s + .5f);
+  float length = hypotf(d, h);
+  return (Gradient){d, length, h / length, d / length};
+}
+void startTrail(Ride *r) {
+  r->trail = 1;
+  Gradient g = trailSlope(r->route, r->s);
+  r->bike.speed = 6.5f;
+  r->fastest = r->guide.speed = r->bike.speed;
+  r->speed = r->bike.speed / g.metres;
+  r->rival = r->s + 5.2f / g.metres;
+  r->rivalSpeed = r->speed;
+}
+// Integrate the flight in the vertical plane of the track. Acceleration
+// due to gravity is independent of the variable station spacing. Return
+// the closing speed normal to the hill when the tyres meet it.
+static float rollTrail(Wheels *w, int k, float *position, Gradient slope, float drive, float hop) {
+  const float dt = 1.f / 60;
+  float s = *position;
+  float impact = 0;
+  float v = w->speed;
+  if (!w->airTicks) {
+    float pitch = atan2f(slope.down, slope.forward);
+    Gradient exit = trailSlope(k, s + 1.15f / slope.metres);
+    float change = (atan2f(exit.down, exit.forward) - pitch) / 1.15f;
+    // The fork absorbs small changes of slope. On a sharp drop the
+    // surface cannot pull the bike back down, even without a hop.
+    if (hop > 0 || v * v * change > 9.81f * slope.forward + 2.3f) {
+      w->horizontal = fmaxf(.02f, v * slope.forward + hop * slope.down);
+      w->vertical = -v * slope.down + hop * slope.forward;
+    } else {
+      float acceleration = drive + 9.81f * slope.down;
+      w->speed = fmaxf(0, v + acceleration * dt);
+      *position += .5f * (w->speed + v) * dt / slope.metres;
+      w->pitch = 0;
+      return 0;
+    }
+  }
+  // Ballistic motion. A two-stage estimate of the horizontal run
+  // keeps the change of scale small even on the steeper traverses.
+  float drag = 1.f / (1 + .0053f * v * dt);
+  w->horizontal *= drag;
+  w->vertical *= drag;
+  float dx = w->horizontal * dt, ds = dx / slope.run;
+  float run = courseRun(k, s + ds) - courseRun(k, s);
+  if (run > .001f)
+    ds *= dx / run;
+  *position = s + ds;
+  w->height += dt * (w->vertical - .5f * 9.81f * dt) + elevation(k, s) - elevation(k, *position);
+  w->vertical -= 9.81f * dt;
+  ++w->airTicks;
+  w->speed = hypotf(w->vertical, w->horizontal);
+  Gradient landing = trailSlope(k, *position);
+  float normal = w->vertical * landing.forward + w->horizontal * landing.down;
+  w->pitch = fminf(.6f, fmaxf(-.38f, atan2f(normal, fmaxf(1, w->speed))));
+  if (w->height <= 0) {
+    if (w->airTicks >= 6)
+      impact = fmaxf(0, -normal);
+    // A square landing loses energy in the fork. A slope matching
+    // the angle of the bike lets it roll straight out of the jump.
+    w->speed = fmaxf(0, w->horizontal * landing.forward - w->vertical * landing.down);
+    w->height = w->horizontal = w->vertical = w->pitch = 0;
+    w->airTicks = 0;
+  }
+  return impact;
+}
+// Look through a series of bends before committing to the next
+// headwall. Estimate contact speed from the vertical radius. Leave
+// enough distance to shift the rider back and feather both brakes.
+static float approach(int k, float s, Gradient g) {
+  float speed2 = 38 * 38, distance = 0;
+  for (int j = 0; j < 8; j++) {
+    float ahead = 1.7f + .112f * j * j;
+    s += ahead / g.metres;
+    Gradient next = trailSlope(k, s);
+    float delta = g.forward * next.down - g.down * next.forward;
+    if (delta > 0 && next.down > .55f) {
+      float normal = 9.81f * next.forward * 1.09f + .8f;
+      speed2 = fminf(speed2, fmaxf(45, normal * ahead / delta) + 6.45f * distance);
+    }
+    g = next;
+    distance += ahead;
+  }
+  return sqrtf(speed2);
+}
+static void guideTrail(Ride *r, float travel) {
+  int k = r->route;
+  float s = r->rival;
+  Gradient g = trailSlope(k, s);
+  float lead = hypotf(courseRun(k, s) - courseRun(k, r->s), elevation(k, s) - elevation(k, r->s));
+  if (s < r->s)
+    lead = -lead;
+  float target = 5.15f + .097f * r->bike.speed + .46f * sinf(s * .049f);
+  // Leave space to brake on the high-gradient routes.
+  if (k == NARROWS || k == VERTIGO || k == CATHEDRAL || k == ICEFALL)
+    target += 2.25f + .093f * r->bike.speed;
+  // Set a pace a few bike lengths ahead. Lift off and wait in
+  // response to braking. Always ride up and over the same terrain.
+  float desired = fminf(travel, r->bike.speed) + 1.16f * (target - lead);
+  float wanted = fminf(approach(k, s, g), fmaxf(0, desired));
+  float change = fminf(6.5f, fmaxf(-9.8f, 3.5f * (wanted - r->guide.speed)));
+  // The guide pops the lip above the river and unweights over
+  // smaller rolls lower down. The landing still follows the local slope.
+  float hop = 0;
+  if (k == CROWNLINE && r->guide.speed > 7.2f) {
+    const float lips[][2] = {{52.4f, 3.31f}, {124.6f, 2.45f}, {287.2f, 2.81f}, {461.5f, 2.14f}};
+    for (int i = 0; i < 4; i++)
+      if (s >= lips[i][0] && s - r->rivalSpeed / 60 < lips[i][0])
+        hop = lips[i][1] * g.forward;
+  }
+  rollTrail(&r->guide, k, &r->rival, g, change - 9.81f * g.down, hop);
+  r->rivalSpeed = 60 * (r->rival - s);
+  float pedal = 1 - ease(g.down, .024f, .43f);
+  if (!r->guide.airTicks)
+    r->rivalCrank += fminf(.153f, .013f * r->guide.speed) * pedal;
+}
+// Roll off speed into tight bends. A tuck trades the extra grip and
+// visibility for a lower drag area and a later braking point.
+static float trailDrive(const Ride *r, Gradient g, bool pedal, bool brake, float rough) {
+  int k = r->route;
+  float v = r->bike.speed;
+  float look = 1 + r->speed * .47f;
+  float bend = fabsf(courseHeading(k, r->s + look) - courseHeading(k, r->s));
+  float curve = bend / (look * g.metres);
+  float limit = 21.6f - 10.4f * ease(curve, .012f, .082f) + 3.8f * r->tuck;
+  float trim = 9.25f * ease(v - limit, -2.6f, 2.7f);
+  // Wheel torque dominates at a walking pace. In higher gears limit
+  // the drive by the power available to the rear wheel.
+  float push = pedal && !brake ? fminf(3.4f, 6.23f / fmaxf(1, v)) * (1 - ease(v, 13, 18)) : 0;
+  if (pedal && !brake && v < 3.2f)
+    push = fmaxf(push, (2.83f - 9.81f * g.down) * (1 - ease(v, 1.2f, 3.2f)));
+  float drag = v * v * (.0047f - .0018f * r->tuck);
+  float rolling = g.forward * (.21f + .48f * rough) + rough * .0041f * v * v + .23f * fabsf(r->slide);
+  float entry = approach(k, r->s, g);
+  float control = (v - entry) * 4;
+  float roll = push - rolling - drag - fmaxf(trim, brake ? 12.7f : 0);
+  return fminf(roll, fmaxf(-5.7f, -control) - 9.81f * g.down);
+}
+static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
+  int k = r->route, uphill = bankSide(k);
+  float s = r->s;
+  Gradient slope = trailSlope(k, s);
+  Wheels *w = &r->bike;
+  if (r->pumped)
+    --r->pumped;
+  if (r->landing)
+    --r->landing;
+  bool air = w->airTicks > 0;
+  float tuck = r->crouch && !brake && !air ? 1 : 0;
+  r->tuck += (tuck - r->tuck) * .11f;
+  r->lean += (steer - r->lean) * .129f;
+  if (!air && pedal && !brake)
+    r->crank += fminf(.156f, .015f * w->speed);
+  // A neutral stick follows the worn line. A deliberate lean can
+  // leave it, including onto the slope above or over the outer edge.
+  float fork = outsideLine(k, s);
+  float lane = ease(-fork, .8f, 2.2f) * ease(-r->x, 1.28f, 2.14f);
+  float follow = lane * outsideLine(k, s + .35f * r->speed);
+  float offset = uphill * r->x;
+  float bank = ease(offset, .96f, 1.67f);
+  float face = 10 * (bankRise(s, offset + .05f) - bankRise(s, offset - .05f));
+  float grip = ease(w->speed, .04f, 2.1f);
+  float slide = steer * 16.4f + (1 - ease(fabsf(steer), 0, .86f)) * 17 * (follow - r->x);
+  slide -= uphill * bank * 9.81f * face;
+  slide -= uphill * 52 * fmaxf(0, offset - fminf(2.17f, edge(k, s) - .43f));
+  float damp = air ? 1.9f : brake ? 5.53f : 4.15f;
+  r->slide += ((air ? .22f : grip) * slide - damp * r->slide) / 60;
+  if (!air && !grip)
+    r->slide = 0;
+  r->x += r->slide / 60;
+  float rise = bankRise(s, uphill * r->x);
+  if (!air && bank > 0)
+    w->speed = sqrtf(fmaxf(0, w->speed * w->speed - 19.62f * (rise - bankRise(s, offset))));
+  float rough = ease(fminf(fabsf(r->x), fabsf(r->x - fork)), .42f, 1.4f);
+  float drive = trailDrive(r, slope, pedal, brake, rough);
+  float hop = jump && !air && !brake ? 2.69f * slope.forward * ease(w->speed, .85f, 5.4f) : 0;
+  if (!air) {
+    r->takeoff = s;
+    r->takeoffRun = courseRun(k, s);
+  }
+  float impact = rollTrail(w, k, &r->s, slope, drive, hop);
+  r->speed = (r->s - s) * 60;
+  float distance = (r->s - s) * slope.metres;
+  r->height = w->height;
+  r->lift = 0;
+  if (w->airTicks) {
+    Gradient exit = trailSlope(k, r->s);
+    r->lift = w->vertical * exit.forward + w->horizontal * exit.down;
+  }
+  if (impact > 0) {
+    float metres = courseRun(k, r->s) - r->takeoffRun;
+    if (metres > 1.8f) {
+      r->jumps++;
+      r->lastJump = metres;
+      r->longestJump = fmaxf(r->longestJump, metres);
+      r->landing = 44;
+      if (r->pumpReady && fabsf(r->slide) < 2.6f) {
+        w->speed += fminf(.89f, impact * .19f);
+        r->pumped = 48;
+        ++r->pumps;
+      }
+    }
+    r->forkVelocity += fminf(4, .42f * impact);
+  }
+  if (!w->airTicks)
+    r->pumpReady = 0;
+  r->fastest = fmaxf(r->fastest, w->speed);
+  float load = !w->airTicks ? r->brakePull * .056f * grip : 0;
+  r->forkVelocity += (237 * (load - r->compression) - 19 * r->forkVelocity) / 60;
+  r->compression = fminf(.148f, fmaxf(-.022f, r->compression + r->forkVelocity / 60));
+  float rim = edge(k, r->s);
+  if (uphill * r->x > rim) {
+    r->x = uphill * rim;
+    r->slide = uphill * fminf(0, uphill * r->slide);
+  }
+  r->bankHeight = bankRise(r->s, uphill * r->x);
+  float roll = air ? 0 : uphill * atanf(face) * bank;
+  r->bankRoll += .14f * (roll - r->bankRoll);
+  r->marker = 1 + (int)(r->s / 45);
+  guideTrail(r, 60 * distance);
+  if (uphill * r->x < -downhillEdge(k, r->s))
+    r->phase = FALL;
+  else if (r->s >= length(k))
+    r->phase = FIRST;
+}

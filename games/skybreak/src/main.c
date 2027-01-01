@@ -61,13 +61,16 @@ static void ghostClock(void) {
     return;
   }
   finishTick = personal.finish;
-  ghostActive =
-      ghostEnabled && !demo && g.phase != SELECT && !g.cup && !g.freeride && !g.flow && personal.count;
+  ghostActive = ghostEnabled && !demo && g.phase != SELECT && !g.cup && !g.freeride && !g.flow && !g.trail &&
+                personal.count;
   ghost = ghostActive ? ghostAt(&personal, g.tick) : (GhostPose){0};
   deltaSeconds = ghostActive ? raceDelta(&personal, &g) : 0;
 }
 
 #include "world.inc"
+static float roadSpeed(void) {
+  return hypotf(g.trail ? g.bike.speed : g.speed * paceScale(g.route, g.s), g.slide);
+}
 #include "foley.inc"
 static cw_font heavy, sans;
 static cw_action button[10];
@@ -98,7 +101,6 @@ static void box(float x, float y, float w, float h, cw_color color) {
 #include "flow.inc"
 #include "rewind.inc"
 #include "replay.inc"
-static float roadSpeed(void) { return hypotf(g.speed * paceScale(g.route, g.s), g.slide); }
 static const char *medal(int routeId, int points) {
   int sectors = length(routeId) / 45;
   if (points >= 900 * sectors)
@@ -231,6 +233,22 @@ static void draw(void *u, double dt) {
     label(heavy, retryApproach ? "RUN-IN    /    PRACTICE" : "CHECKPOINT    /    PRACTICE", 960, 876, 29, 2,
           C(0xffaf57ff));
     prompt("{pedal}  Resume       {back}  Routes", 960, 927, 35);
+  } else if (g.phase == RACING && !hideDisplay && g.trail) {
+    float remaining = wheelDistance(length(k)) - wheelDistance(g.s);
+    box(1685, 99, 370, 104, INK);
+    snprintf(str, sizeof str, "%02d", (int)roundf(roadSpeed() * 3.6f));
+    label(heavy, str, 1568, 90, roadSpeed() >= 27.65f ? 56 : 67, -1, CW_WHITE);
+    label(heavy, "KM/H", 1568, 128, 21, 1, APRICOT);
+    cw_r2d_line(V(1638, 65), V(1638, 132), 1.5f, C(0x90b5cb84));
+    snprintf(str, sizeof str, "%d:%04.1f", g.tick / 3600, g.tick % 3600 / 60.f);
+    label(heavy, str, 1751, 80, 37, 0, CW_WHITE);
+    snprintf(str, sizeof str, "%d m LEFT", (int)ceilf(remaining));
+    label(heavy, g.practice ? "PRACTICE" : str, 1751, 122, 23, 1, AQUA);
+    if (g.landing) {
+      box(1685, 195, 370, 62, INK);
+      snprintf(str, sizeof str, "%s    %.1f m", g.pumped ? "PUMP" : "AIR", g.lastJump);
+      label(heavy, str, 1685, 195, 32, 1, g.pumped ? AQUA : CW_WHITE);
+    }
   } else if (g.phase == RACING && !hideDisplay) {
     if (g.practice)
       label(heavy, "PRACTICE", 960, 98, 24, 3, CW_WHITE);
@@ -595,6 +613,8 @@ static void fixed(void *u, double dt) {
         startCup(&g);
       if (mode == SPRINT_MODE)
         startSprint(&g, selectedSprint);
+      if (mode == TRAIL_MODE)
+        startTrail(&g);
       g.freeride = mode == FREERIDE_MODE;
       g.flow = mode == FLOW_MODE;
       g.copycat = g.flow && copySelected;
@@ -611,6 +631,16 @@ static void fixed(void *u, double dt) {
   } else {
     remember();
     float raised = g.frontLift, height = g.height, oldBank = g.bankHeight, oldGap = g.s - g.rival;
+    // Keep the direction of the glance in the rewind history just
+    // like fork travel. Looking never changes the steering input.
+    cw_vec2 look =
+        cw_input_vector_named(0, "look_left", "look_right", "look_up", "look_down", CW_DEADZONE_RADIAL, .18f);
+    g.lookX += .158f * (look.x - g.lookX);
+    g.lookY += .158f * (look.y - g.lookY);
+    if (fabsf(g.lookX) < .0001f)
+      g.lookX = 0;
+    if (fabsf(g.lookY) < .0001f)
+      g.lookY = 0;
     float axis = cw_action_raw_strength(0, button[1]) - cw_action_raw_strength(0, button[0]);
     // Ease into corrections near centre. Digital input still gives full lock.
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
@@ -642,7 +672,7 @@ static void fixed(void *u, double dt) {
                       : g.landing    ? .48f
                                      : .25f,
                       g.pumped ? .32f : .18f, 95);
-    if (storeCopy(records, &g)) {
+    if (storeTrail(records, &g) || storeCopy(records, &g)) {
       newBest = 1;
       cw_shell_save_commit();
     } else if (g.phase == FIRST && !g.practice && g.flow && !g.copycat &&
@@ -720,6 +750,15 @@ static void init(void *u) {
   cw_debug_f32("game.ghostHeight", &ghost.height);
   cw_debug_f32("game.delta", &deltaSeconds);
   cw_debug_i32("game.mode", &mode);
+  cw_debug_i32("game.trail", &g.trail);
+  cw_debug_f32("game.lookX", &g.lookX);
+  cw_debug_f32("game.lookY", &g.lookY);
+  cw_debug_i32("game.trailJumps", &g.jumps);
+  cw_debug_i32("game.trailPumps", &g.pumps);
+  cw_debug_i32("game.trailAir", &g.bike.airTicks);
+  cw_debug_i32("game.crownTrail", &records->trail[CROWNLINE]);
+  cw_debug_f32("game.velocity", &g.bike.speed);
+  cw_debug_f32("game.guideHeight", &g.guide.height);
   cw_debug_i32("game.guide", &guide);
   cw_debug_i32("game.flow", &g.flow);
   cw_debug_i32("game.copycat", &g.copycat);

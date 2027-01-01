@@ -319,9 +319,38 @@ def glove():
         return p + unit(p - c) * (np.clip((z-107)/12, 0, 1) * (amplitude + 1.36*warp))[..., None]
     tube([(333, 8, 92, 33, 23), (334, 8, 99, 36, 23), (335, 6, 105, 40, 28),
           (335, 6, 116, 39, 29), (337, 4, 124, 44, 35), (345, 0, 148, 47, 38),
-          (356, -4, 175, 50, 42), (377, -17, 216, 56, 48)], orange, 32, 6, adjust=folds)
+          (356, -4, 175, 50, 42), (373, -18, 216, 55, 47),
+          (382, -27, 239, 56, 48), (388, -38, 264, 54, 48)], orange, 32, 6, adjust=folds)
     tube([(335, 6, 111, 39, 30), (335, 6, 112, 40, 31),
           (335, 6, 114, 39, 30)], red, 32, adjust=folds)
+
+    # The rider can turn and look down to the side. Continue the arm
+    # past the elbow and behind the eye, into the shoulder of the jersey.
+    jersey = (0x1f2f3c, .095, 0, 1)
+    edge = (0x42515c, .19, .02, .82)
+    sleeve = [(378, -23, 228, 44, 39), (387, -33, 257, 55, 50),
+              (389, -47, 295, 55, 49), (383, -56, 338, 56, 53),
+              (368, -49, 383, 60, 57), (335, -35, 430, 64, 58),
+              (309, -21, 461, 66, 62), (272, -4, 502, 68, 66),
+              (232, 11, 546, 79, 74), (192, 11, 582, 86, 79),
+              (110, -49, 590, 114, 94), (0, -104, 592, 110, 88)]
+    tube(sleeve, jersey, 38, 6, adjust=folds)
+    # Stretch-knit cuff with a bound edge and a moulded elbow cup.
+    guard = [(378, -23, 224, 56, 46), (380, -25, 231, 58, 53),
+             (383, -27, 239, 59, 51), (389, -37, 266, 60, 54),
+             (391, -44, 291, 59, 52), (389, -52, 317, 57, 51),
+             (382, -56, 343, 62, 59), (369, -50, 377, 64, 61),
+             (355, -44, 402, 65, 63), (349, -40, 412, 62, 59)]
+    tube(guard, mesh, 38, 5, power=.89)
+    tube([(379, -24, 228, 59, 52), (380, -25, 232, 60, 54),
+          (381, -26, 235, 59, 53)], suede, 36, 2)
+    tube([(388, -34, 251, 59, 53), (388, -35, 254, 61, 56),
+          (389, -36, 259, 61, 56), (389, -37, 262, 59, 53)], edge, 36, 2)
+    tube([(385, -32, 259, 57, 49), (390, -37, 274, 60, 56),
+          (390, -42, 284, 61, 56), (389, -45, 289, 58, 51)], suede, 36, 3, power=.87)
+    tube([(412, -75, 277, 9, 8), (419, -83, 298, 34, 18),
+          (415, -90, 332, 44, 26), (406, -87, 363, 44, 27),
+          (399, -81, 390, 31, 16), (383, -62, 405, 9, 8)], rubber, 28, 4, power=.78)
 
 
 def riding_position():
@@ -347,10 +376,13 @@ def save(path):
     assert count < 65536 and np.isfinite(points).all()
     occ = visibility((points * .003).astype('f'), n, faces.astype('i'), 96)
     color = np.column_stack((np.vstack(finish), (occ * .91 + .09) * 255))
+    # The shoulders reach almost 0.65 m behind the bar. Preserve
+    # micrometre detail on the lever pivots inside the signed range.
+    assert np.max(abs(points))*44 < 32767
     with Path(path).open('wb') as out:
         out.write(struct.pack('<II', count, faces.size))
         faces.astype('<u2').tofile(out)
-        np.rint(points * 64).astype('<i2').tofile(out)
+        np.rint(points * 44).astype('<i2').tofile(out)
         np.rint(n * 127).astype('i1').tofile(out)
         np.clip(np.rint(color), 0, 255).astype('u1').tofile(out)
         np.clip(np.rint(np.vstack(travel) * 4), -127, 127).astype('i1').tofile(out)

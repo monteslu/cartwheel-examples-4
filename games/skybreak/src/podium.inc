@@ -11,13 +11,16 @@ static cw_color silk(int rider) {
 static void selectRoute(int k) {
   reset(&g, k, false);
   g.copycat = mode == FLOW_MODE && copySelected;
+  if (mode == TRAIL_MODE)
+    startTrail(&g);
   if (mode == CUP_MODE)
     startCup(&g);
   if (mode == SPRINT_MODE)
     startSprint(&g, selectedSprint);
 }
 static void nextMode(int dir) {
-  static const int ring[RIDE_MODES] = {RACE_MODE, FREERIDE_MODE, CUP_MODE, SPRINT_MODE, FLOW_MODE};
+  static const int ring[RIDE_MODES] = {RACE_MODE,   FREERIDE_MODE, CUP_MODE,
+                                       SPRINT_MODE, TRAIL_MODE,    FLOW_MODE};
   for (int i = 0; i < RIDE_MODES; i++)
     if (mode == ring[i]) {
       mode = ring[(i + RIDE_MODES + dir) % RIDE_MODES];

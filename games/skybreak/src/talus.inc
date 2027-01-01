@@ -144,7 +144,7 @@ static void scree(int end) {
     for (int j = 0; j < count; j++) {
       float f = j / (float)count;
       float t = s + f * (1.1f + 2.7f * rnd());
-      if (voidAt(route, t) || edge(route, t) < 1.67f)
+      if (washout(t) || edge(route, t) < 1.67f)
         continue;
       float radius = r * (1 - .9f * f) * (.64f + .61f * rnd());
       float edgeX = edge(route, t);

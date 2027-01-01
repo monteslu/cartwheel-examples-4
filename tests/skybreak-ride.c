@@ -175,6 +175,7 @@ static int choices(int mask, int output, int mode) {
 
 #include "skybreak-flips.inc"
 #include "skybreak-copycat.inc"
+#include "skybreak-trail.inc"
 
 int main(int argc, char **argv) {
   if (argc == 1) {
@@ -182,6 +183,7 @@ int main(int argc, char **argv) {
     checkSprints(0);
     checkFlips();
     checkCopycat();
+    checkTrail();
     flipLine(false);
   }
   if (argc > 1 && !strcmp(argv[1], "--copycat")) {

@@ -15,7 +15,9 @@ typedef struct {
   uint16_t flips[ROUTES][64];
   // High byte counts matches, low byte breaks ties with pumps.
   uint16_t copy[ROUTES];
+  int trail[ROUTES];
 } RecordBook;
+_Static_assert(offsetof(RecordBook, trail) == 6068, "Save prefix must match v0.31");
 _Static_assert(offsetof(RecordBook, copy) == 6052, "Keep v0.27 flip timings");
 _Static_assert(offsetof(RecordBook, flips) == 5156, "Keep v0.25 sprint times");
 _Static_assert(offsetof(RecordBook, sprints) == 5100, "Preserve earlier races and Cup rounds");
@@ -63,7 +65,8 @@ static float decodeLine(int bits) {
 }
 
 static void recordCrossing(Recording *r, const Ride *bike) {
-  if (bike->sprint || bike->cup || bike->practice || bike->freeride || bike->flow || r->count < 0)
+  if (bike->trail || bike->sprint || bike->cup || bike->practice || bike->freeride || bike->flow ||
+      r->count < 0)
     return;
   int gateNo = (int)((bike->s + 22.5f) / 45);
   if (bike->flip && gateNo > 0 && gateNo < 64 && gateNo == bike->marker - 1) {
@@ -119,8 +122,18 @@ static bool storeRound(RecordBook *book, const Ride *bike) {
   return true;
 }
 
+static bool storeTrail(RecordBook *book, const Ride *bike) {
+  if (!bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
+    return false;
+  int *time = &book->trail[bike->route];
+  if (*time && *time <= bike->tick)
+    return false;
+  *time = bike->tick;
+  return true;
+}
 static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
-  if (bike->phase != FIRST || bike->sprint || bike->cup || bike->flow || bike->freeride || bike->practice)
+  if (bike->phase != FIRST || bike->trail || bike->sprint || bike->cup || bike->flow || bike->freeride ||
+      bike->practice)
     return false;
   int k = bike->route, at = recordIndex(k, RACE_MODE);
   if (book->best[at] && (bike->tick > book->best[at] || (bike->tick == book->best[at] && book->time[k])))

@@ -101,7 +101,7 @@ static void seepStrip(int id, int slot) {
   }
   int count = 0;
   for (int j = 0; j < STRIP_ROWS; j++) {
-    if (voidAt(route, id * METRES + .25f * j + .125f))
+    if (washout(id * METRES + .25f * j + .125f))
       continue;
     for (int i = 0; i < 8; i++)
       for (int k = 0; k < 6; k++) {

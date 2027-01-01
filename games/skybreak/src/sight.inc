@@ -3,25 +3,26 @@
 // upright than the frame, particularly while the bike is airborne.
 static float headBank(float s) {
   float sweep = bearing(s + 7) - bearing(s - 3);
-  float speed = turnProgress((g.speed - 5) / 12);
+  float speed = turnProgress(((g.trail ? g.bike.speed : g.speed) - 5) / 12);
   float tilt = -.185f * tanhf(1.33f * sweep) - .052f * g.lean;
-  return (.21f * g.bankRoll + tilt * speed) * (1 - .6f * g.height);
+  return (.21f * g.bankRoll + tilt * speed) * (1 - .6f * fminf(g.height, 1));
 }
 
 // The handlebars follow the fork while the eye follows the exit.
 static void cockpit(float angle, float facing, float pitch, float slope) {
   float barTurn, barLift, barRoll;
   float turn = facing - angle;
+  float rise = g.trail ? fminf(.92f, g.height) : g.height;
   float whip = g.spin * sinf(3.141593f * turnProgress((g.tick - g.spinStart) / 21.f));
   whip += g.kick - .34f * g.drift;
   barTurn = -.105f * tanhf(2.6f * turn) + .066f * g.lean + .23f * whip;
   barRoll = -.31f * g.bankRoll + .095f * tanhf(2.5f * turn) + .09f * g.lean + .29f * whip;
-  barLift = 52 * g.tuck + 67 * tanhf(2.2f * (pitch - slope)) + 58 * g.height + 144 * g.frontLift -
-            268 * g.compression;
+  barLift =
+      52 * g.tuck + 67 * tanhf(2.2f * (pitch - slope)) + 58 * rise + 144 * g.frontLift - 268 * g.compression;
   if (g.phase == RACING) {
     // The fork follows the switchback before the rider's shoulders.
     // Use tyre travel and the sprung fork, including on replayed inputs.
-    float running = turnProgress((g.speed - 4) / 10);
+    float running = turnProgress(((g.trail ? g.bike.speed : g.speed) - 4) / 10);
     float grip = running * (1 - turnProgress(g.height / .65f));
     float stride = wheelDistance(g.s);
     float bump = tuftField(stride * .91f, g.x * .81f) + .42f * tuftField(stride * 2.9f, g.x * 1.4f);
@@ -37,7 +38,7 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   pullLevers(barTurn, barRoll, barLift);
   // The fork drops away under the rider on steep ground. Looking up
   // over the lip reveals the tread again before the fork unloads.
-  float dip = -.049f + .034f * g.frontLift + .034f * g.height + .027f * tanhf(2 * (pitch - slope));
+  float dip = -.049f + .034f * g.frontLift + .034f * rise + .027f * tanhf(2 * (pitch - slope));
   P hub = PT(.23f * barTurn, -.315f + dip + .00046f * barLift, -.385f);
   hub = add(eye->base.position, t3_vec3_apply_quat(mul(hub, 1.5f), eye->base.quaternion));
   t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
@@ -46,6 +47,32 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   t3_object_set_quaternion(helmetWheel, t3_quat_multiply(q, rigs[1].front->quaternion));
 }
 
+// Pivot a trailing camera around the rider in the plane of the
+// hillside. Lifting the arm over the uphill shoulder avoids clipping
+// the ground while looking from the bank across the trail.
+static P lookAcross(P origin, float s, float angle, float *facing, float *pitch) {
+  float slope = incline(s);
+  P normal = uphillNormal(s, slope);
+  P waist = add(player->position, mul(normal, .91f));
+  P offset = difference(origin, waist);
+  P alongSlope = add(along(angle, cosf(slope)), PT(0, -sinf(slope), 0));
+  P right = lateral(angle, 1);
+  float back = -dot(offset, alongSlope), side = dot(offset, right);
+  float yaw = -1.32f * g.lookX;
+  float x = side * cosf(yaw) + back * sinf(yaw);
+  float distance = back * cosf(yaw) - side * sinf(yaw);
+  float high = fmaxf(0, x * mountainSide());
+  float height = dot(normal, offset);
+  float arm = height + .86f * g.lookY + .122f * high * high;
+  P point = add(waist, add(mul(normal, fmaxf(.17f, arm)), add(mul(right, x), mul(alongSlope, -distance))));
+  P ray = difference(waist, point);
+  float angleToRider = atan2f(ray.x, -ray.z);
+  float delta = angleToRider - *facing;
+  float weight = turnProgress(1.8f * hypotf(g.lookX, g.lookY));
+  *facing += weight * atan2f(sinf(delta), cosf(delta));
+  *pitch += weight * (atan2f(-ray.y, hypotf(ray.x, ray.z)) - *pitch);
+  return add(origin, mul(difference(point, origin), weight));
+}
 // Reconstruct the valley from a projection at the start line. The far
 // snow line stays at the outer radius. The foothills on the right sit
 // in front of the river, with a second rock face to the left of town.

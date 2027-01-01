@@ -27,7 +27,7 @@ static void setupExposure(void) {
 // Intersect each view ray with the local tangent plane. A ray crossing
 // the outside lip sees the distant valley, even at the bottom of the frame.
 static void exposeTrail(P camera, P forward, P right, P up, float heading, float facing, float pitch) {
-  float speed = g.speed * paceScale(route, g.s);
+  float speed = g.trail ? g.bike.speed : g.speed * paceScale(route, g.s);
   float shutter = .012f * turnProgress((speed - 7) / 36);
   if (cameraMode != HELMET)
     shutter *= .62f;

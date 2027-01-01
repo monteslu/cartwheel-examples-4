@@ -151,7 +151,7 @@ static void treadPrint(int id, int slot, int rider) {
   unsigned saved = seed;
   for (int y = stamped[rider][slot]; y < end; y++) {
     float s = id * METRES + (y + .5f) * METRES / CONTACT;
-    if (fabsf(rivalAir(route, s)) < 1)
+    if (!uncut && fabsf(rivalAir(route, s)) < 1)
       continue;
     float q = 4 * s;
     int k = (int)q;
@@ -217,7 +217,7 @@ static void finishStrip(int id, int slot) {
   t3_vec2 *coords = texcoord->array;
   int count = 0;
   for (int j = 0; j < STRIP_ROWS; j++) {
-    if (voidAt(route, id * METRES + j * .25f + .125f))
+    if (washout(id * METRES + j * .25f + .125f))
       continue;
     for (int i = 0; i < contactCols(); i++)
       for (int k = 0; k < 6; k++) {

@@ -120,7 +120,7 @@ static void profileMap(int routeId, float x, float y, float w, float h) {
     cw_r2d_polyline(ray + i, j - i + 1, 6, false, C(0xffd16cff));
   }
   for (int i = 1; i * 45 < end; i++) {
-    if (!gap(routeId, i))
+    if (g.trail || !gap(routeId, i))
       continue;
     float s = i * 45, u = x + w * wheelDistance(s) / distance;
     float a = y + h * (crown - elevation(routeId, s)) / drop;
@@ -138,29 +138,31 @@ static void trailStats(int k) {
   int end = g.sprint ? start + SPRINT_LENGTH : length(k);
   for (int i = start / 45 + 1; i * 45 < end; ++i)
     count += gap(k, i) > 0;
-  const char *title[] = {g.sprint ? "SPRINT" : "COURSE", "DROP", "JUMPS"};
+  const char *title[] = {g.sprint ? "SPRINT" : "COURSE", "DROP", g.trail ? "SURFACE" : "JUMPS"};
   float column[] = {89, 330, 554};
   int val[] = {(int)roundf(wheelDistance(end) - wheelDistance(start)),
                (int)roundf(elevation(k, start) - elevation(k, end)), count};
   for (int i = 0; i < 3; i++) {
     railTitle(sans, title[i], column[i], 433, 23, 3, i == 2 ? APRICOT : MIST);
     snprintf(text, sizeof text, "%d%s", val[i], i == 2 ? "" : " m");
+    if (g.trail && i == 2)
+      snprintf(text, sizeof text, "%s", bareRock() ? "Rock" : "Dirt");
     railTitle(heavy, text, column[i], 480, 41, 0, CW_WHITE);
   }
 }
 static void modeList(int k) {
-  const char *choice[] = {"Race", "Freeride", "Flow", "Cup", "Sprint"};
-  const int order[] = {FLOW_MODE, RACE_MODE, FREERIDE_MODE, CUP_MODE, SPRINT_MODE};
+  const char *choice[] = {"Race", "Freeride", "Flow", "Cup", "Sprint", "Trail"};
+  const int order[] = {FLOW_MODE, RACE_MODE, FREERIDE_MODE, CUP_MODE, SPRINT_MODE, TRAIL_MODE};
   keyLine("{up|down}   Mode", 89, 567, 30, MIST);
   for (int j = 0; j < RIDE_MODES; j++) {
     int item = order[j];
-    float y = 624 + 55 * j;
+    float y = 612 + 49 * j;
     bool selected = mode == item;
     if (selected) {
-      skyBand(86, 307, y - 25, y + 25, C(0xff6929ff), C(0xff8737ff));
-      cw_r2d_line(V(80, y - 25), V(80, y + 25), 3, CW_WHITE);
+      skyBand(86, 307, y - 22, y + 22, C(0xff6929ff), C(0xff8737ff));
+      cw_r2d_line(V(80, y - 22), V(80, y + 22), 3, CW_WHITE);
     }
-    railTitle(heavy, choice[item], 101, y, 37, 0, selected ? C(0x081524ff) : MIST);
+    railTitle(heavy, choice[item], 101, y, 35, 0, selected ? C(0x081524ff) : MIST);
   }
   char text[80] = {0};
   if (mode == SPRINT_MODE) {
@@ -174,6 +176,18 @@ static void modeList(int k) {
     else
       snprintf(text, sizeof text, "5 GATES");
     railTitle(heavy, text, 347, 846, 29, 1, AQUA);
+    return;
+  }
+  if (mode == TRAIL_MODE) {
+    railTitle(heavy, "Singletrack", 347, 630, 37, -.6f, CW_WHITE);
+    railTitle(sans, "Follow the red rider.", 347, 688, 29, 0, MIST);
+    keyLine("Hold  {down}  to tuck.", 347, 730, 29, MIST);
+    int bestTime = records->trail[k];
+    if (bestTime)
+      snprintf(text, sizeof text, "BEST   %d:%05.2f", bestTime / 3600, bestTime % 3600 / 60.f);
+    else
+      snprintf(text, sizeof text, "OPEN TRAIL");
+    railTitle(heavy, text, 347, 809, 30, 1.3f, AQUA);
     return;
   }
   int value = mode == CUP_MODE ? roundBest : best[recordIndex(k, mode)];
@@ -288,13 +302,25 @@ static void ridingGuide(void) {
                          "Hold {up} + tap {jump}   Backflip while rising",
                          "Release {up} in the green to land",
                          "Hold {brake} after a crash to rewind"};
+  const char *descent[] = {
+      "{look_left|look_right}   Look across the trail", "Release the stick to follow the wheel rut.",
+      "Carry speed up the other side of a hollow.",     "Brake before a bend or hold to stop.",
+      "Tuck on smooth ground for a faster descent.",    "Lift off a crest or tap {jump} for a hop.",
+      "Tap {down} as you land to pump the bike.",       "Hold {brake} after a fall to rewind."};
+  if (g.trail) {
+    left[3] = "{jump}   Bunny hop";
+    left[4] = "{down}   Tuck";
+  }
   railTitle(heavy, "Ride", 213, 335, 45, 0, APRICOT);
-  railTitle(heavy, "Tricks & replay", 888, 335, 45, 0, APRICOT);
+  railTitle(heavy, g.trail ? "Trail technique" : "Tricks & replay", 888, 335, 45, 0, APRICOT);
   for (int j = 0; j < 8; j++) {
     keyLine(left[j], 211, 404 + 55 * j, 32, CW_WHITE);
-    keyLine(right[j], 886, 404 + 55 * j, 32, CW_WHITE);
+    keyLine(g.trail ? descent[j] : right[j], 886, 404 + 55 * j, 32, CW_WHITE);
   }
   cw_r2d_line(V(211, 843), V(1707, 843), 2, C(0x72919e88));
   keyLine("{back}   Return", 211, 901, 31, CW_WHITE);
-  railTitle(sans, "Flow, Cup and Sprint jump automatically at speed.", 889, 899, 30, 0, AQUA);
+  railTitle(sans,
+            g.trail ? "A clean run sets your trail time."
+                    : "Flow, Cup and Sprint jump automatically at speed.",
+            889, 899, 30, 0, AQUA);
 }

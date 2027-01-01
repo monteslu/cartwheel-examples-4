@@ -1,6 +1,15 @@
 # Skybreak
 
-![Riding out over the valley with the red jersey in sight](art/river-park.jpg)
+![Following the red rider over the crest above Crownline](art/trail-crest.jpg)
+
+[Watch the first descent in Trail at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.32.0/skybreak-preview-trail.mp4)
+
+**[Trail](#trail)** opens a continuous dirt line down all seven mountains.
+From Cloudspire, go left once to Crownline. Press up twice from Race
+and hold Pedal. Follow the bike in red out of the hollow. Try a bunny hop
+just as the river comes back into view.
+
+![Looking down the bike trail from the shoulder camera](art/trail-shoulder.jpg)
 
 [Ride the opening S-bend and first three jumps at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.31.0/skybreak-preview-river.mp4)
 
@@ -48,10 +57,10 @@ Go left for the teal flags after the second gate to pass the red jersey.
 [Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4)
 [Watch the complete Cloudspire race across all three cameras (0.21.1, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-cloudspire-0.21.1.mp4)
 
-**Try Flow on your first run.** Press up once on the route screen, then hold Pedal to follow
+**Try Flow for assisted jumps.** Press up once on the route screen, then hold Pedal to follow
 the red jersey. Race starts selected and leaves the jumps up to you. Press down from Race
 for a solo trick run in Freeride. **Press down twice from Race to enter the Cup.**
-For a short timed run, **press up twice from Race for [Sprint](#sprint)**.
+For a short timed run, **press up three times from Race for [Sprint](#sprint)**.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
 
 | Route | Course distance | Vertical drop | Gates | Required jumps |
@@ -76,11 +85,45 @@ at sunset. Saint Vertigo looks down through cloud banks onto a river town.
 Tidefall sweeps around a tropical bay. Red Cathedral threads
 short turns through red sandstone. Icefall plunges into a glacial valley.
 
+### Trail
+
+Follow the red jersey, or stop at the edge and take a look around.
+The guide waits a few bike lengths ahead. The path runs right over
+the race washouts. You can still go over the edge.
+
+| To ride | What to do |
+| --- | --- |
+| Follow the rut | Hold Pedal and let go of the steering. |
+| Ride the high line | Lean uphill. Ease off to roll back into the rut. |
+| Stop on the ridge | Hold Brake. Keep it held on a slope. |
+| Look down into the valley | Turn the right stick in any of the three views. Release it to face downhill. |
+| Pick up speed | Hold Down on a straight to tuck. |
+| Bunny hop | Tap Jump as the ground rolls away. |
+| Pump a landing | Tap Down as you descend. Keep the wheels in line with the trail. |
+
+![The two bikes in flight over the crest](art/trail-hop.jpg)
+
+Speed follows the pitch of the hill. Carry some speed into the climbs
+and the bike will lift on a sharp crest. The fork takes the impact when
+the tyres meet the next slope. Time a pump to get some speed back.
+
+The finish shows your time, peak speed, pumps and longest jump.
+Each trail keeps its own best time. A retry from a checkpoint or a
+rewind starts a practice run, which leaves your records untouched.
+
+| Helmet | Shoulder |
+| --- | --- |
+| ![Looking past the left glove to the river below](art/trail-look.jpg) | ![Braking beside the wildflowers](art/trail-overlook.jpg) |
+
+[Into the hollow](art/trail-chute.jpg) · [Back into sunlight](art/trail-climb.jpg)
+
+![The narrow path out of the turn high above the bridge](art/trail-descent.jpg)
+
 ### Crownline
 
 ![Passing the teal jersey above the river](art/river-pass.jpg)
 
-To ride the opening clip, start on Crownline and go down twice from Race
+To ride the Cup clip, start on Crownline and go down twice from Race
 to Cup. Stay in Helmet view and tap Display to hide the HUD. Hold Pedal.
 Pass the first two bikes before the jump, then tuck behind the red jersey.
 Look left for the boats between the bridges. Follow the thin rut along
@@ -147,7 +190,7 @@ Adding the three new routes preserves your times on the first three.
 
 [Watch First dive in 11.83 seconds with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-sprint.mp4)
 
-Press **up twice from Race**, then left once to try **First dive** on Crownline.
+Press **up three times from Race**, then left once to try **First dive** on Crownline.
 Use Brake to cycle through the four sections of a mountain. The view moves
 to the start and the gold band on the profile shows how far you’ll ride.
 
@@ -324,7 +367,9 @@ Press it again to bring them back. You can still see the finish banner and race 
 ![Side by side above the second washout](art/helmet-568.jpg)
 ![The exposed turn between the second and third jumps](art/helmet-705.jpg)
 
-You can change views on the route screen or in a race. The view stays selected
+Tap Camera to change views on the route screen or during a descent.
+The right stick turns your head in Helmet and moves the camera around
+the rider in Shoulder and Chase. The left stick still steers. The view stays selected
 when you retry or switch routes.
 
 [Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-preview-cameras.mp4)
@@ -690,7 +735,25 @@ colour of the air at each elevation. The source for the cloud map is
 lines give the build commands for regenerating `assets/cumulus.png`
 with OpenMP and libpng. Normal cart builds use the checked-in map.
 
-For the current opening clip and river stills, run the following from the repository root.
+For the Trail clip and stills, run these checks from the repository root.
+
+```sh
+node tests/skybreak-trail.mjs webgpu --clean
+node tests/skybreak-trail.mjs webgpu --clean --shoulder
+node tests/skybreak-trail.mjs webgpu --clean --chase --hop
+node tests/skybreak-trail.mjs webgpu --clean --tour
+node tests/skybreak-trail.mjs webgpu --video
+scripts/skybreak-trail.sh
+```
+
+Use `--finish` to ride to the bottom, check the time and try the
+first washout back in Race. Use `--upgrade` with the v0.31.0 cartridge in
+`build/skybreak-before-trail/skybreak.wasc` to carry a Sprint time through
+the whole descent and a reload. Use `--recovery` to ride the bank, fall
+and retry. Use `--look` to stop and check the camera limits. Change
+`--clean` to `--video` to record the hop or the three camera views.
+
+For the Cup clip and river stills, run the following from the repository root.
 
 ```sh
 node tests/skybreak-cup.mjs webgpu --river

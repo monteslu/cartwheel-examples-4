@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.32.0
+
+**Skybreak** adds Trail on all seven mountains. Take a continuous
+line down the ridge with a guide who waits when you stop. Tuck into
+the wind, hop a crest and pump the landing. Each trail has its own
+best time.
+
+Use the right stick to look around while riding. Tap Camera to move
+between Helmet, Shoulder and Chase.
+
 ## 0.31.0
 
 **Skybreak** opens Crownline with a dive through a shaded S-bend.

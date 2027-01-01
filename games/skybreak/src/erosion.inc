@@ -87,7 +87,7 @@ static void rootSegment(int id, float t, float x, float dx, float ds, float radi
     float at = t + ds * u + .041f * sinf(12 * u + phase) * sinf(3.14159f * u);
     float side = x + dx * u;
     float s = id * METRES + at;
-    if (at < 0 || at > METRES || voidAt(route, s) || fabsf(side) >= edge(route, s))
+    if (at < 0 || at > METRES || washout(s) || fabsf(side) >= edge(route, s))
       return;
     Footing foot = footing(at, side);
     float r = radius * (1 - .75f * u) * (.9f + .22f * rnd());

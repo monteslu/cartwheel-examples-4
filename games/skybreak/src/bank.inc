@@ -11,7 +11,7 @@ static void growBank(int id, int slot) {
   for (int side = -1; side <= 1; side += 2)
     for (int f = 0; f < STRIP_ROWS; f++) {
       float s = id * METRES + f * .25f;
-      if (voidAt(route, s + .125f))
+      if (washout(s + .125f))
         continue;
       int width = turfRows(s, side);
       for (int j = 0; j < width; j++) {

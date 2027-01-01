@@ -16,7 +16,16 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Riding out over the valley with the red jersey in sight](games/skybreak/art/river-park.jpg)
+![Following the red rider over the crest above Crownline](games/skybreak/art/trail-crest.jpg)
+
+[Watch the first descent in Trail at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.32.0/skybreak-preview-trail.mp4)
+
+**[Trail](games/skybreak/README.md#trail)** opens a continuous dirt line down all seven mountains.
+From Cloudspire, go left once to Crownline. Press up twice from Race
+and hold Pedal. Follow the bike in red out of the hollow. Try a bunny hop
+just as the river comes back into view.
+
+![Looking down the bike trail from the shoulder camera](games/skybreak/art/trail-shoulder.jpg)
 
 [Ride the opening S-bend and first three jumps at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.31.0/skybreak-preview-river.mp4)
 
@@ -47,7 +56,7 @@ Press Brake, then Pedal. Watch #8 and repeat each trick after takeoff.
 Try a [backflip](games/skybreak/README.md#backflip) in Flow. Hold up and tap
 Jump as the bike rises. Release up in the green and tap down to pump the landing.
 
-**Beat 12.27 seconds on First dive.** Press up twice from Race and left once
+**Beat 12.27 seconds on First dive.** Press up three times from Race and left once
 for Crownline. Catch all five gates on the way down. Tap down just before
 landing to push ahead of the gold rider.
 

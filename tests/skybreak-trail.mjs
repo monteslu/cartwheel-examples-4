@@ -1,0 +1,288 @@
+// Full descent or a shorter run over Crownline's first crest. Keep the
+// controller events identical for video, inspection and both backends.
+import assert from 'node:assert/strict';
+import { mkdirSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { openCart, ROOT, call, cartPath } from './lib/romdev.mjs';
+import { checkWorld } from './lib/skybreak-frame.mjs';
+
+const gpu = process.argv[2] || 'gl';
+const flag = k => process.argv.includes('--' + k);
+const camera = flag('chase') ? 2 : flag('shoulder') ? 1 : 0;
+const root = ROOT + '/out/gate/skybreak/';
+mkdirSync(root, { recursive: true });
+const key =
+  'trail-' +
+  (flag('tour') ? 'tour-' : flag('hop') ? 'hop-' : '') +
+  ['helmet', 'shoulder', 'chase'][camera] +
+  '-';
+const upgrade = flag('upgrade');
+const full = flag('finish') || upgrade;
+const cartridge = cartPath('skybreak');
+let cart;
+const play = async (n, buttons = {}) => {
+  await call('input', { op: 'set', ports: [buttons] }, cart.session);
+  await cart.step(n);
+};
+async function tap(button) {
+  await play(3, { [button]: true });
+  await play(3);
+}
+async function shot(name) {
+  const path = root + key + name + '-' + gpu + '.png';
+  await cart.shot(path);
+  if (name !== 'guide') checkWorld(path);
+  const r = await cart.state();
+  const s = Object.fromEntries(
+    Object.keys(r)
+      .filter(k => k.startsWith('game.'))
+      .map(k => [k.slice(5), r[k]]),
+  );
+  console.log(
+    name,
+    ...[
+      'mode',
+      'trail',
+      'phase',
+      'tick',
+      'distance',
+      'velocity',
+      'rival',
+      'guideHeight',
+      'trailAir',
+      'trailJumps',
+      'trailPumps',
+      'crownTrail',
+    ].map(k => Math.round(100 * s[k]) / 100),
+  );
+  return s;
+}
+async function main() {
+  await play(15);
+  await tap('south');
+  await tap('left');
+  await tap('up');
+  await tap('up');
+  for (let j = 0; j < camera; j++) await tap('r');
+  if (flag('clean') || flag('video')) await tap('l');
+  const menu = await shot('menu');
+  assert.equal(menu.mode, 5);
+  assert.equal(menu.route, 6);
+  assert.equal(menu.trail, 1);
+  assert.equal(menu.camera, camera);
+  if (!flag('clean') && !flag('video')) {
+    await tap('west');
+    assert.equal((await shot('guide')).guide, 1);
+    await tap('east');
+  }
+  const steps = [];
+  const pedal = { south: true };
+  if (flag('look')) {
+    await play(475, pedal);
+    await play(234, { north: true });
+    const stop = await shot('stop');
+    assert.equal(stop.velocity, 0);
+    for (let id = 0; id < 3; id++) {
+      for (const [name, rx, ry] of [
+        ['valley', -1, 0.12],
+        ['down', -0.74, 0.57],
+        ['up', 0, -0.93],
+        ['bank', 1, 0],
+      ]) {
+        await play(31, { north: true, axes: { rx, ry } });
+        const glance = await shot(name + id);
+        assert.equal(glance.distance, stop.distance);
+        assert.equal(glance.camera, id);
+        assert.equal(glance.x, stop.x);
+        assert.ok(Math.abs(glance.lookX - rx) < 0.15 && Math.abs(glance.lookY - ry) < 0.15);
+      }
+      await play(61, { north: true });
+      const front = await shot('centre' + id);
+      assert.equal(front.lookX, 0);
+      assert.equal(front.lookY, 0);
+      await play(3, { north: true, r: true });
+      await play(3, { north: true });
+    }
+    await play(120, pedal);
+    const riding = await shot('restart');
+    assert.ok(riding.velocity > 1 && riding.distance > stop.distance);
+    assert.equal(riding.phase, 1);
+    return;
+  }
+  let at = -1;
+  const stateAt = async (to, buttons = pedal) => {
+    const frames = to - at;
+    at = to;
+    if (flag('video')) {
+      steps.push({ frames, input: { ports: [buttons] } });
+      return;
+    }
+    await play(frames, buttons);
+    const s = await shot(to);
+    assert.equal(s.phase, 1);
+    assert.equal(s.tick, to);
+    assert.equal(s.trail, 1);
+    assert.equal(s.gates, 0);
+    assert.equal(s.ghostActive, 0);
+    return s;
+  };
+  // Longer checks use the same start line.
+  if (full) {
+    for (const t of [
+      75, 470, 857, 1175, 1977, 2796, 4006, 5026, 6772, 7363, 8799, 10341, 11259, 12627, 13863,
+    ])
+      await stateAt(t);
+    await play(14102 - at, pedal);
+    const end = await shot('finish');
+    assert.equal(end.phase, 2);
+    assert.ok(end.tick > 13000 && end.tick < 14100);
+    assert.equal(end.crownTrail, end.tick);
+    assert.equal(end.crownBest, menu.crownBest);
+    await tap('east');
+    const select = await shot('best');
+    assert.equal(select.crownTrail, end.tick);
+    assert.equal(select.phase, 0);
+    await tap('down');
+    await tap('down');
+    const normal = await shot('race');
+    assert.equal(normal.trail, 0);
+    assert.equal(normal.mode, 0);
+    await play(268, pedal);
+    const fall = await shot('washout');
+    assert.equal(fall.phase, 4);
+    assert.equal(fall.missed, 1);
+    assert.equal(fall.crownTrail, end.tick);
+    return end.tick;
+  }
+  if (flag('recovery')) {
+    await stateAt(67, { south: true, right: true });
+    await stateAt(332);
+    await play(148, { south: true, left: true });
+    const drop = await shot('slip');
+    assert.equal(drop.phase, 4);
+    assert.equal(drop.missed, 0);
+    assert.ok(drop.approach > 0);
+    await tap('down');
+    const retry = await shot('retry');
+    assert.equal(retry.tick, drop.approach);
+    assert.equal(retry.waiting, 1);
+    assert.equal(retry.practice, 1);
+    await play(259, pedal);
+    const resumed = await shot('resumed');
+    assert.ok(resumed.tick > drop.tick);
+    assert.equal(resumed.phase, 1);
+    assert.equal(resumed.trail, 1);
+    return;
+  }
+  if (flag('tour')) {
+    // Brake at the overlook. Turn the head, switch to the outside
+    // camera for a side-on view, then roll away in chase.
+    await stateAt(474);
+    await stateAt(569, { north: true });
+    const pan = async (t, rx, ry, r = false) => stateAt(t, { north: true, r, axes: { rx, ry } });
+    await pan(592, -0.27, 0.11);
+    await pan(612, -0.57, 0.26);
+    const stopped = await pan(664, -0.91, 0.29);
+    await pan(696, -0.55, 0.34);
+    await pan(718, -0.2, 0.17);
+    await pan(748, 0, 0);
+    await pan(751, 0, 0, true);
+    await pan(778, 0.38, 0.18);
+    const shoulder = await pan(831, 0.86, 0.28);
+    await pan(858, 0.49, 0.19);
+    await pan(887, 0, 0);
+    await pan(890, 0, 0, true);
+    const chase = await pan(938, 0, 0);
+    await stateAt(1051);
+    const away = await stateAt(1298);
+    if (away) {
+      assert.equal(stopped.velocity, 0);
+      assert.equal(shoulder.camera, 1);
+      assert.equal(chase.camera, 2);
+      assert.equal(chase.distance, stopped.distance);
+      assert.ok(away.distance > stopped.distance + 10);
+    }
+  } else if (flag('hop')) {
+    await stateAt(493);
+    await stateAt(496, { south: true, west: true });
+    for (const t of [513, 530, 539, 546, 548]) await stateAt(t);
+    const descending = await stateAt(551, { south: true, down: true });
+    await stateAt(560);
+    await stateAt(573);
+    const landing = await stateAt(586);
+    if (landing) {
+      assert.ok(descending.trailAir > 50);
+      assert.equal(landing.trailAir, 0);
+      assert.equal(landing.trailPumps, 1);
+      assert.equal(landing.trailJumps, 2);
+    }
+    for (const t of [611, 651, 690, 774, 823]) await stateAt(t);
+  } else
+    for (const t of [
+      71, 166, 236, 270, 301, 336, 361, 390, 410, 427, 439, 452, 465, 480, 505, 518, 530, 539, 546, 560, 573,
+      611, 651, 690, 774, 823,
+    ])
+      await stateAt(t);
+  if (flag('video')) {
+    await call(
+      'frame',
+      { op: 'video', frames: at + 1, steps, path: root + key + gpu + '.mp4' },
+      cart.session,
+    );
+    const ride = await shot('ride');
+    assert.equal(ride.tick, at);
+    assert.equal(ride.hidden, 1);
+    if (flag('tour')) assert.equal(ride.camera, 2);
+    if (flag('hop')) assert.equal(ride.trailPumps, 1);
+  }
+}
+// Open each version at the same path. Reload the save from disk
+// after the finish to catch writes that only updated the results UI.
+async function power(run) {
+  cart = await openCart('skybreak', { gpu, seed: full ? null : 42, tag: 'skybreak-trail' });
+  try {
+    return await run();
+  } finally {
+    await cart.close();
+  }
+}
+async function crownline() {
+  await play(15);
+  await tap('south');
+  await tap('left');
+  await tap('up');
+  await tap('up');
+}
+if (full) {
+  const cache = mkdtempSync(root + 'trail-save-');
+  const scratch = cache + '/skybreak.wasc';
+  process.env.GROUNDSWELL_CART_DIR = cache;
+  try {
+    let time = 0;
+    if (upgrade) {
+      copyFileSync(ROOT + '/build/skybreak-before-trail/skybreak.wasc', scratch);
+      await power(async () => {
+        await crownline(); // Sprint in v0.31
+        await play(1041, { south: true });
+        const old = await cart.state();
+        assert.equal(old['game.phase'], 2);
+        time = old['game.sprintBest'];
+        assert.ok(time > 0);
+      });
+    }
+    copyFileSync(cartridge, scratch);
+    const record = await power(main);
+    await power(async () => {
+      await crownline();
+      const trail = await shot('reload');
+      assert.equal(trail.crownTrail, record);
+      assert.equal(trail.trail, 1);
+      await tap('up');
+      const sprint = await cart.state();
+      assert.equal(sprint['game.mode'], 4);
+      assert.equal(sprint['game.sprintBest'], time);
+      assert.equal(sprint['game.crownTrail'], record);
+    });
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
+  }
+} else await power(main);

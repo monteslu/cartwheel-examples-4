@@ -38,7 +38,7 @@ static void makeControls(void) {
   const int8_t *motion = (const int8_t *)(finish + 7 * vertices);
   t3_geometry *geo = controlsGeometry = t3_geometry_new();
   for (unsigned i = 0; i < vertices; i++, p += 3)
-    xyz[i] = PT(p[0] / 64000.f, p[1] / 64000.f, p[2] / 64000.f);
+    xyz[i] = PT(p[0] / 44000.f, p[1] / 44000.f, p[2] / 44000.f);
   t3_attribute *position = t3_attribute_new(T3_FLOAT32, xyz, vertices, 3);
   t3_geometry_set_attribute(geo, T3_ATTR_POSITION, position);
   t3_release(position);
@@ -86,7 +86,8 @@ static void pullLevers(float turn, float roll, float lift) {
   float sun = cloudCover(player->position);
   cw_surface_set(controlsMaterial, "sbpilot", "beam",
                  (float[]){day.beam.r * sun, day.beam.g * sun, day.beam.b * sun}, 3);
-  cw_surface_set(
-      controlsMaterial, "sbpilot", "pressure",
-      (float[]){pull * (g.height ? 0 : .78f), pull, compress - .45f * g.frontLift - .56f * g.height}, 3);
+  cw_surface_set(controlsMaterial, "sbpilot", "pressure",
+                 (float[]){pull * (g.height ? 0 : .78f), pull,
+                           compress - .45f * g.frontLift - .56f * fminf(1, g.height)},
+                 3);
 }

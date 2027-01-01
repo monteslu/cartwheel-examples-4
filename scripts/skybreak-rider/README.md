@@ -78,7 +78,10 @@ python3 scripts/skybreak-rider/cockpit.py games/skybreak/assets/cockpit.bin
 ```
 
 The model is in millimetres. Cross sections define the shaped carbon bar,
-grips, levers, bent fingers, seams and sleeves. The bake sends 96 rays from
+grips, levers, bent fingers, seams and sleeves. The cuffs extend through
+the elbow pads for side views. The signed 16-bit coordinates use 44
+steps per millimetre, matching the scale in `controls.inc`.
+The bake sends 96 rays from
 each vertex for contact shadows. The drawing code keeps the bar and hardware
 in the same material with individual values for roughness, metal and fabric.
 The second pose moves the finger and lever together. A separate weight

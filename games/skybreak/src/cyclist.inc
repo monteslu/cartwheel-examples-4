@@ -203,7 +203,7 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
     return;
   float transmission = cloudCover(origin);
   if (visible && rig->body->visible && fabsf(s - g.s) < 28 && (rig != &rigs[1] || bareRock())) {
-    float air = rig != &rigs[1] ? fmaxf(0, 1 - fabsf(rivalAir(route, s))) : g.height;
+    float air = rig == &rigs[1] ? g.height : uncut ? g.guide.height : fmaxf(0, 1 - fabsf(rivalAir(route, s)));
     tyreShadow(rig->ambient, &rig->tyreLift, origin, s, air, rig != &rigs[1] ? 0 : g.frontLift,
                rig != &rigs[1] ? 0 : g.slide + 7.625f * g.drift);
   }
@@ -212,9 +212,9 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
   if (rig == &rigs[1])
     brace += .85f * g.tuck + 4.6f * g.compression + .35f * g.height + .13f * fabsf(g.lean);
   else {
-    float air = rivalAir(route, s);
+    float air = uncut ? 4 : rivalAir(route, s);
     float load = fmaxf(0, rig->front->position.y - .372f);
-    brace += 7.6f * load + .78f * fmaxf(0, 1 - air * air);
+    brace += 7.6f * load + .78f * (uncut ? turnProgress(g.guide.height * .86f) : fmaxf(0, 1 - air * air));
   }
   brace = fmaxf(0, fminf(1, brace));
   bool cast = visible && fabsf(s - g.s) < 28 && transmission > .15f;

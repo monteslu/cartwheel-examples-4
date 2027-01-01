@@ -19,7 +19,7 @@ static void resultHeader(const char *outcome, cw_color ink) {
   skyBand(841, 1190, 0, 1080, C(0x06142300), C(0x071726ef));
   skyBand(1190, 1920, 0, 1080, C(0x071726ef), C(0x05111efe));
   wordmark(1196, 98);
-  static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT"};
+  static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT", "TRAIL"};
   label(heavy, g.copycat ? "COPYCAT" : events[mode], 1722, 99, 32, 3, APRICOT);
   resultLine(157);
   char subtitle[72];
@@ -135,6 +135,25 @@ static void copyFinish(void) {
   snprintf(s, sizeof s, "%s   /   %d MATCHES    +%d", newBest ? "NEW BEST" : "BEST", copyBest, copyBonus);
   railTitle(heavy, g.practice ? "PRACTICE    /    NO RECORD" : s, 1193, 749, 32, .6f, AQUA);
 }
+static void trailResult(void) {
+  char s[86];
+  resultHeader("TRAIL COMPLETE", CW_WHITE);
+  snprintf(s, sizeof s, "%d:%05.2f", g.tick / 3600, g.tick % 3600 / 60.f);
+  resultValue("TIME", s, 1194, 420, CW_WHITE);
+  snprintf(s, sizeof s, "%d km/h", (int)roundf(3.6f * g.fastest));
+  resultValue("PEAK", s, 1420, 420, CW_WHITE);
+  resultNumber("PUMPS", g.pumps, 1645, 420);
+  resultLine(532);
+  snprintf(s, sizeof s, "%d m", (int)roundf(wheelDistance(length(g.route))));
+  resultValue("DISTANCE", s, 1194, 586, CW_WHITE);
+  resultNumber("JUMPS", g.jumps, 1420, 586);
+  snprintf(s, sizeof s, "%.1f m", g.longestJump);
+  resultValue("LONGEST", s, 1645, 586, CW_WHITE);
+  int bestTime = records->trail[g.route];
+  snprintf(s, sizeof s, "%s    /    %d:%05.2f", newBest ? "NEW BEST" : "PERSONAL BEST", bestTime / 3600,
+           bestTime % 3600 / 60.f);
+  railTitle(heavy, g.practice ? "PRACTICE    /    NO RECORD" : s, 1193, 749, 32, .6f, AQUA);
+}
 static void rideResult(void) {
   int k = g.route;
   char text[96];
@@ -196,7 +215,9 @@ static void rideResult(void) {
 static void resultPanel(void) {
   if (finishHidden)
     return;
-  if (g.copycat)
+  if (g.trail)
+    trailResult();
+  else if (g.copycat)
     copyFinish();
   else if (g.sprint)
     sprintResult();
@@ -217,7 +238,9 @@ static void fallPanel(void) {
   resultValue("DISTANCE", text, 1194, 417, CW_WHITE);
   snprintf(text, sizeof text, "%.2f s", g.tick / 60.f);
   resultValue("TIME", text, 1425, 417, CW_WHITE);
-  if (g.copycat) {
+  if (g.trail)
+    resultNumber("JUMPS", g.jumps, 1653, 417);
+  else if (g.copycat) {
     snprintf(text, sizeof text, "%d / %d", g.matches, g.attempts);
     resultValue("MATCHES", text, 1653, 417, CW_WHITE);
   } else if (g.flow)

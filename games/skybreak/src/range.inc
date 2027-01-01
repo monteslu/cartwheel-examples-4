@@ -253,7 +253,7 @@ static void bankStrip(int end) {
         }
         b[k] = (Hillside){p, color, sod};
       }
-      if (f == -19 || voidAt(route, s - .125f))
+      if (f == -19 || washout(s - .125f))
         continue;
       for (int k = 0; k < 6; k++) {
         int l = k + (side < 0), r = k + (side > 0);

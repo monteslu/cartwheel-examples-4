@@ -4,7 +4,7 @@ enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, CROWNLINE, RO
 enum { RACE_MODE, FREERIDE_MODE, FLOW_MODE, MODES };
 // Race, Freeride and Flow keep their original save indices. The Cup
 // has a separate table of finish times after the v0.23 ghost records.
-enum { CUP_MODE = MODES, SPRINT_MODE, RIDE_MODES, OPPONENTS = 3, FIELD = 1 + OPPONENTS };
+enum { CUP_MODE = MODES, SPRINT_MODE, TRAIL_MODE, RIDE_MODES, OPPONENTS = 3, FIELD = 1 + OPPONENTS };
 enum { SPRINTS = 4, SPRINT_GATES = 5, SPRINT_LENGTH = SPRINT_GATES * 45 };
 typedef struct {
   int next, side, space, pocket;
@@ -15,10 +15,19 @@ typedef struct {
 } Standings;
 enum { SELECT, RACING, FIRST, SECOND, FALL };
 enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT, OUTSIDE, FLIP, FLIP_PUMP };
+// Trail rides use SI units for tyre speed and the airborne trajectory.
+// The race clock and station coordinates retain their original units.
+typedef struct {
+  float speed, horizontal, vertical, height, pitch;
+  int airTicks;
+} Wheels;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
   int cup, place, wake, pass;
+  int trail, jumps, pumps;
+  Wheels bike, guide;
+  float fastest, longestJump, takeoffRun, lastJump;
   int sprint; // 1 to SPRINTS, zero on the full route
   Competitor pack[OPPONENTS];
   int flow, centres, streak, longest, autoJumps, queued;
@@ -33,7 +42,7 @@ typedef struct {
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
   int crouch, passes, passNotice, passSide;
   float tuck, draft;
-  float brakePull;
+  float brakePull, lookX, lookY;
   float lockedDistance, drift, kick, peakKick;
   float frontLift, manualDistance;
   float bankHeight, bankRoll, compression, forkVelocity;
@@ -69,6 +78,7 @@ float flipTurn(int elapsed, int span);
 int releaseWindow(const Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
 void startCup(Ride *r);
+void startTrail(Ride *r);
 int sprintStart(int route, int number);
 void startSprint(Ride *r, int number);
 int sprintTime(const Ride *r);

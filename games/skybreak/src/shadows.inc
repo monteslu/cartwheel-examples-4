@@ -52,7 +52,7 @@ static Receiver *receiverAt(int quarter, int cols) {
     float t = .25f * quarter;
     row->mountain = route + 1;
     row->quarter = quarter;
-    row->open = !voidAt(route, t - .125f);
+    row->open = !washout(t - .125f);
     for (int i = 0; i <= cols; i++) {
       float x = trailColumn(t, i);
       row->points[i] = ground(t, x);

@@ -95,7 +95,9 @@ async function power(stage) {
         assert.equal(old['game.sprintMedal'], 1);
         return old['game.sprintBest'];
       }
+      await tap('up');
       assert.equal((await h.state())['game.sprintBest'], oldTime);
+      await tap('down');
       await tap('down');
     }
     const flow = await shot(stage === 'saved' ? 'reload' : 'flow');

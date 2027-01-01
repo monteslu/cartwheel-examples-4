@@ -35,7 +35,7 @@ static void recordTrail(bool braking, bool landed) {
     float line = lateralLine(rider), now = station(rider);
     for (int i = (int)(4 * last.s) + 1; i <= 4 * now && i < MAX_STATIONS * 4; i++)
       wheelLine[rider][i] = last.x + (line - last.x) * (.25f * i - last.s) / (now - last.s);
-    float flight = rivalAir(g.route, now);
+    float flight = g.trail ? (g.guide.airTicks ? 0 : 4) : rivalAir(g.route, now);
     float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
     float amount = fabsf(flight) < 1 || now <= last.s ? 0 : .56f + 1.58f * impact;
     track[id][j] = (ContactSample){now, line, amount, 0, 0};
