@@ -71,7 +71,7 @@ typedef struct {
   Sweep sweep;
   Berm berm;
   BigAir jump;
-  int paint;
+  int paint, eagleTick;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route
   Competitor pack[OPPONENTS];

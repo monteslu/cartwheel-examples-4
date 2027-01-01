@@ -149,18 +149,25 @@ export function surface({ TSL, p, base, caster }) {
   // the derivatives at the back of the panorama.
   const cloudUV = vec2(az, clamp(altitudeInDeck.mul(1.01859164).oneMinus(), .002, .998));
   const deck = texture(p.clouds, cloudUV).level(.36).rgb.toVar();
+  // At low sun the direct light has lost more blue on its longer
+  // path. The underside of the cloud still sees the cold skylight.
+  const lowSun = smoothstep(.344,.574,p.sun.y).oneMinus().toVar();
   const extinction = smoothstep(.036, .254, up).mul(.79).add(.13);
-  const direct = vec3(1.01, .922, .801).mul(deck.g);
-  const diffuse = vec3(.242, .274, .314).mul(deck.b);
+  const direct = mix(vec3(1.01,.922,.801),vec3(1.65,1.16,.686),lowSun).mul(deck.g);
+  const diffuse = mix(vec3(.242,.274,.314),vec3(.255,.296,.337),lowSun).mul(deck.b);
   const shaded = vec3(.087, .116, .162).mul(deck.r);
   const lining = pow(cosine, 11).mul(.67).add(1);
   // More light scatters into shallow rays over the distant plain.
   // The tight solar disc and broader aureole sit behind the vapour.
   const upper = mix(vec3(.022, .184, .393), vec3(.011, .123, .304), smoothstep(.25, 1, up));
-  const daylight = mix(upper, vec3(.317, .503, .627), TSL.exp(up.mul(-10.4)));
+  const solar = pow(cosine,4).toVar();
+  const rose = vec3(.548,.438,.342).add(vec3(.355,.19,.064).mul(solar));
+  const horizonLight = mix(vec3(.317,.503,.627),rose,lowSun);
+  const lowerSky = mix(vec3(.043,.236,.427),vec3(.014,.119,.304),smoothstep(.14,.93,up));
+  const daylight = mix(mix(upper,lowerSky,lowSun),horizonLight,TSL.exp(up.mul(lowSun.mul(3.65).sub(10.4))));
   const aureole = pow(cosine, 12).mul(.225).add(pow(cosine, 187).mul(.31))
     .add(smoothstep(.999926, .999986, cosine).mul(3.7));
-  const blue = daylight.add(vec3(1.08, .936, .786).mul(aureole));
+  const blue = daylight.add(mix(vec3(1.08,.936,.786),vec3(1.515,.935,.391),lowSun).mul(aureole));
   const scatter = direct.mul(lining).add(diffuse).add(shaded);
   const open = blue.add(moon(TSL,ray,p.sun,p.clouds)).add(orbital(TSL,ray,p.sun));
   const clouded = open.mul(deck.r.mul(extinction).oneMinus()).add(scatter.mul(extinction));
@@ -204,7 +211,8 @@ export function surface({ TSL, p, base, caster }) {
   const { shade } = districtLight(TSL, p.shadow, uv);
   const cloud = valleySun(TSL, p, point);
   const sun = shade.oneMinus().mul(cloud);
-  const tint = vec3(1.27, 1.14, .867).mul(sun).add(vec3(.371, .427, .52));
+  const tint = mix(vec3(1.27,1.14,.867),vec3(1.64,1.14,.626),lowSun)
+    .mul(sun).add(vec3(.371,.427,.52));
   // The deep green-blue river is present on both maps. Water
   // reflects a colder sky when looking out along the valley.
   // Roof slates and deep shadows can also be blue. Restrict the
@@ -281,6 +289,6 @@ export function surface({ TSL, p, base, caster }) {
   const halo = pow(cosine, 13).mul(0.165).add(pow(cosine, 275).mul(1.6))
     .add(smoothstep(0.99994, 0.99999, cosine).mul(4.2));
   const beam = halo.mul(deck.r.mul(extinction).mul(.76).oneMinus());
-  const color = view.mul(vec3(0.97, 1, 1.02)).add(vec3(1, 0.89, 0.61).mul(beam));
+  const color = view.mul(vec3(0.97, 1, 1.02)).add(mix(vec3(1,.89,.61),vec3(1.22,.73,.294),lowSun).mul(beam));
   return { output: vec4(color.mul(base.color.rgb).add(base.emissive), 1) };
 }

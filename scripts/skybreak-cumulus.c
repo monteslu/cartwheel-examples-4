@@ -39,6 +39,12 @@ static float field(float x, float y, float z) {
 // arrives from the west, with clearings and higher towers where the
 // air is rising. Small-scale turbulence moves with the same flow.
 
+#ifdef SKYBREAK_LOW_SUN
+// A second air mass with a more broken base and steeper turrets.
+static const float eastShift = 1.385462f, southShift = -.285670f;
+#else
+static const float eastShift = 1.098f, southShift = -.482f;
+#endif
 static float water(float x, float y, float z, int octaves) {
   float u = .784f * x - .257f * z, v = .824f * z + .284f * x;
   float swell = field(u * .48f, 4.68f, v * .23f);
@@ -48,7 +54,11 @@ static float water(float x, float y, float z, int octaves) {
   float base = y - .983f - .017f * roll - .034f * swell;
   // Below the lifted condensation level only a few scuds survive.
   float shelf = fmaxf(0, -base);
+#ifdef SKYBREAK_LOW_SUN
+  float a = lift - .782f - 2.49f * base - 32.1f * shelf;
+#else
   float a = lift - .687f - 2.736f * base - 23.7f * shelf;
+#endif
   if (a < -.56f)
     return 0;
   // Curl and stretch the edges of each rising cell. Use the same
@@ -56,6 +66,11 @@ static float water(float x, float y, float z, int octaves) {
   float s = 6.02f * (x - .42f * base) + .44f * roll;
   float t = 7.24f * y + .51f * swell;
   float r = 5.63f * (z + .17f * base) + .66f * air;
+#ifdef SKYBREAK_LOW_SUN
+  s += .28f*field(s*.82f,t*.96f,r);
+  r += .39f*field(t*.83f,r+3,s-.25f);
+  t += .23f*field(r,s,t);
+#endif
   float bulk = field(s, t, r);
   a += .465f * bulk;
   if (a < -.37f)
@@ -93,7 +108,13 @@ static void illumination(float x, float y, float z, float *direct, float *ambien
   }
   // A broader lobe approximates multiple scattering on the dark
   // side of the terminator.
+#ifdef SKYBREAK_LOW_SUN
+  // At this angle the light travels about three times as far across
+  // the cloud as it climbs vertically through its base.
+  *direct = .762f*expf(-89*beam)+.238f*expf(-9.2f*beam);
+#else
   *direct = .79f * expf(-49 * beam) + .21f * expf(-7.1f * beam);
+#endif
   *ambient = .26f + .74f * expf(-12.7f * sky);
 }
 
@@ -116,7 +137,7 @@ static void weather(void) {
       for (int k = 0; k < n && trans > .003f; ++k) {
         float h = .925f + (k + .5f) * stride;
         // Offset this weather system relative to the summit.
-        float east = x * h + 1.098f, south = z * h - .482f;
+        float east = x * h + eastShift, south = z * h + southShift;
         float f = water(east, h, south, octaves);
         if (f == 0)
           continue;
@@ -196,13 +217,81 @@ static void lunarTerrain(void) {
       result[H / 2 - j - 1][W / 2 + i][3] = (uint8_t)roundf(255 * saturate(albedo));
     }
 }
+#ifdef SKYBREAK_LOW_SUN
+// Parallel rays run through exactly the field used for the sky. The
+// reference plane is at the top of the descent, in world metres.
+// Each pixel subtends 9 m. Filter the visibility, not the optical
+// depth, to model the finite disc of the sun across a distant edge.
+static float shadow[SHADOW_GRID][SHADOW_GRID];
+static float smoothSun[SHADOW_GRID][SHADOW_GRID];
+static uint8_t lightGrid[SHADOW_GRID][SHADOW_GRID];
+static float directBeam(float x, float z) {
+  const float u = LOW_SUN_X / LOW_SUN_Y;
+  const float v = LOW_SUN_Z / LOW_SUN_Y;
+  const float delta = .0044f;
+  const float travel = sqrtf(1 + u * u + v * v) * delta;
+  float mass = 0;
+  for (int i = 0; i < 169 && mass < .171f; i++) {
+    float h = .942f + (i + .5f) * delta;
+    mass += travel * water(x / CLOUD_BASE + u * h + eastShift, h, z / CLOUD_BASE + v * h + southShift, 3);
+  }
+  return expf(-43 * mass);
+}
+static int bakeSun(const char *path) {
+  const float step = SHADOW_METRES / SHADOW_GRID;
+#pragma omp parallel for schedule(dynamic, 8)
+  for (int y = 0; y < SHADOW_GRID; y++)
+    for (int x = 0; x < SHADOW_GRID; x++)
+      shadow[y][x] = directBeam(SHADOW_CENTRE_X + step * (x + .5f - SHADOW_GRID / 2),
+                                SHADOW_CENTRE_Z + step * (y + .5f - SHADOW_GRID / 2));
+  enum { radius = 10 };
+  float k[radius + 1], total = 0;
+  for (int i = 0; i <= radius; i++) {
+    k[i] = expf(-.5f * i * i / (2.94f * 2.94f));
+    total += k[i] * (i ? 2 : 1);
+  }
+#pragma omp parallel for
+  for (int y = 0; y < SHADOW_GRID; y++)
+    for (int x = 0; x < SHADOW_GRID; x++) {
+      float sum = 0;
+      for (int d = -radius; d <= radius; d++) {
+        int cx = x + d;
+        sum += (cx < 0 || cx >= SHADOW_GRID ? 1 : shadow[y][cx]) * k[abs(d)];
+      }
+      smoothSun[y][x] = sum / total;
+    }
+#pragma omp parallel for
+  for (int y = 0; y < SHADOW_GRID; y++)
+    for (int x = 0; x < SHADOW_GRID; x++) {
+      float sum = 0;
+      for (int d = -radius; d <= radius; d++) {
+        int cy = y + d;
+        sum += (cy < 0 || cy >= SHADOW_GRID ? 1 : smoothSun[cy][x]) * k[abs(d)];
+      }
+      lightGrid[y][x] = (uint8_t)roundf(255 * saturate(sum / total));
+    }
+  FILE *out = fopen(path, "wb");
+  if (!out)
+    return 1;
+  int ok = fwrite(lightGrid, 1, sizeof lightGrid, out) == sizeof lightGrid;
+  return fclose(out) != 0 || !ok;
+}
+#endif
 int main(int argc, char **argv) {
+#ifdef SKYBREAK_LOW_SUN
+  if (argc != 3)
+#else
   if (argc != 2)
+#endif
     return 2;
   for (int z = 0; z < N; z++)
     for (int y = 0; y < N; y++)
       for (int x = 0; x < N; x++)
         lattice[z][y][x] = 2 * pick() - 1;
+#ifdef SKYBREAK_LOW_SUN
+  if (bakeSun(argv[2]))
+    return 1;
+#endif
   cirrus();
   weather();
   lunarTerrain();

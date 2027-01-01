@@ -101,8 +101,9 @@ static void buildDivide(void) {
     mat->side = T3_DOUBLE_SIDE;
     if (!cw_surface_apply(mat, "sbdivide"))
       CW_FATAL("Cannot light the mountain divide");
-    cw_res_texture_set_srgb("divide.png", true);
-    ridges = cw_res_load("divide.png", CW_RES_TEXTURE);
+    const char *atlas = builtForSunset ? "alpenglow.png" : "divide.png";
+    cw_res_texture_set_srgb(atlas, true);
+    ridges = cw_res_load(atlas, CW_RES_TEXTURE);
     t3_texture *slope = cw_res_texture(ridges);
     slope->wrap_s = T3_REPEAT;
     slope->anisotropy = 8;

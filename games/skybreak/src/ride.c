@@ -543,6 +543,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->trail) {
     float previous = r->s;
     rideTrail(r, fminf(1, fmaxf(-1, steer)), pedal, brake, jump);
+    if (r->route == CROWNLINE && previous < 8.5f && r->s >= 8.5f)
+      r->eagleTick = r->tick;
     if (r->jump.id)
       measureJump(r, previous);
     return;

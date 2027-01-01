@@ -79,8 +79,10 @@ export function valleyAir(TSL, p, image, colour, range, cosine, site, height) {
     // Low-angle views through the warm shafts pick up forward
     // scattering. The blue skylight remains in the cliff shadow.
     const phase = pow(clamp(cosine,0,1),5);
-    const blue = vec3(.045,.089,.158);
-    const inscatter = blue.add(vec3(.106,.102,.082).mul(lit).mul(phase.mul(1.86).add(.78)));
+    const evening = smoothstep(.344,.574,p.sun.y).oneMinus().toVar();
+    const blue = mix(vec3(.045,.089,.158),vec3(.049,.082,.154),evening);
+    const gold = mix(vec3(.106,.102,.082),vec3(.169,.112,.051),evening);
+    const inscatter = blue.add(gold.mul(lit).mul(phase.mul(1.86).add(.78)));
     const depth = max(0,range).mul(optical).mul(-.000252);
     const transmit = exp(vec3(.867,1,1.208).mul(depth));
     return mix(inscatter,colour,transmit);

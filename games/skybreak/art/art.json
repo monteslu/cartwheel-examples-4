@@ -5,9 +5,9 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
-    { "path": "bigair-plunge.jpg", "label": "Jump with the red jersey at The Plunge" },
-    { "path": "bigair-viaduct.jpg", "label": "Fly over the cliff at the Viaduct" },
-    { "path": "bigair-flight.jpg", "label": "Look up from the Trackside camera" },
+    { "path": "sun-lift.jpg", "label": "Chase the red jersey over The Plunge" },
+    { "path": "sun-air.jpg", "label": "Jump above the city at River Bend" },
+    { "path": "sun-eagle.jpg", "label": "Ride beside the eagle on the first drop" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }

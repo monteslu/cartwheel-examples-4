@@ -75,7 +75,8 @@ export function surface({ TSL, p, base, caster }) {
   // atmospheric layer along the plain. Linger in that layer at the foot.
   const transmission = exp(d.mul(-0.000064).mul(exp(h.mul(-0.00022))));
   const blue = mix(vec3(0.107, 0.183, 0.283), vec3(0.193, 0.318, 0.459), smoothstep(8900, 37400, d));
-  const haze = blue.add(vec3(0.141, 0.112, 0.074).mul(pow(cosine, 4)));
+  const evening = smoothstep(0.344, 0.574, p.sun.y).oneMinus().toVar();
+  const haze = blue.add(mix(vec3(0.141,0.112,0.074), vec3(.298,.175,.076), evening).mul(pow(cosine, 4)));
   const slopes = mix(haze, ridge, transmission);
   const color = mix(floor, slopes, blend)
     .mul(vec3(0.97, 1, 1.02))

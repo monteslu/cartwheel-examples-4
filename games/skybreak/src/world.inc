@@ -1160,6 +1160,7 @@ static void ravine(int end) {
       }
   }
 }
+#include "eagle.inc"
 #include "air.inc"
 #include "exposure.inc"
 #include "sight.inc"
@@ -1329,12 +1330,17 @@ static void view(void) {
     prepareMist();
     registerCity();
   }
-  if (route != g.route || uncut != g.trail) {
+  bool relightCity = g.route == CROWNLINE && builtForSunset != !!lateLight;
+  if (route != g.route || uncut != g.trail || relightCity) {
     if (world) {
       releaseSeep();
       releaseMist();
       releaseKit();
       t3_release(world);
+    }
+    if (relightCity) {
+      freeDistrict();
+      builtForSunset = !!lateLight;
     }
     cancelStrip();
     world = t3_scene_new();
@@ -1344,7 +1350,9 @@ static void view(void) {
     parent = (t3_object *)world;
     route = g.route;
     uncut = g.trail;
-    day = weather[route];
+    if (route == CROWNLINE && builtForSunset)
+      loadSunlight();
+    day = route == CROWNLINE && builtForSunset ? evening : weather[route];
     day.direction = unit(day.direction);
     lightLand("sbtread");
     lightLand("sbcrag");
@@ -1396,6 +1404,7 @@ static void view(void) {
     clouds(end);
     staticCourse = false;
     if (route == CROWNLINE) {
+      launchEagle();
       launchFerries();
       buildExpress();
     }
@@ -1803,6 +1812,7 @@ static void view(void) {
   P up = cross(right, forward);
   if (route == CROWNLINE) {
     moveCrowd(s);
+    overflight();
     moveDivide(PT(x, y, z), forward, right, up);
   }
   scatter(right, up);
@@ -1835,6 +1845,10 @@ static void shutdownGame(void *u) {
     cw_free(rimLight);
     rimLight = NULL;
     freeDistrict();
+    if (beamMap) {
+      cw_res_release(sunlight);
+      beamMap = NULL;
+    }
     releaseGhost();
     cw_surface_remove(blades, "sbblade");
     t3_release(blades);

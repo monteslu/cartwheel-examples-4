@@ -16,9 +16,19 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Over the lip at The Plunge in Helmet view](games/skybreak/art/bigair-plunge.jpg)
+![Chasing the red jersey into the evening sun at The Plunge](games/skybreak/art/sun-lift.jpg)
 
-[Watch the jump and slow-motion landing on The Plunge, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/skybreak-preview-bigair.mp4)
+**Crownline at dusk.** Choose Play during the first demo to start
+on the ridge. Hold Pedal and follow the red jersey. Watch the left
+edge as you climb out of the hollow. A golden eagle comes up on
+the wind just as the trail falls away.
+
+![An eagle banks over the first drop](games/skybreak/art/sun-eagle.jpg)
+
+Tap Camera to ride in Helmet, Shoulder or Chase view.
+For the same descent at midday, pick Crownline on the route
+screen, tap Jump to open the riding guide and press Left or Right.
+Repeat to switch back to evening.
 
 **Big Air** puts you a few seconds from takeoff at 28 jumps on
 seven mountains. Pick **Trail**, open the guide with **Jump** and
@@ -26,11 +36,7 @@ press **Brake** for Big Air. On Crownline, try **The Plunge**.
 Follow the red jersey off the lip and clear 4.80 metres for silver.
 Tap Down as the ground comes up to land gold.
 
-Choose **Play** during the first demo to ride Crownline in **Trail**.
-Follow the red jersey over the first lip. Tap Camera for Helmet,
-Shoulder or Chase.
-
-![Following the red jersey over the Viaduct](games/skybreak/art/bigair-viaduct.jpg)
+![Leaning into the drop at River Bend in Shoulder view](games/skybreak/art/sun-air.jpg)
 
 Hold Display after a jump to watch it again. Tap Camera twice
 for **Trackside**. Hold Brake to rewind and tap Jump to play
@@ -40,6 +46,26 @@ at half speed. The camera stays on the hillside as the bikes go by.
 
 <details>
 <summary>More Skybreak screenshots and gameplay videos</summary>
+
+![The sun comes out over the Viaduct](games/skybreak/art/sun-meadow.jpg)
+
+![The Skyline jump in the shadow of the ridge](games/skybreak/art/sun-skyline.jpg)
+
+![Riding the cliff above the south side of the city](games/skybreak/art/sun-bend.jpg)
+
+![Clearing the lip on the first descent in Chase view](games/skybreak/art/sun-descent.jpg)
+
+![The city below the first landing](games/skybreak/art/sun-drop.jpg)
+
+![A view of the Viaduct jump from the grass](games/skybreak/art/sun-flight.jpg)
+
+![Gravel in the shaded rut near the first fork](games/skybreak/art/sun-tread.jpg)
+
+![Over the lip at The Plunge in Helmet view](games/skybreak/art/bigair-plunge.jpg)
+
+[Watch the jump and slow-motion landing on The Plunge, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/skybreak-preview-bigair.mp4)
+
+![Following the red jersey over the Viaduct](games/skybreak/art/bigair-viaduct.jpg)
 
 ![At the top of the jump over River Bend](games/skybreak/art/bigair-river.jpg)
 

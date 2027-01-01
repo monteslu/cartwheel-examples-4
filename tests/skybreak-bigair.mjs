@@ -45,7 +45,13 @@ const camera = has('chase') ? 2 : has('shoulder') ? 1 : 0;
 const label = tour ? 'tour' : ['helmet', 'shoulder', 'chase'][camera];
 const dir = ROOT + '/out/skybreak-bigair/';
 mkdirSync(dir, { recursive: true });
-const key = dir + spot + '-' + label + (clean ? '-clean-' : '-');
+const key =
+  dir +
+  (has('midday') ? 'noon-' : has('light') ? 'sun-' : '') +
+  spot +
+  '-' +
+  label +
+  (clean ? '-clean-' : '-');
 const cart = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak-bigair' });
 const pedal = { south: true };
 async function play(n, pad = {}) {
@@ -115,6 +121,46 @@ try {
   assert.equal((await snap('route')).mode, 5);
   await tap('west');
   assert.equal((await snap('guide')).guide, 1);
+  if (has('light') || has('midday')) {
+    assert.equal(k, 6, 'Time of day is on Crownline');
+    assert.equal((await read()).sunset, 1);
+    await tap('left');
+    const noon = await snap('midday');
+    assert.equal(noon.sunset, 0);
+    assert.equal(noon.guide, 0);
+    assert.equal(noon.route, k);
+    if (!film) {
+      // Check a patch of the 3D scene clear of both the menu and text.
+      const image = name => readPng(key + name + '-' + gpu + '.png').rgb;
+      const evening = image('route'),
+        day = image('midday');
+      let total = 0,
+        delta = 0;
+      for (let y = 32; y < 1040; y += 9)
+        for (let x = 35; x < 950; x += 7) {
+          let j = (y * 1920 + x) * 3;
+          total++;
+          if (
+            Math.abs(evening[j] - day[j]) +
+              Math.abs(evening[j + 1] - day[j + 1]) +
+              Math.abs(evening[j + 2] - day[j + 2]) >
+            26
+          )
+            delta++;
+        }
+      console.log('Changed scenery fraction', delta / total);
+      assert.ok(delta / total > 0.16, 'Expected new light on the cliff and trail');
+    }
+    await tap('west');
+    if (!has('midday')) {
+      await tap('right');
+      const dusk = await snap('evening');
+      assert.equal(dusk.route, k);
+      assert.equal(dusk.sunset, 1);
+      assert.equal(dusk.guide, 0);
+      await tap('west');
+    }
+  }
   await tap('north');
   const begin = await read();
   assert.equal(begin.guide, 2);

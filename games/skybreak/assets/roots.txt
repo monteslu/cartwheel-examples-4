@@ -26,6 +26,9 @@ tidal.png
 amber.png
 estuary.png
 cumulus.png
+sundown.png
+sunlight.bin
+alpenglow.png
 divide.png
 divide.bin
 lowlands.png

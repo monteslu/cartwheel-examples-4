@@ -258,7 +258,8 @@ static void routePanel(void) {
   modeList(k);
   startButton();
   if (g.trail)
-    keyLine("{jump}  Guide & Big Air", 393, 958, 27, CW_WHITE);
+    keyLine(k == CROWNLINE ? "{jump}  Guide / Light / Big Air" : "{jump}  Guide & Big Air", 384, 958,
+            k == CROWNLINE ? 23 : 27, CW_WHITE);
   else
     keyLine("{jump}   Guide", 433, 958, 32, CW_WHITE);
   cw_r2d_set_transform(NULL);
@@ -322,6 +323,9 @@ static void ridingGuide(void) {
   skyBand(0, 1920, 0, 1080, C(0x030f19dc), C(0x03101cd6));
   box(960, 535, 1640, 854, C(0x071623ef));
   wordmark(210, 191);
+  if (g.route == CROWNLINE)
+    keyLine(lateLight ? "{left|right}    Switch to midday" : "{left|right}    Switch to evening", 637, 190,
+            30, AQUA);
   railTitle(heavy, "Riding guide", 1210, 190, 56, -1, CW_WHITE);
   cw_r2d_line(V(211, 267), V(1707, 267), 2, C(0x72919e88));
   const char *left[] = {"{pedal}   Pedal",

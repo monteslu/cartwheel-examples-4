@@ -148,7 +148,9 @@ export function surface({ TSL, p, base, caster }) {
     .mul(skyView.mul(0.78).add(0.39))
     .add(vec3(0.112, 0.103, 0.092).mul(reach))
     .add(near.gba.mul(0.102).mul(survey));
-  const direct = vec3(3.75, 3.21, 2.36).mul(sun.mul(open)).add(indirect);
+  const evening = smoothstep(0.344, 0.574, p.sun.y).oneMinus().toVar();
+  const direct = mix(vec3(3.75, 3.21, 2.36), vec3(4.92, 3.46, 1.91), evening)
+    .mul(sun.mul(open)).add(indirect);
   const cells = abs(fract(uv).sub(0.5));
   const filter = abs(dFdx(uv))
     .add(abs(dFdy(uv)))

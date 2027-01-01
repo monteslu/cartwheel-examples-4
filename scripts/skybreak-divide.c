@@ -197,7 +197,11 @@ static void paint(float x, float z, float h, uint8_t *rgb) {
   static const float waters[] = {.139f, .247f, .324f};
   static const float forest[] = {.058f, .099f, .057f}, fieldColour[] = {.233f, .275f, .113f};
   static const float stone[] = {.257f, .224f, .201f}, ice[] = {.89f, .918f, .96f};
+#ifdef SKYBREAK_LOW_SUN
+  static const float direct[] = {1.85f, 1.31f, .773f}, fill[] = {.214f, .306f, .482f};
+#else
   static const float direct[] = {1.28f, 1.12f, .92f}, fill[] = {.255f, .33f, .47f};
+#endif
   for (int l = 0; l < 3; l++) {
     float albedo = mix(forest[l], fieldColour[l], meadow) * (.80f + .15f * heath + .64f * rockfall);
     albedo = mix(albedo, stone[l] * strata, rock);

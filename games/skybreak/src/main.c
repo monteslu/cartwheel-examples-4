@@ -631,7 +631,11 @@ static void fixed(void *u, double dt) {
   if (g.phase == SELECT && guide) {
     if (tap[4] || tap[5] || tap[2])
       guide = 0;
-    else if (tap[6] && g.trail && bestSweep >= 3) {
+    else if (g.route == CROWNLINE && tap[0] != tap[1]) {
+      lateLight ^= 1;
+      guide = 0;
+      hitSound(PAWL, .44f, lateLight ? .79f : 1.32f, .08f);
+    } else if (tap[6] && g.trail && bestSweep >= 3) {
       changeFrame();
       hitSound(PAWL, .42f, .83f + g.paint * .094f, 0);
     }
@@ -968,6 +972,11 @@ static void init(void *u) {
   cw_debug_f32("game.velocity", &g.bike.speed);
   cw_debug_f32("game.guideHeight", &g.guide.height);
   cw_debug_i32("game.guide", &guide);
+  cw_debug_i32("game.sunset", &lateLight);
+  cw_debug_i32("game.eagleTick", &g.eagleTick);
+  cw_debug_f32("game.quillX", &farPrimary.x);
+  cw_debug_f32("game.quillY", &farPrimary.y);
+  cw_debug_f32("game.quillZ", &farPrimary.z);
   cw_debug_i32("game.flow", &g.flow);
   cw_debug_i32("game.copycat", &g.copycat);
   cw_debug_i32("game.attempts", &g.attempts);

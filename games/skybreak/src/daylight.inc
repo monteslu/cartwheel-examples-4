@@ -16,6 +16,36 @@ static const Daylight weather[ROUTES] = {
     {{CROWN_SUN_X, CROWN_SUN_Y, CROWN_SUN_Z}, {2.44f, 2.18f, 1.59f}, {.118f, .192f, .327f}},
 };
 static Daylight day;
+static const Daylight evening = {
+    {LOW_SUN_X, LOW_SUN_Y, LOW_SUN_Z}, {3.62f, 2.68f, 1.49f}, {.157f, .253f, .394f}};
+static int lateLight = 1;
+static bool builtForSunset;
+static cw_res sunlight;
+static const uint8_t *beamMap;
+static void loadSunlight(void) {
+  if (beamMap)
+    return;
+  sunlight = cw_res_load("sunlight.bin", CW_RES_BINARY);
+  const cw_blob *blob = cw_res_blob(sunlight);
+  if (!blob || blob->len != SHADOW_GRID * SHADOW_GRID)
+    CW_FATAL("Skybreak sunlight map missing");
+  beamMap = (const uint8_t *)blob->data;
+}
+// Trace the same ray back to the horizontal datum used when baking
+// the sky. Each position receives the visibility of the solar disc
+// from within that particular stand of grass or stretch of river.
+static float eveningSun(float x, float z) {
+  float step = SHADOW_GRID / SHADOW_METRES;
+  float u = (x - SHADOW_CENTRE_X) * step + .5f * (SHADOW_GRID - 1);
+  float v = (z - SHADOW_CENTRE_Z) * step + .5f * (SHADOW_GRID - 1);
+  if (u < 0 || v < 0 || u >= SHADOW_GRID - 1 || v >= SHADOW_GRID - 1)
+    return 1;
+  int i = (int)u, j = (int)v;
+  const uint8_t *s = beamMap + i + j * SHADOW_GRID;
+  float a = s[0] + (u - i) * (s[1] - s[0]);
+  float b = s[SHADOW_GRID] + (u - i) * (s[SHADOW_GRID + 1] - s[SHADOW_GRID]);
+  return .075f + (.925f / 255) * (a + (v - j) * (b - a));
+}
 // Work in horizontal coordinates parallel and perpendicular to the
 // incoming rays. The same silhouette follows either bike into the air,
 // even on a course where the sun is almost behind the camera.
@@ -134,6 +164,8 @@ static float localLight(P p) {
 }
 static float tuftField(float x, float y);
 static float sunBreak(float x, float z) {
+  if (builtForSunset)
+    return eveningSun(x, z);
   float bank = tuftField(.0065f * x - .0019f * z, .0054f * z + .0029f * x);
   float mist = tuftField(.0197f * x + .53f * bank, .0142f * z - .45f * bank);
   float wisps = tuftField(.044f * z - .21f * mist, .048f * x - .13f * bank);

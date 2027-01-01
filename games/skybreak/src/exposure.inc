@@ -57,7 +57,15 @@ static void exposeTrail(P camera, P forward, P right, P up, float heading) {
     P sample = add(ground(s + j * 1.43f, 0), PT(0, 1.13f, 0));
     sky += cloudCover(sample);
   }
-  cw_surface_set_float(lens->materials[0], "sbfilm", "exposure", 1.16f + .37f * (1 - sky / 8));
+  float dark = 1 - sky / 8;
+  float exposure = 1.16f + .37f * dark;
+  if (route == CROWNLINE && builtForSunset) {
+    // Compensate for the cold open sky in the lee of a cliff. Keep
+    // highlight detail when the lens turns directly into low sunlight.
+    float toward = turnProgress((dot(forward, day.direction) - .69f) / .31f);
+    exposure += .21f * dark - .123f * toward;
+  }
+  cw_surface_set_float(lens->materials[0], "sbfilm", "exposure", exposure);
   t3_attribute *attr = t3_geometry_get_named_attribute(lens->geometry, "sensor");
   P *v = lens->geometry->attributes[T3_ATTR_POSITION]->array;
   t3_vec4 *coords = attr->array;

@@ -92,7 +92,7 @@ static void makeDistrict(void) {
     CW_FATAL("Could not apply the city surfaces");
   const char *keys[] = {"estuary", "lowlands", "quays", "county", "valley", "clouds"};
   const char *paths[] = {"estuary.png", "lowlands.png", "quays.png",
-                         "county.png",  "valley.png",   "cumulus.png"};
+                         "county.png",  "valley.png",   builtForSunset ? "sundown.png" : "cumulus.png"};
   for (int i = 0; i < 6; ++i) {
     cw_res_texture_set_srgb(paths[i], i != 5);
     townImages[i] = cw_res_load(paths[i], CW_RES_TEXTURE);
@@ -139,6 +139,8 @@ static void freeDistrict(void) {
   cw_surface_remove(metro, "sbmetro");
   t3_release(metro);
   t3_release(citySky);
+  citySky = NULL;
+  metro = NULL;
   t3_release(valleyAir);
   t3_release(cityShade);
   t3_release(rooftops);

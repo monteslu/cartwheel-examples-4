@@ -21,6 +21,30 @@ static Ride flySpot(int spot, bool direct, bool extend, int hop) {
 static void checkBigAir(void) {
   static const int times[TAKEOFFS] = {312, 262, 252, 237, 262, 252, 272, 267, 277, 297, 222, 207, 317, 297,
                                       247, 232, 242, 312, 232, 317, 307, 212, 242, 297, 292, 262, 197, 317};
+  // Roll through the trigger with both forms of steering. A long brake
+  // on the approach must neither restart the glide nor freeze its clock.
+  for (int k = 0; k < ROUTES; ++k) {
+    for (int direct = 0; direct <= 1; ++direct) {
+      Ride ride;
+      reset(&ride, k, true);
+      startTrail(&ride);
+      ride.direct = direct;
+      assert(!ride.eagleTick);
+      while (ride.s < 8.5f && ride.phase == RACING && ride.tick < 370) {
+        assert(!ride.eagleTick);
+        advance(&ride, 0, true, false, false);
+      }
+      assert(ride.s >= 8.5f);
+      int trigger = k == CROWNLINE ? ride.tick : 0;
+      for (int i = 0; i < 140; ++i) {
+        assert(ride.eagleTick == trigger);
+        advance(&ride, 0, false, true, false);
+      }
+      assert(ride.tick >= trigger + 140 && ride.eagleTick == trigger);
+      reset(&ride, k, true);
+      assert(!ride.eagleTick);
+    }
+  }
   int trials = 0;
   RecordBook book = {0};
   assert(sizeof book == 6144);

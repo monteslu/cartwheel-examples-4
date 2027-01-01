@@ -1,8 +1,18 @@
 # Skybreak
 
-![Over the lip at The Plunge in Helmet view](art/bigair-plunge.jpg)
+![Chasing the red jersey into the evening sun at The Plunge](art/sun-lift.jpg)
 
-[Watch the jump and slow-motion landing on The Plunge, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/skybreak-preview-bigair.mp4)
+**Crownline at dusk.** Choose Play during the first demo to start
+on the ridge. Hold Pedal and follow the red jersey. Watch the left
+edge as you climb out of the hollow. A golden eagle comes up on
+the wind just as the trail falls away.
+
+![An eagle banks over the first drop](art/sun-eagle.jpg)
+
+Tap Camera to ride in Helmet, Shoulder or Chase view.
+For the same descent at midday, pick Crownline on the route
+screen, tap Jump to open the riding guide and press Left or Right.
+Repeat to switch back to evening.
 
 **Big Air** puts you a few seconds from takeoff at 28 jumps on
 seven mountains. Pick **Trail**, open the guide with **Jump** and
@@ -10,11 +20,7 @@ press **Brake** for Big Air. On Crownline, try **The Plunge**.
 Follow the red jersey off the lip and clear 4.80 metres for silver.
 Tap Down as the ground comes up to land gold.
 
-Choose **Play** during the first demo to ride Crownline in **Trail**.
-Follow the red jersey over the first lip. Tap Camera for Helmet,
-Shoulder or Chase.
-
-![Following the red jersey over the Viaduct](art/bigair-viaduct.jpg)
+![Leaning into the drop at River Bend in Shoulder view](art/sun-air.jpg)
 
 Hold Display after a jump to watch it again. Tap Camera twice
 for **Trackside**. Hold Brake to rewind and tap Jump to play
@@ -24,6 +30,26 @@ at half speed. The camera stays on the hillside as the bikes go by.
 
 <details>
 <summary>More rides, camera views and trick videos</summary>
+
+![The sun comes out over the Viaduct](art/sun-meadow.jpg)
+
+![The Skyline jump in the shadow of the ridge](art/sun-skyline.jpg)
+
+![Riding the cliff above the south side of the city](art/sun-bend.jpg)
+
+![Clearing the lip on the first descent in Chase view](art/sun-descent.jpg)
+
+![The city below the first landing](art/sun-drop.jpg)
+
+![A view of the Viaduct jump from the grass](art/sun-flight.jpg)
+
+![Gravel in the shaded rut near the first fork](art/sun-tread.jpg)
+
+![Over the lip at The Plunge in Helmet view](art/bigair-plunge.jpg)
+
+[Watch the jump and slow-motion landing on The Plunge, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/skybreak-preview-bigair.mp4)
+
+![Following the red jersey over the Viaduct](art/bigair-viaduct.jpg)
 
 ![At the top of the jump over River Bend](art/bigair-river.jpg)
 
@@ -270,6 +296,7 @@ the race washouts. You can still go over the edge.
 | Follow the rut with steering assist | Hold Pedal and let go of the steering. |
 | Ride the high line | Lean uphill. Ease off to roll back into the rut. |
 | Stop on the ridge | Hold Brake. Keep it held on a slope. |
+| Switch between midday and evening | On the Crownline route screen, tap Jump and then Left or Right. |
 | Use the [lookout](#lookout) | Once stopped, keep Brake held and tap Jump. Use Pedal to zoom. |
 | Look down into the valley | Turn the right stick in any of the three views. Release it to face downhill. |
 | Pick up speed | Hold Down on a straight to tuck. |
@@ -1221,6 +1248,25 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 
 ## Build and test
 
+The evening ride follows the eagle over the first drop. The replay
+test checks the position of the outermost wing feather after a rewind,
+a lens change and half-speed playback. The light test switches to
+midday and back at the same spot, then takes the jump. Run the
+following on a romdev GPU lane for the evening gallery.
+
+```sh
+node tests/skybreak-berm.mjs gl --eagle --clean --helmet --rewind
+node tests/skybreak-berm.mjs webgpu --eagle --clean --chase --rewind
+node tests/skybreak-ridgewalk.mjs webgpu --tread
+node tests/skybreak-bigair.mjs gl --spot=18 --switch --light
+node tests/skybreak-bigair.mjs webgpu --spot=18 --clean
+node tests/skybreak-bigair.mjs webgpu --spot=19 --clean
+node tests/skybreak-bigair.mjs gl --spot=22 --clean --chase
+node tests/skybreak-bigair.mjs webgpu --spot=24 --clean --shoulder
+node tests/skybreak-berm.mjs webgpu --eagle --clean --helmet --video
+bash scripts/skybreak-sun-captures.sh
+```
+
 The Big Air rules test checks every green tick on a full-pedal run
 in both steering modes. These controller runs reproduce the gallery,
 the crash and retry, the medal and the slow-motion replay. The
@@ -1371,6 +1417,14 @@ colour of the air at each elevation. The source for the cloud map is
 [`skybreak-cumulus.c`](../../scripts/skybreak-cumulus.c). Its first
 lines give the build commands for regenerating `assets/cumulus.png`
 with OpenMP and libpng. Normal cart builds use the checked-in map.
+
+Run `bash scripts/skybreak-sun.sh` to rebuild the evening sky,
+the illumination on the divide and the cloud shadows. The bake
+checks that all 1,478,400 terrain heights still match the midday
+ridge. It traces the sun through the same water density field
+that forms the clouds. The game projects the trail, the rider,
+the valley floor and the city onto the resulting light map along
+the slant of the rays.
 
 The cloud bake and the runtime read the same sun direction from
 [`crownlight.h`](src/crownlight.h). Rebuild the map after changing that direction.
