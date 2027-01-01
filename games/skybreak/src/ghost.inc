@@ -14,6 +14,8 @@ _Static_assert(LONGEST_LINE *STEP_M / 45 < FLIP_STAMPS, "Reserve the Trail recor
 typedef struct {
   int best[ROUTES * MODES];
   uint16_t time[ROUTES], lines[ALL_LINES];
+  // Gates through 60 occupy the low two bits of byte 15 and
+  // the previous bytes. Its upper six bits hold the two sweeps.
   uint8_t tricks[ROUTES][TRICK_BYTES];
   unsigned cup[ROUTES];
   uint16_t sprints[ROUTES][SPRINTS];
@@ -92,7 +94,7 @@ static void recordCrossing(Recording *r, const Ride *bike) {
     if (offset >= 0 && offset < 256)
       r->flips[gateNo] = (uint16_t)((bike->flip << 8) | offset);
   }
-  if (gateNo < 64 && (bike->spin || fabsf(bike->kick) > .56f)) {
+  if (gateNo < FLIP_STAMPS && (bike->spin || fabsf(bike->kick) > .56f)) {
     unsigned trick = bike->spin ? (bike->spin < 0 ? 1 : 2) : 3;
     int shift = 2 * (gateNo % 4);
     r->tricks[gateNo / 4] = (r->tricks[gateNo / 4] & ~(3u << shift)) | (trick << shift);
@@ -111,6 +113,24 @@ static void recordCrossing(Recording *r, const Ride *bike) {
 }
 
 static int slideSlot(const Ride *r) { return r->direct ? FLIP_STAMPS : 0; }
+// The last mountain has at most 60 gates. Preserve the last two
+// trick bits through both record writes, including an old unplayed lap.
+enum { SWEEP_ROW = TRICK_BYTES - 1, SWEEP_SHIFT = 2 };
+_Static_assert(LONGEST_LINE *STEP_M / 45 == 4 * SWEEP_ROW, "Last race gate moved");
+_Static_assert(SWEEP_MOVES < 8, "A sweep record needs three bits");
+static int sweepRecord(const RecordBook *book, const Ride *r) {
+  int n = (book->tricks[r->route][SWEEP_ROW] >> (r->direct ? 5 : SWEEP_SHIFT)) & 7;
+  return n <= SWEEP_MOVES ? n : 0;
+}
+static bool storeSweep(RecordBook *book, const Ride *r) {
+  if (!r->trail || r->practice || (r->phase != RACING && r->phase != FIRST) ||
+      r->sweep.count <= sweepRecord(book, r) || r->sweep.count > SWEEP_MOVES)
+    return false;
+  uint8_t *slot = &book->tricks[r->route][SWEEP_ROW];
+  int shift = r->direct ? 5 : SWEEP_SHIFT;
+  *slot = (*slot & ~(7u << shift)) | (r->sweep.count << shift);
+  return true;
+}
 static int slideRecord(const RecordBook *book, const Ride *r) { return book->flips[r->route][slideSlot(r)]; }
 static bool storeSlide(RecordBook *book, const Ride *r) {
   if (!r->trail || r->practice || r->driftBoost != SLIDE_REPORT || (r->phase != RACING && r->phase != FIRST))
@@ -226,7 +246,8 @@ static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
   int offset = firstSample(k);
   if (r->last == bike->tick && r->count == length(k) / STEP_M && offset + r->count <= ALL_LINES) {
     memcpy(book->lines + offset, r->sample, r->count * sizeof(uint16_t));
-    memcpy(book->tricks[k], r->tricks, TRICK_BYTES);
+    memcpy(book->tricks[k], r->tricks, SWEEP_ROW);
+    book->tricks[k][SWEEP_ROW] = (book->tricks[k][SWEEP_ROW] & ~3u) | (r->tricks[SWEEP_ROW] & 3u);
     memcpy(book->flips[k] + 1, r->flips + 1, (FLIP_STAMPS - 1) * sizeof r->flips[0]);
     book->time[k] = bike->tick;
   }
@@ -254,6 +275,7 @@ static bool readLap(GhostLap *lap, const RecordBook *book, int k) {
   if (tick != book->time[k])
     return false;
   memcpy(lap->tricks, book->tricks[k], TRICK_BYTES);
+  lap->tricks[SWEEP_ROW] &= 3u;
   lap->count = count;
   memset(lap->flips, 0, sizeof lap->flips);
   memcpy(lap->flips + 1, book->flips[k] + 1, (FLIP_STAMPS - 1) * sizeof lap->flips[0]);

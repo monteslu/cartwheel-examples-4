@@ -1,3 +1,4 @@
+import { enamel as frameTint } from './sbenamel.mjs';
 // One atlas contains all three postures at every pedal angle. Each
 // sample occupies three adjacent texels, with one byte per component.
 // The light and eye passes evaluate the same articulated mesh.
@@ -121,8 +122,11 @@ export function material(ctx, moving, shade) {
     // abrasion, grime and lettering. Leave tyres and unpainted alloy alone.
     const enamel = smoothstep(.022, .17, texel.r.sub(max(texel.g.mul(1.3), texel.b)));
     const ceramic = mix(vec3(.045, .74, .91), vec3(.96, .64, .016), clamp(coating.negate().sub(1), 0, 1));
-    const paint = texel.r.mul(ceramic);
-    coverage = mix(albedo, paint, enamel.mul(clamp(coating.negate(), 0, 1)));
+    // Only the player's painted top and down tubes carry this finish.
+    const seal = smoothstep(2,3,p.lacquer);
+    const lacquer = frameTint(TSL,p.lacquer,dot(normal,eye),normal.y);
+    const paint = texel.r.mul(mix(ceramic,lacquer,seal));
+    coverage = mix(albedo,paint,enamel.mul(max(seal,clamp(coating.negate(),0,1))));
   }
   const dirt = surf.mul(vec3(.42, .69, 1.02)).add(vec3(.055, .104, .16)).mul(coating);
   const basePaint = coverage.mul(mix(surf, dirt, max(0, p.finish.w)));

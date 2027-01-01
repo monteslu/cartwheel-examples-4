@@ -283,6 +283,8 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
         cw_surface_set(
             mat, name, "beam",
             (float[]){day.beam.r * transmission, day.beam.g * transmission, day.beam.b * transmission}, 3);
+      if (!shadow && !moving && i == 2 && rig == &rigs[1])
+        cw_surface_set_float(mat, name, "lacquer", g.paint);
       if (moving) {
         cw_surface_set(mat, name, "pedal", pedal, 4);
         cw_surface_set(mat, name, "neck", (float[]){neck.x, neck.y, neck.z}, 3);

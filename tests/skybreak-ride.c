@@ -180,8 +180,13 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-breakaway.inc"
 #include "skybreak-balance.inc"
 #include "skybreak-slide.inc"
+#include "skybreak-sweep.inc"
 
 int main(int argc, char **argv) {
+  if (argc > 1 && !strcmp(argv[1], "--sweep")) {
+    checkSweep();
+    return 0;
+  }
   if (argc == 1) {
     checkCup(0);
     checkSprints(0);
@@ -192,6 +197,7 @@ int main(int argc, char **argv) {
     checkBreakaway();
     checkBalance();
     checkSlides();
+    checkSweep();
     flipLine(false);
   }
   if (argc > 1 && !strcmp(argv[1], "--direct")) {

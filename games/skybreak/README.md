@@ -1,19 +1,28 @@
 # Skybreak
 
-![First crest above the river, with the divide behind it](art/divide-drop.jpg)
+![Taking the first drop in the red jersey on an Aurora frame](art/sweep-aurora.jpg)
 
-[Ride the divide in three views, 18 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.44.0/skybreak-preview-skyline.mp4)
+**Clean Sweep** rewards six different moves in 30 seconds. Whip
+and pump the same landing, balance on the back wheel, ride up the
+bank, catch a slide and pass the red jersey. Earn your first
+new frame at three moves.
 
 Choose **Play** during the first demo to ride Crownline in **Trail**.
 Follow the red jersey over the first lip. Tap Camera for Helmet,
 Shoulder or Chase.
 
-![Whipping over the outer trail below the moon and station](art/divide-ledge.jpg)
+![Whipping over the fork with the Aurora bars](art/sweep-bars.jpg)
 
-[Trail](#trail) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+[Trail](#trail) · [Clean Sweep](#clean-sweep) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
 
 <details>
 <summary>More rides, camera views and trick videos</summary>
+
+![First crest above the river, with the divide behind it](art/divide-drop.jpg)
+
+[Ride the divide in three views, 18 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.44.0/skybreak-preview-skyline.mp4)
+
+![Whipping over the outer trail below the moon and station](art/divide-ledge.jpg)
 
 ![Following the leader towards the daylight moon](art/skyline-lip.jpg)
 
@@ -298,6 +307,47 @@ Each route has separate best distances for assisted and direct
 steering. Practice runs leave those records alone.
 
 ![Riding up the inside bank after setting the front wheel down](art/balance-bank.jpg)
+
+#### Clean Sweep
+
+Every move stays lit for 30 seconds. Repeating it fills its bar
+again. Watch the name and time at the top right of the panel to
+see which one goes out first. A fall, a sideways landing or a tipped manual clears the
+chain. Your best count stays on the route card.
+
+| Move | How to light it |
+| --- | --- |
+| Whip | Jump off a crest. Brake and steer in the air, then straighten up for the landing. |
+| Pump | Tap Down just before the tyres touch down. A pumped whip lights two bars. |
+| Manual | Hold Jump as you land. Balance for at least four metres and let the front tyre settle before the bike tips back. |
+| Bank | Climb at least 40 cm on the uphill side. Roll back down within three seconds with both tyres on the ground. |
+| Slide | Brake into a turn. Release Brake and steer the other way to catch the slide. |
+| Pass | Tap Up with the red jersey just ahead. Overtake and hold the lead for two seconds. |
+
+| Ride up the bank | Catch the leader |
+| --- | --- |
+| ![Three moves lit on the uphill line](art/sweep-climb.jpg) | ![Pulling alongside above the valley](art/sweep-pass.jpg) |
+
+A good place to try all six is the start of Crownline. Follow the
+[double jump line](#over-the-divide). After the second landing,
+tap Up for Breakaway. Stay tucked in the slipstream, move left as
+the bars draw level and keep pedalling over the rise.
+
+![The pass lights the sixth bar and earns Aurora](art/sweep-win.jpg)
+
+Three different moves earn **Silver**, four earn **Glacier**,
+five earn **Jade** and all six earn **Aurora**. The new finish
+shows up on your next ride. Open Guide on the Trail menu and
+tap Camera to cycle through your finishes, including the original
+Copper. You can see the finish on the frame and between the grips.
+
+![The frame selector in the riding guide](art/sweep-guide.jpg)
+
+Unlocks are saved per mountain, separately for assisted and Direct
+steering. A choice lasts for the session or until you earn a new
+finish. On a fresh start you get the highest finish for that route.
+You can practise with rewind, but a practice run earns no new
+finishes.
 
 #### Over the divide
 
@@ -1019,6 +1069,21 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+The Clean Sweep test follows the same inputs in the native rules
+and the cart. It includes the landing that lights two moves, a
+second slide to refill a bar, the pass, a save reload and the
+frame selector. Add `--recovery` to ride off the edge and rewind
+across the pass. Add `--upgrade` with a 0.44.0 cart in
+`build/skybreak-044/skybreak.wasc` to check the older save.
+
+```sh
+tests/skybreak-rules.sh --sweep
+node tests/skybreak-sweep.mjs webgpu --shoulder
+node tests/skybreak-sweep.mjs gl --clean --paint --switch
+node tests/skybreak-sweep.mjs gl --recovery --chase
+bash scripts/skybreak-sweep.sh
+```
 
 Reproduce the first 18-second clip and gallery. The 1,080 frames
 use the same pad events as the stills, including the actual camera

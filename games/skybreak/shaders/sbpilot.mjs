@@ -1,8 +1,9 @@
+import { enamel } from './sbenamel.mjs';
 // The brake lever pivots at the master cylinder. The index knuckle
 // flexes with it. The long hydraulic hoses flex under fork compression.
 export const name = 'sbpilot';
 export const params = {
-  sun: 'vec3', sky: 'vec3', beam: 'vec3', pressure: 'vec4',
+  sun: 'vec3', sky: 'vec3', beam: 'vec3', pressure: 'vec4', lacquer: 'float',
   grain: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
 };
 
@@ -70,7 +71,15 @@ export function surface({ TSL, p, base, caster }) {
   const dirt = vec3(.134, .088, .047).mul(dry).mul(soft.add(.16));
   const grainLine = pow(max(0, mirror.y.sub(.23).abs().mul(3.95).oneMinus()), 3);
   const clearCoat = grainLine.mul(gloss).mul(air).mul(.088);
-  const pigment = dyed.mul(fleck.add(1)).add(scuff.mul(.027)).add(dirt.mul(.76));
+  // Carbon remains visible through a thin tinted coat. The clamp,
+  // hoses, lettering, brake levers and glove use their own materials.
+  const tube = carbon.mul(smoothstep(2,3,p.lacquer)).mul(smoothstep(.12,.22,soft).oneMinus());
+  const finishTint = enamel(TSL,p.lacquer,dot(view,normal),normal.y);
+  const reach = abs(varying(rest.x));
+  const strip = smoothstep(.043,.048,reach).mul(smoothstep(.18,.207,reach).oneMinus());
+  const tint = finishTint.mul(strip.mul(.32).add(.1));
+  const coating = mix(dyed,dyed.mul(.31).add(tint),tube);
+  const pigment = coating.mul(fleck.add(1)).add(scuff.mul(.027)).add(dirt.mul(.76));
   const rim = p.sky.mul(.169).add(p.beam.mul(.046).mul(direct)).mul(cloth).mul(fresnel);
   const light = env.add(p.beam.mul(direct).mul(air));
   const shine = p.beam.mul(spec).mul(air).mul(1.26).add(reflection.mul(sheen));

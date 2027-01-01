@@ -13,6 +13,7 @@ static void railTitle(cw_font face, const char *s, float x, float middle, float 
 static void keyLine(const char *s, float x, float y, float px, cw_color ink) {
   cw_prompt_text(sans, s, 0, V(x, y - .57f * px), px, ink, CW_ALIGN_LEFT);
 }
+#include "sweep-hud.inc"
 static void skyBand(float x1, float x2, float y1, float y2, cw_color a, cw_color b) {
   const cw_vertex2d v[] = {
       {V(x1, y1), V(0, 0), a}, {V(x2, y1), V(0, 0), b}, {V(x2, y2), V(0, 0), b}, {V(x1, y2), V(0, 0), a}};
@@ -268,6 +269,7 @@ static void routePanel(void) {
   prompt(hideDisplay ? "{display}  HUD off" : "{display}  HUD on", 485, 937, 30);
   prompt("{back}  Title", 724, 937, 30);
   if (mode == TRAIL_MODE) {
+    sweepCard();
     int rank = jerseyRank(records, k, g.direct);
     char text[56];
     int won = 0;
@@ -358,8 +360,15 @@ static void ridingGuide(void) {
   }
   cw_r2d_line(V(211, 843), V(1707, 843), 2, C(0x72919e88));
   keyLine("{back}   Return", 211, 901, 31, CW_WHITE);
+  if (g.trail && bestSweep >= 3) {
+    char switcher[48];
+    snprintf(switcher, sizeof switcher, "{camera}   Frame   %s", frameName(g.paint));
+    keyLine(switcher, 451, 901, 31, CW_WHITE);
+    unsigned tint[] = {0xf89149ff, 0, 0, 0xd6dddfff, 0x3dbeffff, 0x31df9aff, 0xeb4d97ff};
+    skyBand(778, 838, 888, 915, C(tint[g.paint]), C(g.paint == 6 ? 0x4dfbffff : tint[g.paint]));
+  }
   railTitle(sans,
-            g.trail ? "Win a Breakaway in 10 s for gold."
+            g.trail ? "Six moves in 30 s. Ride up the bank and back."
                     : "Flow, Cup and Sprint jump automatically at speed.",
             889, 899, 30, 0, AQUA);
 }

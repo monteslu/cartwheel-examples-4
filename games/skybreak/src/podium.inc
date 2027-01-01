@@ -8,6 +8,21 @@ static cw_color silk(int rider) {
   static const unsigned colours[FIELD] = {0xf4faffff, 0xff6256ff, 0x48f3ecff, 0xffca39ff};
   return C(colours[rider]);
 }
+// Zero fits the best finish. A rider can choose Copper (1) or an
+// unlocked finish in the guide until a better one is earned.
+static int chosenPaint[ROUTES][2];
+static int fittedPaint(void) {
+  int best = sweepRecord(records, &g);
+  int id = chosenPaint[g.route][g.direct];
+  if (best < 3 || id == 1)
+    return 0;
+  return id >= 3 && id <= best ? id : best;
+}
+static void changeFrame(void) {
+  int next = g.paint < 3 ? 3 : g.paint + 1;
+  chosenPaint[g.route][g.direct] = next > bestSweep ? 1 : next;
+  g.paint = fittedPaint();
+}
 static void selectRoute(int k) {
   reset(&g, k, false);
   g.copycat = mode == FLOW_MODE && copySelected;
@@ -15,9 +30,11 @@ static void selectRoute(int k) {
     startTrail(&g);
     g.direct = directSelected;
     g.jersey = jerseyRank(records, g.route, g.direct);
+    g.paint = fittedPaint();
   }
   bestBalance = manualRecord(records, &g);
   bestSlide = slideRecord(records, &g);
+  bestSweep = sweepRecord(records, &g);
   trailBest = trailRecord(records, &g);
   trailFastest = trailTime(records, &g);
   if (mode == CUP_MODE)

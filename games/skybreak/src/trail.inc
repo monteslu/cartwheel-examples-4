@@ -271,6 +271,7 @@ static float cornerLoad(const Ride *r, Gradient slope) {
   return 13.5f * tanhf(yaw * velocity / 19.f);
 }
 #include "manual.inc"
+#include "sweep.inc"
 static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   int k = r->route, uphill = bankSide(k);
   float s = r->s;
@@ -282,6 +283,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     --r->landing;
   if (r->linked)
     --r->linked;
+  unsigned moves = 0;
   bool air = w->airTicks > 0;
   if (r->rear)
     jump = false;
@@ -385,6 +387,10 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       // Count exactly those flights that showed the timing bar.
       // A ripple under the tyres should leave the streak intact.
       if (span >= TRICK_FLIGHT) {
+        if (whipped)
+          moves |= 1u << SWEEP_WHIP;
+        if (loaded)
+          moves |= 1u << SWEEP_PUMP;
         r->streak = (whipped || loaded) ? r->streak + 1 : 0;
         if (r->streak > r->longest)
           r->longest = r->streak;
@@ -431,4 +437,5 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   else if (r->s >= length(k))
     r->phase = FIRST;
   chaseLine(r);
+  sweepTrail(r, moves);
 }

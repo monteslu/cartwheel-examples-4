@@ -20,7 +20,7 @@ static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
 static int bestBalance, newManual;
-static int bestSlide, newSkid;
+static int bestSlide, newSkid, bestSweep;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
 static int titleTicks, demo, showcase = -1, replay, longLens;
@@ -251,6 +251,7 @@ static void draw(void *u, double dt) {
     if (g.direct)
       directMap();
     breakawayHud();
+    sweepHud();
     box(1685, 99, 370, 104, INK);
     snprintf(str, sizeof str, "%02d", (int)roundf(roadSpeed() * 3.6f));
     label(heavy, str, 1568, 86, roadSpeed() >= 27.65f ? 56 : 67, -1, CW_WHITE);
@@ -613,6 +614,10 @@ static void fixed(void *u, double dt) {
   if (g.phase == SELECT && guide) {
     if (tap[4] || tap[5] || tap[2])
       guide = 0;
+    else if (tap[6] && g.trail && bestSweep >= 3) {
+      changeFrame();
+      hitSound(PAWL, .42f, .83f + g.paint * .094f, 0);
+    }
     return;
   }
   if (g.phase == SELECT && tap[4] && !tap[2]) {
@@ -699,6 +704,7 @@ static void fixed(void *u, double dt) {
         startTrail(&g);
         g.direct = directSelected;
         g.jersey = jerseyRank(records, g.route, g.direct);
+        g.paint = fittedPaint();
       }
       g.freeride = mode == FREERIDE_MODE;
       g.flow = mode == FLOW_MODE;
@@ -787,6 +793,18 @@ static void fixed(void *u, double dt) {
       trailBest = trailRecord(records, &g);
       trailFastest = trailTime(records, &g);
       bool jersey = awardJersey(records, &g);
+      bool sweep = storeSweep(records, &g);
+      if (sweep) {
+        bestSweep = sweepRecord(records, &g);
+        if (bestSweep >= 3) {
+          g.sweep.award = bestSweep == SWEEP_MOVES ? SWEEP_NOTICE : 102;
+          chosenPaint[g.route][g.direct] = 0;
+        }
+      }
+      if (g.sweep.notice == SWEEP_NOTICE) {
+        hitSound(PAWL, .53f, 1.37f, 0);
+        cw_input_rumble(0, .38f, .52f, 188);
+      }
       if (g.setDown == MANUAL_NOTICE) {
         newManual = storeManual(records, &g);
         bestBalance = manualRecord(records, &g);
@@ -796,7 +814,7 @@ static void fixed(void *u, double dt) {
         newSkid = storeSlide(records, &g);
         bestSlide = slideRecord(records, &g);
       }
-      if (newBest || newStreak || jersey || (newManual && g.setDown == MANUAL_NOTICE) ||
+      if (newBest || newStreak || jersey || sweep || (newManual && g.setDown == MANUAL_NOTICE) ||
           (newSkid && g.driftBoost == SLIDE_REPORT))
         cw_shell_save_commit();
     } else if (storeCopy(records, &g)) {
@@ -932,6 +950,13 @@ static void init(void *u) {
   cw_debug_i32("game.skidCount", &g.skidCount);
   cw_debug_i32("game.skidTime", &g.skidTime);
   cw_debug_i32("game.bestSlide", &bestSlide);
+  cw_debug_i32("game.sweep", &g.sweep.count);
+  cw_debug_i32("game.sweepMoves", &g.sweep.active);
+  cw_debug_i32("game.sweepPeak", &g.sweep.best);
+  cw_debug_i32("game.sweepWin", &g.sweep.notice);
+  cw_debug_i32("game.sweepBank", &g.sweep.bank);
+  cw_debug_i32("game.bestSweep", &bestSweep);
+  cw_debug_i32("game.paint", &g.paint);
   cw_debug_f32("game.skidRun", &g.skidRun);
   cw_debug_f32("game.treadGap", &treadGap);
   cw_debug_f32("game.seatedGap", &seatedGap);

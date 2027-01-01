@@ -29,6 +29,20 @@ typedef struct {
   int time, ahead, blocked, notice, won, elapsed, refused, attempts, wins, passing;
   float line, gap, side, rate, distance, bank;
 } Duel;
+enum {
+  SWEEP_WHIP,
+  SWEEP_PUMP,
+  SWEEP_MANUAL,
+  SWEEP_BANK,
+  SWEEP_SLIDE,
+  SWEEP_PASS,
+  SWEEP_MOVES,
+  SWEEP_SPAN = 30 * 60,
+  SWEEP_NOTICE = 3 * 60
+};
+typedef struct {
+  int left[SWEEP_MOVES], active, count, best, bank, notice, award;
+} Sweep;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
@@ -36,6 +50,8 @@ typedef struct {
   int trail, direct, jersey, jumps, pumps, linked;
   Wheels bike, guide;
   Duel duel;
+  Sweep sweep;
+  int paint;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route
   Competitor pack[OPPONENTS];

@@ -16,20 +16,29 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![First crest above the river, with the divide behind it](games/skybreak/art/divide-drop.jpg)
+![Taking the first drop in the red jersey on an Aurora frame](games/skybreak/art/sweep-aurora.jpg)
 
-[Ride the divide in three views, 18 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.44.0/skybreak-preview-skyline.mp4)
+**Clean Sweep** rewards six different moves in 30 seconds. Whip
+and pump the same landing, balance on the back wheel, ride up the
+bank, catch a slide and pass the red jersey. Earn your first
+new frame at three moves.
 
 Choose **Play** during the first demo to ride Crownline in **Trail**.
 Follow the red jersey over the first lip. Tap Camera for Helmet,
 Shoulder or Chase.
 
-![Whipping over the outer trail below the moon and station](games/skybreak/art/divide-ledge.jpg)
+![Whipping over the fork with the Aurora bars](games/skybreak/art/sweep-bars.jpg)
 
-[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
+[How to earn each finish](games/skybreak/README.md#clean-sweep) · [Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
 
 <details>
 <summary>More Skybreak screenshots and gameplay videos</summary>
+
+![First crest above the river, with the divide behind it](games/skybreak/art/divide-drop.jpg)
+
+[Ride the divide in three views, 18 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.44.0/skybreak-preview-skyline.mp4)
+
+![Whipping over the outer trail below the moon and station](games/skybreak/art/divide-ledge.jpg)
 
 ![Following the leader towards the daylight moon](games/skybreak/art/skyline-lip.jpg)
 

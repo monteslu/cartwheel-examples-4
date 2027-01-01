@@ -138,13 +138,15 @@ static void copyFinish(void) {
 static void trailResult(void) {
   char s[86];
   resultHeader(g.direct ? "DIRECT FINISH" : "TRAIL COMPLETE", CW_WHITE);
+  snprintf(s, sizeof s, "SWEEP    %d / %d", g.sweep.best, SWEEP_MOVES);
+  railTitle(heavy, s, 1193, 791, 23, .18f, g.sweep.best == SWEEP_MOVES ? C(0xffcf6aff) : AQUA);
   if (g.duel.attempts) {
-    snprintf(s, sizeof s, "BREAKAWAYS    %d / %d", g.duel.wins, g.duel.attempts);
-    railTitle(heavy, s, 1193, 791, 25, .7f, CW_WHITE);
+    snprintf(s, sizeof s, "WINS    %d / %d", g.duel.wins, g.duel.attempts);
+    railTitle(heavy, s, 1403, 791, 23, .18f, CW_WHITE);
   }
   if (g.manuals) {
     snprintf(s, sizeof s, "MANUAL   %.1f m", g.bestManual);
-    railTitle(heavy, s, g.duel.attempts ? 1534 : 1193, 791, 24, .36f, APRICOT);
+    railTitle(heavy, s, 1580, 791, 23, .18f, APRICOT);
   }
   snprintf(s, sizeof s, "%d:%05.2f", g.tick / 3600, g.tick % 3600 / 60.f);
   resultValue("TIME", s, 1194, 420, CW_WHITE);
