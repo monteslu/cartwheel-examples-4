@@ -55,3 +55,10 @@ if [[ -f "$src/personal-best-webgpu.mp4" ]]; then
     -t 24 -c:v libx264 -crf 17 -maxrate 13400k -bufsize 17200k -preset slow -threads 8 \
     -pix_fmt yuv420p -c:a aac -b:a 196k -movflags +faststart games/foreshore/preview/personal-best.mp4
 fi
+
+if [[ -f "$src/instant-replay-webgpu.mp4" ]]; then
+  mkdir -p games/foreshore/preview
+  ffmpeg -nostdin -loglevel error -y -threads 4 -i "$src/instant-replay-webgpu.mp4" \
+    -t 24 -c:v libx264 -crf 16 -maxrate 13100k -bufsize 16M -preset medium -threads 6 \
+    -pix_fmt yuv420p -c:a copy -movflags +faststart games/foreshore/preview/instant-replay.mp4
+fi

@@ -2,6 +2,8 @@
 
 ![Chasing the blue rider along the headland in a replay with the controls hidden](art/duel.jpg)
 
+[Watch the replay from four angles, 24 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/foreshore-preview-instant-replay.mp4)
+
 [Watch the first 22 seconds of the earlier v0.48.0 race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4) · [Download the cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/foreshore.wasc)
 
 One last run to the harbour. Stay in the blue rider’s wake, watch for oncoming headlights and carry your speed through the last bend. The first board across the stripe wins.

@@ -2,6 +2,8 @@
 
 ![Taking the outer rut towards the broken edge of Low Water](art/gap-approach.jpg)
 
+[Watch the jump and its slow-motion replay, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/skybreak-preview-cliffs.mp4)
+
 **Ride the cliff gaps.** Pick **Crownline → Trail**. On seven crests
 the left rut ends in midair. The right side stays open. For a quick
 run at one gap, tap Jump in the route picker, then Brake for
@@ -469,6 +471,8 @@ the far half of the cut. Stay upright for 0.7 seconds after
 touchdown to save the distance.
 
 ![Catching the trail with 23.1 metres of open air](art/gap-roll.jpg)
+
+![Seven gaps and seven flips in one 3:43.85 Trail ride](art/gap-seven.jpg)
 
 Check the jump picker for each saved distance and the number
 of different cuts cleared. Ride any of them at speed in Trail

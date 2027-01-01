@@ -18,6 +18,8 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Taking the outer rut towards the broken edge of Low Water](games/skybreak/art/gap-approach.jpg)
 
+[Watch the jump and its slow-motion replay, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/skybreak-preview-cliffs.mp4)
+
 **Ride the cliff gaps.** Pick **Crownline → Trail**. On seven crests
 the left rut ends in midair. The right side stays open. For a quick
 run at one gap, tap Jump in the route picker, then Brake for
@@ -447,6 +449,8 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 ## Foreshore
 
 ![Two riders racing down the headland towards the lighthouse](games/foreshore/art/duel.jpg)
+
+[Watch the replay from four angles, 24 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/foreshore-preview-instant-replay.mp4)
 
 **Watch your run from the roadside.** Press West after a finish
 or crash to watch the replay. Follow both riders from the Rail

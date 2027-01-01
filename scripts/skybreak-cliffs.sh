@@ -28,3 +28,9 @@ if [[ -f "$src" ]]; then
     -c:v libx264 -crf 16 -maxrate 23500k -bufsize 28700k -preset medium -threads 6 \
     -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/cliffs.mp4"
 fi
+
+# node tests/skybreak-seven.mjs gl --tour --midday
+finish=out/skybreak-seven/day-tour-hud-gl-13541.png
+if [[ -f "$finish" ]]; then
+  magick "$finish" -sampling-factor 4:4:4 -quality 95 "$dst/art/gap-seven.jpg"
+fi

@@ -117,15 +117,15 @@ static void checkNotches(void) {
   static const struct {
     int hop, first, release, inward, spin, letgo, bump;
   } line[NOTCHES] = {
-      {1611, 1559, 1672, 1717, 1624, 1670, 1693},        {4104, 4052, 4147, 4192, 4117, 4168, 4196},
-      {6372, 6320, 6433, 6433, 6385, 6446, 6482},        {7396, 7344, 7457, 7502, 7409, 7460, 7487},
-      {11588, 11539, 11649, 11694, 11601, 11652, 11680}, {12522, 12476, 12577, 12622, 12535, 12596, 12632},
-      {13124, 13072, 13185, 13230, 13137, 13185, 13210},
+      {1602, 1556, 1657, 1702, 1615, 1661, 1685},        {4080, 4031, 4117, 4162, 4093, 4145, 4173},
+      {6340, 6288, 6401, 6401, 6353, 6414, 6450},        {7361, 7318, 7416, 7446, 7374, 7425, 7453},
+      {11552, 11512, 11613, 11658, 11565, 11618, 11647}, {12484, 12438, 12545, 12545, 12497, 12558, 12594},
+      {13082, 13039, 13137, 13167, 13095, 13143, 13168},
   };
   Ride r;
   reset(&r, CROWNLINE, true);
   startTrail(&r);
-  for (int t = 1; t <= 13478; t++) {
+  for (int t = 1; t <= 13500 && r.phase == RACING; t++) {
     int i = 0;
     while (i + 1 < NOTCHES && t >= line[i + 1].first)
       i++;
@@ -139,6 +139,8 @@ static void checkNotches(void) {
     r.crouch = t >= line[i].bump && t < line[i].bump + 3;
     advance(&r, steer, true, false, t == line[i].hop);
     assert(r.tick == t && r.phase != FALL);
+    if (!r.bike.airTicks)
+      assert(trailEdge(r.route, r.s) + r.x > .25f);
   }
   assert(r.phase == FIRST && r.gap.runs == NOTCHES && r.flips == NOTCHES && r.pumps == NOTCHES);
 }

@@ -6,13 +6,13 @@ import { call, openCart, ROOT } from './lib/romdev.mjs';
 import { checkWorld } from './lib/skybreak-frame.mjs';
 const route = [
   // hop, steer left, release left, release right, pull, let go, pump, apex, rollout, site
-  [1611, 1559, 1672, 1717, 1624, 1670, 1693, 1672, 1748, 2],
-  [4104, 4052, 4147, 4192, 4117, 4168, 4196, 4174, 4251, 3],
-  [6372, 6320, 6433, 6433, 6385, 6446, 6482, 6435, 6537, 1],
-  [7396, 7344, 7457, 7502, 7409, 7460, 7487, 7453, 7542, 4],
-  [11588, 11539, 11649, 11694, 11601, 11652, 11680, 11651, 11735, 5],
-  [12522, 12476, 12577, 12622, 12535, 12596, 12632, 12598, 12687, 6],
-  [13124, 13072, 13185, 13230, 13137, 13185, 13210, 13171, 13265, 7],
+  [1602, 1556, 1657, 1702, 1615, 1661, 1685, 1670, 1745, 2],
+  [4080, 4031, 4117, 4162, 4093, 4145, 4173, 4150, 4233, 3],
+  [6340, 6288, 6401, 6401, 6353, 6414, 6450, 6403, 6510, 1],
+  [7361, 7318, 7416, 7446, 7374, 7425, 7453, 7419, 7513, 4],
+  [11552, 11512, 11613, 11658, 11565, 11618, 11647, 11616, 11707, 5],
+  [12484, 12438, 12545, 12545, 12497, 12558, 12594, 12560, 12654, 6],
+  [13082, 13039, 13137, 13167, 13095, 13143, 13168, 13131, 13228, 7],
 ];
 const gpu = process.argv[2] || 'webgpu';
 const has = s => process.argv.includes('--' + s);
@@ -20,7 +20,9 @@ const film = has('video'),
   noon = has('midday'),
   tour = has('tour'),
   plain = has('clean');
-const last = 13478;
+// The WASI math library reaches the line a tick before the
+// Linux build. Read each result five ticks after the rollout.
+const last = 13431;
 const base = ROOT + '/out/skybreak-seven/';
 mkdirSync(base, { recursive: true });
 const prefix =
@@ -141,9 +143,16 @@ try {
   if (film)
     await call(
       'frame',
-      { op: 'video', maxSeconds: 1570, steps: script, frames: last + 156, path: prefix + '.mp4' },
+      {
+        op: 'video',
+        video: { crf: 17, preset: 'fast', audioKbps: 224 },
+        maxSeconds: 1650,
+        steps: script,
+        frames: last + 156,
+        path: prefix + '.mp4',
+      },
       cart.session,
-      { timeoutMs: 1650000 },
+      { timeoutMs: 1710000 },
     );
   const end = await read();
   console.log('finish', end.tick, end.gapRuns, end.flips, end.trailPumps);

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.52.0
+
+**Skybreak** opens seven cliff gaps on Crownline. Ride Trail
+or try the jumps individually in Big Air. Start with Low Water.
+Follow the left rut off the lip, then steer right to catch the
+far side. Ride out the landing for 0.7 seconds to bank your
+distance. All seven earn a red and gold Solar frame. Assisted
+and Direct keep separate records, including your earlier medals.
+
+The river below now runs past docks, embankments and five road
+bridges. Stop on a bend and tap Jump to look around. Zoom in
+with Pedal to follow traffic through the streets and across the
+river in the shadow of the mountain.
+
+**Foreshore** adds instant replay after a crash or finish.
+Press West to watch your run, North to change cameras and West
+again for half or quarter speed. Pause with South and step through
+a close pass with Left and Right. The finish now carries the
+boards past the lighthouse as both riders coast to a stop.
+
 ## 0.51.0
 
 **Skybreak** adds edge runs to Trail. Tuck within 91 cm of the
