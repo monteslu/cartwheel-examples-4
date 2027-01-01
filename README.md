@@ -18,6 +18,8 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Lifting the front wheel over Saddle at the edge of Crownline](games/skybreak/art/helmet-saddle.jpg)
 
+[Watch a helmet backflip and the trackside replay, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.53.0/skybreak-preview-ride-along.mp4)
+
 **Take the helmet camera upside down.** Choose **Crownline → Trail**,
 tap Jump to open the [riding guide](games/skybreak/art/helmet-guide.jpg) and press Up
 to change **Helmet flips** to **Ride along**. Tap Brake for **Big Air**

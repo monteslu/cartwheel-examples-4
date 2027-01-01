@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.53.0
+
+**Skybreak** can now keep you behind the bars for a full backflip.
+Choose Crownline and Trail, tap Jump to open the guide and press
+Up for Ride along. Tap Brake and choose Saddle to try it over the gap.
+Side view stays on by default. Shoulder follows the rider from the
+hill and Chase swings out over the drop. Replays stay trackside.
+
+The bike holds its takeoff axis as the ridge turns underneath it.
+Look down for broken ledges, seams and water stains on the limestone.
+Loose shale on the trail now has worn lips and chips of pale mineral.
+
+**Foreshore** lets you take over at any point in a replay. Press
+Down at the results to ride the last four seconds again. Press Down
+on the title screen to practise the harbour pass and the sprint to
+the lighthouse. Try different lines without affecting your records.
+
 ## 0.52.0
 
 **Skybreak** opens seven cliff gaps on Crownline. Ride Trail
