@@ -99,7 +99,7 @@ Press it again to bring them back. You can still see the finish banner and race 
 You can change views on the route screen or in a race. The view stays selected
 when you retry or switch routes.
 
-[Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-cameras-e0d62653fd.mp4)
+[Watch the switch from Shoulder to Chase over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cameras-50577ee197.mp4)
 
 ![Riding through the lower turns in Shoulder view](art/shoulder.webp)
 [Watch the shoulder camera descent with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-shoulder-1c22c4764b.mp4)
@@ -116,7 +116,7 @@ when you retry or switch routes.
 
 ![Over Cloudspire in replay](art/telephoto.jpg)
 
-[Orbit a whip and watch the landing at half speed](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-preview-orbit-2328813bb7.mp4)
+[Orbit a whip and watch the landing at half speed](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-orbit-e02b89e746.mp4)
 
 Hold Display for a little over a third of a second to pause the ride.
 You can revisit the last six seconds. After a crash or a finish, hold
@@ -171,7 +171,7 @@ The dark mark shows where your back wheel slid.
 
 ![Throwing the rear wheel sideways above the flags](art/whip-air.jpg)
 
-[Watch the whip and pumped landing](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-whip-d314d8de26.mp4)
+[Watch the whip and pumped landing](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-whip.mp4)
 
 Jump, then hold Brake and steer left or right while airborne.
 Watch the angle meter. Once it turns green, release Brake and centre the
@@ -241,7 +241,7 @@ five seconds and the game rides Cloudspire for 18 seconds, cycling through Chase
 and Shoulder. Choose Play during the demo to go straight to route selection. Demo rides
 leave your times and camera preferences alone.
 
-[Watch the title and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-attract-6c36cf45bc.mp4)
+[Watch the title and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-attract-97d2f3c2da.mp4)
 
 ![Helmet view during the Cloudspire demo](art/demo.jpg)
 
@@ -270,7 +270,7 @@ to roll back down. The opening bank gives you about a metre of height.
 The uphill side is on the left on The Narrows and Icefall. The exposed edge
 on the other side still leads to a fall.
 
-[Watch both bank rides in Chase view](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-banks-b16b061a05.mp4)
+[Watch both bank rides in Chase view](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-banks.mp4)
 
 ![Climbing the right bank on Cloudspire](art/high-cloudspire.jpg)
 
@@ -375,7 +375,7 @@ Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both 
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
 input fixtures come from `tests/skybreak-rules.sh --inputs` and
 `tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery
-with `scripts/skybreak-make-art.sh` after capturing WebGPU runs with the banks, attract, gallery, maps and views options. For art iteration,
+with `scripts/skybreak-make-art.sh` after capturing the WebGPU replay and the banks, attract, gallery, maps and views runs. For art iteration,
 `node tests/skybreak-play.mjs webgpu --gallery` skips the full race replay.
 
 ## How it works

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.21.0
+
+**Skybreak** adds Flow to all six routes. Press up from Race, hold Pedal
+and follow the rider in red. The bike leans into bends and jumps gaps at
+speed. Steer within 38 cm of the middle of the flags to build a streak
+and earn more speed. Each route saves your best gate count alongside
+your winning time and Freeride score.
+
+Dirt and stone catch the light at the scale of individual grains and
+cracks. Grass flexes in the wind and flattens under the tyres. Wildflowers,
+branched firs and rounded ridges break up the skyline. Both riders cast
+shadows across the grass. The camera adjusts exposure through the turns.
+
+[Watch Flow](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-flow.mp4) · [Ride Cloudspire](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4) · [Look down Saint Vertigo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-vertigo.mp4)
+
 ## 0.20.0
 
 **Skybreak** adds slipstream racing and six seconds of instant replay.

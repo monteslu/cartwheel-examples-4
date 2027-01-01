@@ -22,17 +22,22 @@ Race a mountain bike down narrow trails cut into mountainsides above valleys, co
 bends, jump the washouts at red flags and chain orange gates for speed. Beat the rider
 in red on six descents with vertical drops ranging from 2.7 to 10.8 kilometres.
 Switch between three camera views and land a 360 for a speed boost.
-On main, choose Freeride to link bank carves, spins and timed landings for a medal.
+Choose Freeride to link bank carves, spins and timed landings for a medal.
+
+For a first descent, press up from Race to try **Flow**. Hold Pedal to follow
+the red jersey and jump automatically. Aim for the centre of the flags to go faster.
+
+[Ride three perfect gates in Flow](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-flow.mp4)
 
 [Watch a Freeride run over the first gap](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-freeride.mp4)
 
 ![Following the ridge in Chase view](games/skybreak/art/chase-wide.jpg)
 
-[Ride both banks](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-banks-b16b061a05.mp4) · [Watch the title and idle demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.16.0/skybreak-preview-attract-6c36cf45bc.mp4) · [Watch the camera switch and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-cameras-e0d62653fd.mp4)
+[Ride both banks](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-banks.mp4) · [Watch the title and idle demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-attract-97d2f3c2da.mp4) · [Watch the camera switch and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cameras-50577ee197.mp4)
 
 ![Overtaking rider eight above the second washout](games/skybreak/art/helmet-568.jpg)
 
-[Full race with three cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-cloudspire-0.15.0.mp4) · [Opening 15 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4) · [Controls, routes and build instructions](games/skybreak/README.md)
+[Full race with three cameras](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-cloudspire-0.20.0.mp4) · [Opening 15 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4) · [Controls, routes and build instructions](games/skybreak/README.md)
 
 
 ## Foreshore
