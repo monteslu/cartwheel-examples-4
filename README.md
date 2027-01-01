@@ -16,16 +16,17 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Following the red rider over the crest above Crownline](games/skybreak/art/trail-crest.jpg)
+![The red jersey clears the crest under a daylight moon](games/skybreak/art/crest-moon.jpg)
 
-[Watch the first descent in Trail at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.32.0/skybreak-preview-trail.mp4)
+[Ride over the crest in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.33.0/skybreak-preview-crest.mp4)
 
-**[Trail](games/skybreak/README.md#trail)** opens a continuous dirt line down all seven mountains.
-From Cloudspire, go left once to Crownline. Press up twice from Race
-and hold Pedal. Follow the bike in red out of the hollow. Try a bunny hop
-just as the river comes back into view.
+Leave the title up for five seconds. Choose **Play** as the demo starts
+and hold Pedal to ride [Crownline in Trail](games/skybreak/README.md#trail).
+Watch the red bike. When its wheels clear the skyline, hop at the lip.
+Hold Brake and lean in the air to throw the rear wheel sideways.
+Release both controls, then tap Down to pump the landing.
 
-![Looking down the bike trail from the shoulder camera](games/skybreak/art/trail-shoulder.jpg)
+![Both riders whipping their bikes over the ridge](games/skybreak/art/crest-whip.jpg)
 
 [Ride the opening S-bend and first three jumps at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.31.0/skybreak-preview-river.mp4)
 

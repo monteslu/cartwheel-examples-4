@@ -12,7 +12,7 @@ const root = ROOT + '/out/gate/skybreak/';
 mkdirSync(root, { recursive: true });
 const key =
   'trail-' +
-  (flag('tour') ? 'tour-' : flag('hop') ? 'hop-' : '') +
+  (flag('whip') ? 'whip-' : flag('skid') ? 'skid-' : flag('tour') ? 'tour-' : flag('hop') ? 'hop-' : '') +
   ['helmet', 'shoulder', 'chase'][camera] +
   '-';
 const upgrade = flag('upgrade');
@@ -173,7 +173,35 @@ async function main() {
     assert.equal(resumed.trail, 1);
     return;
   }
-  if (flag('tour')) {
+  if (flag('whip') || flag('skid')) {
+    // Press Jump on the curved face of the takeoff. Swing out across
+    // the hill, then try with and without the catch before landing.
+    const scrub = { south: true, north: true, left: true };
+    const release = flag('whip') ? pedal : scrub;
+    for (const t of [92, 178, 279, 318, 381, 406, 417, 428, 438, 446]) await stateAt(t);
+    const lip = await stateAt(449, { south: true, west: true });
+    await stateAt(466);
+    for (const t of [471, 480, 487, 494, 501]) await stateAt(t, scrub);
+    const kick = await stateAt(502, release);
+    for (const t of [510, 516, 524, 531]) await stateAt(t, release);
+    await stateAt(535, { ...release, down: true });
+    const catchPoint = await stateAt(548, release);
+    await stateAt(556, release);
+    const landing = await stateAt(560, release);
+    if (landing) {
+      assert.ok(lip.guideHeight > 2 && lip.guideFlight > 120);
+      assert.equal(lip.trailFlight, 560 - 447 + 1);
+      assert.ok(kick.kick < -0.8);
+      assert.equal(catchPoint.trailAir, 102);
+      assert.equal(landing.trailAir, 0);
+      assert.ok(landing.lastJump > 17 && landing.lastJump < 18);
+      assert.equal(landing.whips, +flag('whip'));
+      assert.equal(landing.trailPumps, +flag('whip'));
+      assert.equal(landing.sideways > 0, flag('skid'));
+      assert.equal(landing.velocity > 13, flag('whip'));
+    }
+    for (const t of [568, 592, 624, 652, 702, 742, 826, 874]) await stateAt(t);
+  } else if (flag('tour')) {
     // Brake at the overlook. Turn the head, switch to the outside
     // camera for a side-on view, then roll away in chase.
     await stateAt(474);
@@ -232,7 +260,8 @@ async function main() {
     assert.equal(ride.tick, at);
     assert.equal(ride.hidden, 1);
     if (flag('tour')) assert.equal(ride.camera, 2);
-    if (flag('hop')) assert.equal(ride.trailPumps, 1);
+    if (flag('hop') || flag('whip')) assert.equal(ride.trailPumps, 1);
+    if (flag('whip')) assert.equal(ride.whips, 1);
   }
 }
 // Open each version at the same path. Reload the save from disk

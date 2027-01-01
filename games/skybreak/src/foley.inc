@@ -72,7 +72,7 @@ static void makeFoley(void) {
   static float pcm[SAMPLES];
   unsigned noise = 0x356f90c7u;
   for (int effect = 0; effect < FOLEY_COUNT; ++effect) {
-    float bass = 0, air = 0, gravel = 0, ring = 0;
+    float bass = 0, air = 0, gravel = 0, ring = 0, dirt = 0;
     for (int i = 0; i < SAMPLES; ++i) {
       float t = (float)i / RATE;
       noise ^= noise << 13;
@@ -94,10 +94,18 @@ static void makeFoley(void) {
         break;
       }
       case TYRES: {
-        // Front tyre, rear tyre, then the frame ringing down.
-        float back = fmaxf(0, t - .051f);
-        y = .59f * expf(-29 * t) * sinf(416 * t - 94 * t * t) + .49f * expf(-26 * back) * sinf(335 * back);
-        y += (air + .42f * r) * (.39f * expf(-51 * t) + .28f * expf(-50 * back) * (back > 0));
+        // The tread beds in before the fork loads. Stagger the
+        // two footprints, then leave a short, muffled rebound.
+        dirt += .17f * (air - dirt);
+        float back = fmaxf(0, t - .044f);
+        float frontLoad = (1 - expf(-207 * t)) * expf(-33 * t);
+        float rearLoad = (1 - expf(-146 * back)) * expf(-28 * back);
+        float casing = .42f * sinf(555 * t - 1100 * t * t) + .14f * sinf(1047 * t);
+        float rear = .39f * sinf(449 * back - 663 * back * back);
+        float tread = .95f * dirt + .6f * bass;
+        y = frontLoad * (casing + tread) + rearLoad * (rear + .8f * tread);
+        float rebound = fmaxf(0, t - .082f);
+        y += (air - dirt) * .16f * (1 - expf(-63 * rebound)) * expf(-16 * rebound);
         break;
       }
       case HUB: {
@@ -136,7 +144,7 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
   float pan = .18f * tanhf(g.slide);
   float rate = .86f + .015f * g.speed;
   if (!height && g.height)
-    hitSound(HUB, .35f, rate, pan);
+    hitSound(HUB, g.trail ? .13f : .24f, rate, pan);
   if (g.flip && g.tick == g.flipStart + 1)
     hitSound(WHOOSH, .48f, .89f, pan);
   if (g.flip && g.tick - g.flipStart == (2 * g.flip + 4) / 5) {
@@ -145,8 +153,12 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(PAWL, .51f, 1.22f, pan);
   }
   if (height && !g.height) {
-    hitSound(TYRES, g.pumped ? .75f : .56f, .77f + .01f * g.speed, pan);
-    hitSound(GRIT, .34f, rate, -pan);
+    // A wheel skipping across a ripple is far quieter than a flat
+    // landing. Use the closing velocity normal to the slope.
+    float load = g.trail ? turnProgress(g.contactSpeed / 6.5f) : .78f;
+    float contact = (.13f + .54f * load) * (g.pumped ? .87f : 1);
+    hitSound(TYRES, contact, 1.16f + .003f * roadSpeed() - .24f * load, pan);
+    hitSound(GRIT, .043f + .11f * load, rate, -pan);
   }
   if (g.bankHeight > .32f && oldBank <= .32f)
     hitSound(GRIT, .46f, rate, pan);

@@ -20,7 +20,8 @@ static float crownWidth(float s, int side) {
   // Once a second line opens, show the actual edge of the bluff just
   // outside it. A gentle apron widens the hill below each merge.
   float exposed = turnProgress(-outsideLine(route, s) * .57f);
-  return bench + (lip - bench) * exposed;
+  float breakaway = turnProgress((s - 43) / 9) * turnProgress((81 - s) / 10);
+  return bench + (lip - bench) * fmaxf(exposed, breakaway);
 }
 static float crownSod(float s, int side, float d) {
   float rim = crownWidth(s, side);

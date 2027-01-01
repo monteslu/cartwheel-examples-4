@@ -5,8 +5,8 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
-    { "path": "trail-crest.jpg", "label": "Hop the ridge above the river on Crownline in Trail" },
-    { "path": "flip-city.jpg", "label": "Catch a backflip high above the city" },
+    { "path": "crest-moon.jpg", "label": "Follow the red jersey over Crownline in Trail" },
+    { "path": "crest-whip.jpg", "label": "Throw a whip over the ridge and catch the downslope" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
     { "path": "ridge-195.jpg", "label": "Drop onto the spine of Saint Vertigo" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },

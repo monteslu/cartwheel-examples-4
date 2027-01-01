@@ -96,8 +96,8 @@ float elevation(int route, float s) {
   if (route == CROWNLINE) {
     // Roll across two changing gradients into the first takeoff.
     // This leaves the gate stations, timing and cut lips fixed.
-    float lip =
-        -2.9f * ease(s, 7, 29) + 3.4f * ease(s, 29, 38) + 4.6f * ease(s, 36, 45) - 5.1f * ease(s, 46, 61);
+    float lip = -2.9f * ease(s, 7, 29) + 3.4f * ease(s, 29, 38) + 5.83f * ease(s, 36, 45) -
+                5.1f * ease(s, 46, 61) - 2.03f * ease(s, 45, 54) + .8f * ease(s, 54, 73);
     float roll =
         4.9f * sinf(.064f * s + .45f * sinf(.017f * s)) + 1.66f * sinf(.154f * s) + .93f * cosf(.237f * s);
     float hollow = .74f * spurTurn(s, 7, 6.5f) - 1.86f * spurTurn(s, 23, 12) + .48f * spurTurn(s, 33, 5);
@@ -228,6 +228,11 @@ float downhillEdge(int route, float s) {
   float primary = edge(route, s);
   if (route != CROWNLINE)
     return primary;
+  // A sliver of exposed chalk runs between the first crest and
+  // the notch. Use the same edge for the tyres and the hillside.
+  float spur = ease(s, 46, 52) * ease(70 - s, 0, 8);
+  float notch = 1.01f + .122f * sinf(.77f * s) + .083f * cosf(.41f * s);
+  primary += spur * (fminf(primary, notch) - primary);
   float d = -outsideLine(route, s);
   float width = 1.24f + .19f * sinf(.32f * s) + .11f * cosf(.69f * s);
   float past = s - floorf(s / 45) * 45;
@@ -861,6 +866,16 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
 // The title demonstration rides the course using the same controls as
 // the player. It never touches the player's best time or input state.
 void demoStep(Ride *r) {
+  if (r->trail) {
+    // Crownline. Pop off the lip just behind the guide, whip left,
+    // square up and pump into the downslope.
+    int tick = r->tick + 1;
+    bool swing = tick >= 467 && tick <= 501;
+    if (tick == 532)
+      pump(r);
+    advance(r, swing ? -1 : 0, true, swing, tick == 447);
+    return;
+  }
   float d = 45 * r->marker - r->s;
   float aim = gate(r->route, r->marker) * fmaxf(0, 1 - fmaxf(0, d - 3) / 16);
   float err = aim - r->x - .21f * r->slide;

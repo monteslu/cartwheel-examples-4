@@ -1,15 +1,16 @@
 # Skybreak
 
-![Following the red rider over the crest above Crownline](art/trail-crest.jpg)
+![The red jersey clears the crest under a daylight moon](art/crest-moon.jpg)
 
-[Watch the first descent in Trail at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.32.0/skybreak-preview-trail.mp4)
+[Ride over the crest in Helmet view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.33.0/skybreak-preview-crest.mp4)
 
-**[Trail](#trail)** opens a continuous dirt line down all seven mountains.
-From Cloudspire, go left once to Crownline. Press up twice from Race
-and hold Pedal. Follow the bike in red out of the hollow. Try a bunny hop
-just as the river comes back into view.
+Leave the title up for five seconds. Choose **Play** as the demo starts
+and hold Pedal to ride [Crownline in Trail](#trail).
+Watch the red bike. When its wheels clear the skyline, hop at the lip.
+Hold Brake and lean in the air to throw the rear wheel sideways.
+Release both controls, then tap Down to pump the landing.
 
-![Looking down the bike trail from the shoulder camera](art/trail-shoulder.jpg)
+![Both riders whipping their bikes over the ridge](art/crest-whip.jpg)
 
 [Ride the opening S-bend and first three jumps at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.31.0/skybreak-preview-river.mp4)
 
@@ -99,15 +100,26 @@ the race washouts. You can still go over the edge.
 | Look down into the valley | Turn the right stick in any of the three views. Release it to face downhill. |
 | Pick up speed | Hold Down on a straight to tuck. |
 | Bunny hop | Tap Jump as the ground rolls away. |
+| Whip | Hold Brake and steer in the air. Let go of both while the bar is still orange. |
 | Pump a landing | Tap Down as you descend. Keep the wheels in line with the trail. |
 
-![The two bikes in flight over the crest](art/trail-hop.jpg)
+From Cloudspire, move left once to Crownline. Press Up twice from
+Race to choose Trail. You can also start from the first idle demo.
+
+The bar under the speedometer shows how much flight time you have left.
+As you descend, release the whip, then tap Down. **Loaded** means the
+bike is set to pump when the wheels touch. Coming down sideways
+scrubs speed and costs you the pump. Use Display for a clear view.
+
+![Looking down past the front tyre into the city](art/crest-drop.jpg)
+
+[Watch a descent without a manual hop](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.32.0/skybreak-preview-trail.mp4)
 
 Speed follows the pitch of the hill. Carry some speed into the climbs
 and the bike will lift on a sharp crest. The fork takes the impact when
 the tyres meet the next slope. Time a pump to get some speed back.
 
-The finish shows your time, peak speed, pumps and longest jump.
+The finish shows your time, peak speed, whips, pumps and longest jump.
 Each trail keeps its own best time. A retry from a checkpoint or a
 rewind starts a practice run, which leaves your records untouched.
 
@@ -549,12 +561,13 @@ bike an extra burst. Combine it with a spin for 700 points before multipliers.
 ![Skybreak title overlooking Cloudspire](art/launch.jpg)
 
 Choose **Play** to pick a route or **Settings** to adjust options. Leave the title idle for
-five seconds and the game rides Cloudspire for 18 seconds, cycling through Chase,
-Helmet and Shoulder. The next demo is the four-rider Cup on Crownline.
+five seconds and the game rides Crownline in Trail for 18 seconds. Watch for
+the switch from Chase to Helmet on the climb and Shoulder after the landing.
+The Cloudspire race is next, then a four-rider Cup on Crownline.
 Each of the seven mountains gets a turn. Choose Play during a demo to open that
 route and mode at the start line. Your records and camera settings stay intact.
 
-[Watch the title and first jump](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-attract.mp4)
+[Watch the earlier Cloudspire demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-attract.mp4)
 
 ![Helmet view during the Cloudspire demo](art/demo.jpg)
 
@@ -735,7 +748,19 @@ colour of the air at each elevation. The source for the cloud map is
 lines give the build commands for regenerating `assets/cumulus.png`
 with OpenMP and libpng. Normal cart builds use the checked-in map.
 
-For the Trail clip and stills, run these checks from the repository root.
+To record the Crest run and export both views, use the same
+scripted series of inputs with each camera.
+
+```sh
+node tests/skybreak-trail.mjs webgpu --whip --clean
+node tests/skybreak-trail.mjs webgpu --whip --shoulder --clean
+node tests/skybreak-trail.mjs webgpu --whip --video
+node tests/skybreak-trail.mjs webgpu --whip --shoulder --video
+scripts/skybreak-crest.sh
+```
+
+Use `--skid` in place of `--whip` to check the penalty for landing sideways.
+For the earlier Trail clip and stills, run these checks from the repository root.
 
 ```sh
 node tests/skybreak-trail.mjs webgpu --clean

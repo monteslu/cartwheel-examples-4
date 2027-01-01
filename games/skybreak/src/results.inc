@@ -144,9 +144,8 @@ static void trailResult(void) {
   resultValue("PEAK", s, 1420, 420, CW_WHITE);
   resultNumber("PUMPS", g.pumps, 1645, 420);
   resultLine(532);
-  snprintf(s, sizeof s, "%d m", (int)roundf(wheelDistance(length(g.route))));
-  resultValue("DISTANCE", s, 1194, 586, CW_WHITE);
-  resultNumber("JUMPS", g.jumps, 1420, 586);
+  resultNumber("JUMPS", g.jumps, 1194, 586);
+  resultNumber("WHIPS", g.whips, 1420, 586);
   snprintf(s, sizeof s, "%.1f m", g.longestJump);
   resultValue("LONGEST", s, 1645, 586, CW_WHITE);
   int bestTime = records->trail[g.route];

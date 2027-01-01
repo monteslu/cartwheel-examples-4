@@ -21,7 +21,7 @@ static int waitingToRide, mode;
 static int copySelected, copyBest, copyBonus;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
-static int titleTicks, demo, showcase, replay, longLens;
+static int titleTicks, demo, showcase = -1, replay, longLens;
 static float orbitYaw, orbitRange;
 static int podiumTime, finishShot, finishHidden;
 static bool atLine(void) { return g.phase == FIRST || g.phase == SECOND; }
@@ -237,17 +237,47 @@ static void draw(void *u, double dt) {
     float remaining = wheelDistance(length(k)) - wheelDistance(g.s);
     box(1685, 99, 370, 104, INK);
     snprintf(str, sizeof str, "%02d", (int)roundf(roadSpeed() * 3.6f));
-    label(heavy, str, 1568, 90, roadSpeed() >= 27.65f ? 56 : 67, -1, CW_WHITE);
-    label(heavy, "KM/H", 1568, 128, 21, 1, APRICOT);
+    label(heavy, str, 1568, 86, roadSpeed() >= 27.65f ? 56 : 67, -1, CW_WHITE);
+    label(heavy, "KM/H", 1568, 131, 21, 1, APRICOT);
     cw_r2d_line(V(1638, 65), V(1638, 132), 1.5f, C(0x90b5cb84));
     snprintf(str, sizeof str, "%d:%04.1f", g.tick / 3600, g.tick % 3600 / 60.f);
     label(heavy, str, 1751, 80, 37, 0, CW_WHITE);
     snprintf(str, sizeof str, "%d m LEFT", (int)ceilf(remaining));
     label(heavy, g.practice ? "PRACTICE" : str, 1751, 122, 23, 1, AQUA);
-    if (g.landing) {
+    if (g.bike.airTicks && g.bike.span >= 33) {
+      // Keep the middle of the view clear. The remaining bar drains
+      // at the actual flight rate, including over a falling landing.
+      box(1685, 201, 370, 74, INK);
+      int left = g.bike.span - g.bike.airTicks;
+      bool straighten = fabsf(g.kick) > .21f && (g.peakKick > .72f || left < 28);
+      if (straighten)
+        prompt("Release  {brake}", 1685, 180, 32);
+      else if (g.pumpReady)
+        label(heavy, "LOADED", 1685, 191, 30, 1, AQUA);
+      else if (g.lift < 0)
+        prompt("Tap  {down}  to pump", 1685, 180, 32);
+      else if (g.peakKick > .1f)
+        label(heavy, "WHIP", 1685, 191, 30, 1, CW_WHITE);
+      else if (left > 41)
+        prompt("{brake}  +  {left|right}   Whip", 1685, 180, 31);
+      else {
+        snprintf(str, sizeof str, "%.1f m", g.height);
+        label(heavy, str, 1685, 191, 30, 1, CW_WHITE);
+      }
+      float bar = 330.f * left / g.bike.span;
+      box(1685, 225, 330, 6, C(0x48627aff));
+      box(1520 + .5f * bar, 225, bar, 6, straighten ? APRICOT : g.lift < 0 ? AQUA : CW_WHITE);
+    } else if (g.landing) {
       box(1685, 195, 370, 62, INK);
-      snprintf(str, sizeof str, "%s    %.1f m", g.pumped ? "PUMP" : "AIR", g.lastJump);
-      label(heavy, str, 1685, 195, 32, 1, g.pumped ? AQUA : CW_WHITE);
+      const char *name = g.sideways     ? "SKID"
+                         : g.whipNotice ? (g.pumped ? "WHIP + PUMP" : "WHIP")
+                         : g.pumped     ? "PUMP"
+                                        : "AIR";
+      snprintf(str, sizeof str, "%s    %.1f m", name, g.lastJump);
+      label(heavy, str, 1685, 195, g.whipNotice && g.pumped ? 26 : 32, 1,
+            g.sideways                 ? APRICOT
+            : g.pumped || g.whipNotice ? AQUA
+                                       : CW_WHITE);
     }
   } else if (g.phase == RACING && !hideDisplay) {
     if (g.practice)
@@ -425,10 +455,19 @@ static void draw(void *u, double dt) {
     cw_r2d_end();
   }
 }
-// A full idle loop shows each mountain once. Accepting the demo
-// opens its own route and mode, always at the start line.
-static const int preview[] = {CLOUDSPIRE, CROWNLINE, TIDEFALL, CATHEDRAL, VERTIGO, ICEFALL, NARROWS};
-static void titlePose(void) { reset(&g, preview[showcase], false); }
+// Quick start always opens the Cloudspire race. Once the first reel
+// starts, Play opens the exact route and discipline shown on screen.
+static const struct {
+  int route, mode;
+} preview[] = {
+    {CROWNLINE, TRAIL_MODE}, {CLOUDSPIRE, RACE_MODE}, {CROWNLINE, CUP_MODE}, {TIDEFALL, RACE_MODE},
+    {CATHEDRAL, CUP_MODE},   {VERTIGO, RACE_MODE},    {ICEFALL, CUP_MODE},   {NARROWS, RACE_MODE},
+};
+static void titlePose(void) {
+  reset(&g, showcase < 0 ? CLOUDSPIRE : preview[showcase].route, false);
+  if (showcase >= 0 && preview[showcase].mode == TRAIL_MODE)
+    startTrail(&g);
+}
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
@@ -437,9 +476,9 @@ static void begin(int players, void *u) {
   stopBeds();
   selectedSprint = 1;
   copySelected = 0;
-  mode = showcase % 2 ? CUP_MODE : RACE_MODE;
-  selectRoute(preview[showcase]);
-  showcase = 0;
+  mode = showcase < 0 ? RACE_MODE : preview[showcase].mode;
+  selectRoute(showcase < 0 ? CLOUDSPIRE : preview[showcase].route);
+  showcase = -1;
 }
 static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
   (void)u;
@@ -479,8 +518,12 @@ static void menu(cw_shell_screen s, void *u) {
   if (++titleTicks == 300) {
     // The prompt always enters Play, even if Settings was highlighted.
     cw_shell_to_title();
-    reset(&g, preview[showcase], true);
-    if (showcase % 2)
+    if (showcase < 0)
+      showcase = 0;
+    reset(&g, preview[showcase].route, true);
+    if (preview[showcase].mode == TRAIL_MODE)
+      startTrail(&g);
+    else if (preview[showcase].mode == CUP_MODE)
       startCup(&g);
     seedTracks();
     demo = 1;
@@ -493,7 +536,7 @@ static void menu(cw_shell_screen s, void *u) {
   mountainSound(roadSpeed(), .44f * fminf(1, fminf(g.tick, 1080 - g.tick) / 45.f), false);
   if (g.tick >= 1080 || g.phase != RACING) {
     demo = titleTicks = 0;
-    showcase = (showcase + 1) % ROUTES;
+    showcase = (showcase + 1) % (sizeof preview / sizeof preview[0]);
     titlePose();
     stopBeds();
   }
@@ -665,13 +708,18 @@ static void fixed(void *u, double dt) {
       approachTick = findApproach();
       finishHidden = finishShot = 0;
     }
-    if (height > 0 && !g.height && g.phase == RACING)
-      cw_input_rumble(0,
-                      g.pumped       ? .62f
-                      : g.flipNotice ? .57f
-                      : g.landing    ? .48f
-                                     : .25f,
-                      g.pumped ? .32f : .18f, 95);
+    if (height > 0 && !g.height && g.phase == RACING) {
+      if (g.trail) {
+        float load = turnProgress(g.contactSpeed / 6.5f);
+        cw_input_rumble(0, .07f + .54f * load, .05f + .26f * load, (int)(39 + load * 71));
+      } else
+        cw_input_rumble(0,
+                        g.pumped       ? .62f
+                        : g.flipNotice ? .57f
+                        : g.landing    ? .48f
+                                       : .25f,
+                        g.pumped ? .32f : .18f, 95);
+    }
     if (storeTrail(records, &g) || storeCopy(records, &g)) {
       newBest = 1;
       cw_shell_save_commit();
@@ -756,6 +804,9 @@ static void init(void *u) {
   cw_debug_i32("game.trailJumps", &g.jumps);
   cw_debug_i32("game.trailPumps", &g.pumps);
   cw_debug_i32("game.trailAir", &g.bike.airTicks);
+  cw_debug_i32("game.trailFlight", &g.bike.span);
+  cw_debug_i32("game.guideFlight", &g.guide.span);
+  cw_debug_f32("game.lastJump", &g.lastJump);
   cw_debug_i32("game.crownTrail", &records->trail[CROWNLINE]);
   cw_debug_f32("game.velocity", &g.bike.speed);
   cw_debug_f32("game.guideHeight", &g.guide.height);

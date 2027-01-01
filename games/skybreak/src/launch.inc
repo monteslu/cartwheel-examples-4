@@ -47,7 +47,7 @@ static void demoBanner(void) {
   skyBand(1485, 1920, 871, 1080, C(0x03131f00), C(0x05131de8));
   wordmark(79, 949);
   railTitle(sans, name[g.route], 145, 1010, 29, 1, CW_WHITE);
-  railTitle(heavy, g.cup ? "CUP DEMO" : "DEMO", 382, 1010, 27, 1, AQUA);
+  railTitle(heavy, g.trail ? "TRAIL DEMO" : g.cup ? "CUP DEMO" : "DEMO", 382, 1010, 27, 1, AQUA);
   cw_prompt_text(heavy, "{ui_accept}  Play", 0, V(1722, 936), 50, CW_WHITE, CW_ALIGN_CENTER);
 }
 static void startButton(void) {
@@ -304,8 +304,8 @@ static void ridingGuide(void) {
                          "Hold {brake} after a crash to rewind"};
   const char *descent[] = {
       "{look_left|look_right}   Look across the trail", "Release the stick to follow the wheel rut.",
-      "Carry speed up the other side of a hollow.",     "Brake before a bend or hold to stop.",
-      "Tuck on smooth ground for a faster descent.",    "Lift off a crest or tap {jump} for a hop.",
+      "{brake} + {left|right}   Whip in the air",       "Brake before a bend or hold to stop.",
+      "Tuck on smooth ground for a faster descent.",    "Let go to straighten before landing.",
       "Tap {down} as you land to pump the bike.",       "Hold {brake} after a fall to rewind."};
   if (g.trail) {
     left[3] = "{jump}   Bunny hop";

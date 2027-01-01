@@ -12,8 +12,14 @@ static void checkTrail(void) {
       Recording line = {0};
       while (r.phase == RACING && r.tick < 45000) {
         float old = r.s;
+        int air = r.bike.airTicks, span = r.bike.span;
+        int guide = r.guide.airTicks, flight = r.guide.span;
         r.crouch = tuck;
         advance(&r, 0, true, false, false);
+        if (air)
+          assert(r.bike.airTicks == (air + 1 == span ? 0 : air + 1));
+        if (guide)
+          assert(r.guide.airTicks == (guide + 1 == flight ? 0 : guide + 1));
         assert(isfinite(r.bike.pitch) && isfinite(r.guide.height));
         assert(r.s > old && r.bike.speed > 0 && r.bike.speed < 35);
         assert(r.rival > r.s && r.guide.height >= 0 && r.height >= 0);
@@ -73,4 +79,37 @@ static void checkTrail(void) {
   while (r.height > 0)
     advance(&r, 0, true, false, false);
   assert(r.pumped && r.pumps == 1 && r.jumps == 1 && r.longestJump > 1.8f);
+
+  // Catching a whip should not move the wheels sideways in mid-air.
+  // A late release loses speed and gives up the pump on this landing.
+  float clean = 0, high = 0;
+  for (int late = 0; late <= 1; late++) {
+    reset(&r, CROWNLINE, true);
+    startTrail(&r);
+    for (int tick = 1; tick <= 560; tick++) {
+      bool swing = tick >= 467 && (late || tick <= 501);
+      if (tick == 532)
+        pump(&r);
+      advance(&r, swing ? -1 : 0, true, swing, tick == 447);
+      assert(r.phase == RACING && fabsf(r.x) < .01f);
+      high = fmaxf(high, r.guide.height);
+      if (tick == 447)
+        assert(r.bike.span == 114 && r.guide.span > 125);
+      if (tick == 501)
+        assert(r.kick < -.93f && r.height > 2);
+    }
+    assert(!r.height && r.lastJump > 17 && r.lastJump < 18 && high > 4);
+    if (late) {
+      assert(!r.whips && !r.pumps && r.sideways && r.bike.speed < clean * .81f);
+    } else {
+      assert(r.whips == 1 && r.pumps == 1 && !r.sideways);
+      clean = r.bike.speed;
+    }
+  }
+
+  reset(&r, CROWNLINE, true);
+  startTrail(&r);
+  for (int i = 0; i < 1080; ++i)
+    demoStep(&r);
+  assert(r.phase == RACING && r.tick == 1080 && r.whips == 1 && r.pumps == 1);
 }

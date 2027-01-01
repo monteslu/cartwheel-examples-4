@@ -22,7 +22,7 @@ void startTrail(Ride *r) {
 // Integrate the flight in the vertical plane of the track. Acceleration
 // due to gravity is independent of the variable station spacing. Return
 // the closing speed normal to the hill when the tyres meet it.
-static float rollTrail(Wheels *w, int k, float *position, Gradient slope, float drive, float hop) {
+static float stepTrail(Wheels *w, int k, float *position, Gradient slope, float drive, float hop) {
   const float dt = 1.f / 60;
   float s = *position;
   float impact = 0;
@@ -72,6 +72,29 @@ static float rollTrail(Wheels *w, int k, float *position, Gradient slope, float 
   }
   return impact;
 }
+// A trajectory depends on the grade under the landing tyres. Project
+// the flight once at takeoff. Pedals and brakes cannot change its range
+// after the wheels leave the ground. The bike can now follow the arc,
+// then align with the approaching ground before the fork compresses.
+static float rollTrail(Wheels *w, int k, float *s, Gradient slope, float drive, float hop) {
+  float impact = stepTrail(w, k, s, slope, drive, hop);
+  if (!w->airTicks) {
+    w->span = 0;
+    return impact;
+  }
+  if (w->airTicks == 1) {
+    Wheels arc = *w;
+    float t = *s;
+    while (arc.airTicks && arc.airTicks < 360) {
+      stepTrail(&arc, k, &t, trailSlope(k, t), 0, 0);
+      ++w->span;
+    }
+    ++w->span;
+  }
+  float align = ease(w->airTicks, 0, 10) * ease(w->span - w->airTicks, 0, 22);
+  w->pitch *= align;
+  return 0;
+}
 // Look through a series of bends before committing to the next
 // headwall. Estimate contact speed from the vertical radius. Leave
 // enough distance to shift the rider back and feather both brakes.
@@ -111,10 +134,10 @@ static void guideTrail(Ride *r, float travel) {
   // smaller rolls lower down. The landing still follows the local slope.
   float hop = 0;
   if (k == CROWNLINE && r->guide.speed > 7.2f) {
-    const float lips[][2] = {{52.4f, 3.31f}, {124.6f, 2.45f}, {287.2f, 2.81f}, {461.5f, 2.14f}};
+    const float lips[][2] = {{42.5f, 3.63f}, {124.6f, 2.45f}, {287.2f, 2.81f}, {461.5f, 2.14f}};
     for (int i = 0; i < 4; i++)
       if (s >= lips[i][0] && s - r->rivalSpeed / 60 < lips[i][0])
-        hop = lips[i][1] * g.forward;
+        hop = lips[i][1] * g.forward * (i ? 1 : 1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
   }
   rollTrail(&r->guide, k, &r->rival, g, change - 9.81f * g.down, hop);
   r->rivalSpeed = 60 * (r->rival - s);
@@ -140,6 +163,12 @@ static float trailDrive(const Ride *r, Gradient g, bool pedal, bool brake, float
   float drag = v * v * (.0047f - .0018f * r->tuck);
   float rolling = g.forward * (.21f + .48f * rough) + rough * .0041f * v * v + .23f * fabsf(r->slide);
   float entry = approach(k, r->s, g);
+  // Scrub excess speed before leaving the bank. The takeoff above
+  // the river has a short backslope, followed by a much steeper step.
+  if (k == CROWNLINE && r->s < 44) {
+    float reach = fmaxf(0, courseRun(k, 42) - courseRun(k, r->s));
+    entry = fminf(entry, sqrtf(12.62f * 12.62f + 8.65f * reach));
+  }
   float control = (v - entry) * 4;
   float roll = push - rolling - drag - fmaxf(trim, brake ? 12.7f : 0);
   return fminf(roll, fmaxf(-5.7f, -control) - 9.81f * g.down);
@@ -154,6 +183,24 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->landing)
     --r->landing;
   bool air = w->airTicks > 0;
+  if (r->whipNotice)
+    --r->whipNotice;
+  if (r->sideways)
+    --r->sideways;
+  if (air) {
+    // Flick the rear wheel with the rear brake and bars. Steering
+    // now twists the frame under the hips, leaving flight unchanged.
+    float target = brake ? steer : 0;
+    r->kick += (target - r->kick) * (target * r->kick < 0 ? .169f : .098f);
+    r->peakKick = fmaxf(r->peakKick, fabsf(r->kick));
+    if (brake)
+      steer = 0;
+  } else {
+    r->kick *= .74f;
+    if (fabsf(r->kick) < .005f || jump)
+      r->kick = 0;
+    r->peakKick = 0;
+  }
   float tuck = r->crouch && !brake && !air ? 1 : 0;
   r->tuck += (tuck - r->tuck) * .11f;
   r->lean += (steer - r->lean) * .129f;
@@ -181,12 +228,18 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     w->speed = sqrtf(fmaxf(0, w->speed * w->speed - 19.62f * (rise - bankRise(s, offset))));
   float rough = ease(fminf(fabsf(r->x), fabsf(r->x - fork)), .42f, 1.4f);
   float drive = trailDrive(r, slope, pedal, brake, rough);
-  float hop = jump && !air && !brake ? 2.69f * slope.forward * ease(w->speed, .85f, 5.4f) : 0;
+  // Load the rear tyre against the concave side of the lip. On a
+  // fast approach the fork is already unloading as the rider rises.
+  float pop = 2.69f;
+  if (k == CROWNLINE)
+    pop *= 1 + .43f * spurTurn(s, 42, 8) * (1 - .86f * ease(w->speed, 11, 15));
+  float hop = jump && !air && !brake ? pop * slope.forward * ease(w->speed, .85f, 5.4f) : 0;
   if (!air) {
     r->takeoff = s;
     r->takeoffRun = courseRun(k, s);
   }
   float impact = rollTrail(w, k, &r->s, slope, drive, hop);
+  r->contactSpeed = impact;
   r->speed = (r->s - s) * 60;
   float distance = (r->s - s) * slope.metres;
   r->height = w->height;
@@ -202,7 +255,16 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->lastJump = metres;
       r->longestJump = fmaxf(r->longestJump, metres);
       r->landing = 44;
-      if (r->pumpReady && fabsf(r->slide) < 2.6f) {
+      bool caught = fabsf(r->kick) < .21f;
+      if (!caught) {
+        w->speed *= 1 - .23f * r->kick * r->kick;
+        r->sideways = 42;
+        r->kick *= .22f;
+      } else if (r->peakKick > .72f) {
+        ++r->whips;
+        r->whipNotice = 45;
+      }
+      if (caught && r->pumpReady && fabsf(r->slide) < 2.6f) {
         w->speed += fminf(.89f, impact * .19f);
         r->pumped = 48;
         ++r->pumps;

@@ -147,7 +147,7 @@ static void scree(int end) {
       if (washout(t) || edge(route, t) < 1.67f)
         continue;
       float radius = r * (1 - .9f * f) * (.64f + .61f * rnd());
-      float edgeX = edge(route, t);
+      float edgeX = fminf(edge(route, t), shoulder(t, side));
       float x = side * (1.25f + radius + offset + .73f * f * (rnd() - .5f));
       if (fabsf(x) < 1.19f + radius)
         continue;

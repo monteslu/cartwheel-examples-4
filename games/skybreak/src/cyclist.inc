@@ -196,7 +196,7 @@ static void pedal(Rig *rig, float phase, float distance) {
   t3_object_set_rotation(rig->right, phase, 0, 0);
 }
 static inline P difference(P a, P b) { return PT(a.x - b.x, a.y - b.y, a.z - b.z); }
-static void relight(Rig *rig, float phase, float s, bool visible, float inversion) {
+static void relight(Rig *rig, float phase, float s, bool visible, float inversion, float table) {
   P origin = rig->body->position;
   rig->shadow->base.visible = rig->ambient->base.visible = false;
   if (fabsf(s - g.s) > 100)
@@ -227,6 +227,11 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
   if (rig == &rigs[1]) {
     turn += 1.32f * g.kick - .95f * g.drift;
     roll -= .68f * g.kick * turnProgress(g.height / .51f);
+  } else if (table) {
+    // Counter the bike with the torso. The helmet stays turned
+    // towards the landing while the back wheel crosses the trail.
+    turn += 8.6f * table;
+    roll -= 3.38f * table;
   }
 
   float tuck = rig == &rigs[1] ? turnProgress(g.frontLift / .83f) : 0;

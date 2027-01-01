@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.0
+
+**Skybreak** opens with a ride over Crownline's high crest. Follow
+the red jersey into the air, whip the bike sideways and tuck it back
+under you before touchdown. Land straight and pump to keep your speed.
+The timing bar follows the slope below you. The sound and controller
+pulse respond to how hard you land.
+
 ## 0.32.0
 
 **Skybreak** adds Trail on all seven mountains. Take a continuous

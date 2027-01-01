@@ -54,7 +54,7 @@ static void wildflowers(int id) {
     float s = id * METRES + along;
     float x = margin(s, side) + .13f + 2.45f * rnd();
     float field = tuftField(.35f * s, side * x * .78f) + .71f * tuftField(1.68f * s, side * x * 3.1f);
-    if (field < .18f || washout(s) || x > edge(route, s))
+    if (field < .18f || washout(s) || x > fminf(edge(route, s), shoulder(s, side)))
       continue;
     int species = (int)(3 * rnd());
     float size = (.16f + .14f * rnd()) * (species == 2 ? 1.49f : 1);
@@ -63,7 +63,8 @@ static void wildflowers(int id) {
       float t = along + (rnd() - .5f) * .43f;
       float at = id * METRES + t;
       float offset = x + (rnd() - .5f) * .37f;
-      if (t < 0 || t >= METRES || washout(at) || offset < margin(at, side) || offset > edge(route, at))
+      if (t < 0 || t >= METRES || washout(at) || offset < margin(at, side) ||
+          offset > fminf(edge(route, at), shoulder(at, side)))
         continue;
       Footing p = footing(t, offset * side);
       if (p.normal.y < .31f || dot(p.normal, uphillNormal(at, incline(at))) < .57f)

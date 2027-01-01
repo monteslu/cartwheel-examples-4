@@ -753,7 +753,7 @@ static void wash(int id) {
       if (t < 0 || t >= METRES || washout(s))
         continue;
       float x = side * margin(s, side) * fraction + .092f * (rnd() + rnd() - 1);
-      if (fabsf(x) > edge(route, s))
+      if (fabsf(x) > shoulder(s, side))
         continue;
       Footing foot = footing(t, x);
       float r = scale * (.15f + .85f * rnd() * rnd());
@@ -1090,12 +1090,19 @@ static void opponent(int j) {
   if (uncut) {
     // Unweight the fork, then swing the rear wheel out on the side
     // away from the edge. Recover the line before the front touches.
-    float airTime = turnProgress(g.guide.airTicks / 10.f);
-    arc = turnProgress(g.guide.height / .77f) * airTime;
-    float flick = arc * mountainSide();
-    pitchR -= g.guide.pitch + .13f * arc;
-    rotation = .092f * flick;
-    roll = -.34f * flick;
+    const Wheels *w = &g.guide;
+    float age = w->span ? (float)w->airTicks / w->span : 0;
+    float liftOff = turnProgress(w->airTicks / 13.f);
+    float approach = turnProgress((w->span - w->airTicks) / 22.f);
+    // A long flight leaves time to twist the bike flat, push the
+    // front wheel down and line up both wheels before touchdown.
+    float reach = turnProgress((w->span - 42) / 59.f);
+    arc = turnProgress(w->height / .86f) * liftOff * approach;
+    float twist = turnProgress((age - .04f) / .38f) * turnProgress((.93f - age) / .39f);
+    float flick = arc * mountainSide() * (.41f + .59f * twist);
+    pitchR -= w->pitch + arc * (.17f - .29f * turnProgress((age - .47f) / .34f));
+    rotation = (.087f + .126f * reach) * flick;
+    roll = -(.32f + .31f * reach) * flick;
     rivalBank *= turnProgress(g.guide.speed / 9) * (1 - .6f * arc);
   }
   pose(racer, pitchR, -bearing(t), rotation, rivalBank + roll);
@@ -1113,7 +1120,7 @@ static void opponent(int j) {
       redFlip = inversion;
   }
   pedal(rig, phase, wheelDistance(t));
-  relight(rig, phase, t, true, arc > 0 ? inversion : 0);
+  relight(rig, phase, t, true, arc > 0 ? inversion : 0, uncut ? rotation : 0);
 }
 static void view(void) {
   int w, h;
@@ -1267,6 +1274,15 @@ static void view(void) {
     // Take in the skyline over the river before picking up the runout.
     float crest = turnProgress((s - 42) / 10) * turnProgress((71 - s) / 16);
     pitch -= crest * (.173f + .061f * rise);
+    if (g.trail) {
+      // Look along the arc rather than pitching down with the grass
+      // under it. The eyes move to the landing as the guide unwinds.
+      float takeoff = turnProgress((s - 34) / 7) * turnProgress((53 - s) / 9);
+      float separation = fmaxf(3, run(g.rival) - run(s));
+      float delta = elevation(route, s) - elevation(route, g.rival) + g.height - g.guide.height;
+      float gaze = atan2f(delta + .35f, separation);
+      pitch += .58f * takeoff * (gaze + .098f - pitch);
+    }
   }
   if (route == VERTIGO) {
     float reveal = turnProgress((s - 29) / 9) * turnProgress((53 - s) / 11);
@@ -1359,6 +1375,14 @@ static void view(void) {
       float reveal = turnProgress(g.frontLift / .84f);
       offset -= (close ? 1.68f : 2.1f) * reveal * mountainSide();
       above -= .44f * reveal + .31f * g.tuck;
+      if (g.trail) {
+        float flight = turnProgress((g.bike.span - 30) / 45.f) * turnProgress(g.height / 1.19f);
+        float slide = flight * mountainSide();
+        reveal += .64f * flight;
+        offset -= (close ? 1.65f : 2.57f) * slide;
+        back += .87f * flight;
+        above -= .40f * flight;
+      }
       offset -= .72f * g.drift;
       back += .33f * fabsf(g.drift);
       // A passing helmet can reach the shoulder lens from behind.
@@ -1454,7 +1478,7 @@ static void view(void) {
   for (int j = 0; j < riderCount; j++)
     if (j != 1)
       opponent(j);
-  relight(&rigs[1], g.crank, s, !g.fallTicks, g.flip ? flipTurn(g.tick - g.flipStart, g.flip) : 0);
+  relight(&rigs[1], g.crank, s, !g.fallTicks, g.flip ? flipTurn(g.tick - g.flipStart, g.flip) : 0, 0);
   rideGhost();
   if (!bareRock()) {
     float swing = .08f * g.slide + .61f * g.drift;

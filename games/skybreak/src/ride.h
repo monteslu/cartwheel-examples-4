@@ -19,7 +19,7 @@ enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT, 
 // The race clock and station coordinates retain their original units.
 typedef struct {
   float speed, horizontal, vertical, height, pitch;
-  int airTicks;
+  int airTicks, span;
 } Wheels;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
@@ -27,7 +27,7 @@ typedef struct {
   int cup, place, wake, pass;
   int trail, jumps, pumps;
   Wheels bike, guide;
-  float fastest, longestJump, takeoffRun, lastJump;
+  float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route
   Competitor pack[OPPONENTS];
   int flow, centres, streak, longest, autoJumps, queued;

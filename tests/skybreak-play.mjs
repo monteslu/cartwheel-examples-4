@@ -104,7 +104,7 @@ for (const gpu of vertigo
       await play(3);
       assert.equal((await h.state())['game.demo'], 0);
       if (gpu === 'webgpu') {
-        await call('frame', { op: 'video', frames: 610, steps: [{ frames: 610, input: { ports: [{}] } }],
+        await call('frame', { op: 'video', frames: 955, steps: [{ frames: 955, input: { ports: [{}] } }],
           path: dir + '/attract-' + gpu + '.mp4' }, h.session);
       } else {
         await play(285);
@@ -114,15 +114,38 @@ for (const gpu of vertigo
       await shot('demo');
       const demo = await h.state();
       assert.equal(demo['game.demo'], 1);
-      assert.equal(demo['game.cleared'], 1);
-      if (gpu === 'gl') {
+      assert.equal(demo['game.trail'], 1);
+      assert.equal(demo['game.route'], 6);
+      if (gpu === 'webgpu') {
+        assert.equal(demo['game.whips'], 1);
+        assert.equal(demo['game.trailPumps'], 1);
+        await play(3, { start: true });
+        await play(6);
+        const choice = await h.state();
+        assert.equal(choice['shell.screen'], 3);
+        assert.equal(choice['game.route'], 6);
+        assert.equal(choice['game.mode'], 5);
+        assert.equal(choice['game.tick'], 0);
+        await shot('demo-trail-ready');
+        await play(3, { east: true });
+        await play(5);
+        assert.equal((await h.state())['shell.screen'], 1);
+      } else {
         await play(780);
         assert.equal((await h.state())['game.demo'], 0);
         await play(300);
-        const second = await h.state();
-        assert.equal(second['game.demo'], 1);
-        assert.equal(second['game.route'], 6);
-        assert.equal(second['game.cup'], 1);
+        assert.equal((await h.state())['game.demo'], 1);
+        await play(325);
+        const race = await h.state();
+        assert.equal(race['game.route'], 0);
+        assert.equal(race['game.cleared'], 1);
+        await play(765);
+        assert.equal((await h.state())['game.demo'], 0);
+        await play(300);
+        const cupDemo = await h.state();
+        assert.equal(cupDemo['game.demo'], 1);
+        assert.equal(cupDemo['game.route'], 6);
+        assert.equal(cupDemo['game.cup'], 1);
         await play(115);
         await shot('demo-cup');
         await play(3, { south: true });
