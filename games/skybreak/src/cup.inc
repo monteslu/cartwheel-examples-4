@@ -186,6 +186,26 @@ static void chooseLane(Ride *r, int i) {
   }
   b->x = up * lane;
 }
+// Each rider has favourite jumps. Use the space at the lip for the
+// whole trick. The same choice survives rewinding through the apex.
+int cupMove(const Ride *r, int id) {
+  const Competitor *b = &r->pack[id];
+  if (!r->cup || !b->space || fabsf(rivalAir(r->route, b->s)) >= 1)
+    return AIR;
+  int gate = (int)(b->s / 45 + .5f);
+  if (!id) {
+    if (gate == 1 || gate == 17 || gate == 31)
+      return FLIP;
+    if (r->route == CROWNLINE)
+      return gate == 7 || gate == 22 ? SPIN : WHIP;
+    if (r->route == CLOUDSPIRE)
+      return WHIP;
+    return gate % 3 == 0 ? WHIP : SPIN;
+  }
+  if (id == 1)
+    return gate == 7 || gate == 27 ? FLIP : gate % 5 == 2 ? SPIN : WHIP;
+  return gate == 12 || gate == 24 ? FLIP : gate % 4 == 0 ? SPIN : WHIP;
+}
 void startCup(Ride *r) {
   r->cup = 1;
   r->place = FIELD;
@@ -214,8 +234,9 @@ static void advancePack(Ride *r, float before) {
     chooseLane(r, i);
     // Choose before takeoff and carry the rotation all the way through
     // landing, even when the player passes under the rider in mid-air.
+    // Station spacing changes with grade. Check horizontal metres.
     if (fabsf(rivalAir(k, old)) >= 1)
-      b->space = fabsf(b->s - r->s) > 4.1f;
+      b->space = fabsf(courseRun(k, b->s) - courseRun(k, r->s)) > 6.1f;
     b->crank += fminf(.173f, .48f * (b->s - old)) * ease(fabsf(rivalAir(k, b->s)), 1, 1.5f);
     if (b->s > r->s)
       ++r->place;

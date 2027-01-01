@@ -3,10 +3,10 @@
 export function districtLight(TSL, image, uv) {
   const { abs, max, smoothstep, texture, mix } = TSL;
   const edge = max(abs(uv.x), abs(uv.y));
-  const outer = texture(image, uv.div(2.17).add(.5)).rg;
+  const outer = texture(image, uv.div(3.76).add(.5)).rg;
   const city = texture(image, uv.add(.5)).ba;
   const ray = mix(city, outer, smoothstep(.441, .492, edge))
-    .mul(smoothstep(.98, 1.084, edge).oneMinus()).toVar();
+    .mul(smoothstep(1.701, 1.878, edge).oneMinus()).toVar();
   return { shade: ray.x, ceiling: ray.y.mul(ray.y).mul(255 * 255 / 32) };
 }
 
@@ -23,7 +23,7 @@ export function cloudLight(TSL, point) {
 export function aerial(TSL, color, distance, cosine) {
   const { smoothstep, vec3, mix, pow } = TSL;
   const depth = smoothstep(120, 2570, distance).mul(.264)
-    .add(smoothstep(1660, 5760, distance).mul(.32)).add(smoothstep(4540, 11350, distance).mul(.267));
+    .add(smoothstep(1660, 6080, distance).mul(.273)).add(smoothstep(5600, 11050, distance).mul(.265));
   const scatter = vec3(.047, .088, .137).add(vec3(.085, .072, .047).mul(pow(cosine, 4)));
   return mix(color, scatter, depth);
 }

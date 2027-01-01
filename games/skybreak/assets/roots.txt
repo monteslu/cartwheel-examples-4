@@ -32,3 +32,4 @@ county.png
 valley.png
 outskirts.bin
 blocks.bin
+villages.bin

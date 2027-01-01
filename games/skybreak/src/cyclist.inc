@@ -196,7 +196,7 @@ static void pedal(Rig *rig, float phase, float distance) {
   t3_object_set_rotation(rig->right, phase, 0, 0);
 }
 static inline P difference(P a, P b) { return PT(a.x - b.x, a.y - b.y, a.z - b.z); }
-static void relight(Rig *rig, float phase, float s, bool visible) {
+static void relight(Rig *rig, float phase, float s, bool visible, float inversion) {
   P origin = rig->body->position;
   rig->shadow->base.visible = rig->ambient->base.visible = false;
   if (fabsf(s - g.s) > 100)
@@ -230,14 +230,14 @@ static void relight(Rig *rig, float phase, float s, bool visible) {
   }
 
   float tuck = rig == &rigs[1] ? turnProgress(g.frontLift / .83f) : 0;
-  if (rig == &rigs[1] && g.flip) {
+  if (inversion > 0) {
     // Draw the heels and shoulders back on takeoff, tuck through
     // inversion, then extend the arms to absorb the landing.
-    float t = flipTurn(g.tick - g.flipStart, g.flip);
+    float t = inversion;
     float spin = sinf(3.141593f * t);
     brace += (1 - brace) * spin;
     tuck = fmaxf(tuck, .81f * turnProgress(t / .18f) * turnProgress((.53f - t) / .31f));
-    if (g.spot == 1)
+    if (rig != &rigs[1] || g.spot == 1)
       brace *= 1 - .75f * turnProgress((t - .64f) / .32f);
   }
   float stance = brace + (2 - brace) * tuck;

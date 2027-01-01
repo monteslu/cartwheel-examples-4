@@ -8,6 +8,7 @@ dst=games/skybreak
 shot() {
   magick "$src/field-6-$1-webgpu.png" -sampling-factor 4:4:4 -quality 95 "$dst/art/river-$2.jpg"
 }
+shot helmet-158 flight
 shot helmet-187 park
 shot helmet-239 bend
 shot chase-203 dive

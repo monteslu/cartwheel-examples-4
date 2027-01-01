@@ -12,7 +12,7 @@ static const Daylight weather[ROUTES] = {
     {{-.57f, .81f, .13f}, {1.26f, 1.15f, .94f}, {.28f, .43f, .55f}},
     {{-.82f, .52f, -.24f}, {1.73f, .98f, .56f}, {.37f, .35f, .43f}},
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
-    {{.902f, .601f, .102f}, {2.39f, 2.074f, 1.415f}, {.165f, .239f, .348f}},
+    {{.908f, .586f, .113f}, {2.54f, 2.187f, 1.52f}, {.161f, .228f, .345f}},
 };
 static Daylight day;
 // Work in horizontal coordinates parallel and perpendicular to the
@@ -131,19 +131,24 @@ static float localLight(P p) {
   }
   return visibility;
 }
+static float tuftField(float x, float y);
 static float cloudCover(P p) {
   // Project the same broken cloud layer onto rock, plants and both riders.
   float x = p.x - p.y * day.direction.x / day.direction.y;
   float z = p.z - p.y * day.direction.z / day.direction.y;
+  if (route == CROWNLINE) {
+    // Broken cumulus leaves large pools of direct sun and ragged
+    // penumbras at the same coordinates on the rider and the grass.
+    float bank = tuftField(.0065f * x - .0019f * z, .0054f * z + .0029f * x);
+    float mist = tuftField(.0197f * x + .53f * bank, .0142f * z - .45f * bank);
+    float wisps = tuftField(.044f * z - .21f * mist, .048f * x - .13f * bank);
+    float cover = turnProgress(1.04f + .93f * bank + .46f * mist + .21f * wisps);
+    return localLight(p) * ridgeLight(p) * (.196f + .804f * cover);
+  }
   float field = sinf(.051f * x + .037f * z) + .58f * cosf(.079f * z - .104f * x) +
                 .23f * sinf(.171f * z + .13f * x + .9f * sinf(.31f * x));
   float open = fminf(1, fmaxf(0, .97f + field));
   float beam = open * open * (3 - 2 * open);
-  if (route == CROWNLINE) {
-    float c = .56f * sinf(.0214f * x + .0137f * z) + .48f * cosf(.0277f * z - .0121f * x);
-    float taper = turnProgress(.91f + .77f * c + field * .31f);
-    return localLight(p) * ridgeLight(p) * (.29f + .71f * taper) * (.91f + .09f * beam);
-  }
   if (route == CLOUDSPIRE)
     return localLight(p) * ridgeLight(p) * (.49f + .51f * beam);
   return localLight(p) * ridgeLight(p) * (.12f + .88f * beam);

@@ -144,7 +144,7 @@ async function main() {
   const beats = survey ?
     [74, 215, 518, 1165, 1620, 1973, 1990, 2000, 2004, 2010, 2016, 2020, 2045, 2430, 2800, 3370, 3524, 3569, 3745, 3990, 4100, 4121] :
     line ?
-    [28, 45, 57, 65, 74, 84, 99, 110, 122, 129, 146, 153, 164, 174, 187, 203, 239, 294, 353, 556] :
+    [28, 45, 57, 65, 74, 84, 99, 110, 122, 129, 146, 153, 158, 164, 174, 187, 203, 239, 294, 353, 556] :
     [0, 15, 32, 53, 74, 91, 108, 137, 151, 165, 183, 197, 213, 234, 255];
   let at = -1;
   for (const tick of beats) {
@@ -158,6 +158,9 @@ async function main() {
     assert.equal(state['game.phase'], 1);
     assert.equal(state['game.cup'], 1);
     assert.equal(state['game.ghostActive'], 0);
+    if (line && route === 6 && tick === 158)
+      assert.ok(Math.abs(state['game.redFlip'] - .5) < .01, 'Red should be inverted above the lip');
+    if (line && route === 6 && (tick === 129 || tick === 174)) assert.equal(state['game.redFlip'], 0);
     at = tick;
   }
 }

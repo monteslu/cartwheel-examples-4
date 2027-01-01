@@ -115,6 +115,14 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     reach = crest + 5.7f * tanhf(below * .18f) + below * .073f +
             soften * (9.8f * rib + 3.15f * rock + 1.1f * joint) + foot * 42;
     reach += soften * (1 - foot) * (6.9f * fin * fin + .79f * strata + 8.f * fan + 4.24f);
+    // Break up the curtain below the inland meadows. The outer
+    // wall recedes in stages into gullies beneath the overhangs.
+    if (side > 0) {
+      float split = tuftField(.021f * s - .004f * below, .0204f * below + .006f * s);
+      float seam = tuftField(.063f * s - .019f * below, .051f * below + .45f * split);
+      float deep = turnProgress(below / 51) * (1 - foot);
+      reach += deep * (27 * split + 15 * seam + 8 * rock + 4 * joint - (rim - 94) * .765f);
+    }
   }
   // Ease out the tighter bends below the cliff lip. The face follows
   // the large-scale arc as it flares into the river plain.

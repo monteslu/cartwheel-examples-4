@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.28.0
+
+**Skybreak** takes Crownline around a new limestone headland. Follow
+the red jersey over the first gap in the Cup. Leave room on the approach
+and watch #8 throw a backflip. Crowd the launch and the rider stays
+straight. Each rival has favourite jumps on the seven mountains.
+
+Afternoon sun breaks through the clouds across the high meadow.
+The northern ridge bends around the river towns. Look past the spire
+to see the next bridge and the streets beyond the rail yards.
+
 ## 0.27.0
 
 **Skybreak** adds backflips on all seven mountains. Hold up and tap

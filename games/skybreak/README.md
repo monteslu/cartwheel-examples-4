@@ -1,5 +1,15 @@
 # Skybreak
 
+![Following the red jersey over the lip above the river](art/river-park.jpg)
+
+[Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.28.0/skybreak-preview-river-5a81507497.mp4)
+
+Choose Crownline and Cup. Leave the red jersey room at the first
+lip to see a backflip against the sky. Close the gap before takeoff
+and the rider keeps both wheels in line.
+
+![Number eight upside down over the first gap](art/river-flight.jpg)
+
 ![Following the red jersey across Crownline’s fourth gate](art/flip-city.jpg)
 
 [Watch two backflips and the slow-motion replay at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.27.0/skybreak-preview-backflip.mp4)
@@ -7,10 +17,6 @@
 **Try a [backflip](#backflip) in Flow.** Press up once from Race, then hold Pedal.
 When the bike jumps, hold up and tap Jump. Release up as the bar enters green.
 Tap down to pump the landing.
-
-![Following the red jersey over the lip above the river](art/river-park.jpg)
-
-[Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.26.0/skybreak-preview-river-15ce204540.mp4)
 
 [Watch four sections of the descent through three cameras at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-valley.mp4)
 
@@ -694,17 +700,18 @@ with `scripts/skybreak-make-art.sh` after capturing the WebGPU replay and the ba
 
 Crownline places the river 1,520 metres below the start. The city and countryside
 share one ground plane. Three aerial maps line up at the bridges and stadium.
-Run `node scripts/skybreak-roofs.mjs` after changing `quays.png` or `county.png`.
-It finds likely roofs in the inner city and suburbs, samples the colour and estimates
+Run `node scripts/skybreak-roofs.mjs` after changing `quays.png`, `county.png` or `valley.png`.
+It finds likely roofs from the docks to the river towns, samples the colour and estimates
 the angle of each street. Run `node scripts/skybreak-blocks.mjs` to fit the smaller
 terraces and tree crowns on both banks. Five bridge decks follow the roads on the
 map. Seven ferries leave wakes as they pass under the spans. Two overlapping
 2048 × 2048 shadow maps let buildings shade the streets and neighbouring towers.
-The inner map resolves individual houses. The outer map extends to the rail yard.
+The inner map resolves individual houses. The outer map spans 14.7 km across the valley.
 
 A second ridge branches off beyond the high park. Its crest carries four paths
-through the trees before it descends into the suburbs. The paths share the same
-ground texture atlas as the race course.
+through the trees before it turns across the valley and drops into the suburbs.
+The paths share the same ground texture atlas as the race course. Below the
+rim, gullies follow inclined rock layers. Stands of scrub cling to the ledges.
 
 The high ground curves so far around the city that light can cross the ridge twice.
 The game stores the highest point between each section of the slope and the sun.

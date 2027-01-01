@@ -40,7 +40,12 @@ export function paintCrag(ctx, park) {
     // of a bluff still shows the scale of the escarpment.
     const band = dot(point, vec3(.18, 1, -.095));
     const course = dot(point, vec3(.809, 0, .528));
-    const fold = noise(vec2(course.mul(.016), band.mul(.021)));
+    // On the far side of the valley entire cliff bands share the same
+    // tide line. Fold them across the smaller joints and let evergreens
+    // colonise broken ledges where there is enough soil to take root.
+    const mass = noise(vec2(course.mul(.0034), band.mul(.0041)));
+    const beds = noise(vec2(course.mul(.0069), band.mul(.028)).add(mass.wz.mul(1.65)));
+    const fold = noise(vec2(course.mul(.016), band.mul(.021)).add(mass.xy.mul(.42)));
     const planes = noise(vec2(course.mul(.041), band.mul(.185)).add(fold.xz.mul(1.38)).add(slope.xz.mul(.46)));
     const seam = noise(vec2(course.mul(.172), band.mul(.92)).add(planes.xw.mul(1.04)).add(block.yz.mul(.31)));
     const fractures = noise(vec2(course.mul(.192).add(fold.w), band.mul(.027)).add(planes.xy.mul(.43)));
@@ -49,7 +54,13 @@ export function paintCrag(ctx, park) {
     const minerals = mix(vec3(.84, .93, 1.13), vec3(1.21, 1.13, .93), warm);
     const vein = seam.w.mul(.49).add(planes.x.mul(.84)).add(fold.w.mul(.48))
       .sub(split.mul(.39)).add(1.08).max(.22);
-    const limestone = gneiss.mul(vein).mul(minerals);
+    const wash = beds.w.mul(.91).add(mass.x.mul(.54)).add(fold.y.mul(.51)).add(1);
+    const pale = smoothstep(.65, 1.24, wash);
+    const chalkFace = mix(vec3(.64, .73, .83), vec3(1.45, 1.36, 1.29), pale);
+    const soil = beds.z.add(fold.x.mul(.72)).add(planes.x.mul(.68)).add(chips.y.mul(.21));
+    const bushes = smoothstep(.22, .51, soil).mul(smoothstep(.18, .72, raw.y));
+    const limestone = mix(gneiss.mul(vein).mul(minerals).mul(chalkFace),
+      grass.mul(vec3(.5, .71, .75)), bushes);
     albedo = mix(limestone, field, living).toVar();
   }
   const height = mix(stone.g.mul(0.38).div(cover.y).add(chips.w.mul(0.041)), stems.g.mul(0.051), living);

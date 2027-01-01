@@ -686,6 +686,7 @@ static void init(void *u) {
   cw_debug_i32("game.sprintMedal", &sprintRank);
   cw_debug_i32("game.sprintTotal", &sprintTotal);
   cw_debug_i32("game.cup", &g.cup);
+  cw_debug_f32("game.redFlip", &redFlip);
   cw_debug_i32("game.place", &g.place);
   cw_debug_i32("game.cupRounds", &series.rounds);
   cw_debug_i32("game.cupPlace", &seriesPlace);

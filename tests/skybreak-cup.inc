@@ -41,6 +41,10 @@ static Ride cupRun(int k, int tucked, int output) {
       assert(cupPlace(k, cupFinish(k, i)) + 1 == cupPlace(k, cupFinish(k, i) + 1));
       if (fabsf(rivalAir(k, b.s)) < 1 && fabsf(rivalAir(k, before.pack[i].s)) < 1)
         assert(b.space == before.pack[i].space);
+      if (k == CROWNLINE && i == 0 && tucked && r.tick >= 140 && r.tick <= 172)
+        assert(cupMove(&r, i) == FLIP && courseRun(k, b.s) - courseRun(k, r.s) > 5);
+      if (!b.space || fabsf(rivalAir(k, b.s)) >= 1)
+        assert(cupMove(&r, i) == AIR);
     }
   }
   if (output)

@@ -16,20 +16,22 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Following the red jersey over the lip above the river](games/skybreak/art/river-park.jpg)
+
+[Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.28.0/skybreak-preview-river-5a81507497.mp4)
+
+Go left once from Cloudspire and down twice from Race for Crownline Cup.
+Pass the first two riders on the ridge. Give the red jersey room at the
+first lip to see a backflip against the sky.
+
+![Number eight upside down over the first gap](games/skybreak/art/river-flight.jpg)
+
 ![Backflip above Crownline with the red jersey just ahead](games/skybreak/art/flip-city.jpg)
 
 [Watch two backflips and the slow-motion replay at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.27.0/skybreak-preview-backflip.mp4)
 
 Try a [backflip](games/skybreak/README.md#backflip) in Flow. Hold up and tap
 Jump as the bike rises. Release up in the green and tap down to pump the landing.
-
-![Following the red jersey over the lip above the river](games/skybreak/art/river-park.jpg)
-
-[Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.26.0/skybreak-preview-river-15ce204540.mp4)
-
-Go left once from Cloudspire and down twice from Race. In the Cup,
-pass the first two riders on the ridge and chase the red jersey over
-the blind crest. The trail turns left as it drops into the park.
 
 **Beat 12.27 seconds on First dive.** Press up twice from Race and left once
 for Crownline. Catch all five gates on the way down. Tap down just before

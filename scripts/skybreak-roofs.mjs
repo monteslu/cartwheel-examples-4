@@ -6,8 +6,9 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('../games/skybreak/assets/', import.meta.url));
-function plan(outskirts) {
-  const { rgb, w, h } = readPng(dir + (outskirts ? 'county.png' : 'quays.png'));
+function plan(source, path) {
+  const outskirts = source === 'county', valley = source === 'valley';
+  const { rgb, w, h } = readPng(dir + source + '.png');
   const light = (x, y) => {
     const i = 3 * (y * w + x);
     return 0.26 * rgb[i] + 0.58 * rgb[i + 1] + 0.16 * rgb[i + 2];
@@ -21,14 +22,24 @@ function plan(outskirts) {
     return (seed >>> 0) / 4294967296;
   };
   const occupied = new Uint8Array(w * h);
-  const trials = outskirts ? 235000 : 85000;
+  const trials = valley ? 184000 : outskirts ? 235000 : 85000;
   for (let trial = 0; trial < trials; ++trial) {
     const x = Math.floor((0.064 + 0.872 * random()) * w);
     const y = Math.floor((0.064 + 0.872 * random()) * h);
     if (occupied[y * w + x]) continue;
     const u = x / w, v = y / h;
     let spacing = 9;
-    if (outskirts) {
+    if (valley) {
+      // Fit contiguous clusters in the floodplain. Invert the same
+      // registration used to sample valley.png over the county survey.
+      const a = u - .50257, b = v - .50643;
+      const det = .47347 * .47123 - .00057 * .00026;
+      const e = (a * .47123 - b * .00057) / det;
+      const n = (b * .47347 - a * .00026) / det;
+      const radius = Math.max(Math.abs(e), Math.abs(n));
+      if (radius < .408 || Math.hypot(a, b) > .407) continue;
+      spacing = 3.38 + 4.3 * (radius - .4);
+    } else if (outskirts) {
       // Use the inverse of the two surveys' registration in sbsky.
       // Leave room for the rail yard and the inner survey.
       const a = u - 0.49413, b = v - 0.50314;
@@ -60,7 +71,7 @@ function plan(outskirts) {
       g += green;
       b += blue;
     }
-    if (water > 6 || warm < (spacing < 6 ? 7 : 9)) continue;
+    if (water > (valley ? 2 : 6) || warm < (valley ? 5 : spacing < 6 ? 7 : 9)) continue;
     const gap = Math.ceil(spacing);
     for (let j = -gap; j <= gap; j++) for (let i = -gap; i <= gap; i++) {
       if (i * i + j * j <= spacing * spacing) occupied[(y + j) * w + x + i] = 1;
@@ -74,11 +85,11 @@ function plan(outskirts) {
     item[7] = 255 * (0.5 + 0.5 * Math.atan2(2 * xy, xx - yy) / Math.PI);
     samples.push(item);
   }
-  if (samples.length < 2000 || samples.length > (outskirts ? 32000 : 11000)) throw Error('Check the quays survey');
-  const path = outskirts ? 'outskirts.bin' : 'roofs.bin';
+  if (samples.length < 2000 || samples.length > (outskirts ? 32000 : 11000)) throw Error('Check ' + source);
   writeFileSync(dir + path, Buffer.concat(samples));
   console.log(path, samples.length);
 }
 
-plan(false);
-plan(true);
+plan('quays', 'roofs.bin');
+plan('county', 'outskirts.bin');
+plan('valley', 'villages.bin');

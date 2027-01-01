@@ -5,18 +5,18 @@ typedef struct {
   float x, z, y, rim;
 } Divide;
 static const Divide promontory[] = {
-    {281, -476, -228, 29},    {276, -539, -194, 51},    {261, -588, -192, 57},    {242, -672, -199, 54},
-    {208, -793, -229, 48},    {170, -897, -248, 47},    {141, -1043, -270, 48},   {125, -1213, -289, 39},
-    {126, -1432, -324, 31},   {142, -1647, -381, 35},   {179, -1904, -432, 39},   {249, -2350, -504, 38},
-    {364, -2647, -559, 44},   {509, -2870, -642, 43},   {720, -3091, -721, 36},   {903, -3222, -814, 38},
-    {1244, -3456, -975, 46},  {1479, -3532, -1016, 61}, {1882, -3581, -1119, 72}, {2161, -3550, -1240, 75},
-    {2483, -3537, -1293, 69}, {2968, -3611, -1404, 77}, {3444, -3753, -1443, 94}, {3904, -3921, -1577, 85},
+    {281, -476, -228, 29},    {276, -539, -194, 51},     {261, -588, -192, 57},     {235, -672, -201, 61},
+    {192, -793, -217, 57},    {135, -921, -243, 50},     {101, -1083, -258, 61},    {70, -1241, -277, 52},
+    {66, -1432, -286, 54},    {78, -1647, -303, 57},     {128, -1846, -319, 74},    {217, -2066, -343, 65},
+    {356, -2260, -388, 112},  {527, -2444, -419, 134},   {730, -2582, -365, 89},    {981, -2692, -341, 113},
+    {1287, -2798, -385, 78},  {1650, -2840, -473, 121},  {2047, -2819, -487, 115},  {2375, -2750, -568, 109},
+    {2727, -2776, -731, 125}, {3156, -3003, -1036, 137}, {3658, -3284, -1267, 124}, {4305, -3371, -1603, 154},
 };
 enum {
   NORTH_STEPS = 28,
   NORTH_LAST = NORTH_STEPS * (sizeof promontory / sizeof promontory[0] - 1),
   NORTH_SOD = 11,
-  NORTH_SIDE = NORTH_SOD + 19
+  NORTH_SIDE = NORTH_SOD + 38
 };
 static Divide divideAt(float sample) {
   sample = fmaxf(0, fminf(sample, NORTH_LAST - .001f));
@@ -39,24 +39,41 @@ static Hillside headlandPoint(Divide at, P right, int j) {
   float tor = tuftField(.031f * p.x + .38f * notch, .028f * p.z);
   float bed = tuftField(.076f * p.x, .061f * p.z);
   float heart = 1 - u * u;
+  // Let the older ridge open into a broad moor as it turns back
+  // above the town. Expose a chain of sunlit bluffs below the crest.
+  float back = turnProgress((-at.z - 782) / 1160);
+  float spur = tuftField(.0047f * p.x + .37f * fold, .0061f * p.z);
+  float hollow = tuftField(.012f * p.x - .003f * p.z, .017f * p.z + .64f * spur);
+  p.y += back * (17 * spur + 8 * hollow + 4.1f * tor + 10 * heart);
+
   p.y += 4.1f * tor + 1.66f * bed + 1.9f * fold + 2.7f * heart - 6.4f * u * u * u * u;
   float alt = fmaxf(p.y - TOWN_Y, 1);
   float depth = v * v * (.314f + .686f * v) * (alt + 18);
-  float line = tuftField(.039f * at.z + .027f * at.x + .316f * notch, .008f * depth);
-  float gash = tuftField(.096f * at.x - .093f * at.z + .53f * line, .018f * depth);
-  float ledge = tuftField(.032f * at.x - .047f * at.z, .13f * depth + .17f * gash);
+  // The drainage cuts only the top of the escarpment. At depth,
+  // follow the displaced strata instead of extruding the turf outline.
+  float along = at.x - .74f * at.z;
+  float dip = depth + .183f * at.x - .072f * at.z;
+  float fault = tuftField(.0037f * along + .0018f * depth, .007f * dip);
+  float shelf = tuftField(.0083f * along - .005f * depth, .021f * dip + .53f * fault);
+  float line = tuftField(.024f * along + .62f * fault + .15f * shelf, .016f * depth);
+  float gash = tuftField(.067f * along + .53f * line, .038f * dip + .23f * fault);
+  float ledge = tuftField(.018f * along + .003f * depth, .075f * dip + .32f * gash);
   float t = turnProgress(depth / 24);
-  float flare = depth * (.047f + .035f * fold) + 34 * turnProgress((v - .68f) / .32f);
-  float relief = .56f * line + .28f * gash + .16f * ledge;
-  float reach = 7.3f * tanhf(depth * .156f) + t * (10.1f + 21 * relief) + flare;
+  float flare = depth * .063f + 76 * turnProgress((v - .67f) / .33f);
+  float relief = .5f * line + .3f * gash + .2f * ledge;
+  float apron = turnProgress(depth / 113);
+  float reach = 7.3f * tanhf(depth * .156f) +
+                t * (11 + 20 * relief + 8 * shelf + back * (11 * hollow + 21 * fault)) + flare +
+                apron * (15 * shelf + 21 * fault + 9 * gash - rib * at.rim - back * 11 * hollow);
   p = add(p, mul(right, side * reach));
   p.y -= depth;
   float pasture = turnProgress((1 - u) * 6.4f + .63f + .51f * bed - .17f * depth);
   Tint grass = {1.27f, 1.12f, .93f};
   Tint rock = {1.08f, 1.12f, 1.16f};
   Tint hue = blendSun(rock, grass, pasture);
-  float fissure = tuftField(at.x * .011f + at.z * .0177f + .47f * line, p.y * .041f);
-  float mineral = .82f + .45f * relief + .29f * ledge + .13f * notch + .42f * fissure;
+  float fissure = tuftField(along * .009f + .33f * line, dip * .036f + .26f * fault);
+  float mineral =
+      .82f + back * (.102f + .154f * fault) + .29f * relief + .23f * ledge + .19f * shelf + .53f * fissure;
   mineral = fmaxf(.22f, mineral + (.96f + .114f * bed - mineral) * pasture);
   return (Hillside){p, lit(hue, mineral), pasture};
 }

@@ -75,4 +75,5 @@ int sprintSteer(const Ride *r);
 int cupFinish(int route, int rider);
 int cupPlace(int route, int ticks);
 int cupPoints(int place);
+int cupMove(const Ride *r, int id);
 Standings standings(const unsigned times[ROUTES]);

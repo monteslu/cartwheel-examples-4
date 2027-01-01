@@ -960,6 +960,7 @@ static void ravine(int end) {
 #include "exposure.inc"
 #include "sight.inc"
 #include "runout.inc"
+static float redFlip;
 static void opponent(int j) {
   Rig *rig = &rigs[j];
   t3_object *racer = rig->body;
@@ -986,16 +987,15 @@ static void opponent(int j) {
   bool spinJump = route == CROWNLINE
                       ? (jumpGate == 1 || jumpGate == 7 || jumpGate == 17 || jumpGate == 22 || jumpGate == 31)
                       : route != CLOUDSPIRE || t < 90;
-  if (g.cup) {
-    // Independent aerial styles. Reserve a spin for a clear landing
-    // so another rider never takes a sideways wheel through the bars.
-    spinJump = g.pack[id].space && (j == 0 ? spinJump : j == 2 ? jumpGate % 5 == 2 : jumpGate % 4 == 0);
-  }
+  int move = g.cup ? cupMove(&g, id) : spinJump ? SPIN : WHIP;
+  bool upside = move == FLIP;
+  spinJump = upside || move == SPIN;
+  float inversion = 0;
   float rise = route == CLOUDSPIRE && spinJump ? 3.55f : 1.25f;
   if (route == CROWNLINE)
     rise = spinJump ? 2.57f : .84f + .55f * turnProgress((t - s - 1) / 5);
   if (g.cup)
-    rise = spinJump ? 2.25f : .98f + .14f * j;
+    rise = upside ? 2.81f : spinJump ? 2.25f : .98f + .14f * j;
   float lift = arc * rise;
   a = add(a, mul(uphillNormal(t, slopeR), lift - .433f * sinf(diveR)));
   t3_object_set_position(rig->front, 0, .372f + fork, -.799f);
@@ -1006,7 +1006,18 @@ static void opponent(int j) {
   float pitchR = slopeR + diveR + arc * (.27f * air - .13f);
   // On the fast lower jumps tuck the rear wheel to one side and
   // straighten out on landing, keeping the rider over the pedals.
-  if (!spinJump) {
+  if (upside) {
+    float u = fminf(1, fmaxf(0, .5f + .5f * air));
+    inversion = u - .065f * sinf(6.2831853f * u);
+    // Turn slightly across the lip while the rider looks back over
+    // the downhill shoulder. Recover the bank before touching down.
+    rotation = .032f * arc * (j == 2 ? -1 : 1);
+    roll = .193f * arc * (j == 2 ? 1 : -1);
+    pitchR -= .18f * arc * air;
+  } else if (move == AIR) {
+    rotation = 0;
+    roll = .07f * arc;
+  } else if (move == WHIP) {
     float side = route == CROWNLINE && (jumpGate & 1) ? -1 : 1;
     if (j == 2)
       side = -side;
@@ -1025,8 +1036,13 @@ static void opponent(int j) {
     a = add(a, mul(bias, arc));
   }
   t3_object_set_position(racer, a.x, a.y, a.z);
+  if (upside && arc > 0) {
+    somersault(racer, inversion, 1);
+    if (!j)
+      redFlip = inversion;
+  }
   pedal(rig, phase, wheelDistance(t));
-  relight(rig, phase, t, true);
+  relight(rig, phase, t, true, arc > 0 ? inversion : 0);
 }
 static void view(void) {
   int w, h;
@@ -1045,7 +1061,7 @@ static void view(void) {
     setupExposure();
     // Keep the far side of the river in depth order. The near
     // plane remains inside the arc of the grips at full lock.
-    eye = t3_perspective_camera_new(69, 1920.f / 1080, .117f, 6000);
+    eye = t3_perspective_camera_new(69, 1920.f / 1080, .117f, 11200);
     const char *names[] = {"vista.png", "meadow.png", "soil.png",  "firs.png",  "puff.png",  "dawn.png",
                            "ember.png", "gneiss.png", "tide.png",  "mesa.png",  "frost.png", "cyclist.png",
                            "mtb.png",   "jersey.png", "rival.png", "tidal.png", "amber.png"};
@@ -1360,10 +1376,11 @@ static void view(void) {
     bank = 0;
   }
   t3_object_set_position(eye, x, y, z);
+  redFlip = 0;
   for (int j = 0; j < riderCount; j++)
     if (j != 1)
       opponent(j);
-  relight(&rigs[1], g.crank, s, !g.fallTicks);
+  relight(&rigs[1], g.crank, s, !g.fallTicks, g.flip ? flipTurn(g.tick - g.flipStart, g.flip) : 0);
   rideGhost();
   if (!bareRock()) {
     float swing = .08f * g.slide + .61f * g.drift;

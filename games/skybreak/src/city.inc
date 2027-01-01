@@ -1,11 +1,11 @@
 // The city stays on one level beneath the entire course. Streets and
 // shadows share the same coordinate transform as the 3D architecture.
 // Keep the shadow extents in sync with the district surveys in sbsky and sbmetro.
-enum { DISTRICT = 2048, SHADOW_SPAN = TOWN_SPAN * 217 / 100 };
+enum { DISTRICT = 2048, SHADOW_SPAN = TOWN_SPAN * 376 / 100 };
 static uint8_t silhouettes[DISTRICT][DISTRICT][4];
 static t3_material *citySky;
 static t3_texture *cityShade;
-static cw_res addresses, outerPlan, streets;
+static cw_res addresses, outerPlan, streets, villagePlan;
 
 static void registerCity(void) {
   static const cw_surface_param skyParams[] = {
@@ -26,6 +26,7 @@ static void makeDistrict(void) {
   addresses = cw_res_load("roofs.bin", CW_RES_BINARY);
   streets = cw_res_load("blocks.bin", CW_RES_BINARY);
   outerPlan = cw_res_load("outskirts.bin", CW_RES_BINARY);
+  villagePlan = cw_res_load("villages.bin", CW_RES_BINARY);
   citySky = t3_mesh_lambert_material_new(0xffffff);
   citySky->fog = false;
   citySky->depth_write = false;
@@ -70,6 +71,7 @@ static void freeDistrict(void) {
   cw_res_release(addresses);
   cw_res_release(outerPlan);
   cw_res_release(streets);
+  cw_res_release(villagePlan);
   for (int i = 0; i < 5; ++i)
     cw_res_release(townImages[i]);
 }
@@ -520,6 +522,48 @@ static void beyondQuays(void) {
   }
 }
 
+// The small river towns beyond the ring roads are visible as separate
+// settlements. Project the address back through the valley and county
+// registrations from sbsky. Stop well before the camera's far plane.
+static void riverTowns(void) {
+  const cw_blob *plan = cw_res_blob(villagePlan);
+  if (!plan || !plan->len || plan->len % 8)
+    CW_FATAL("Missing river town survey");
+  unsigned keep = seed;
+  for (size_t i = 0; i < plan->len; i += 8) {
+    const uint8_t *lot = plan->data + i;
+    float u = (lot[0] + 256 * lot[1]) / 65535.f - .50257f;
+    float v = (lot[2] + 256 * lot[3]) / 65535.f - .50643f;
+    float det = .47347f * .47123f - .00057f * .00026f;
+    float a = (u * .47123f - v * .00057f) / det;
+    float b = (v * .47347f - u * .00026f) / det;
+    det = .45074f * .44792f - .00065f * .00084f;
+    float x = (a * .44792f - b * .00065f) / det;
+    float z = (b * .45074f - a * .00084f) / det;
+    P base = PT(TOWN_X + x * TOWN_SPAN, TOWN_Y, TOWN_Z + z * TOWN_SPAN);
+    float reach = turnProgress((.408f - hypotf(u, v)) / .083f);
+    seed = 0x42bccd47u ^ 0x917bf095u * (unsigned)(i + 41);
+    float axis = 3.14159265f * (lot[7] / 255.f - .5f);
+    float field = tuftField(.0014f * base.x, .0018f * base.z);
+    float hill = turnProgress(.56f + field);
+    float w = 10 + rnd() * 12, d = 7 + rnd() * 8;
+    P alongLot = lateral(axis, w), acrossLot = along(axis, d);
+    float height = (9 + 19 * rnd() + hill * (12 + 64 * rnd() * rnd())) * reach;
+    if (height < 8)
+      continue;
+    Tint roof = t3_color_hex((lot[4] << 16) + (lot[5] << 8) + lot[6]);
+    Tint wall = t3_color_hex(rnd() < .35f ? 0xd4c5ac : rnd() < .5f ? 0x91a9ae : 0xb19a89);
+    building(base, alongLot, acrossLot, height, lit(wall, .46f + .52f * rnd()), 3.9f, 4.2f,
+             height < 27 ? d * .45f : 0, roof);
+    if (height > 49 && rnd() < .23f) {
+      base.y += height;
+      float top = 12 + 97 * rnd() * rnd();
+      block(base, mul(alongLot, .62f), mul(acrossLot, .87f), top, wall, 3.9f, 4.4f);
+    }
+  }
+  seed = keep;
+}
+
 // Locate clusters along different streets. The seed image supplies
 // roof colours and keeps roads, the stadium and the river free of towers.
 static void northRidge(void);
@@ -583,6 +627,7 @@ static void metropolis(int end) {
     if (!inPlaza(base))
       tower(base, size, height, angle, hue);
   }
+  riverTowns();
   beyondQuays();
   neighbourhoods();
   for (int i = 0; i < SPIRES; i++)
