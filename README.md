@@ -18,6 +18,8 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Catching a rear-wheel slide on the cliff above the city](games/skybreak/art/slide-edge.jpg)
 
+[Watch all four catches and the jump in one ride, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.43.0/skybreak-preview-slide.mp4)
+
 Choose **Play** during the first demo to ride Crownline in **Trail**.
 Hold Pedal to follow the red jersey. Tap Camera for Helmet, Shoulder
 or Chase.

@@ -160,7 +160,7 @@ async function turns() {
     await ride(1235);
     const takeoff = await ride(1238, { ...pedal, west: true });
     await ride(1252);
-    const axes = tour || camera ? { rx: 0.55, ry: -0.27 } : { rx: -0.19, ry: 0.28 };
+    const axes = tour || camera ? { rx: -0.71, ry: -0.085 } : { rx: -0.19, ry: 0.28 };
     const turn = { ...outside, axes };
     await ride(1267, turn);
     const high = await ride(1288, turn);

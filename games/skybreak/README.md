@@ -2,6 +2,8 @@
 
 ![Catching a rear-wheel slide on the cliff above the city](art/slide-edge.jpg)
 
+[Watch all four catches and the jump in one ride, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.43.0/skybreak-preview-slide.mp4)
+
 Choose **Play** during the first demo to ride Crownline in **Trail**.
 Hold Pedal to follow the red jersey. Tap Camera for Helmet, Shoulder
 or Chase.
@@ -226,13 +228,13 @@ scrubs speed and costs you the pump. Use Display for a clear view.
 
 ![The approach to the first slide from Chase view](art/slide-fall.jpg)
 
-![The bike coming back down the bank](art/slide-bank.jpg)
-
 Try the grassy bank on the right after the first big drop on Crownline.
 Keep pedalling, turn right and squeeze Brake. Watch the rear tyre
 move left. When the bar turns orange, release Brake and turn left.
 You have just under a third of a second to catch the slide after
 letting go. A short pulse in the pad marks the catch.
+
+![The bike coming back down the bank](art/slide-bank.jpg)
 
 On the way back across the dirt, squeeze Brake while turning left.
 Release and steer right before the front tyre gets too close to the
@@ -243,6 +245,8 @@ a hop or a missed catch earns no distance.
 Each mountain saves the longest chain in metres for assisted and
 Direct steering separately. You can see your record at the start.
 Practice lets you retry the line without changing it.
+
+![Clearing the crest above the river after the fourth slide](art/slide-air.jpg)
 
 #### Outside line
 
@@ -1062,8 +1066,15 @@ and recovery after riding over the edge.
 node tests/skybreak-slide.mjs gl --shoulder
 node tests/skybreak-slide.mjs webgpu --clean --shoulder
 node tests/skybreak-slide.mjs webgpu --clean --chase
+node tests/skybreak-slide.mjs webgpu --clean --switch
+node tests/skybreak-slide.mjs webgpu --clean --switch --video
 bash scripts/skybreak-slide.sh
 ```
+
+The recording starts in Helmet, changes to Shoulder for the four
+slides and uses Chase for the whip. The last camera tap takes you
+back to Helmet. Use `--whip` in place of `--switch` to follow the
+same inputs from one camera throughout the ride.
 
 The outer fork test checks that the bike takes off to the left,
 lands a whip and pump on the shelf, then returns to the main rut.

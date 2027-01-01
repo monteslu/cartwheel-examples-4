@@ -12,7 +12,11 @@ same save.
 The tyres follow the actual ground under each wheel. The rider
 lowers their hips and looks into the exit, the rear wheel kicks
 grass or grit out of the turn and the pad cues the catch. Large
-rocks sit beyond the rideable part of the bank.
+rocks sit beyond the rideable part of the bank. The tyre noise
+changes as the back wheel crosses the dirt and cuts through grass.
+
+The new recording links four slides over 45.3 metres before a whip
+and a pumped landing. It follows one attempt through all three views.
 
 All six games move to **Cartwheel Engine 0.305.0** with three.c
 0.187.96. The engine reports the sample count supported by its
@@ -25,7 +29,7 @@ the Rainfield renderer checks, Groundswell people and sea checks,
 pad input and exploration traces, Crownfall, Foreshore and Trash
 Kingdoms gameplay. Skybreak checks include all seven mountains,
 both steering settings, five recorded input suites, bank contact,
-manuals and a save brought forward from 0.42.0.
+manuals, a full finish, a fall, rewind and a save from 0.42.0.
 
 ## 0.42.0
 

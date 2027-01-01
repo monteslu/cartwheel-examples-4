@@ -5,9 +5,9 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
-    { "path": "highland-ledge.jpg", "label": "Whip over the outside fork on Crownline" },
+    { "path": "slide-edge.jpg", "label": "Catch a slide above the gorge on Crownline" },
+    { "path": "slide-air.jpg", "label": "Whip over the crest after four linked slides" },
     { "path": "highland-drop.jpg", "label": "Look down the ridge in Helmet view" },
-    { "path": "balance-manual.jpg", "label": "Balance on one wheel above the city" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }

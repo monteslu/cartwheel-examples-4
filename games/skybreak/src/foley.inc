@@ -6,20 +6,65 @@ static cw_sound sounds[FOLEY_COUNT];
 // Keep the rush of air, freewheel and contact noise on independent
 // loops. Backing off the pedals uncovers the ratchet. Dropping into
 // the wake of another rider shields the helmet from the headwind.
-static cw_sound rolling, airNoise, ratchet, fans;
-static cw_voice trail, headwind, freewheel, spectators;
-static float rushGain, hubGain;
+static cw_sound rolling, airNoise, ratchet, fans, scrub, straw;
+static cw_voice trail, headwind, freewheel, spectators, stones, grass;
+static float rushGain, hubGain, soilGain, sodGain;
 static int cheering;
 static cw_voice loopAtRest(cw_sound source) {
   cw_voice v = cw_audio_play(source, &(cw_play_desc){.loop = true, .volume = .001f});
   cw_voice_set_volume(v, 0);
   return v;
 }
+// A continuous contact sound can start at any point in the material.
+// Pebbles knock against the frame in short groups. Grass bends in
+// rough swathes with a deeper hiss as the wheel passes through it.
+static cw_sound scuffBed(bool leaves) {
+  enum { RATE = 24000, JOIN = 720 };
+  int n = leaves ? 72403 : 59051;
+  float *pcm = malloc((n + JOIN) * sizeof *pcm);
+  if (!pcm)
+    CW_FATAL("Cannot allocate tyre audio");
+  unsigned bits = leaves ? 0xfd50175fu : 0x82ce651bu;
+  float bass = 0, body = 0, treble = 0, grit = 0, snap = 0, scatter = 0;
+  for (int i = 0; i < n + JOIN; i++) {
+    bits ^= bits << 13;
+    bits ^= bits >> 17;
+    bits ^= bits << 5;
+    float r = (bits >> 8) / 8388608.f - 1;
+    bass += .021f * (r - bass);
+    body += .106f * (r - body);
+    treble += .43f * (r - treble);
+    scatter *= .9988f;
+    if (r < -.995f)
+      scatter = .59f + .41f * (bits & 255) / 255.f;
+    grit *= leaves ? .993f : .981f;
+    if (r > .987f - .017f * scatter)
+      grit += (.36f + .75f * scatter) * (1 - grit);
+    snap += ((r > .991f ? grit : 0) - snap) * .56f;
+    float rustle = .24f * bass + (.32f * (body - bass) + .051f * (r - treble)) * (.43f + grit);
+    float gravel = .19f * bass + .16f * (treble - body) * (.58f + grit) + .58f * r * snap;
+    float sample = (leaves ? rustle : gravel) * (.67f + .61f * scatter);
+    if (i < n)
+      pcm[i] = sample;
+    else {
+      int j = i - n;
+      float w = turnProgress((float)j / JOIN);
+      pcm[j] = pcm[j] * w + sample * (1 - w);
+    }
+  }
+  cw_sound sound = cw_sound_from_pcm(pcm, n, 1, RATE, NULL);
+  free(pcm);
+  return sound;
+}
 static void startBeds(void) {
   rolling = cw_sound_load("trail.wav", NULL);
   airNoise = cw_sound_load("headwind.wav", NULL);
   ratchet = cw_sound_load("freehub.wav", NULL);
   fans = cw_sound_load("finish.wav", NULL);
+  scrub = scuffBed(false);
+  straw = scuffBed(true);
+  stones = loopAtRest(scrub);
+  grass = loopAtRest(straw);
   trail = loopAtRest(rolling);
   headwind = loopAtRest(airNoise);
   freewheel = loopAtRest(ratchet);
@@ -30,7 +75,9 @@ static void stopBeds(void) {
   cw_voice_set_volume(freewheel, 0);
   if (cheering)
     cw_voice_stop(spectators, .16f);
-  rushGain = hubGain = 0;
+  cw_voice_set_volume(stones, 0);
+  cw_voice_set_volume(grass, 0);
+  rushGain = hubGain = soilGain = sodGain = 0;
   cheering = 0;
 }
 static void mountainSound(float speed, float gain, bool coast) {
@@ -60,7 +107,26 @@ static void mountainSound(float speed, float gain, bool coast) {
   // Loaded gravel rasps behind the swingarm, on the side opposite
   // the turn. Bring the freewheel back in as the lever releases.
   float slip = g.trail ? fabsf(g.drift) * g.brakePull : 0;
-  cw_voice_set_pan(trail, -.41f * slip * g.drift);
+  // Read the material at the rear tyre. Fade the two surfaces through
+  // each rut and let their sounds decay separately on release.
+  float speedRatio = fminf(1, speed / 24);
+  float pressure = gain * close * slip * rollingGain * (1 - lift);
+  float green = 0, rough = 0;
+  if (pressure > .001f && g.tick > 0) {
+    ContactSample a = track[1][g.tick % TRAIL_TICKS];
+    green = sodAt(a.s, a.x);
+    rough = tuftField(2.3f * a.s, .7f * a.x);
+    pressure *= .95f + .27f * rough;
+  }
+  soilGain += .24f * (pressure * (.37f - .31f * green) - soilGain);
+  sodGain += .19f * (pressure * .34f * green - sodGain);
+  cw_voice_set_volume(stones, soilGain);
+  cw_voice_set_volume(grass, sodGain);
+  cw_voice_set_pitch(stones, .56f + .7f * speedRatio + .18f * rough);
+  cw_voice_set_pitch(grass, .62f + .54f * speedRatio - .11f * rough);
+  cw_voice_set_pan(stones, -.47f * g.drift);
+  cw_voice_set_pan(grass, -.33f * g.drift);
+  cw_voice_set_pan(trail, -.32f * slip * g.drift);
   cw_voice_set_pitch(trail, .64f + .77f * fminf(1, speed / 43) + .31f * slip);
   cw_voice_set_volume(trail, gain * rollingGain * (.18f + wind * .59f + .23f * slip) * (1 - .97f * lift) *
                                  (1 - .36f * g.frontLift));
@@ -212,17 +278,13 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     }
   }
   if (g.bankHeight > .32f && oldBank <= .32f)
-    hitSound(GRIT, .46f, rate, pan);
-  else if (brake && g.tick % 24 == 1 && !g.height && roadSpeed() > 1.1f)
+    hitSound(GRIT, g.trail ? .104f : .46f, rate, pan);
+  else if (brake && (!g.trail || !g.driftTicks) && g.tick % 24 == 1 && !g.height && roadSpeed() > 1.1f)
     hitSound(GRIT, (g.trail ? .203f : .46f) * turnProgress(roadSpeed() / 9), rate, pan);
   if (g.driftTicks == 5 && brake)
-    hitSound(GRIT, .57f, .73f, -pan);
+    hitSound(GRIT, g.trail ? .126f : .57f, g.trail ? rate : .73f, -pan);
   if (g.trail && g.driftTicks == SLIDE_LOAD && g.driftCatch)
     cw_input_rumble(0, .035f, .33f, 51);
-  if (g.trail && g.driftTicks > 7 && brake && !(g.tick % 8)) {
-    float grit = .5f + .5f * tuftField(4.9f * g.s, .2f * g.x);
-    hitSound(GRIT, (.125f + .13f * grit) * fabsf(g.drift), .52f + .44f * grit, -.41f * g.drift);
-  }
   if (g.driftBoost == SLIDE_REPORT) {
     cw_input_rumble(0, .27f, .19f, 80);
     if (g.trail) {
