@@ -56,6 +56,20 @@ void seekRide(const Recording *tape, Race *copy, int target, void (*trace)(const
 bool playRide(const Recording *tape, Race *copy);
 float railLead(const Recording *tape, float station);
 
+// A practice attempt forks a replay. Only its own copy of the rider
+// moves after the countdown. The original race, tape and records survive.
+enum { OWN_RUN, LEFT_PASS, FINAL_BEND };
+enum { NO_DRILL, COUNTDOWN, IN_CONTROL, COMPLETED, TRY_AGAIN };
+enum { COUNT_IN = 90, FIRST_EXIT = 906 };
+typedef struct {
+  Race run;
+  int state, guide, mark, countdown, tries;
+  bool passedLeft;
+} Drill;
+int recordGuide(Recording *tape, int guide);
+void startDrill(Drill *d, const Recording *tape, int guide, int mark, void (*trace)(const Race *));
+bool drillStep(Drill *d, const Recording *tape, float steer, bool tuck, bool slide);
+
 // One key every 1.6 m keeps the complete line and four pose channels
 // in a single Cartwheel save slot. The timing splits keep full precision.
 enum { LINE_STEPS = 700 };

@@ -1,5 +1,6 @@
 #include "race.h"
 #include <math.h>
+#include <stddef.h>
 
 // A coastal descent with long sweepers and tighter, linked bends.
 float road(float s) {
@@ -315,7 +316,7 @@ void seekRide(const Recording *tape, Race *copy, int target, void (*trace)(const
 
 // An unattended title run takes its line from the same bends and
 // traffic as a player. It exercises both slides and the tuck.
-void exhibition(Race *r) {
+static void demonstrate(Race *r, Recording *tape) {
   if (solo(r)) {
     int i = r->trial.gate;
     float signedTurn = curve(r->s + r->speed * .114f);
@@ -344,7 +345,71 @@ void exhibition(Race *r) {
     brake = false;
   else if (r->drift > 0)
     brake = true;
-  ride(r, steer, true, brake);
+  if (tape)
+    recordRide(tape, r, steer, true, brake);
+  else
+    ride(r, steer, true, brake);
+}
+void exhibition(Race *r) { demonstrate(r, NULL); }
+
+// Both advanced lessons are actual runs down the Open course. Capture
+// the approach too, so that a retry has the correct line, traffic,
+// momentum, slide history and rival at the handover.
+int recordGuide(Recording *tape, int guide) {
+  Race demo;
+  raceClass(&demo, OPEN);
+  int mark = 0;
+  float entry = guide == LEFT_PASS ? 831.8f : 942.6f;
+  while (demo.phase == RIDING && demo.ticks < REPLAY_LIMIT) {
+    demonstrate(&demo, tape);
+    if (!mark && demo.s >= entry)
+      mark = demo.ticks;
+    if (guide == LEFT_PASS && demo.s >= FIRST_EXIT)
+      break;
+  }
+  return mark;
+}
+
+void startDrill(Drill *d, const Recording *tape, int guide, int mark, void (*trace)(const Race *)) {
+  if (!tape->length) {
+    *d = (Drill){0};
+    return;
+  }
+  // Starting from a result or the very end of its replay needs room
+  // to change the outcome. A selected earlier tick is always honoured.
+  if (mark >= tape->length)
+    mark = tape->length - 4 * 60;
+  if (mark < 0)
+    mark = 0;
+  int tries = d->tries + 1;
+  *d = (Drill){.state = COUNTDOWN, .countdown = COUNT_IN, .guide = guide, .mark = mark, .tries = tries};
+  seekRide(tape, &d->run, mark - COUNT_IN, trace);
+}
+bool drillStep(Drill *d, const Recording *tape, float steer, bool tuck, bool slide) {
+  Race *r = &d->run;
+  if (d->state == COUNTDOWN) {
+    // Near the start, hold the launch pose for the missing approach
+    // frames. The first steerable tick is still exactly the chosen one.
+    bool moved = d->countdown <= d->mark && playRide(tape, r);
+    if (--d->countdown == 0)
+      d->state = IN_CONTROL;
+    return moved;
+  }
+  if (d->state != IN_CONTROL)
+    return false;
+  bool approaching = d->guide == LEFT_PASS && traffic(5, r->ticks) >= r->s - 2.382f;
+  ride(r, steer, tuck, slide);
+  if (r->phase != RIDING) {
+    d->state = r->phase == WON ? COMPLETED : TRY_AGAIN;
+  } else if (d->guide == LEFT_PASS) {
+    // The sixth car approaches in the right lane. The entire board
+    // must pass on its left and the rider must stay on the road after it.
+    if (approaching && traffic(5, r->ticks) < r->s - 2.382f)
+      d->passedLeft = r->x < lane(5);
+    if (r->s >= FIRST_EXIT)
+      d->state = d->passedLeft ? COMPLETED : TRY_AGAIN;
+  }
+  return true;
 }
 
 // Put the rider on the same road and in the same traffic as the race.

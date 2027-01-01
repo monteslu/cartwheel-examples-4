@@ -2,6 +2,8 @@
 
 ![Chasing the blue rider along the headland in a replay with the controls hidden](art/duel.jpg)
 
+[Watch the retry and the sprint to the lighthouse, 27 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.53.0/foreshore-preview-corner-drills.mp4)
+
 [Watch the replay from four angles, 24 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/foreshore-preview-instant-replay.mp4)
 
 [Watch the first 22 seconds of the earlier v0.48.0 race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4) · [Download the cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/foreshore.wasc)
@@ -18,6 +20,14 @@ Finish all three and press **South** to race Open at full speed. Practice leaves
 
 ![The release cue in the last section of practice](art/lesson.jpg)
 
+### Practise the last bends
+
+Press **D-pad down** on the title screen to watch the left turn above the harbour. The blue board is just ahead and a car is coming up the right lane. Press **down** again to try the corner. Follow the countdown, tuck and steer left, then straighten as you pass.
+
+![Holding the inside line in the first corner drill](art/drill.jpg)
+
+Clear the pass and press **South** for the sprint to the lighthouse. A short nudge right sets up the last bend. Cross the stripe ahead of the blue board and press **South** to start a full Open race. During either demonstration, **West** switches corners and **East** returns to the title.
+
 ## Choose your run
 
 Use left or right on the title screen to pick a class. The demonstration changes with your selection. Each class keeps its own best time and best score.
@@ -33,6 +43,7 @@ Use left or right on the title screen to pick a class. The demonstration changes
 |---|---|
 | Left stick or D-pad left and right | Carve, or select a class on the title screen |
 | D-pad up | Show or hide your Slalom ghost on the title screen or mid-run |
+| D-pad down | Try the corner drills from the title or practise the last four seconds from a result |
 | South face button | Start, retry or hold to tuck |
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
 | North face button | Switch between Chase, Trucks and High |
@@ -99,9 +110,18 @@ Press **West** on the results screen to replay the run you just finished. It wor
 | West | Cycle between full, half and quarter speed |
 | North | Switch between Rail, Chase, Trucks and High |
 | D-pad up | Hide or show the controls and timeline |
+| D-pad down | Take over from the current frame for an unranked attempt |
 | East | Return to your results |
 
 The race clock stays stopped. Watching a run leaves your scores, records and Slalom ghost alone. The replay lasts until you retry or return to the title.
+
+### Change your line
+
+After a collision, press **D-pad down** on the result to start four seconds before impact. To choose a different moment, open the replay with **West**, pause with **South** and tap left or right to find the frame. Press **down** there. The last second and a half plays back under a countdown. At **GO**, steering, tuck and slide are yours.
+
+![Clearing the first car on a second attempt](art/recovery.jpg)
+
+Press **down** to repeat from the same spot. If you crash again, tap **left** on the practice result to start three seconds earlier. **East** takes you back to the original replay, paused at the handover. Press **East** again for the original result. Practice attempts leave your wins, scores, Slalom splits and ghost intact.
 
 ## Build and verify
 
@@ -115,6 +135,7 @@ node tests/foreshore-play.mjs
 node tests/foreshore-slalom.mjs
 node tests/foreshore-ghost.mjs
 node tests/foreshore-review.mjs
+node tests/foreshore-drills.mjs
 scripts/foreshore-make-art.sh
 scripts/build.sh foreshore
 node tests/cart-art.mjs foreshore
@@ -130,6 +151,8 @@ The Slalom test runs a gold time of 41.38 seconds, misses a gate on a retry and 
 The ghost test sets a 41.38 s best in a private copy of the cart and shuts the host down. It reloads the save, toggles the ghost from the menu and while steering, then chases it through a clean 41.58 s run. The earlier record must survive. Pass `--from-cart=/path/to/v0.50.0/foreshore.wasc` to earn the initial time in an older cart and check the upgrade. Use `tests/foreshore-rules.sh ghost > tests/foreshore-ghost.inputs` to regenerate that second trace. Use `node tests/foreshore-ghost.mjs webgpu --film` to capture the pursuit in `out/gate/foreshore/personal-best-webgpu.mp4`.
 
 The replay test runs Open to the finish, checks the moving celebration and compares the replay against the race at the same ticks. It also checks camera and speed changes, exact stepping, seeking, a collision and retry. Use `node tests/foreshore-review.mjs webgpu --film` to record one continuous capture from the finish into the full replay and back to the harbour in `out/gate/foreshore/instant-replay-webgpu.mp4`.
+
+The drill test checks a missed pass, both corners, the handoff to Open and recovery from a collision. It then plays the original crash again to verify the line survived. Use `node tests/foreshore-drills.mjs webgpu --tour` to check the recording inputs or `node tests/foreshore-drills.mjs webgpu --film` to record the same sequence in `out/gate/foreshore/corner-drills-webgpu.mp4`.
 
 The race test checks the Open finish, 4 clean exits, 4 close passes and 4,850 points on GL and WebGPU. Each input lasts six ticks. Changing the screenshot list leaves the inputs on the same simulation frames.
 

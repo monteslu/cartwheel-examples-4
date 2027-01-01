@@ -88,10 +88,11 @@ static void entrance(void) {
   if (chosen == SLALOM && !bestTime(chosen))
     textLeft(heavy, "Gold in 43 s", 411, 743, 33, 1, CREAM);
   action("{slide}    Learn to ride", 96, 831, 36);
+  action("{drill}    Corner drills", 467, 831, 36);
   if (chosen == SLALOM && ghost.ready)
-    action(ghost.enabled ? "{ghost}    Ghost on" : "{ghost}    Ghost off", 468, 832, 35);
+    action(ghost.enabled ? "{ghost}    Ghost on" : "{ghost}    Ghost off", 844, 832, 35);
   else if (chosen == SLALOM && book->time)
-    textLeft(sans, "Match your best to save a ghost.", 467, 853, 30, 0, CREAM);
+    textLeft(sans, "Match your best to save a ghost.", 844, 853, 30, 0, CREAM);
   action("{left} {right}  Carve", 93, 962, 33);
   action("{tuck}  Hold to tuck", 448, 962, 33);
   action("{slide}  Slide", 826, 962, 33);
@@ -151,26 +152,26 @@ static void speedo(void) {
   slash(x + w * g.s / FINISH - 5, y - 8, 11, 26, CREAM);
 }
 #include "slalom.inc"
-static void advisory(void) {
+static void advisory(const Race *run) {
   float d;
-  int car = coming(&g, &d);
-  float seconds = car < 0 ? 4 : d / (g.speed + 12 + car % 3);
-  bool threat = car >= 0 && seconds < 2.07f && fabsf(g.x - lane(car)) < 2.341f;
-  float turn = curve(g.s + g.speed * .87f);
-  bool corner = fabsf(turn) * g.speed * g.speed > 9 && g.s + g.speed < FINISH;
+  int car = coming(run, &d);
+  float seconds = car < 0 ? 4 : d / (run->speed + 12 + car % 3);
+  bool threat = car >= 0 && seconds < 2.07f && fabsf(run->x - lane(car)) < 2.341f;
+  float turn = curve(run->s + run->speed * .87f);
+  bool corner = fabsf(turn) * run->speed * run->speed > 9 && run->s + run->speed < FINISH;
   if (threat) {
     float dir = lane(car) < 0 ? 1 : -1;
     slash(786, 91, 332, 67, C(0x922f1de8));
     label(heavy, dir > 0 ? "PASS RIGHT" : "PASS LEFT", 960, 125, 31, 3, CW_WHITE);
-  } else if (g.penalty > .18f) {
+  } else if (run->penalty > .18f) {
     slash(793, 87, 319, 62, INK);
-    label(heavy, g.x > 0 ? "CARVE LEFT" : "CARVE RIGHT", 960, 118, 29, 3, CREAM);
-  } else if (canRelease(&g)) {
+    label(heavy, run->x > 0 ? "CARVE LEFT" : "CARVE RIGHT", 960, 118, 29, 3, CREAM);
+  } else if (canRelease(run)) {
     slash(707, 90, 491, 68, INK);
     prompt("Release {slide}    Hold {tuck}", 960, 103, 33);
-    pressure((45 - g.drift) / 33.f, 718, 162, 469, AQUA);
-  } else if (g.mode == SLALOM) {
-    lineUp();
+    pressure((45 - run->drift) / 33.f, 718, 162, 469, AQUA);
+  } else if (run->mode == SLALOM) {
+    lineUp(run);
   } else if (corner) {
     slash(776, 90, 353, 61, INK);
     label(heavy, turn > 0 ? "SLIDE RIGHT" : "SLIDE LEFT", 960, 119, 30, 2, CREAM);
@@ -231,8 +232,12 @@ static void result(void) {
     textLeft(heavy, text, 91, 637, 33, 1, AQUA);
   }
   action("{tuck}   Retry       {slide}   Replay       {back}   Title", 91, 783, 37);
+  action(recording.length < 240 ? "{drill}   Practise from the start"
+                                : "{drill}   Practise the last 4 seconds",
+         91, 859, 33);
 }
 #include "lesson.inc"
+#include "drills.inc"
 static void reviewOverlay(void) {
   if (replay.hidden)
     return;
@@ -241,16 +246,26 @@ static void reviewOverlay(void) {
   const char *lens = replay.camera == 3 ? "Rail" : lensName[replay.camera];
   const char *rate = replay.rate == 1 ? "1x" : replay.rate == 2 ? "1/2x" : "1/4x";
   bool end = r->ticks == recording.length;
-  cornerShade(0, 836, 192);
+  cornerShade(0, 894, 203);
   slash(61, 44, 9, 56, ORANGE);
-  textLeft(heavy, "REPLAY", 97, 73, 42, 2, CW_WHITE);
+  textLeft(heavy, replay.guide ? "DEMO" : "REPLAY", 97, 73, 42, 2, CW_WHITE);
   snprintf(text, sizeof text, "%s    /    %s%s", lens, end ? "End" : rate,
            replay.paused && !end ? "    Paused" : "");
   textLeft(heavy, text, 311, 77, 33, 1, AQUA);
+  cornerShade(1920, -759, 242);
+  if (replay.guide)
+    textLeft(heavy, replay.guide == LEFT_PASS ? "1 / 2    PASS LEFT" : "2 / 2    FINAL BEND", 1474, 53, 32, 2,
+             CREAM);
+  slash(1487, replay.guide ? 90 : 41, 369, 70, ORANGE);
+  prompt(replay.guide ? "{drill}   Try this corner"
+         : end        ? "{drill}   Try again"
+                      : "{drill}   Take over",
+         1671, replay.guide ? 105 : 56, 33);
   fade(0, 840, 1920, 240, C(0x080c1900), C(0x080c19f8), true);
   snprintf(text, sizeof text, "%d km/h    /    %d m", (int)(r->speed * 3.6f + .5f), (int)r->s);
   textLeft(heavy, text, 62, 916, 31, 1, CREAM);
-  snprintf(text, sizeof text, "%05.2f    /    %05.2f s", r->ticks / 60.f, recording.length / 60.f);
+  int duration = recording.length - replay.first;
+  snprintf(text, sizeof text, "%05.2f    /    %05.2f s", (r->ticks - replay.first) / 60.f, duration / 60.f);
   textLeft(heavy, text, 1574, 916, 31, 1, CW_WHITE);
   if (r->notice && r->phase == RIDING) {
     static const char *events[] = {"",          "DRAFT", "OVERTAKE", "CLOSE PASS", "CLEAN EXIT",
@@ -258,31 +273,33 @@ static void reviewOverlay(void) {
     cw_color ink = r->event == WIDE ? ORANGE : AQUA;
     label(heavy, events[r->event], 959, 916, 31, 2, ink);
   }
-  float t = r->ticks / (float)recording.length;
+  float t = (r->ticks - replay.first) / (float)duration;
   pressure(t, 61, 949, 1798, ORANGE);
-  for (int i = 0; i < recording.length; i++) {
+  for (int i = replay.first; i < recording.length; i++) {
     int event = recording.event[i];
     if (event == NONE || event == SAVED)
       continue;
-    float x = 61 + (i + 1) * 1798.f / recording.length;
+    float x = 61 + (i + 1 - replay.first) * 1798.f / duration;
     cw_color color = event == WIDE ? C(0xff3d25ff) : event == EXIT ? CREAM : AQUA;
     slash(x - 2.5f, 944, 5, 18, color);
   }
   slash(55 + t * 1798, 940, 12, 26, CREAM);
   action(end ? "{tuck}   Restart" : replay.paused ? "{tuck}   Play" : "{tuck}   Pause", 63, 995, 31);
   action(replay.paused ? "{left} {right}   Frame" : "{left} {right}   Skip 3 s", 366, 995, 31);
-  action("{slide}   Speed", 732, 995, 31);
+  action(replay.guide ? "{slide}   Switch" : "{slide}   Speed", 732, 995, 31);
   action("{camera}   Camera", 1011, 995, 31);
   action("{ghost}   Hide", 1342, 995, 31);
-  action("{back}   Results", 1612, 995, 31);
+  action(replay.guide ? "{back}   Title" : "{back}   Results", 1612, 995, 31);
 }
 static void draw(void *u, double dt) {
   (void)u;
   (void)dt;
-  bool demo = g.phase == TITLE;
-  view(replay.active ? &replay.run : demo ? &attract : &g, demo ? titleTicks : -1);
+  bool demo = !drill.state && !replay.active && g.phase == TITLE;
+  view(drill.state ? &drill.run : replay.active ? &replay.run : demo ? &attract : &g, demo ? titleTicks : -1);
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
-  if (replay.active)
+  if (drill.state)
+    drillOverlay();
+  else if (replay.active)
     reviewOverlay();
   else if (demo)
     entrance();
@@ -290,7 +307,7 @@ static void draw(void *u, double dt) {
     lessonCard();
   else if (g.phase == RIDING) {
     speedo();
-    advisory();
+    advisory(&g);
     points();
   } else
     result();

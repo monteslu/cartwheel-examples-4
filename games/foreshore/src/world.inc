@@ -257,8 +257,8 @@ static float slipAngle(float steer, float slide) { return steer * (.917f * slide
 
 // Continue in slow motion beyond the timing beam. Neither the extra
 // wheel revolutions nor the camera sweep may change a saved time.
-static float rollOut(Race *r) {
-  float seconds = finishTicks / 60.f;
+static float rollOut(Race *r, int ticks) {
+  float seconds = ticks / 60.f;
   float rise = ease(seconds / 1.03f);
   float stop = expf(-seconds * .201f);
   float distance = 1.571f * r->speed * (1 - stop);
@@ -316,15 +316,16 @@ static void view(const Race *run, int title) {
   if (trace.run != run || run->ticks != trace.tick)
     wipeMarks();
   Race coast;
-  bool winner = run == &g && run->phase == WON;
+  bool winner = (run == &g || run == &drill.run) && run->phase == WON;
+  int saluteTicks = run == &drill.run ? practiceFinish : finishTicks;
   float salute = 0;
   float time = run->ticks / 60.f;
   if (winner) {
     coast = *run;
-    salute = rollOut(&coast);
+    salute = rollOut(&coast, saluteTicks);
     run = &coast;
-    time += finishTicks / 60.f;
-    if (finishTicks && (grit.count || trace.active))
+    time += saluteTicks / 60.f;
+    if (saluteTicks && (grit.count || trace.active))
       wipeMarks();
   }
   drawGrit();
@@ -336,7 +337,7 @@ static void view(const Race *run, int title) {
     place(cars[i], t, lane(i), 0);
     cars[i]->visible = !solo(run) && t > run->s - 24 && t < run->s + 310;
     rollCar(i, t);
-    if (fabsf(t - run->s) < nearest) {
+    if (cars[i]->visible && fabsf(t - run->s) < nearest) {
       nearest = fabsf(t - run->s);
       leadCar = i;
     }
@@ -396,7 +397,7 @@ static void view(const Race *run, int title) {
   float pitch = .045f * truck + .244f * high + .122f * chase + .5f * (grade(s - 1) - grade(s + 1));
   float span = 58 + 11 * truck + .274f * (run->speed - 13);
   float pan = -.084f * truck;
-  if (title < 0 && run->mode == SLALOM && run->phase == RIDING && ghost.view > .0001f) {
+  if (run == &g && run->mode == SLALOM && run->phase == RIDING && ghost.view > .0001f) {
     // Separate the two silhouettes as the pacer passes. Bring the low
     // lens back between the timing posts before threading each gap.
     float clear = 1;
@@ -455,12 +456,12 @@ static void view(const Race *run, int title) {
   } else if (winner) {
     // Keep the lantern in the shot as the board follows the bend.
     yaw = atan2f(94 - road(s) - run->x, 1229 - s) - .246f;
-    back = 3.39f + .79f * ease(finishTicks / 182.f);
+    back = 3.39f + .79f * ease(saluteTicks / 182.f);
     side = 0;
     pan = -.283f;
     span = 59;
-    rise = 1.64f + .342f * ease(finishTicks / 143.f);
-    pitch = .172f + .053f * ease(finishTicks / 143.f);
+    rise = 1.64f + .342f * ease(saluteTicks / 143.f);
+    pitch = .172f + .053f * ease(saluteTicks / 143.f);
   } else if (run->phase != RIDING && !replay.active) {
     pan = -.237f;
     rise = 1.72f;
@@ -517,7 +518,10 @@ static void view(const Race *run, int title) {
   projectSun(at(s + 7, 0, 1));
   truckShadows(&rigs[0], true);
   truckShadows(&rigs[1], false);
-  groundWheels(leadCar, !solo(run));
+  // A replay seek can skip an entire vehicle. Its hidden wheels have
+  // no world transforms yet and would give the road a zero-length
+  // headlight axis. Use the neutral axles if all cars are out of view.
+  groundWheels(leadCar, cars[leadCar]->visible);
   reflectSea(PT(x, y, z), yaw + pan);
   reflectTraffic(run, leadCar);
   cw_render3d_window_target(render);

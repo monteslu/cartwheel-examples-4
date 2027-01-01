@@ -2,24 +2,108 @@
 // lesson state, haptics and live steering are never simulated again.
 static void seekReview(int tick) {
   wipeMarks();
+  if (tick < replay.first)
+    tick = replay.first;
   seekRide(&recording, &replay.run, tick, skateTrace);
   replay.subTick = 0;
   if (replay.run.ticks == recording.length)
     replay.paused = 1;
 }
-static void beginReview(void) {
+static void beginReview(int guide) {
   memset(&replay, 0, sizeof replay);
+  drill = (Drill){0};
   replay.active = replay.rate = 1;
-  replay.camera = 3;
+  replay.guide = guide;
+  replay.camera = guide ? 0 : 3;
+  if (guide)
+    replay.first = recordGuide(&recording, guide);
   cw_input_rumble_stop(0);
-  seekReview(0);
+  seekReview(replay.first);
+}
+
+static void takeOver(int mark) {
+  replay.active = replay.hidden = 0;
+  practiceFinish = 0;
+  wipeMarks();
+  startDrill(&drill, &recording, replay.guide, mark, skateTrace);
+  cw_input_rumble_stop(0);
+  impact(TIMER, .234f, .728f);
+}
+static void drillInput(void) {
+  if (cw_action_just_pressed(0, buttons[4])) {
+    // Return to the original line, paused on the exact handover frame.
+    replay.active = replay.paused = 1;
+    replay.seekDir = replay.held = 0;
+    seekReview(drill.mark);
+    drill = (Drill){0};
+    cw_input_rumble_stop(0);
+    return;
+  }
+  if (cw_action_just_pressed(0, buttons[7])) {
+    takeOver(drill.mark);
+    return;
+  }
+  if (drill.state == TRY_AGAIN || drill.state == COMPLETED) {
+    if (drill.run.phase == WON && practiceFinish < 36000)
+      practiceFinish++;
+    if (cw_action_just_pressed(0, buttons[2])) {
+      if (drill.guide == LEFT_PASS && drill.state == COMPLETED)
+        beginReview(FINAL_BEND);
+      else if (drill.guide == FINAL_BEND && drill.state == COMPLETED) {
+        chosen = OPEN;
+        startRun();
+      } else
+        takeOver(drill.mark);
+    } else if (!drill.guide && drill.mark > 0 && cw_action_just_pressed(0, buttons[0])) {
+      takeOver(drill.mark - 180);
+    }
+    return;
+  }
+  cameraInput();
+  stick = steering();
+  bool countdown = drill.state == COUNTDOWN;
+  bool moved = drillStep(&drill, &recording, stick, cw_action_pressed(0, buttons[2]),
+                         cw_action_pressed(0, buttons[3]));
+  Race *r = &drill.run;
+  if (moved)
+    skateTrace(r);
+  if (countdown) {
+    if (!drill.countdown) {
+      impact(TIMER, .322f, 1.234f);
+      cw_input_rumble(0, .129f, .227f, 66);
+    } else if (drill.countdown % 30 == 0)
+      impact(TIMER, .234f, .728f);
+    return;
+  }
+  if (drill.state == TRY_AGAIN) {
+    impact(r->phase == BEATEN ? KICK : HIT, .469f, .956f);
+    cw_input_rumble(0, .41f, .18f, 136);
+  } else if (drill.state == COMPLETED) {
+    impact(SNAP, .36f, 1.11f);
+    cw_input_rumble(0, .21f, .36f, 131);
+  } else if (r->notice == 75 && r->event >= THROUGH) {
+    impact(r->event == WIDE ? KICK : TIMER, .267f, r->event == CENTRE ? 1.18f : .84f);
+    cw_input_rumble(0, .085f, .265f, 71);
+  } else if (r->drift == 12)
+    cw_input_rumble(0, .154f, .284f, 71);
 }
 static void reviewInput(void) {
   if (cw_action_just_pressed(0, buttons[4])) {
     replay.active = 0;
+    if (replay.guide) {
+      replay.guide = replay.first = 0;
+      begin(1, NULL);
+      return;
+    }
     // Restore the skid and loose gravel on a crash frame.
     seekReview(recording.length);
     trace.run = &g;
+    return;
+  }
+  if (cw_action_just_pressed(0, buttons[7])) {
+    // For a guided corner the player always gets the whole example.
+    // Personal replays resume from the exact frame on the timeline.
+    takeOver(replay.guide ? replay.first : replay.run.ticks);
     return;
   }
   if (cw_action_just_pressed(0, buttons[6]))
@@ -27,6 +111,10 @@ static void reviewInput(void) {
   if (cw_action_just_pressed(0, buttons[5]))
     replay.camera = (replay.camera + 1) % 4;
   if (cw_action_just_pressed(0, buttons[3])) {
+    if (replay.guide) {
+      beginReview(replay.guide == LEFT_PASS ? FINAL_BEND : LEFT_PASS);
+      return;
+    }
     replay.rate = replay.rate == 4 ? 1 : replay.rate * 2;
     replay.subTick = 0;
   }

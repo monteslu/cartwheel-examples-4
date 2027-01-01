@@ -132,6 +132,21 @@ for (const gpu of hosts.length?hosts:['gl','webgpu']) {
       await play(1,{east:true});
       await play(2);
       await check('returnToGold',{...done,review:0,ghostOn:1});
+      // Run the final gates from the result shortcut. This is a real
+      // finish in practice. The saved ghost and run count must survive.
+      await play(1,{down:true});
+      await play(90);
+      await check('practiseGates',{...done,drill:2,drillMark:2255,drillTicks:2255});
+      // Reuse the steering trace without the filming camera changes.
+      await rideTo(h,i=>chase[i],2255,2495);
+      await check('practiseFinish',{...done,drill:3,drillPhase:2,drillTicks:2495,
+        drillMissed:0,ghostOn:1,hasGhost:1,trialBest:2483});
+      await play(1,{east:true});
+      await play(1);
+      await check('practiseReplay',{...done,drill:0,review:1,reviewTicks:2255,reviewPaused:1});
+      await play(1,{east:true});
+      await play(2);
+      await check('keepGold',{...done,drill:0,review:0,ghostOn:1,hasGhost:1,trialBest:2483});
     }
     // The translucent rider is strictly cosmetic. The original Open
     // rider, camera and traffic must be restored on returning to Open.

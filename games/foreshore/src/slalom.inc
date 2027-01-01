@@ -1,20 +1,20 @@
 // Show the same width of road as the timing camera covers. The narrow
 // white marker is the actual deck centre, including drift after a turn.
-static void lineUp(void) {
-  int next = g.trial.gate;
+static void lineUp(const Race *run) {
+  int next = run->trial.gate;
   if (next == GATES)
     return;
   Gate gate = gates[next];
-  float offset = gate.x - g.x;
+  float offset = gate.x - run->x;
   bool clear = fabsf(offset) <= gate.clearance;
-  int metres = (int)ceilf(gate.station - g.s);
+  int metres = (int)ceilf(gate.station - run->s);
   char cue[64];
   snprintf(cue, sizeof cue, "%s     %d m", clear ? "ON LINE" : offset > 0 ? "RIGHT" : "LEFT", metres);
   slash(774, 84, 358, 72, INK);
   label(heavy, cue, 960, 114, 31, 2, clear ? AQUA : CREAM);
   slash(809, 147, 302, 5, C(0xfff3da50));
   slash(960 + 35 * (gate.x - gate.clearance), 144, 70 * gate.clearance, 10, clear ? AQUA : ORANGE);
-  slash(956 + 35 * g.x, 139, 8, 20, CW_WHITE);
+  slash(956 + 35 * run->x, 139, 8, 20, CW_WHITE);
 }
 static void showSplit(void) {
   if (!g.notice || g.event < THROUGH)
@@ -69,4 +69,5 @@ static void slalomResult(void) {
     snprintf(line, sizeof line, "%s", next[award]);
   textLeft(sans, line, 90, 652, 33, 0, CREAM);
   action("{tuck}   Retry       {slide}   Replay       {back}   Title", 91, 788, 37);
+  action("{drill}   Practise the last 4 seconds", 91, 865, 33);
 }

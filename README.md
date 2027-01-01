@@ -450,6 +450,22 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ![Two riders racing down the headland towards the lighthouse](games/foreshore/art/duel.jpg)
 
+[Watch the retry and the sprint to the lighthouse, 27 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.53.0/foreshore-preview-corner-drills.mp4)
+
+**Take over a replay.** Press Down on the result screen to ride
+the last four seconds again. Or press West to watch, pause with
+South, find the exact frame with Left or Right and press Down
+to take the board. Practice leaves the original race and saved
+records intact.
+
+![Recovering from the first overtake on a second try](games/foreshore/art/recovery.jpg)
+
+**Practise the last two bends.** Press Down on the title screen.
+Watch the line past the car, then press Down again to take over.
+After a miss, Left gives you three more seconds of approach.
+
+![The harbour corner with an oncoming car](games/foreshore/art/drill.jpg)
+
 [Watch the replay from four angles, 24 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/foreshore-preview-instant-replay.mp4)
 
 **Watch your run from the roadside.** Press West after a finish

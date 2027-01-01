@@ -13,5 +13,6 @@ input.tuck = pad:south
 input.slide = pad:west
 input.camera = pad:north
 input.ghost = pad:up
+input.drill = pad:down
 input.pause = pad:start
 input.back = pad:east

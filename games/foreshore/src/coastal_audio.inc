@@ -94,14 +94,17 @@ static void setupAudio(void) {
   motorPitch = 1;
 }
 static void foley(bool active) {
-  const Race *run = replay.active ? &replay.run : &g;
+  const Race *run = replay.active ? &replay.run : drill.state ? &drill.run : &g;
   float rate = replay.active ? 1.f / replay.rate : 1;
-  bool riding = active && run->phase == RIDING && !(replay.active && replay.paused);
+  bool riding = active && run->phase == RIDING && !(replay.active && replay.paused) &&
+                (!drill.state || drill.state == IN_CONTROL ||
+                 (drill.state == COUNTDOWN && drill.countdown <= drill.mark));
   float v = run->speed, wind = ease((v - 5) / 26);
-  float rollOutGain = active && !replay.active && g.phase == WON ? .161f * expf(-finishTicks * .008f) : 0;
+  int elapsed = drill.state ? practiceFinish : finishTicks;
+  float rollOutGain = active && !replay.active && run->phase == WON ? .161f * expf(-elapsed * .008f) : 0;
   cw_voice_set_volume(sound[WHEELS], riding ? .22f + .12f * wind + .174f * run->penalty : rollOutGain);
   if (rollOutGain > 0)
-    rate = .338f + .326f * expf(-finishTicks * .009f);
+    rate = .338f + .326f * expf(-elapsed * .009f);
   cw_voice_set_pitch(sound[WHEELS], rate * (.32f + .037f * v));
   cw_voice_set_volume(sound[SLIP], riding ? (.449f * run->slide + .136f * run->penalty) : 0);
   cw_voice_set_pitch(sound[SLIP], rate * (.66f + v * .019f));

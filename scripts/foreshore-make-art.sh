@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the WebGPU practice, Open, Slalom, ghost and review tests first. All gameplay stills keep the original
+# Run the WebGPU practice, Open, Slalom, ghost, review and drill tests first. All gameplay stills keep the original
 # resolution and framing. The cover and icon crop a coast frame from Open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,6 +15,8 @@ capture slide
 capture close pass
 capture hatch
 capture window lesson
+capture inside drill
+capture escape recovery
 capture narrow slalom
 capture paceTurn ghost
 capture cliff
@@ -61,4 +63,13 @@ if [[ -f "$src/instant-replay-webgpu.mp4" ]]; then
   ffmpeg -nostdin -loglevel error -y -threads 4 -i "$src/instant-replay-webgpu.mp4" \
     -t 24 -c:v libx264 -crf 16 -maxrate 13100k -bufsize 16M -preset medium -threads 6 \
     -pix_fmt yuv420p -c:a copy -movflags +faststart games/foreshore/preview/instant-replay.mp4
+fi
+
+# The missed pass, second attempt and sprint. Cut before the bend so
+# the practice inputs, the finish and the coast run uninterrupted.
+if [[ -f "$src/corner-drills-webgpu.mp4" ]]; then
+  mkdir -p games/foreshore/preview
+  ffmpeg -nostdin -loglevel error -y -threads 4 -ss 25 -i "$src/corner-drills-webgpu.mp4" \
+    -c:v libx264 -crf 16 -maxrate 12000k -bufsize 17200k -preset medium -threads 6 \
+    -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart games/foreshore/preview/corner-drills.mp4
 fi

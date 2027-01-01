@@ -331,6 +331,37 @@ static void watchRace(int mode) {
   }
   assert(!playRide(&tape, &copy));
   sameRun(&copy, &r);
+  // Any frame of a real run is a valid branch point, including the
+  // first frame, the last one before a crash and a checkpoint edge.
+  Drill d = {0};
+  static Recording saved;
+  memcpy(&saved, &tape, sizeof tape);
+  for (int mark = 0; mark < r.ticks; mark += 19) {
+    startDrill(&d, &tape, OWN_RUN, mark, NULL);
+    assert(d.mark == mark && d.countdown == COUNT_IN);
+    for (int i = 0; i < COUNT_IN; i++) {
+      bool didMove = drillStep(&d, &tape, -1, true, true);
+      assert(didMove == (i >= COUNT_IN - mark));
+    }
+    assert(d.state == IN_CONTROL && d.countdown == 0);
+    sameRun(&d.run, &poses[mark]);
+    // The original controls should generate the original next pose.
+    assert(drillStep(&d, &tape, tape.steer[mark], tape.buttons[mark] & 1, tape.buttons[mark] & 2));
+    sameRun(&d.run, &poses[mark + 1]);
+  }
+  startDrill(&d, &tape, OWN_RUN, tape.length, NULL);
+  assert(d.mark == tape.length - 240);
+  startDrill(&d, &tape, OWN_RUN, -3, NULL);
+  assert(d.mark == 0);
+  startDrill(&d, &tape, OWN_RUN, tape.length - 1, NULL);
+  while (d.state == COUNTDOWN)
+    drillStep(&d, &tape, 1, false, false);
+  int last = tape.length - 1;
+  assert(drillStep(&d, &tape, tape.steer[last], tape.buttons[last] & 1, tape.buttons[last] & 2));
+  assert(d.state == (r.phase == WON ? COMPLETED : TRY_AGAIN));
+  assert(!drillStep(&d, &tape, 1, true, false));
+  sameRun(&d.run, &r);
+  assert(memcmp(&saved, &tape, sizeof tape) == 0);
   for (int tick = r.ticks + 72; tick >= 0; tick -= 17) {
     traceStart = traceEnd = 0;
     seekRide(&tape, &copy, tick, traced);
@@ -367,7 +398,41 @@ static void reviewClearance(void) {
     last = yaw;
   }
 }
+static void cornerDrills(void) {
+  Recording tape = {0};
+  Drill d = {0};
+  startDrill(&d, &tape, OWN_RUN, 5, NULL);
+  assert(d.state == NO_DRILL);
+  for (int guide = LEFT_PASS; guide <= FINAL_BEND; guide++) {
+    d = (Drill){0};
+    int mark = recordGuide(&tape, guide);
+    assert(mark == (guide == LEFT_PASS ? 2055 : 2320));
+    assert(tape.length == (guide == LEFT_PASS ? 2233 : 2716));
+    Race end;
+    seekRide(&tape, &end, tape.length, NULL);
+    assert(guide == LEFT_PASS ? end.s >= FIRST_EXIT : end.phase == WON);
+    for (int attempt = 1; attempt <= 3; attempt++) {
+      startDrill(&d, &tape, guide, mark, NULL);
+      while (d.state == COUNTDOWN)
+        drillStep(&d, &tape, 0, false, false);
+      assert(d.tries == attempt && d.run.ticks == mark);
+      int direction = guide == LEFT_PASS ? -1 : 1;
+      int duration = attempt == 1 ? 0 : attempt == 2 ? 900 : guide == LEFT_PASS ? 60 : 39;
+      while (d.state == IN_CONTROL) {
+        int age = d.run.ticks - mark;
+        assert(age < 900);
+        drillStep(&d, &tape, age < duration ? direction : 0, true, false);
+      }
+      assert(d.state == (attempt == 3 ? COMPLETED : TRY_AGAIN));
+    }
+    if (guide == LEFT_PASS)
+      assert(d.passedLeft && d.run.s >= FIRST_EXIT && d.run.phase == RIDING);
+    else
+      assert(d.run.phase == WON && d.run.s > d.run.rival);
+  }
+}
 int main(int argc, char **argv) {
+  cornerDrills();
   reviewClearance();
   for (int mode = 0; mode < CLASSES; mode++)
     watchRace(mode);

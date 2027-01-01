@@ -34,7 +34,24 @@ static float height(float s, float x) {
     float walls = ledge * (4.4f + 4 * bench + 3.7f * broad + .78f * scar);
     float slump = terrain(d * .024f - s * .008f, s * .021f) * .36f;
     float high = (.617f + .286f * broad + slump + .087f * ridge) * (1 - .734f * ease((d - 23) / 128));
-    return base + drain + gravel * ease(d / .32f) + slope * (.31f * scar + .81f * ridge + high * d) + walls;
+    float near = drain + gravel * ease(d / .32f) + slope * (.31f * scar + .81f * ridge + high * d) + walls;
+    if (d <= 23)
+      return base + near;
+    // Long folds run obliquely across the cape. Break their skyline
+    // with tilted strata, narrow gullies and wind-cut crags at several
+    // scales. Do not stretch the shoulder profile out over the summits.
+    float along = s + 11.31f * terrain(s * .012f - 15, d * .018f);
+    float shift = d + 5.28f * terrain(.027f * s, d * .041f + 9);
+    float mass = terrain(along * .0092f, shift * .0166f);
+    float axis = along * .0183f - shift * .0279f;
+    float bed = terrain(axis, along * .0053f + shift * .019f);
+    float gully = terrain(axis * 2.39f - .08f * bed, shift * .025f);
+    float ridges = (.757f + .33f * mass + .163f * bed - .124f * fabsf(gully)) * d;
+    float spine = 1 - .897f * ease((d - 33) / 134);
+    float crags = terrain(along * .166f + shift * .037f, shift * .174f);
+    float fault = terrain(s * .317f - d * .173f, .129f * shift);
+    float cap = ridges * spine + 3.51f * crags + 1.83f * fault + .93f * scar + .51f * ridge;
+    return base + near + (cap - near) * ease((d - 23) / 22);
   }
   // The last headland opens onto a level harbour. A cove and a rocky
   // spur break up the shoreline below the exposed sections.
@@ -47,10 +64,13 @@ static float height(float s, float x) {
   return fmaxf(-138.f, y);
 }
 
-static const float profile[] = {0,     .146f,  .341f,  .589f, .856f, 1.133f, 1.459f, 1.907f,
-                                2.28f, 2.673f, 3.10f,  3.68f, 4.39f, 5.16f,  6.01f,  6.87f,
-                                7.91f, 9.2f,   10.61f, 12.7f, 15.2f, 19.4f,  24.3f,  29.6f,
-                                36,    45,     58,     76,    103,   143,    181};
+static const float profile[] = {
+    0,      .146f,  .341f,   .589f,  .856f,  1.133f, 1.459f, 1.907f, 2.28f,  2.673f, 3.10f,
+    3.68f,  4.39f,  5.16f,   6.01f,  6.87f,  7.91f,  9.2f,   10.61f, 12.7f,  15.2f,  17.4f,
+    19.4f,  21.87f, 24.3f,   26.79f, 29.6f,  31.73f, 34.17f, 36.3f,  38.4f,  40.32f, 42.66f,
+    45,     47.17f, 49.8f,   52.24f, 54.61f, 56.72f, 59.34f, 62.2f,  64.83f, 67.48f, 70.12f,
+    72.66f, 75.39f, 78.2f,   80.61f, 83.46f, 86.1f,  89.35f, 92.3f,  95.8f,  99.1f,  102.01f,
+    105.6f, 109.4f, 113.36f, 118.1f, 123,    129.1f, 136.4f, 145,    156,    168,    181};
 enum { ROWS = SECTION * 2, COLS = sizeof profile / sizeof *profile };
 static P shelf[ROWS + 1][COLS];
 // Carve the shoulder out of folded stone. A tilted bed crosses the road
@@ -307,4 +327,22 @@ static void crag(int first, int side) {
       size *= .71f;
     pine(add(p, PT(0, -.172f * size, 0)), size);
   }
+  if (side > 0)
+    return;
+  // Small, irregular stands reach up the gullies. Exposed stone
+  // buttresses split the treeline instead of following a flat band.
+  unsigned previous = seed;
+  seed = 0x179ae43fu + (unsigned)first * 98021u;
+  for (int i = 0; i < 149; i++) {
+    float t = rnd() * SECTION, d = 29.7f + 78.3f * rnd();
+    P p = footing(t, d);
+    float altitude = p.y - grade(first + t);
+    float stand = terrain(p.x * .032f, p.z * .039f) + .63f * terrain(p.x * .121f, p.z * .133f);
+    float wind = ease((altitude - 38.f - 11.76f * stand) / 21);
+    if (stand < -.36f || rnd() < .814f * wind || groundNormal(t, d).y < .29f)
+      continue;
+    float size = (3.2f + 8.7f * rnd()) * (1 - .464f * wind) * (.97f + .19f * stand);
+    pine(add(p, PT(0, -size * .136f, 0)), size);
+  }
+  seed = previous;
 }

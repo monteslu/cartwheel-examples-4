@@ -20,9 +20,10 @@ static Race g, attract;
 static Recording recording;
 static struct {
   Race run;
-  int active, paused, rate, subTick, camera, hidden, seekDir, held;
+  int active, paused, rate, subTick, camera, hidden, seekDir, held, guide, first;
 } replay;
-static int finishTicks;
+static Drill drill;
+static int finishTicks, practiceFinish;
 static Practice practice;
 static float lensWeight[3] = {1, 0, 0}, lensOrigin[3];
 static int lensTicks, menuAxis;
@@ -101,7 +102,7 @@ static void saveResult(void) {
 #include "world.inc"
 #include "coastal_audio.inc"
 static cw_font heavy, sans;
-static cw_action buttons[7];
+static cw_action buttons[8];
 #define ORANGE C(0xff682aff)
 #define INK C(0x170f24d9)
 static void label(cw_font f, const char *str, float x, float y, float size, float space, cw_color c) {
@@ -134,7 +135,8 @@ static void begin(int players, void *u) {
   (void)players;
   (void)u;
   practice = (Practice){0};
-  replay.active = recording.length = finishTicks = 0;
+  drill = (Drill){0};
+  replay.active = replay.guide = replay.first = recording.length = finishTicks = practiceFinish = 0;
   maxWheelGap = 0;
   oldBest = award = delta = 0;
   menuAxis = 0;
@@ -171,7 +173,8 @@ static void cameraInput(void) {
 }
 static void startRun(void) {
   practice = (Practice){0};
-  replay.active = recording.length = finishTicks = 0;
+  drill = (Drill){0};
+  replay.active = replay.guide = replay.first = recording.length = finishTicks = practiceFinish = 0;
   maxWheelGap = 0;
   oldBest = award = delta = 0;
   lensNotice = 0;
@@ -179,6 +182,12 @@ static void startRun(void) {
   resetGhost();
   if (chosen == SLALOM)
     startLine(&attempt, &g);
+}
+static float steering(void) {
+  // Give analogue steering more travel near centre. Digital directions
+  // retain their full throw, including while rehearsing a saved line.
+  float raw = cw_input_axis(0, buttons[0], buttons[1]);
+  return raw * (.75f + .25f * fabsf(raw));
 }
 #include "review.inc"
 static void fixed(void *u, double dt) {
@@ -188,6 +197,10 @@ static void fixed(void *u, double dt) {
   foley(active && (!practice.lesson || practice.state == TRYING));
   if (!active)
     return;
+  if (drill.state) {
+    drillInput();
+    return;
+  }
   if (replay.active) {
     reviewInput();
     return;
@@ -205,13 +218,15 @@ static void fixed(void *u, double dt) {
     cw_input_rumble(0, .066f, .116f, 33);
   }
   float raw = cw_input_axis(0, buttons[0], buttons[1]);
-  // Give analogue steering more travel near centre. The pad's digital
-  // directions retain their full throw, and title selection needs a
-  // deliberate nudge followed by a return to centre.
-  stick = raw * (.75f + .25f * fabsf(raw));
+  stick = steering();
   bool startPressed = cw_action_just_pressed(0, buttons[2]);
   bool lessonPressed = cw_action_just_pressed(0, buttons[3]);
+  bool drillPressed = cw_action_just_pressed(0, buttons[7]);
   if (g.phase == TITLE) {
+    if (drillPressed) {
+      beginReview(LEFT_PASS);
+      return;
+    }
     int dir = (raw > .564f) - (raw < -.564f);
     if (!menuAxis && dir) {
       // Leave the shortcuts to Pro (right) and Cruise (left) intact.
@@ -246,9 +261,11 @@ static void fixed(void *u, double dt) {
   if (!practice.lesson && g.phase != RIDING) {
     if (startPressed)
       startRun();
-    else if (g.phase != TITLE && lessonPressed && recording.length)
-      beginReview();
-    else if (g.phase == WON && finishTicks < 36000)
+    else if (g.phase != TITLE && recording.length && (lessonPressed || drillPressed)) {
+      beginReview(OWN_RUN);
+      if (drillPressed)
+        takeOver(recording.length);
+    } else if (g.phase == WON && finishTicks < 36000)
       finishTicks++;
     return;
   }
@@ -324,8 +341,8 @@ static void init(void *u) {
   (void)u;
   cw_project_load_input();
   cw_quality_full_resolution(true);
-  const char *actions[] = {"left", "right", "tuck", "slide", "back", "camera", "ghost"};
-  for (int i = 0; i < 7; i++)
+  const char *actions[] = {"left", "right", "tuck", "slide", "back", "camera", "ghost", "drill"};
+  for (int i = 0; i < 8; i++)
     buttons[i] = cw_action_find(actions[i]);
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
@@ -344,6 +361,20 @@ static void init(void *u) {
   setupAudio();
   cw_debug_i32("game.phase", &g.phase);
   cw_debug_i32("game.review", &replay.active);
+  cw_debug_i32("game.guide", &replay.guide);
+  cw_debug_i32("game.guideStart", &replay.first);
+  cw_debug_i32("game.reviewLength", &recording.length);
+  cw_debug_i32("game.drill", &drill.state);
+  cw_debug_i32("game.drillMark", &drill.mark);
+  cw_debug_i32("game.drillCountdown", &drill.countdown);
+  cw_debug_i32("game.practiceFinish", &practiceFinish);
+  cw_debug_i32("game.drillTries", &drill.tries);
+  cw_debug_i32("game.drillTicks", &drill.run.ticks);
+  cw_debug_i32("game.drillPhase", &drill.run.phase);
+  cw_debug_i32("game.drillPoints", &drill.run.points);
+  cw_debug_i32("game.drillMissed", &drill.run.trial.missed);
+  cw_debug_f32("game.drillDistance", &drill.run.s);
+  cw_debug_f32("game.drillX", &drill.run.x);
   cw_debug_i32("game.reviewPaused", &replay.paused);
   cw_debug_i32("game.reviewTicks", &replay.run.ticks);
   cw_debug_i32("game.reviewRate", &replay.rate);

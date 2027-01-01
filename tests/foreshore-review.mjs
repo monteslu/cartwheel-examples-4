@@ -84,7 +84,8 @@ for (const gpu of hosts.length ? hosts : ['gl', 'webgpu']) {
   let gap = 0;
   const check = async (name, expect = {}, shot = false) => {
     const s = await h.state();
-    for (const [key, value] of Object.entries(expect)) assert.equal(s['game.' + key], value, name + ' ' + key);
+    for (const [key, value] of Object.entries(expect))
+      assert.equal(s['game.' + key], value, name + ' ' + key);
     gap = Math.max(gap, Math.abs(s['game.wheelGap']));
     assert(gap < 0.001, name + ' wheel gap ' + gap);
     if (shot) await h.shot(dir + '/' + name + '-' + gpu + '.png');
@@ -209,7 +210,26 @@ for (const gpu of hosts.length ? hosts : ['gl', 'webgpu']) {
     await play(1, { up: true, north: true });
     await check('aerial', { ...saved, reviewTicks: 9, reviewPaused: 1, reviewCamera: 2, reviewHidden: 0 });
     await play(1, { east: true });
-    await check('restored', { ...saved, review: 0, finishTicks: now });
+    const original = await check('restored', { ...saved, review: 0, finishTicks: now });
+    const complete = { ...saved, wins: original['game.wins'], finishTicks: now };
+    await play(1, { down: true });
+    await play(90);
+    await check('forkVictory', { ...complete, drill: 2, drillMark: 2474, drillTicks: 2474 });
+    await rideTo(h, controls, 2474, raceTicks);
+    await play(97);
+    await check('secondVictory', {
+      ...complete,
+      drill: 3,
+      drillPhase: 2,
+      drillTicks: 2714,
+      drillPoints: 4850,
+      practiceFinish: 97,
+    });
+    await play(1, { east: true });
+    await play(1);
+    await check('returnVictory', { ...complete, drill: 0, review: 1, reviewPaused: 1, reviewTicks: 2474 });
+    await play(1, { east: true });
+    await check('sameVictory', { ...complete, drill: 0, review: 0 });
     // A failed run replaces the review, while the best time persists.
     await play(1, { south: true });
     await play(55, { south: true, left: true });
