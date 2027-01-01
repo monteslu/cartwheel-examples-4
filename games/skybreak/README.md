@@ -2,16 +2,20 @@
 
 ![First crest above the river, with the divide behind it](art/divide-drop.jpg)
 
+[Ride the divide in three views, 18 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.44.0/skybreak-preview-skyline.mp4)
+
 Choose **Play** during the first demo to ride Crownline in **Trail**.
 Follow the red jersey over the first lip. Tap Camera for Helmet,
 Shoulder or Chase.
 
 ![Whipping over the outer trail below the moon and station](art/divide-ledge.jpg)
 
-[Trail](#trail) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+[Trail](#trail) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
 
 <details>
 <summary>More rides, camera views and trick videos</summary>
+
+![Following the leader towards the daylight moon](art/skyline-lip.jpg)
 
 ![Catching a rear-wheel slide on the cliff above the city](art/slide-edge.jpg)
 
@@ -294,6 +298,27 @@ Each route has separate best distances for assisted and direct
 steering. Practice runs leave those records alone.
 
 ![Riding up the inside bank after setting the front wheel down](art/balance-bank.jpg)
+
+#### Over the divide
+
+Take off behind the red jersey on the first crest. Hold Brake and
+steer left to swing the back wheel. Release both, tap Down on the
+descent to pump and hold Jump through the landing.
+
+![Following the leader into the drop in Shoulder view](art/skyline-turn.jpg)
+
+Hold the front tyre up through the chute. Release Jump as the
+ground levels out. Wait for the bank on your right to widen,
+steer up it and feather the brake before turning back left.
+
+| Ride the chute on the back wheel | Slide across the high bank |
+| --- | --- |
+| ![48.5 m manual in progress](art/skyline-manual.jpg) | ![Up the bank before the first catch](art/skyline-bank.jpg) |
+
+After the second slide, look for the fork. Take the left rut and
+whip right as you jump. The city is visible under your left hand.
+
+![Kicking out the back wheel above the river in Helmet view](art/skyline-bars.jpg)
 
 #### Lookout
 
@@ -994,6 +1019,18 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+Reproduce the first 18-second clip and gallery. The 1,080 frames
+use the same pad events as the stills, including the actual camera
+button. Omit `--switch` for Helmet, or use `--shoulder` or `--chase`
+for one continuous view.
+
+```sh
+node tests/skybreak-skyline.mjs webgpu --switch
+node tests/skybreak-skyline.mjs gl --hud --shoulder
+node tests/skybreak-skyline.mjs webgpu --switch --video
+bash scripts/skybreak-skyline.sh
+```
 
 Look along the river from five stops on Crownline. Each stop checks
 the three magnifications, a pan and a return to the bike. The short

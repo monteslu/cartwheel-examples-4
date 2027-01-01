@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.44.0
+
+**Skybreak** extends the landscape behind Crownline. From the first
+crest, look past the river and city to the snow line. On the way
+down, the foothills move across the distant peaks. Stop and use the
+long lens for a closer look at the ravines.
+
+The range extends 48 km from the valley centre. A terrain generator
+cuts drainage channels in the rock, erodes steep slopes, traces the
+afternoon shadows and places snow according to the slope and exposure.
+The cart draws the result from 1,478,400 heights and a sunlight map.
+The outer slopes meet the same aerial survey as the streets.
+
+Checked both renderers through a stop, pan, zoom, restart and route
+change. The new 18-second ride links two whips, two pumps, a 48.5 m
+manual, a bank turn and two slides in three camera views. The
+gallery and launcher's first two screenshots are from this build.
+
 ## 0.43.0
 
 **Skybreak** adds rear-wheel slides to Trail. Brake into a turn, let

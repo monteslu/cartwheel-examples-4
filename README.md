@@ -18,6 +18,8 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![First crest above the river, with the divide behind it](games/skybreak/art/divide-drop.jpg)
 
+[Ride the divide in three views, 18 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.44.0/skybreak-preview-skyline.mp4)
+
 Choose **Play** during the first demo to ride Crownline in **Trail**.
 Follow the red jersey over the first lip. Tap Camera for Helmet,
 Shoulder or Chase.
@@ -28,6 +30,8 @@ Shoulder or Chase.
 
 <details>
 <summary>More Skybreak screenshots and gameplay videos</summary>
+
+![Following the leader towards the daylight moon](games/skybreak/art/skyline-lip.jpg)
 
 ![Catching a rear-wheel slide on the cliff above the city](games/skybreak/art/slide-edge.jpg)
 
