@@ -18,6 +18,8 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Chasing the red jersey into the evening sun at The Plunge](games/skybreak/art/sun-lift.jpg)
 
+[Watch the first drop, the whip and the outside fork in Helmet view, 25 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.49.0/skybreak-preview-sundown.mp4)
+
 **Crownline at dusk.** Choose Play during the first demo to start
 on the ridge. Hold Pedal and follow the red jersey. Watch the left
 edge as you climb out of the hollow. A golden eagle comes up on

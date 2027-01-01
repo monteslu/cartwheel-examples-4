@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.49.0
+
+**Skybreak** opens Crownline to the evening sun. Follow the red
+jersey down into the shade, then look left as you crest the first lip.
+A golden eagle banks above the valley. Hold Display after the jump
+to rewind the flight or watch it again from the hillside.
+
+The sun shines through the same cloud banks you can see from the
+bike. Shadows cross the grass, the rock faces and the river below.
+To ride at midday, pick Crownline, tap Jump for the guide and press
+Left or Right. Repeat to switch back to evening.
+
+**Foreshore** adds Learn to ride. Press West at the title to practise
+drafting, passing traffic and sliding. Each section waits for your
+first move. If you miss a pass you can try that section again.
+Finish the lesson and press South to enter Open.
+
+Oncoming cars now reflect the coast in their windscreens. Look for
+headlights around blind bends. The stick has finer control near centre
+and you can feel the raised lane markers through the pad. Track the
+board through a carve as the camera moves between views.
+
 ## 0.48.0
 
 **Skybreak** adds 28 Big Air challenges across seven mountains.
