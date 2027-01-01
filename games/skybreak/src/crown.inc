@@ -1,0 +1,61 @@
+// A headland bends around a city. The exposed shoulder narrows to
+// a ledge on the two dives, while the inside opens into high meadows.
+enum { TOWN_X = 730, TOWN_Z = -220, TOWN_Y = -1520, TOWN_SPAN = 3900 };
+static float crownWidth(float s, int side) {
+  float basin = turnProgress((s + 18) / 32) * turnProgress((52 - s) / 19);
+  float high = turnProgress((s - 52) / 37) * turnProgress((221 - s) / 54);
+  float spur = tuftField(.0145f * s, side * 5.41f);
+  if (side > 0)
+    return 81 + 29 * spur + 16 * sinf(.043f * s) + 18 * basin + 42 * high;
+  float crest = .5f + .5f * cosf(.058f * s + .86f * sinf(.093f * s));
+  return fmaxf(3.05f, 6.75f + 3.2f * spur + 4.7f * crest + 12 * basin + 14 * high);
+}
+static float crownSod(float s, int side, float d) {
+  float rim = crownWidth(s, side);
+  return turnProgress(.68f + (rim - d) * .21f);
+}
+// The long-range normal turns at the pace of the whole ridge. The
+// steering direction can reverse in a few metres without folding the
+// outside wall back over the trail.
+static P crownFace(P centre, float grade, float s, int side, float d) {
+  float axis = crownAxis(s);
+  float rim = crownWidth(s, side);
+  float crest = fminf(d, rim), below = d - crest;
+  float u = side * crest;
+  float fold = .7f * tuftField(s * .026f, u * .022f) + .3f * tuftField(s * .064f + 1, u * .078f);
+  float small = tuftField(.13f * s - .044f * u, .17f * u + .052f * s);
+  float bank = side > 0 ? .13f : -.225f;
+  if (side > 0) {
+    float wall = turnProgress((s - 3) / 12) * turnProgress((48 - s) / 17);
+    float lee = tuftField(s * .0092f, 5.17f);
+    bank += .65f * wall + .3f * lee + .096f * cosf(.046f * s + .024f * u);
+  }
+  float slope = grade * sinf(bearing(s) - axis);
+  float lift =
+      crest * (bank + .235f * fold) + .4f * small + 1.9f * sinf(u * .082f + .047f * s) * turnProgress(d / 18);
+  lift -= side * .83f * tanhf(slope) * 14 * tanhf(crest / 14);
+  float height = elevation(route, s) + lift;
+  float y = height;
+  float reach = d;
+  if (below > 0) {
+    float rock = tuftField(.081f * s + .0017f * below, .049f * below + .58f * fold);
+    float rib = tuftField(.023f * s, .0074f * below + .11f * fold);
+    float joint = tuftField(.22f * s + .06f * rock, .16f * below);
+    float soften = turnProgress(below / 14);
+    float span = height - TOWN_Y;
+    float wall = below * tanhf(.39f * below) * (2.46f + .6f * rib + .27f * rock) / fmaxf(1, span);
+    float foot = turnProgress((d - 152) / 568);
+    float depth = (wall + foot) / (1 + wall);
+    y -= depth * span;
+    y += (2.4f * rock + 1.21f * joint) * soften * (1 - foot);
+    reach = crest + 5.7f * tanhf(below * .18f) + below * .073f +
+            soften * (12.4f * rib + 3.15f * rock + 1.1f * joint) + foot * 42;
+  }
+  // Ease out the tighter bends below the cliff lip. The face follows
+  // the large-scale arc as it flares into the river plain.
+  P mid = mul(add(add(centerline(s - 17), centerline(s + 17)), mul(centre, 2)), .25f);
+  P delta = t3_vec3_sub(mid, centre);
+  P p = add(centre, add(lateral(axis, side * reach), mul(delta, turnProgress((d - 9) / 48))));
+  p.y = y;
+  return p;
+}

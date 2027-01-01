@@ -9,6 +9,6 @@ export.windows-x64.platform = "windows-x64"
 export.macos-arm64.platform = "macos"
 export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
-description = "Ride six ridges above valleys, reefs and glaciers. Follow the red jersey in Flow, beat it in Race or link tricks in Freeride."
+description = "Ride seven ridges above a river city, valleys, reefs and glaciers. Follow the red jersey in Flow, beat it in Race or link tricks in Freeride."
 art = art
 players = 1

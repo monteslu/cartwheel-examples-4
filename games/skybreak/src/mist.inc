@@ -75,6 +75,10 @@ static void clouds(int end) {
     int field = (int)(rnd() * FIELDS);
     P center = add(centerline(s),
                    PT(side * (width * .86f + 10 + 38 * rnd()), elevation(route, s) - 58 - 100 * rnd(), 0));
+    if (route == CROWNLINE) {
+      center = add(centerline(s), lateral(crownAxis(s), side * (width + 95 + 155 * rnd())));
+      center.y = elevation(route, s) - 178 - 130 * rnd();
+    }
     float slant = rnd() - .5f;
     for (int l = 0; l < LEVELS; l++) {
       P p = add(center, PT(0, (l - 3) * thickness, 0));

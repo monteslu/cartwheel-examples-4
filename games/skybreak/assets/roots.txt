@@ -19,3 +19,9 @@ cyclist.png
 mtb.png
 jersey.png
 rival.png
+estuary.png
+lowlands.png
+quays.png
+roofs.bin
+county.png
+valley.png

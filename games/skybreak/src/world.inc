@@ -45,11 +45,15 @@ enum {
   RIVAL_KIT,
   PLAIN,
   TRAIL,
+  METRO,
+  PARK,
   MAXV = 75000
 };
-static cw_res surface[PLAIN];
+static cw_res surface[PLAIN], townImages[5];
+static t3_material *metro;
 static float opacity = 1;
 static int n, tex, route = -1;
+static bool bareRock(void) { return route == CATHEDRAL || route == ICEFALL; }
 static P xyz[MAXV];
 static Tint rgb[MAXV];
 static t3_vec2 uv[MAXV];
@@ -68,25 +72,29 @@ static t3_object *flush(void) {
   if (!n)
     return NULL;
   t3_geometry *geo = t3_geometry_new();
-  bool terrain = tex == TRAIL || tex == ROCK || tex == GRASS;
-  t3_material *mat =
-      terrain ? t3_retain(tex == TRAIL ? trailMaterial : cragMaterial) : t3_mesh_basic_material_new(0xffffff);
+  bool terrain = tex == TRAIL || tex == PARK || tex == ROCK || tex == GRASS;
+  t3_material *mat = tex == PARK    ? t3_retain(parkMaterial)
+                     : tex == METRO ? t3_retain(metro)
+                     : terrain      ? t3_retain(tex == TRAIL ? trailMaterial : cragMaterial)
+                                    : t3_mesh_basic_material_new(0xffffff);
   t3_attribute *a = t3_attribute_new(T3_FLOAT32, xyz, n, 3);
   t3_geometry_set_attribute(geo, T3_ATTR_POSITION, a);
   t3_release(a);
   a = t3_attribute_new(T3_FLOAT32, rgb, n, 3);
-  if (terrain)
+  if (tex == METRO)
+    t3_geometry_set_named_attribute(geo, "stone", a);
+  else if (terrain)
     t3_geometry_set_named_attribute(geo, "sunfall", a);
   else
     t3_geometry_set_attribute(geo, T3_ATTR_COLOR, a);
   t3_release(a);
-  if (tex == TRAIL) {
+  if (tex == TRAIL || tex == PARK) {
     a = t3_attribute_new(T3_FLOAT32, trailCoord, n, 4);
-    t3_geometry_set_named_attribute(geo, "tread", a);
+    t3_geometry_set_named_attribute(geo, tex == PARK ? "shelf" : "tread", a);
     t3_release(a);
-  } else if (terrain) {
+  } else if (terrain || tex == METRO) {
     a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
-    t3_geometry_set_named_attribute(geo, "shelf", a);
+    t3_geometry_set_named_attribute(geo, tex == METRO ? "facade" : "shelf", a);
     t3_release(a);
   } else if (tex != PLAIN) {
     a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
@@ -101,8 +109,9 @@ static t3_object *flush(void) {
     mat->opacity = opacity;
     mat->depth_write = false;
   }
-  mat->fog = !terrain && tex != VISTA && tex != DAWN && tex != EMBER && (tex < REEF || tex > FROST);
-  mat->vertex_colors = !terrain;
+  mat->fog =
+      tex != METRO && !terrain && tex != VISTA && tex != DAWN && tex != EMBER && (tex < REEF || tex > FROST);
+  mat->vertex_colors = !terrain && tex != METRO;
   mat->side = T3_DOUBLE_SIDE;
   t3_mesh *mesh = t3_mesh_new(geo, mat);
   t3_object_add(parent, mesh);
@@ -168,7 +177,7 @@ static float width(float s) {
 // Grass recovers unevenly along the worn margins. Correlated
 // patches drive the soil tint, tread width and flattened stems together.
 static float regrowth(float s, int side) {
-  if (route >= CATHEDRAL)
+  if (bareRock())
     return 0;
   float t = s + 91 * route;
   float green = .44f + .31f * sinf(.37f * t + .9f * cosf(.71f * t)) + .21f * cosf(.16f * t + side) +
@@ -179,11 +188,13 @@ static float margin(float s, int side) {
   float cut =
       .08f * sinf(2.17f * s + side) + .065f * cosf(6.33f * s - side) + .051f * sinf(11.13f * s + side * 2.2f);
   float tread = width(s);
-  if (route <= TIDEFALL)
+  if (!bareRock())
     tread *= 1.13f + .24f * sinf(.29f * s + route + .9f * sinf(.12f * s)) + .15f * cosf(.87f * s);
   tread *= 1 - .21f * regrowth(s, side);
   if (route == VERTIGO && s < 148)
     tread *= .66f + .34f * fminf(1, fmaxf(0, (s - 108) / 40));
+  if (route == CROWNLINE)
+    tread *= .78f;
   return fminf(edge(route, s) * .83f, fmaxf(.21f, tread + cut + side * .11f * sinf(.79f * s)));
 }
 // Course stations measure progress for gates and physics. Open out the steep
@@ -254,7 +265,9 @@ static float turnProgress(float t) {
   return t * t * (3 - 2 * t);
 }
 #include "field.inc"
+#include "crown.inc"
 #include "mountain.inc"
+#include "city.inc"
 static void turf(float s, int i, int layer) {
   float rim = edge(route, s);
   int side = i < 0 ? -1 : 1;
@@ -281,7 +294,7 @@ static void turf(float s, int i, int layer) {
   // row on the bank shares the distant mountain's pasture boundary.
   int row = abs(i) - 6;
   float topsoil = 0;
-  if (route < CATHEDRAL) {
+  if (!bareRock()) {
     topsoil = fminf(1, fmaxf(0, .45f + .41f * (6 * turfLimit(s, side) - row)));
     if (row == 6)
       topsoil = pasture(s, side);
@@ -320,11 +333,13 @@ static void forest(int end) {
   }
   scree(end);
 }
+#include "park.inc"
+#include "grove.inc"
 #include "range.inc"
 #include "course.inc"
 static void ridge(int length) {
   for (int j = 0; j < 3; j++) {
-    material(j < 2 && route < CATHEDRAL ? TRAIL : j == 0 ? SOIL : ROCK);
+    material(j < 2 && !bareRock() ? TRAIL : j == 0 ? SOIL : ROCK);
     for (int f = -20; f < length * 4; f++) {
       float a = f / 4.f, b = (f + 1) / 4.f;
       if (voidAt(route, (a + b) * .5f))
@@ -437,14 +452,14 @@ static void cancelStrip(void) {
 }
 static void plant(int id, int batch) {
   int slot = PATCHES;
-  int samples = route >= CATHEDRAL ? 1150 : TUFTS;
+  int samples = bareRock() ? 1150 : TUFTS;
   for (int i = batch * samples / PLANT_STEPS; i < (batch + 1) * samples / PLANT_STEPS && n < MAXV - 60; i++) {
     float s = (id + rnd()) * METRES;
     if (voidAt(route, s))
       continue;
     int side = rnd() < .5f ? -1 : 1;
     float rim = edge(route, s), border = margin(s, side);
-    bool gravel = i % 14 == 0 || route >= CATHEDRAL;
+    bool gravel = i % 14 == 0 || bareRock();
     float r = rnd();
     float x = side * (gravel ? border * (.15f + 1.43f * sqrtf(r))
                              : border - .09f + (rim - border + .09f) * r * (.79f + .21f * r));
@@ -463,7 +478,7 @@ static void plant(int id, int batch) {
 
     if (gravel) {
       float size = .009f + .053f * r * rnd();
-      if (route >= CATHEDRAL && rnd() < .7f)
+      if (bareRock() && rnd() < .7f)
         continue;
       // Loose chips have tilted facets, a fractured cap and an irregular
       // footprint. Expose more of the coarse aggregate at the trail edges.
@@ -615,7 +630,7 @@ static void wash(int id) {
   }
   // Bent stubble on the worn margins. Each tuft starts on the actual
   // dirt triangle and lies progressively flatter towards the wheel rut.
-  if (route <= TIDEFALL) {
+  if (!bareRock()) {
     for (int i = 0; i < 390 && n <= MAXV - 18; ++i) {
       float t = METRES * rnd(), s = id * METRES + t;
       if (voidAt(route, s))
@@ -870,6 +885,7 @@ static void view(void) {
     makeLand();
     makeBlades();
     registerKit();
+    registerCity();
   }
   if (route != g.route) {
     if (world) {
@@ -879,31 +895,36 @@ static void view(void) {
     cancelStrip();
     world = t3_scene_new();
     world->fog = t3_fog_linear(
-        ((unsigned[]){0x517484, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9})[g.route], 60, 2480);
+        ((unsigned[]){0x517484, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9, 0x5c7890})[g.route], 60,
+        2480);
     parent = (t3_object *)world;
     route = g.route;
     day = weather[route];
     day.direction = unit(day.direction);
     lightLand("sbtread");
     lightLand("sbcrag");
-    material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
-    if (route == VERTIGO)
-      highPanorama();
-    else if (route == CLOUDSPIRE)
-      valleyMesh();
-    else
-      panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
-            WHITE);
-    if (route != VERTIGO)
-      sky = flush();
-    // The distant projection supplies parallax, never occlusion. Its
-    // nearest hills should stay behind the geometry of the ravine.
-    if (route == CLOUDSPIRE) {
-      sky->render_order = -1;
-      ((t3_mesh *)sky)->materials[0]->depth_write = false;
+    if (route == CROWNLINE) {
+      skyline();
+    } else {
+      material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
+      if (route == VERTIGO)
+        highPanorama();
+      else if (route == CLOUDSPIRE)
+        valleyMesh();
+      else
+        panel(PT(-4680, 2640, -2000), PT(4680, 2640, -2000), PT(4680, -2640, -2000), PT(-4680, -2640, -2000),
+              WHITE);
+      if (route != VERTIGO)
+        sky = flush();
+      // The distant projection supplies parallax, never occlusion. Its
+      // nearest hills should stay behind the geometry of the ravine.
+      if (route == CLOUDSPIRE) {
+        sky->render_order = -1;
+        ((t3_mesh *)sky)->materials[0]->depth_write = false;
+      }
+      sky->matrix_auto_update = route != CLOUDSPIRE;
+      t3_object_set_rotation(sky, -1.04f, 0, 0);
     }
-    sky->matrix_auto_update = route != CLOUDSPIRE;
-    t3_object_set_rotation(sky, -1.04f, 0, 0);
     int end = length(route) + 60;
     staticCourse = true;
     bandCount = 0;
@@ -914,13 +935,19 @@ static void view(void) {
     castRidge(end);
     links = 0;
     memset(covers, 0, sizeof covers);
+    if (route == CROWNLINE)
+      makePark();
     treeLine(end);
+    if (route == CROWNLINE)
+      parkGrove();
     castingForest = true;
     forest(end);
     castingForest = false;
     ridge(end);
     if (route == CLOUDSPIRE)
       ravine(end);
+    if (route == CROWNLINE)
+      metropolis(end);
     clouds(end);
     staticCourse = false;
     makeAir();
@@ -949,8 +976,14 @@ static void view(void) {
   float impact = turnProgress((air - 1) * 8) * turnProgress((1.58f - air) * 2.25f);
   float fork = .052f * preload + .09f * impact - .022f * arc;
   float slopeR = incline(t), diveR = atanf(fork / 1.232f);
-  bool whip = route != CLOUDSPIRE || t < 90;
-  float lift = arc * (route == CLOUDSPIRE && whip ? 3.55f : 1.25f);
+  int jumpGate = (int)((t + 22.5f) / 45);
+  bool spinJump = route == CROWNLINE
+                      ? (jumpGate == 1 || jumpGate == 7 || jumpGate == 17 || jumpGate == 22 || jumpGate == 31)
+                      : route != CLOUDSPIRE || t < 90;
+  float rise = route == CLOUDSPIRE && spinJump ? 3.55f : 1.25f;
+  if (route == CROWNLINE)
+    rise = spinJump ? 2.57f : .84f + .55f * turnProgress((t - s - 1) / 5);
+  float lift = arc * rise;
   a = add(a, mul(uphillNormal(t, slopeR), lift - .433f * sinf(diveR)));
   t3_object_set_position(rigs[0].front, 0, .372f + fork, -.799f);
   // Roll the bike sideways at the apex, then unwind before contact.
@@ -960,9 +993,13 @@ static void view(void) {
   float pitchR = slopeR + diveR + arc * (.27f * air - .13f);
   // On the fast lower jumps tuck the rear wheel to one side and
   // straighten out on landing, keeping the rider over the pedals.
-  if (!whip) {
-    rotation = -.043f * arc;
-    roll = -.24f * arc;
+  if (!spinJump) {
+    float side = route == CROWNLINE && (jumpGate & 1) ? -1 : 1;
+    rotation = -.043f * arc * side;
+    roll = -.24f * arc * side;
+  } else if (route == CROWNLINE && jumpGate % 3 == 1 && jumpGate > 1) {
+    rotation = -rotation;
+    roll = -roll;
   }
   pose(racer, pitchR, -bearing(t), rotation, rivalBank + roll);
   if (arc > 0) {
@@ -975,11 +1012,19 @@ static void view(void) {
   t3_object_set_position(racer, a.x, a.y, a.z);
   float f = g.fallTicks / 60.f;
   float look = route == VERTIGO && s < 120 ? 5 + 7 * turnProgress((s - 75) / 45)
+               : route == CROWNLINE        ? 5.5f + 3 * turnProgress((s - 39) / 13)
                : route == CLOUDSPIRE       ? 5 + 4 * turnProgress((s - 43) / 5)
                                            : 12;
   float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
   float climb = atanf(fabsf(g.bankRoll) * g.slide * mountainSide() / fmaxf(5, g.speed));
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * g.height);
+  if (route == CROWNLINE) {
+    // Look up with the other rider over the first lip, then pick
+    // up the landing again as the trail rolls off the edge.
+    float lip = turnProgress((s - 32) / 8) * turnProgress((49 - s) / 8);
+    pitch -= .21f * lip;
+    pitch += .048f * (1 - turnProgress(s / 29));
+  }
   if (route == VERTIGO) {
     float reveal = turnProgress((s - 29) / 9) * turnProgress((53 - s) / 11);
     pitch -= reveal * .085f;
@@ -1159,10 +1204,14 @@ static void view(void) {
   float descent = fminf(1, elevation(route, s) / elevation(route, length(route)));
   P forward = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
   t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
-  if (route != CLOUDSPIRE)
-    t3_object_set_quaternion(sky, eye->base.quaternion);
-  P level = lateral(facing, 1);
-  vista(PT(x, y, z), level, cross(level, forward), pitch, facing, bank, descent);
+  if (route == CROWNLINE) {
+    t3_object_set_position(sky, x, y, z);
+  } else {
+    if (route != CLOUDSPIRE)
+      t3_object_set_quaternion(sky, eye->base.quaternion);
+    P level = lateral(facing, 1);
+    vista(PT(x, y, z), level, cross(level, forward), pitch, facing, bank, descent);
+  }
   t3_object_set_quaternion(
       eye, t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), bank)));
   helmetWheel->visible = cameraMode == HELMET;
@@ -1194,12 +1243,19 @@ static void shutdownGame(void *u) {
   if (eye)
     t3_release(eye);
   if (render) {
+    freeDistrict();
     cw_surface_remove(blades, "sbblade");
     t3_release(blades);
     cw_surface_remove(trailMaterial, "sbtread");
     t3_release(trailMaterial);
     cw_surface_remove(cragMaterial, "sbcrag");
     t3_release(cragMaterial);
+    if (parkMaterial) {
+      cw_surface_remove(parkMaterial, "sbcrown");
+      t3_release(parkMaterial);
+      t3_release(walkways);
+    }
+    t3_release(soilNoise);
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
     cw_surface_remove(lens->materials[0], "sbfilm");

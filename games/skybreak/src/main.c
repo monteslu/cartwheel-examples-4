@@ -30,8 +30,8 @@ static cw_texture bars;
 static cw_font heavy, sans;
 static cw_action button[10];
 static int *best;
-static const char *name[] = {"Cloudspire", "The Narrows",   "Saint Vertigo",
-                             "Tidefall",   "Red Cathedral", "Icefall"};
+static const char *name[] = {"Cloudspire",    "The Narrows", "Saint Vertigo", "Tidefall",
+                             "Red Cathedral", "Icefall",     "Crownline"};
 #define ORANGE C(0xff570aff)
 #define INK C(0x081523db)
 static void sprite(cw_texture tex, float x, float y, float w, float h, float rot, cw_color c) {
@@ -181,18 +181,19 @@ static void draw(void *u, double dt) {
       label(heavy, "FOLLOW THE RED JERSEY", 367, 624, 30, 1, C(0x91ffdaff));
       prompt("Hold  {pedal}  to ride and auto jump", 367, 653, 28);
       label(sans, "Steer into green for a perfect gate", 367, 709, 27, 0, CW_WHITE);
-      snprintf(str, sizeof str, "BEST   %d / %d", best[2 * ROUTES + k], length(k) / 45 - 1);
+      snprintf(str, sizeof str, "BEST   %d / %d", best[recordIndex(k, FLOW_MODE)], length(k) / 45 - 1);
       label(heavy, str, 367, 747, 27, 2, C(0xffbd70ff));
     } else if (mode == FREERIDE_MODE) {
       box(367, 665, 628, 153, INK);
       label(heavy, "CARVE   /   SPIN   /   WHIP", 367, 625, 29, 2, C(0xffaf57ff));
       label(sans, "Link moves within 4 seconds for up to 5x", 367, 664, 27, 0, CW_WHITE);
-      snprintf(str, sizeof str, "BEST  %d    /    GOLD  %d", best[ROUTES + k], 900 * (length(k) / 45));
+      snprintf(str, sizeof str, "BEST  %d    /    GOLD  %d", best[recordIndex(k, FREERIDE_MODE)],
+               900 * (length(k) / 45));
       label(heavy, str, 367, 705, 28, 1, C(0x98ffdaff));
     } else {
       box(367, 650, 628, 117, INK);
-      if (best[k])
-        snprintf(str, sizeof str, "BEST    %.2f s", best[k] / 60.f);
+      if (best[recordIndex(k, RACE_MODE)])
+        snprintf(str, sizeof str, "BEST    %.2f s", best[recordIndex(k, RACE_MODE)] / 60.f);
       else
         snprintf(str, sizeof str, "BEAT THE RED JERSEY");
       label(heavy, str, 367, 625, 31, 1, CW_WHITE);
@@ -352,14 +353,14 @@ static void draw(void *u, double dt) {
     if (g.flow && g.phase == FIRST) {
       box(960, 674, 1066, 76, INK);
       snprintf(str, sizeof str, "STREAK  %d    /    %d JUMPS    /    %.2f s    /    BEST  %d", g.longest,
-               g.cleared, g.tick / 60.f, best[2 * ROUTES + k]);
+               g.cleared, g.tick / 60.f, best[recordIndex(k, FLOW_MODE)]);
       label(heavy, str, 960, 674, 30, 1, CW_WHITE);
     }
     if (g.freeride && g.phase == FIRST) {
       box(960, 674, 1380, 76, INK);
       snprintf(str, sizeof str,
                "%d CARVES   /   %d DRIFTS   /   %d SPINS   /   %d WHIPS   /   %d MANUALS   /   BEST  %d",
-               g.carves, g.drifts, g.tricks, g.whips, g.manuals, best[ROUTES + k]);
+               g.carves, g.drifts, g.tricks, g.whips, g.manuals, best[recordIndex(k, FREERIDE_MODE)]);
       label(heavy, str, 960, 674, 30, 1, CW_WHITE);
     }
     if (g.practice)
@@ -523,15 +524,16 @@ static void fixed(void *u, double dt) {
     recordTrail(held[3], height > 0 && !g.height);
     if (height > 0 && !g.height && g.phase == RACING)
       cw_input_rumble(0, g.pumped ? .62f : g.landing ? .48f : .25f, g.pumped ? .32f : .18f, 95);
-    if (g.phase == FIRST && !g.practice && g.flow && g.centres > best[2 * ROUTES + g.route]) {
-      best[2 * ROUTES + g.route] = g.centres;
+    if (g.phase == FIRST && !g.practice && g.flow && g.centres > best[recordIndex(g.route, FLOW_MODE)]) {
+      best[recordIndex(g.route, FLOW_MODE)] = g.centres;
       cw_shell_save_commit();
-    } else if (g.phase == FIRST && !g.practice && g.freeride && g.points > best[ROUTES + g.route]) {
-      best[ROUTES + g.route] = g.points;
+    } else if (g.phase == FIRST && !g.practice && g.freeride &&
+               g.points > best[recordIndex(g.route, FREERIDE_MODE)]) {
+      best[recordIndex(g.route, FREERIDE_MODE)] = g.points;
       cw_shell_save_commit();
     } else if (g.phase == FIRST && !g.flow && !g.freeride && !g.practice &&
-               (!best[g.route] || g.tick < best[g.route])) {
-      best[g.route] = g.tick;
+               (!best[recordIndex(g.route, RACE_MODE)] || g.tick < best[recordIndex(g.route, RACE_MODE)])) {
+      best[recordIndex(g.route, RACE_MODE)] = g.tick;
       cw_shell_save_commit();
     }
   }
@@ -565,7 +567,7 @@ static void init(void *u) {
   bars = cw_texture_load("bars.png", NULL);
   cw_debug_i32("game.mode", &mode);
   cw_debug_i32("game.flow", &g.flow);
-  cw_debug_i32("game.flowBest", &best[2 * ROUTES]);
+  cw_debug_i32("game.flowBest", &best[recordIndex(CLOUDSPIRE, FLOW_MODE)]);
   cw_debug_i32("game.centres", &g.centres);
   cw_debug_i32("game.streak", &g.streak);
   cw_debug_i32("game.longest", &g.longest);
@@ -587,13 +589,15 @@ static void init(void *u) {
   cw_debug_i32("game.overBalance", &g.overBalance);
   cw_debug_i32("game.carves", &g.carves);
   cw_debug_i32("game.pumped", &g.pumped);
-  cw_debug_i32("game.bestPoints", &best[ROUTES]);
+  cw_debug_i32("game.bestPoints", &best[recordIndex(CLOUDSPIRE, FREERIDE_MODE)]);
   cw_debug_f32("game.distance", &g.s);
   cw_debug_f32("game.speed", &g.speed);
   cw_debug_f32("game.x", &g.x);
   cw_debug_f32("game.lean", &g.lean);
   cw_debug_f32("game.fork", &g.compression);
-  cw_debug_i32("game.cloudspireBest", &best[CLOUDSPIRE]);
+  cw_debug_i32("game.cloudspireBest", &best[recordIndex(CLOUDSPIRE, RACE_MODE)]);
+  cw_debug_i32("game.crownBest", &best[recordIndex(CROWNLINE, RACE_MODE)]);
+  cw_debug_i32("game.crownFlow", &best[recordIndex(CROWNLINE, FLOW_MODE)]);
   cw_debug_i32("game.checkpoint", &checkpoint.tick);
   cw_debug_i32("game.replay", &replay);
   cw_debug_i32("game.lens", &longLens);

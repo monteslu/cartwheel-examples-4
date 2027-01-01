@@ -2,6 +2,7 @@
 import { call, openCart } from './lib/romdev.mjs';
 import assert from 'node:assert/strict';
 
+const crown = process.argv.includes('--crown');
 for (const gpu of ['webgpu', 'gl']) {
   const h = await openCart('skybreak', {
     gpu, tag: 'skybreak', load: gpu === 'webgpu' ? { gpuTiming: true } : {},
@@ -12,6 +13,12 @@ for (const gpu of ['webgpu', 'gl']) {
     await h.step(4);
     await call('input', { op: 'set', ports: [{}] }, h.session);
     await h.step(5);
+    if (crown) {
+      await call('input', { op: 'set', ports: [{ left: true }] }, h.session);
+      await h.step(3);
+      await call('input', { op: 'set', ports: [{}] }, h.session);
+      await h.step(3);
+    }
     await call('input', { op: 'set', ports: [{ r: true }] }, h.session);
     await h.step(3);
     await call('input', { op: 'set', ports: [{ south: true }] }, h.session);
@@ -19,6 +26,7 @@ for (const gpu of ['webgpu', 'gl']) {
     const result = await h.timing({ frames: 130, warmup: 25, series: true });
     const state = await h.state();
     assert.equal(state['game.phase'], 1);
+    assert.equal(state['game.route'], crown ? 6 : 0);
     assert.equal(state['game.camera'], 1);
     assert.ok(state['game.tick'] >= 125);
     for (const [key, values] of Object.entries(result.series)) {

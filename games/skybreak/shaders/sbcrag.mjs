@@ -4,12 +4,14 @@ import { relief } from './sbground.mjs';
 export { params } from './sbground.mjs';
 export const name = 'sbcrag';
 
-export function surface(ctx) {
+export function surface(ctx) { return paintCrag(ctx, false); }
+
+export function paintCrag(ctx, park) {
   const { TSL, p, caster } = ctx;
   if (caster) return {};
   const { attribute, positionWorld, normalize, cross, dFdx, dFdy, abs, max, dot, mix, smoothstep,
     vec2, vec3, texture } = TSL;
-  const cover = attribute('shelf', 'vec2');
+  const cover = attribute('shelf', park ? 'vec4' : 'vec2');
   const point = positionWorld;
   const raw = abs(normalize(cross(dFdx(point), dFdy(point)))).toVar();
   const planes = raw.mul(raw).mul(raw).toVar();
@@ -37,7 +39,17 @@ export function surface(ctx) {
   const growth = cover.x.add(block.z.mul(0.46)).add(chips.y.mul(0.39)).add(lichen.z.mul(0.26))
     .add(raw.y.sub(0.67).mul(0.24)).sub(dot(stone, vec3(0.13, 0.23, 0.07)));
   const living = smoothstep(0.27, 0.56, growth).mul(smoothstep(0, 0.16, cover.x)).toVar();
-  const albedo = mix(gneiss, grass, living).toVar();
+  let albedo = mix(gneiss, grass, living).toVar();
+  if (park) {
+    // A branching network of footpaths across the high meadows. Clip
+    // the margins with the same erosion field that cuts the turf.
+    const mark = texture(p.paths, cover.zw).toVar();
+    const tread = mark.r.mul(chips.z.mul(0.6).add(block.w.mul(0.36)).add(0.98));
+    const chalk = vec3(0.41, 0.283, 0.14).mul(chips.y.mul(0.61).add(slope.z.mul(0.38)).add(1));
+    const tawny = mix(grass.mul(vec3(1.22, 1.04, 0.89)), chalk, smoothstep(0.06, 0.8, tread));
+    const field = mix(grass, tawny, smoothstep(0, 0.18, mark.r)).mul(mark.g.mul(-0.61).add(1));
+    albedo = mix(gneiss, field, living).toVar();
+  }
   const height = mix(stone.g.mul(0.38).div(cover.y).add(chips.w.mul(0.041)), stems.g.mul(0.051), living);
   return relief(ctx, albedo, height, 0.023);
 }

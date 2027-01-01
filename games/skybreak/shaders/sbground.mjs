@@ -5,7 +5,7 @@ export const params = {
   field: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
   sun: 'vec3',
   grass: 'vec3',
-  haze: 'vec3',
+  haze: 'vec4',
 };
 
 // Convert a displacement in metres into a gradient on the actual
@@ -38,6 +38,7 @@ export function relief({ TSL, p, base }, albedo, height, specular) {
   const direct = clamp(diffuse.mul(0.92), -0.51, 0.62).mul(sunlit).add(1);
   const color = albedo.mul(light).mul(direct).add(glint.mul(sunlit));
   // Slight aerial perspective on the far wall, before the cloud banks.
-  const mist = smoothstep(9, 580, distance).mul(0.21).add(smoothstep(100, 2080, distance).mul(0.79));
-  return { output: vec4(mix(color.mul(base.color.rgb).add(base.emissive), p.haze, mist), 1) };
+  const depth = distance.mul(p.haze.w);
+  const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));
+  return { output: vec4(mix(color.mul(base.color.rgb).add(base.emissive), p.haze.rgb, mist), 1) };
 }

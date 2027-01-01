@@ -1,6 +1,6 @@
 #pragma once
 #include <stdbool.h>
-enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, ROUTES };
+enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, CROWNLINE, ROUTES };
 enum { RACE_MODE, FREERIDE_MODE, FLOW_MODE, MODES };
 enum { SELECT, RACING, FIRST, SECOND, FALL };
 enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT };
@@ -20,7 +20,9 @@ typedef struct {
   float bankHeight, bankRoll, compression, forkVelocity;
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
+int recordIndex(int route, int mode);
 int length(int route);
+float crownAxis(float s);
 float courseHeading(int route, float s);
 float path(int route, float s);
 float paceScale(int route, float s);

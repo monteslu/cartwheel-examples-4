@@ -3,7 +3,7 @@
 static t3_mesh *meadow[PATCHES];
 #include "alpine.inc"
 static void growBank(int id, int slot) {
-  if (route >= CATHEDRAL)
+  if (bareRock())
     return;
   seed = 0x9f76c137u ^ (unsigned)id * 0x3a8a45dfu ^ (unsigned)route * 8971;
   material(PLAIN);

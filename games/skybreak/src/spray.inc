@@ -35,7 +35,8 @@ static void recordTrail(bool braking, bool landed) {
 static void spray(void) {
   material(PUFF);
   opacity = .08f;
-  Tint tint = t3_color_hex(((unsigned[]){0xe5ba90, 0xedac79, 0xd8b895, 0xe7ccb1, 0xf4905e, 0xe2eeff})[route]);
+  Tint tint = t3_color_hex(
+      ((unsigned[]){0xe5ba90, 0xedac79, 0xd8b895, 0xe7ccb1, 0xf4905e, 0xe2eeff, 0xd3ba85})[route]);
   for (int i = 0; i < 2; i++)
     for (int j = 0; j < TRAIL_TICKS; j++) {
       panel(PT(-.52f, .48f, 0), PT(.52f, .48f, 0), PT(.52f, -.48f, 0), PT(-.52f, -.48f, 0), tint);

@@ -1,13 +1,15 @@
 // One material for the track, another for all exposed mountain faces.
 // Keep both across changes of route. The tread's fourth component
 // measures regrowth at the margin of the track.
-static t3_material *trailMaterial, *cragMaterial;
+static t3_material *trailMaterial, *cragMaterial, *parkMaterial;
+static t3_texture *soilNoise;
 static t3_vec4 trailCoord[MAXV];
-static t3_material *landMaterial(const char *name, int albedo, t3_texture *field) {
+static t3_material *landMaterial(const char *name, int albedo, t3_texture *field, t3_texture *paths) {
   static const cw_surface_param params[] = {{"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},
                                             {"field", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3},
-                                            {"grass", CW_SURFACE_VEC3},    {"haze", CW_SURFACE_VEC3}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = name, .params = params, .param_count = 6}))
+                                            {"grass", CW_SURFACE_VEC3},    {"haze", CW_SURFACE_VEC4},
+                                            {"paths", CW_SURFACE_TEXTURE}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = name, .params = params, .param_count = paths ? 7 : 6}))
     CW_FATAL("Could not register terrain surface");
   t3_material *m = t3_mesh_lambert_material_new(0xffffff);
   m->fog = false;
@@ -17,6 +19,8 @@ static t3_material *landMaterial(const char *name, int albedo, t3_texture *field
   cw_surface_set_texture(m, name, "field", field);
   cw_surface_set_texture(m, name, "earth", cw_res_texture(surface[albedo]));
   cw_surface_set_texture(m, name, "sod", cw_res_texture(surface[GRASS]));
+  if (paths)
+    cw_surface_set_texture(m, name, "paths", paths);
   return m;
 }
 static void makeLand(void) {
@@ -33,14 +37,14 @@ static void makeLand(void) {
   field->min_filter = T3_LINEAR_MIPMAP_LINEAR;
   field->mag_filter = T3_LINEAR;
   field->wrap_s = field->wrap_t = T3_REPEAT;
-  trailMaterial = landMaterial("sbtread", SOIL, field);
-  cragMaterial = landMaterial("sbcrag", ROCK, field);
-  t3_release(field);
+  trailMaterial = landMaterial("sbtread", SOIL, field, NULL);
+  cragMaterial = landMaterial("sbcrag", ROCK, field, NULL);
+  soilNoise = field;
 }
 static void lightLand(const char *name) {
   Tint leaf = route == NARROWS ? (Tint){1.97f, .64f, .25f} : (Tint){.92f, 1.16f, .8f};
   Tint fog = world->fog.color;
   cw_surface_set_global(name, "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
   cw_surface_set_global(name, "grass", (float[]){leaf.r, leaf.g, leaf.b}, 3);
-  cw_surface_set_global(name, "haze", (float[]){fog.r, fog.g, fog.b}, 3);
+  cw_surface_set_global(name, "haze", (float[]){fog.r, fog.g, fog.b, route == CROWNLINE ? .52f : 1}, 4);
 }

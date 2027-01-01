@@ -102,7 +102,7 @@ static void rootSegment(int id, float t, float x, float dx, float ds, float radi
   }
 }
 static void roots(int id) {
-  if (route >= CATHEDRAL)
+  if (bareRock())
     return;
   seed = 0xbb2313u ^ (unsigned)id * 0x798de839u ^ (unsigned)route * 0xbad371u;
   if (rnd() > .41f)

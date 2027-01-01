@@ -1,9 +1,20 @@
 # Skybreak
 
+![From the bowl to the high meadows above the river](art/crownline.webp)
+
+**Ride Crownline** by going left once from Cloudspire on the route screen.
+Climb the far wall of the bowl and jump just before the crest. The city comes
+into view while you are airborne. Look for the long bend past the line of trees.
+The second jump is a chance to pass the red jersey.
+
+[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-crownline-a5bbb0ea79.mp4)
+
+![Looking over the front wheel at the city below Crownline](art/crownline.jpg)
+
 ![A first-person ride through the hollow and past rider eight at the second jump](art/cloudspire.webp)
 
 [Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-cloudspire.mp4)
-[Watch the complete Cloudspire race across all three cameras (0.21.0, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-cloudspire-0.21.0.mp4)
+[Watch the complete Cloudspire race across all three cameras (0.21.1, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.1/skybreak-cloudspire-0.21.1.mp4)
 
 **Try Flow on your first run.** Press up once on the route screen, then hold Pedal to follow
 the red jersey. Race starts selected and leaves the jumps up to you. Press down from Race
@@ -18,6 +29,7 @@ The first bend comes quickly. Try a few short taps to steer, then let go as the 
 | Tidefall | 1,350 m | 3,600 m | 29 | 11 |
 | Red Cathedral | 1,620 m | 5,940 m | 35 | 16 |
 | Icefall | 2,160 m | 9,900 m | 47 | 25 |
+| Crownline | 1,440 m | 1,260 m | 31 | 14 |
 
 The top right counter measures the vertical drop still ahead. The gap to your rival follows
 the trail surface through climbs and dives. The progress bar tracks the course markers. The speedometer includes vertical travel, so expect
@@ -28,6 +40,16 @@ river and a second ridge across the ravine. The Narrows follows an autumn lake
 at sunset. Saint Vertigo looks down through cloud banks onto a river town.
 Tidefall sweeps around a tropical bay. Red Cathedral threads
 short turns through red sandstone. Icefall plunges into a glacial valley.
+
+### Crownline
+
+![Entering the bowl above the river](art/crown-bowl.jpg)
+
+![The red jersey in a spin over the lip](art/crown-spin.jpg)
+
+The trail wraps 220 degrees around the city. Watch the spire on the west bank
+come back into view from the other side of the ridge. The pale paths across
+the meadows are for walkers. Follow the worn brown track to the finish.
 
 ### Saint Vertigo
 
@@ -376,7 +398,14 @@ Use `node tests/skybreak-play.mjs --lower` for the lower Cloudspire turns on bot
 Run `node tests/skybreak-ravine.mjs` on those frames to check the join between the two cliffs.
 
 Use `node tests/skybreak-perf.mjs` for GPU timings on the first descent.
-Use `node tests/skybreak-play.mjs --maps` to check the three new routes on both backends.
+Use `node tests/skybreak-play.mjs --maps` to check route changes, falls and restarts on both backends.
+Use `node tests/skybreak-crown.mjs gl` for the first ridge in Helmet view.
+Add `--shoulder` or `--chase` to change cameras, `--hud` to show the display,
+`--flow` to follow the rival or `--finish` to check the result and saved record.
+Run `node tests/skybreak-crown.mjs webgpu --video` for the recording
+and `scripts/skybreak-crown.sh` to package it with the GL stills.
+Regenerate the two Crownline input files with `tests/skybreak-rules.sh --inputs 6`
+and `tests/skybreak-rules.sh --flow 6` respectively.
 Use `node tests/skybreak-play.mjs --vertigo` for the longest route on WebGPU. The two
 input fixtures come from `tests/skybreak-rules.sh --inputs` and
 `tests/skybreak-rules.sh --inputs 2`. Rebuild the launcher gallery
@@ -384,6 +413,14 @@ with `scripts/skybreak-make-art.sh` after capturing the WebGPU replay and the ba
 `node tests/skybreak-play.mjs webgpu --gallery` skips the full race replay.
 
 ## How it works
+
+Crownline places the river 1,520 metres below the start. The city and countryside
+share one ground plane. Three aerial maps line up at the bridges and stadium.
+Run `node scripts/skybreak-roofs.mjs` after changing the inner map, `quays.png`.
+It finds likely roofs, samples the colour and estimates the angle of each street.
+The game builds the skyline at those addresses and projects shadows from the ridge
+and buildings onto the streets. The trees, walkers and footpaths use the same
+triangles as the slopes beneath them.
 
 The 60 Hz simulation and the 3D terrain share the same route and heading.
 On Cloudspire the first descent dips into a hollow and rises to a grassy lip.

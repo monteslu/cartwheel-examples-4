@@ -12,6 +12,7 @@ static const Daylight weather[ROUTES] = {
     {{-.57f, .81f, .13f}, {1.26f, 1.15f, .94f}, {.28f, .43f, .55f}},
     {{-.82f, .52f, -.24f}, {1.73f, .98f, .56f}, {.37f, .35f, .43f}},
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
+    {{.63f, .86f, -.36f}, {1.85f, 1.64f, 1.16f}, {.217f, .318f, .427f}},
 };
 static Daylight day;
 // Work in horizontal coordinates parallel and perpendicular to the
@@ -25,7 +26,9 @@ static void setSun(void) {
   risePerMetre = day.direction.y / length;
   toValley = sunward.x > 0 ? 1 : -1;
 }
-static inline float rowOf(P p) { return 512.f + toValley * (p.x * sunward.z - p.z * sunward.x); }
+static inline float rowOf(P p) {
+  return (route == CROWNLINE ? 3660.f : 512.f) + toValley * (p.x * sunward.z - p.z * sunward.x);
+}
 static inline float runOf(P p) { return p.x * sunward.x + p.z * sunward.z; }
 enum { SHADE_ROWS = 9216, SHADE_LINKS = 65536, SUN_SAMPLES = SHADE_ROWS * 2 };
 typedef struct {
@@ -108,7 +111,7 @@ static float cloudCover(P p) {
                 .23f * sinf(.171f * z + .13f * x + .9f * sinf(.31f * x));
   float open = fminf(1, fmaxf(0, .97f + field));
   float beam = open * open * (3 - 2 * open);
-  if (route == CLOUDSPIRE)
+  if (route == CLOUDSPIRE || route == CROWNLINE)
     return localLight(p) * ridgeLight(p) * (.49f + .51f * beam);
   return localLight(p) * ridgeLight(p) * (.12f + .88f * beam);
 }

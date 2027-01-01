@@ -62,9 +62,17 @@ static void checkFlow(int route, int output) {
 }
 
 int main(int argc, char **argv) {
+  int used[MODES * ROUTES] = {0};
+  for (int k = 0; k < ROUTES; ++k)
+    for (int m = 0; m < MODES; ++m) {
+      int index = recordIndex(k, m);
+      assert(index >= 0 && index < MODES * ROUTES && !used[index]);
+      assert(k >= 6 || index == m * 6 + k);
+      used[index] = 1;
+    }
   int flowTape = argc > 1 && !strcmp(argv[1], "--flow");
   for(int k=0;k<ROUTES;k++)
-    checkFlow(k, flowTape && k==CLOUDSPIRE);
+    checkFlow(k, flowTape && k == (argc > 2 ? argv[2][0] - '0' : CLOUDSPIRE));
   if (flowTape)
     return 0;
   Ride tuck, soloTuck, upright;
@@ -300,7 +308,7 @@ int main(int argc, char **argv) {
   int replay = argc > 2 ? argv[2][0] - '0' : 0;
   for (int k = 0; k < ROUTES; k++) {
     Ride r;
-    const int drop[] = {2700, 5400, 10800, 3600, 5940, 9900};
+    const int drop[] = {2700, 5400, 10800, 3600, 5940, 9900, 1260};
     assert(lroundf(elevation(k, 0) - elevation(k, length(k))) == drop[k]);
     // A slow hop at the red line must run out of airtime inside the gap.
     reset(&r, k, true);
@@ -380,7 +388,7 @@ int main(int argc, char **argv) {
       if (test == 0 || test == 2)
         assert(r.missedGap && !r.cleared);
       if (test == 3)
-        assert(r.cleared == ((int[]){8, 16, 30, 11, 16, 25})[k]);
+        assert(r.cleared == ((int[]){8, 16, 30, 11, 16, 25, 14})[k]);
       if (test == 1)
         assert(r.phase == FALL);
       else if (test == 3)

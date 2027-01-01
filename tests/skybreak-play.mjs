@@ -271,10 +271,10 @@ for (const gpu of vertigo
       continue;
     }
     if (maps) {
-      for (const [i, name] of ['frost', 'mesa', 'tide'].entries()) {
+      for (const [i, name] of ['crown', 'frost', 'mesa', 'tide'].entries()) {
         await play(3, { left: true });
         await play(3);
-        assert.equal((await h.state())['game.route'], 5 - i);
+        assert.equal((await h.state())['game.route'], 6 - i);
         assert.equal(await shot(name + '-select'), 0);
         await play(24, { south: true });
         assert.equal(await shot(name), 1);

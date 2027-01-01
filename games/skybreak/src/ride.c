@@ -1,10 +1,20 @@
 #include "ride.h"
 #include <math.h>
+// The original three tables occupy the first 18 save words. Extra
+// routes append all their records together, keeping prior saves valid.
+int recordIndex(int route, int mode) {
+  return route < CROWNLINE ? 6 * mode + route : 18 + (route - CROWNLINE) * MODES + mode;
+}
 int length(int route) {
-  static const int distance[ROUTES] = {1080, 1800, 2700, 1350, 1620, 2160};
+  static const int distance[ROUTES] = {1080, 1800, 2700, 1350, 1620, 2160, 1440};
   return distance[route];
 }
+// The long turn around the river valley sets the direction of the
+// cliff walls. The singletrack cuts back and forth across its crest.
+float crownAxis(float s) { return 3.84f * s / 1440; }
 float path(int route, float s) {
+  if (route == CROWNLINE)
+    return -3.04f * cosf(.089f * s + .17f) + 1.12f * sinf(.157f * s - .73f) + 4.13f * sinf(.028f * s - 1.5f);
   if (route == TIDEFALL)
     return 13 * sinf(.022f * s) + 2.7f * sinf(.069f * s) + .52f * cosf(.131f * s);
   if (route == CATHEDRAL)
@@ -19,10 +29,24 @@ float path(int route, float s) {
 float courseHeading(int route, float s) {
   float q = s + 57 * route;
   float tangent = (path(route, s + 3) - path(route, s - 3)) / 6;
+  if (route == CROWNLINE)
+    return crownAxis(s) + 1.19f * tangent + .124f * sinf(.051f * s - 2.4f);
   float sweep = .55f * sinf(.081f * q + .81f * sinf(.039f * q) + 2.37f);
   return 1.22f * atanf(1.86f * tangent + sweep + .33f * sinf(.031f * q - 1.1f));
 }
+static float ease(float s, float a, float b) {
+  float t = fmaxf(0, fminf(1, (s - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
 static float profile(int route, float s) {
+  if (route == CROWNLINE) {
+    // A crown, a long picnic meadow, two headwalls and a rolling
+    // descent towards the water. Smooth joins preserve suspension speed.
+    return -.0875f * s - 32 * ease(s, 0, 31) - 98 * ease(s, 48, 105) - 24 * ease(s, 263, 326) +
+           18 * ease(s, 349, 445) - 228 * ease(s, 523, 605) - 117 * ease(s, 645, 714) -
+           192 * ease(s, 759, 847) - 142 * ease(s, 932, 1045) - 143 * ease(s, 1070, 1136) -
+           91 * ease(s, 1161, 1276) - 85 * ease(s, 1302, 1415);
+  }
   // Integrate long pitches with different wavelengths and a rounded summit.
   // Subtract the linear endpoint error to anchor the finish exactly.
   const float drop[] = {2700, 5400, 10800, 3600, 5940, 9900};
@@ -46,19 +70,25 @@ static float profile(int route, float s) {
 }
 // Horizontal spacing follows the underlying grade. A local rise must
 // never reverse travel or squeeze the inside of a switchback.
-float courseRun(int route, float s) { return s - (route == CLOUDSPIRE ? .91f : .42f) * profile(route, s); }
+float courseRun(int route, float s) {
+  if (route == CROWNLINE)
+    return 1.86f * s - .53f * profile(route, s);
+  return s - (route == CLOUDSPIRE ? .91f : .42f) * profile(route, s);
+}
 // Match the speedometer and wind to the same sustained descent as
 // advance(). Local rollers trade altitude for run without changing pace.
 float paceScale(int route, float s) {
   float grade = .5f * (profile(route, s - 1) - profile(route, s + 1));
-  return hypotf(1, grade);
-}
-static float ease(float s, float a, float b) {
-  float t = fmaxf(0, fminf(1, (s - a) / (b - a)));
-  return t * t * (3 - 2 * t);
+  return hypotf(route == CROWNLINE ? 1.86f + .53f * grade : 1, grade);
 }
 float elevation(int route, float s) {
   float y = profile(route, s);
+  if (route == CROWNLINE) {
+    float lip = -5 * ease(s, 9, 32) + 14 * ease(s, 32, 45) - 9 * ease(s, 46, 61);
+    float roll =
+        4.9f * sinf(.064f * s + .45f * sinf(.017f * s)) + 1.66f * sinf(.154f * s) + .93f * cosf(.237f * s);
+    return y + lip + roll * ease(s, 53, 78) * (1 - ease(s, 1370, 1440));
+  }
   if (route == VERTIGO && s >= 0 && s < 150) {
     // The hanging valley drops into a grass bowl. Carry speed up a
     // rounded counter-slope before the first exposed landing.
@@ -93,7 +123,8 @@ float gap(int route, int index) {
        31, 32, 34, 35, 38, 41, 42, 45, 47, 48, 51, 53, 54, 56, 59},
       {1, 3, 7, 9, 10, 15, 18, 21, 24, 26, 29},
       {1, 2, 5, 8, 9, 12, 14, 16, 17, 21, 23, 25, 26, 30, 31, 34},
-      {1, 4, 5, 6, 8, 10, 11, 15, 17, 20, 21, 23, 25, 26, 29, 31, 34, 35, 36, 39, 41, 43, 44, 46, 47}};
+      {1, 4, 5, 6, 8, 10, 11, 15, 17, 20, 21, 23, 25, 26, 29, 31, 34, 35, 36, 39, 41, 43, 44, 46, 47},
+      {1, 4, 5, 7, 10, 12, 13, 17, 19, 22, 25, 26, 30, 31}};
   for (int j = 0; sectors[route][j]; j++) {
     if (sectors[route][j] == index)
       return 2 + .5f * ((index - 1 + 3 * j) % (route % 3 + 2));
@@ -466,7 +497,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->rival = r->s + 6.5f + 1.26f * sinf(r->s * .079f);
   else if (r->freeride)
     r->rival = 0;
-  else if (k == CLOUDSPIRE && r->rivalSpeed > 0) {
+  else if ((k == CLOUDSPIRE || k == CROWNLINE) && r->rivalSpeed > 0) {
     float t = r->rival;
     float gradeAhead = (profile(k, t - 2) - profile(k, t + 2)) * .25f;
     float target = 15.05f + fminf(6, 1.3f * gradeAhead);
@@ -485,7 +516,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->rival -= 16.f * (ease(t, 0, 154) - ease(t - 1, 0, 154));
       r->rival += 16.f * (ease(t, 238, 520) - ease(t - 1, 238, 520));
     }
-    if (k == CLOUDSPIRE) {
+    if (k == CLOUDSPIRE || k == CROWNLINE) {
       float t = r->tick;
       r->rival -= 11.8f * (ease(t, 0, 135) - ease(t - 1, 0, 135));
       if (r->rival >= 45)

@@ -35,3 +35,12 @@ lambert+ds+l0000+xsbform
 
 # extend: ../shaders/sbsolid.mjs
 lambert+ds+l0000+xsbsolid
+
+# extend: ../shaders/sbsky.mjs
+lambert+ds+l0000+xsbsky
+
+# extend: ../shaders/sbmetro.mjs
+lambert+ds+l0000+xsbmetro
+
+# extend: ../shaders/sbcrown.mjs
+lambert+ds+l0000+xsbcrown

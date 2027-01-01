@@ -3,6 +3,8 @@
 // Rolling shelves open up at the start and below the two first jumps.
 // Their outer shoulders give way to rock before the uphill side does.
 static float pasture(float s, int side) {
+  if (route == CROWNLINE)
+    return crownSod(s, side, 9);
   if (route == VERTIGO) {
     float apron = fminf((s + 13) / 10, (side > 0 ? 84 - s : 58 - s) / 15);
     float bench = fminf((s - 72) / 16, (139 - s) / 23);
@@ -19,7 +21,9 @@ static float pasture(float s, int side) {
 }
 // Broad lobes of sod spill across the exposed side and pinch out at rock ribs.
 static float meadowCover(float s, int side) {
-  if (route >= CATHEDRAL)
+  if (route == CROWNLINE)
+    return .69f + .31f * pasture(s, side);
+  if (bareRock())
     return 0;
   float t = s + route * 39 + side * 5;
   float band = .48f + .37f * cosf(.091f * t + .74f * sinf(.16f * t)) + .2f * sinf(.25f * t);
@@ -208,7 +212,8 @@ static void traceMountain(int end) {
       P *row = section(side, s);
       int count = s >= -20 && s <= end ? RANGE_COLS : 1;
       for (int j = 0; j < count; ++j)
-        row[j] = outcrop(local, s, side, rangeSpan[j]);
+        row[j] = route == CROWNLINE ? crownFace(centre, tanf(incline(s)), s, side, rangeSpan[j])
+                                    : outcrop(local, s, side, rangeSpan[j]);
     }
   }
   weatherRidge(end);
