@@ -2,6 +2,10 @@
 
 ![Both bikes over the fork on Crownline](art/heath-flight.jpg)
 
+[Ride the high pasture in three views, 26 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.46.0/skybreak-preview-heath.mp4)
+
+[Watch the jump from Trackside, 12 seconds at half speed without sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.46.0/skybreak-trackside-0.46.0.mp4)
+
 **High Pasture** takes you over the switchbacks above the city.
 Follow the red jersey past the spruce, then look down at the two
 dirt tracks as the ground falls away.
@@ -1130,6 +1134,8 @@ node tests/skybreak-ridgewalk.mjs webgpu
 node tests/skybreak-trackside.mjs gl
 node tests/skybreak-trackside.mjs gl --mountains
 node tests/skybreak-trackside.mjs webgpu --jump=6270
+node tests/skybreak-heath.mjs webgpu --switch --video
+node tests/skybreak-trackside.mjs gl --video
 bash scripts/skybreak-heath.sh
 ```
 

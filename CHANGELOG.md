@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.46.0
+
+**Skybreak** adds a Trackside replay camera on all seven mountains.
+Hold Display after a jump, rewind to the lip and tap Camera twice.
+Move the lens along the trail and zoom in as the bikes go by. Each
+placement checks the last six seconds against the ridge to find a
+clear view. Return straight to the live ride with Pedal.
+
+Grass moves in gusts across Crownline. Spruce boughs droop under
+the ridge, scrub fills the hollows and broken limestone spills
+over the steepest slopes. Look across the saddle for hikers
+watching the descent. Clear a jump near them and you can hear the
+cheers fade behind you.
+
+The checks cover all seven mountains, a fixed lens during rewind
+and playback, GL and WebGPU gameplay, and a saved Trail finish.
+
 ## 0.45.0
 
 **Skybreak** adds Clean Sweep to Trail. Land a whip, time a pump,
