@@ -1145,6 +1145,11 @@ static void opponent(int j) {
     rotation = (.087f + .126f * reach) * flick;
     roll = -(.32f + .31f * reach) * flick;
     rivalBank *= turnProgress(g.guide.speed / 9) * (1 - .6f * arc);
+    if (g.duel.attempts) {
+      float yaw = atan2f(g.duel.rate, fmaxf(6, g.guide.speed));
+      rotation -= yaw * (1 - arc) / 6.2831853f;
+      rivalBank += g.duel.bank * (1 - arc);
+    }
   }
   pose(racer, pitchR, -bearing(t), rotation, rivalBank + roll);
   if (arc > 0) {
@@ -1322,6 +1327,10 @@ static void view(void) {
       float separation = fmaxf(3, run(g.rival) - run(s));
       float delta = elevation(route, s) - elevation(route, g.rival) + g.height - g.guide.height;
       float gaze = atan2f(delta + .35f, separation);
+      // Look down the runout once abreast. Never pull the viewpoint
+      // back towards the red jersey after a pass.
+      float chase = g.duel.attempts ? turnProgress((run(g.rival) - run(s) - .75f) / 3.05f) : 1;
+      takeoff *= chase;
       pitch += .58f * takeoff * (gaze + .098f - pitch);
       if (s > 94) {
         // Pitch the head toward the guide as the lip comes into view.
@@ -1331,7 +1340,7 @@ static void view(void) {
         float loft = turnProgress(g.guide.height / 1.6f);
         float horizon = atanf((grade + g.height / (run(s + look) - run(s))) * .85f) + .112f;
         float early = 1 - turnProgress((g.bike.airTicks - 12) / 28.f);
-        float focus = .35f + loft * early * .27f;
+        float focus = chase * (.35f + loft * early * .27f);
         float target = horizon + focus * fminf(.61f, fmaxf(-.61f, gaze + .083f - horizon));
         pitch += u * (target - pitch);
       }
@@ -1448,6 +1457,16 @@ static void view(void) {
           float passage = turnProgress((behind + 4.6f) / 6.1f) * turnProgress((12.3f - behind) / 7.1f);
           lift = fmaxf(lift, passage * (close ? 1.22f : .47f));
         }
+      }
+      if (g.trail && g.duel.attempts) {
+        // Keep the lens on our side of the pass, including when the
+        // other rider jumps over a dip and drops back in from above.
+        float behind = wheelDistance(s) - wheelDistance(g.rival);
+        float passage = turnProgress((behind + 4.2f) / 4.35f) * turnProgress((14 - behind) / 7);
+        float away = tanhf((g.x - g.duel.line) * 1.13f);
+        offset += passage * ((close ? .83f : 1.27f) * away - offset);
+        reveal *= 1 - passage;
+        lift = passage * (close ? .49f : .68f);
       }
       float aim = atanf((above + lift - .99f) / back) - atanf((above - .99f) / back);
       above += lift;

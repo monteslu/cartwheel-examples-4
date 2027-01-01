@@ -14,6 +14,7 @@ static void selectRoute(int k) {
   if (mode == TRAIL_MODE) {
     startTrail(&g);
     g.direct = directSelected;
+    g.jersey = jerseyRank(records, g.route, g.direct);
   }
   trailBest = trailRecord(records, &g);
   trailFastest = trailTime(records, &g);

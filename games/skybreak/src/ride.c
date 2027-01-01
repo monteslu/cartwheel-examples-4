@@ -388,14 +388,16 @@ static void rearBrake(Ride *r, float steer, bool brake, bool air) {
     r->drift = 0;
 }
 #include "cup.inc"
+static float guideTrack(const Ride *r, float t) {
+  float corner = courseHeading(r->route, t + 2) - courseHeading(r->route, t - 2);
+  float inside = .33f * tanhf(corner * 3) + .077f * sinf(t * .74f) + .043f * cosf(.241f * t);
+  if (r->route == CROWNLINE)
+    inside -= .51f * spurTurn(t, 55, 8);
+  return inside;
+}
 float riderLine(const Ride *r, float t, float s) {
-  if (r->trail) {
-    float corner = courseHeading(r->route, t + 2) - courseHeading(r->route, t - 2);
-    float inside = .33f * tanhf(corner * 3) + .077f * sinf(t * .74f) + .043f * cosf(.241f * t);
-    if (r->route == CROWNLINE)
-      inside -= .51f * spurTurn(t, 55, 8);
-    return inside;
-  }
+  if (r->trail)
+    return r->duel.attempts ? r->duel.line : guideTrack(r, t);
   if (r->cup)
     return r->pack[0].x;
   if (r->flow) {

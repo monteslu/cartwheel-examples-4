@@ -185,6 +185,15 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(HUB, .52f, 1.25f + .09f * fminf(6, g.streak), pan);
     cw_input_rumble(0, .21f, .29f, 75);
   }
+  if (g.trail && g.duel.notice == CHASE_NOTICE) {
+    hitSound(HUB, .59f, g.duel.won ? 1.46f : .69f, 0);
+    if (g.duel.won) {
+      hitSound(PAWL, .58f, 1.71f, .1f);
+      cw_input_rumble(0, .3f, .45f, 122);
+    }
+  }
+  if (g.trail && g.duel.time && g.duel.ahead == 1)
+    cw_input_rumble(0, .16f, .12f, 72);
   if (g.cup && g.pass) {
     const Competitor *b = &g.pack[abs(g.pass) - 1];
     float side = b->x < g.x ? -.74f : .74f;

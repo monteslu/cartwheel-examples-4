@@ -1,5 +1,15 @@
 # Skybreak
 
+![Racing for the crest on Crownline](art/breakaway-lead.jpg)
+
+[Watch the pass in Shoulder view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
+
+**[Breakaway](#breakaway)** · In Trail, tap Up to race the red jersey.
+Stay close in the draft. When the gap drops below five metres, pull
+alongside and hold the lead for two seconds. Win in ten seconds for gold.
+
+![Looking left as the bikes lift off together](art/breakaway-glance.jpg)
+
 ![Climbing the ridge through the wildflowers](art/grove-ridge.jpg)
 
 [Ride through the grove at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.38.0/skybreak-preview-grove.mp4)
@@ -147,6 +157,7 @@ the race washouts. You can still go over the edge.
 | Stop on the ridge | Hold Brake. Keep it held on a slope. |
 | Look down into the valley | Turn the right stick in any of the three views. Release it to face downhill. |
 | Pick up speed | Hold Down on a straight to tuck. |
+| Challenge the guide | Tap Up when the red jersey is a few metres ahead. |
 | Bunny hop | Tap Jump as the ground rolls away. |
 | Whip | Hold Brake and steer in the air. Let go of both while the bar is still orange. |
 | Pump a landing | Tap Down as you descend. Keep the wheels in line with the trail. |
@@ -170,6 +181,36 @@ press it again to pump the next landing.
 ![Riding along the tree line between jumps](art/grove-turn.jpg)
 
 ![The guide shows the line down the face of the ridge](art/plunge-face.jpg)
+
+#### Breakaway
+
+Pick **Crownline** and **Trail**. Hold Pedal for the first two seconds.
+Tap Up while both wheels are on the ground and the red jersey is close.
+You have twenty seconds to make the pass.
+
+1. Keep pedalling and hold Down. Follow the rear wheel to build speed
+   in the draft. Watch the gap in the top left.
+2. At four or five metres back, steer right for about half a second.
+   Release the steering as the guide makes room on the left.
+3. Keep the tuck over the crest. The blue bar fills as you pull clear.
+   Lead for two seconds to win. Stay ahead at the finish line if you run
+   out of trail first.
+
+![Drafting just before the crest](art/breakaway-tuck.jpg)
+
+**Red for a win. Gold for ten seconds or faster.** Your jersey saves as
+soon as you win. You can challenge the guide again when the red bike
+comes back around. Lose the wheel by 39 metres or let the clock run
+out and the guide wins. Keep riding either way.
+
+![A gold finish with the rest of the descent still ahead](art/breakaway-win.jpg)
+
+Wear your best result on your next ride. Each mountain has a jersey for
+Assisted and another for Direct. Practice runs leave your collection intact.
+
+| Red | Gold |
+| --- | --- |
+| ![Rider 27 in red](art/breakaway-red.jpg) | ![Rider 27 in gold](art/breakaway-gold.jpg) |
 
 #### Direct steering
 
@@ -871,6 +912,19 @@ phase changes with the direction of the sun.
 The angled ring east of the moon is a distant orbital station.
 The sky shader projects its rails and docking bays into the same
 view as the moon before the clouds drift across both.
+
+The Breakaway test runs a close pass, a loss on Direct and a save reload.
+Use `--upgrade` to earn red, restart and upgrade to gold. Use `--finish`
+to check a full descent, the results panel and both records on reload.
+
+```sh
+node tests/skybreak-breakaway.mjs gl --shoulder
+node tests/skybreak-breakaway.mjs webgpu --shoulder
+node tests/skybreak-breakaway.mjs webgpu --upgrade
+node tests/skybreak-breakaway.mjs webgpu --clean
+node tests/skybreak-breakaway.mjs webgpu --shoulder --video
+bash scripts/skybreak-breakaway.sh
+```
 
 The grove recording includes two whips in opposite directions,
 a glance over the edge and three pumped landings.

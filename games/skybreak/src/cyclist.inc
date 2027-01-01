@@ -275,6 +275,8 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
         cw_surface_set(mat, name, "pedal", pedal, 4);
         cw_surface_set(mat, name, "neck", (float[]){neck.x, neck.y, neck.z}, 3);
         cw_surface_set(mat, name, "lean", lean, 4);
+        if (!shadow && m->map == JERSEY)
+          cw_surface_set_float(mat, name, "jersey", g.jersey);
       }
     }
   }

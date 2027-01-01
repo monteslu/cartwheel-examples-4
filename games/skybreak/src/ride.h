@@ -22,12 +22,18 @@ typedef struct {
   float speed, horizontal, vertical, height, pitch, takeoff;
   int airTicks, span;
 } Wheels;
+enum { CHASE_LIMIT = 20 * 60, HOLD_LEAD = 2 * 60, CHASE_NOTICE = 190, GOLD_CHASE = 10 * 60 };
+typedef struct {
+  int time, ahead, blocked, notice, won, elapsed, refused, attempts, wins, passing;
+  float line, gap, side, rate, distance, bank;
+} Duel;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
   int cup, place, wake, pass;
-  int trail, direct, jumps, pumps, linked;
+  int trail, direct, jersey, jumps, pumps, linked;
   Wheels bike, guide;
+  Duel duel;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route
   Competitor pack[OPPONENTS];
@@ -80,6 +86,8 @@ int releaseWindow(const Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
 void startCup(Ride *r);
 void startTrail(Ride *r);
+bool canChallenge(const Ride *r);
+bool challenge(Ride *r);
 int sprintStart(int route, int number);
 void startSprint(Ride *r, int number);
 int sprintTime(const Ride *r);

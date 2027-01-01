@@ -267,6 +267,22 @@ static void routePanel(void) {
   prompt(cam[cameraMode], 211, 937, 30);
   prompt(hideDisplay ? "{display}  HUD off" : "{display}  HUD on", 485, 937, 30);
   prompt("{back}  Title", 724, 937, 30);
+  if (mode == TRAIL_MODE) {
+    int rank = jerseyRank(records, k, g.direct);
+    char text[56];
+    int won = 0;
+    for (int j = 0; j < ROUTES; j++)
+      won += jerseyRank(records, j, g.direct) > 0;
+    snprintf(text, sizeof text, "%d / %d", won, ROUTES);
+    box(331, 818, 526, 146, C(0x061522dc));
+    railTitle(heavy,
+              rank == 2 ? "GOLD JERSEY"
+              : rank    ? "RED JERSEY"
+                        : "BREAKAWAY",
+              98, 788, 30, 1, rank == 2 ? C(0xffcb55ff) : CW_WHITE);
+    railTitle(heavy, text, 473, 788, 29, 1, AQUA);
+    keyLine("{up}   On trail, race the red jersey", 98, 828, 28, CW_WHITE);
+  }
   if (mode == FLOW_MODE) {
     if (g.copycat) {
       box(358, 274, 578, 398, C(0x051421ea));
@@ -316,7 +332,9 @@ static void ridingGuide(void) {
     if (g.direct)
       descent[1] = "Lean into bends. Orange marks the drop.";
     left[3] = "{jump}   Bunny hop";
-    left[4] = "{down}   Tuck";
+    left[4] = "{down}   Tuck behind the leader";
+    descent[3] = "{up}   Start a 20-second Breakaway";
+    descent[4] = "Pull alongside. Lead for two seconds.";
   }
   railTitle(heavy, "Ride", 213, 335, 45, 0, APRICOT);
   railTitle(heavy, g.trail ? "Trail technique" : "Tricks & replay", 888, 335, 45, 0, APRICOT);
@@ -327,7 +345,7 @@ static void ridingGuide(void) {
   cw_r2d_line(V(211, 843), V(1707, 843), 2, C(0x72919e88));
   keyLine("{back}   Return", 211, 901, 31, CW_WHITE);
   railTitle(sans,
-            g.trail ? "A clean run sets your trail time."
+            g.trail ? "Win a Breakaway in 10 s for gold."
                     : "Flow, Cup and Sprint jump automatically at speed.",
             889, 899, 30, 0, AQUA);
 }

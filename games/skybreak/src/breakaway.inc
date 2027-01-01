@@ -1,0 +1,135 @@
+// Take the red jersey by riding clear for two seconds within a
+// twenty-second chase. Separation follows the hill in world metres.
+static float separation(const Ride *r) {
+  float run = courseRun(r->route, r->rival) - courseRun(r->route, r->s);
+  float rise = elevation(r->route, r->rival) - elevation(r->route, r->s);
+  return copysignf(hypotf(run, rise), r->rival - r->s);
+}
+bool canChallenge(const Ride *r) {
+  if (!r->trail || r->phase != RACING || r->duel.time || r->duel.notice || r->bike.speed < 4 ||
+      r->bike.airTicks)
+    return false;
+  float lead = separation(r);
+  return lead > 3 && lead < 17 && r->s + 32 < length(r->route);
+}
+bool challenge(Ride *r) {
+  if (!canChallenge(r)) {
+    if (r->phase == RACING && r->trail && !r->duel.time && !r->duel.notice)
+      r->duel.refused = 78;
+    return false;
+  }
+  float lead = separation(r);
+  r->duel = (Duel){.time = CHASE_LIMIT,
+                   .line = riderLine(r, r->rival, r->s),
+                   .rate = r->duel.rate,
+                   .bank = r->duel.bank,
+                   .distance = lead,
+                   .gap = lead,
+                   .attempts = r->duel.attempts + 1,
+                   .wins = r->duel.wins};
+  return true;
+}
+// The leader has the same rolling resistance and crest speed limit
+// as the player. Accelerate independently of the rider in pursuit.
+static float chasePace(const Ride *r, Gradient slope) {
+  Ride red = {.route = r->route, .s = r->rival, .bike = r->guide, .speed = r->rivalSpeed};
+  float begin = ease(CHASE_LIMIT - r->duel.time, 0, 80);
+  red.tuck = begin * (.31f + .26f * sinf(.081f * r->rival + .42f * r->route));
+  return trailDrive(&red, slope, true, false, 0);
+}
+static float pursue(Ride *r, float drive, bool brake) {
+  Duel *d = &r->duel;
+  float lead = separation(r), v = r->bike.speed;
+  float dx = r->x - riderLine(r, r->rival, r->s);
+  float inLine = (1 - ease(fabsf(dx), .32f, 1.24f));
+  float wake = inLine * ease(lead, .68f, 2.5f) * (1 - ease(lead, 7, 14));
+  r->draft += .113f * ((brake || r->bike.airTicks ? 0 : wake) - r->draft);
+  drive += r->draft * .00135f * v * v;
+  // Follow a wheel until there is space to pass. Both riders can
+  // change line without costing the descent or ending a streak.
+  if (lead > 0 && !r->bike.airTicks) {
+    float closing = v - r->guide.speed;
+    float need = 2.92f + .53f * fmaxf(0, closing);
+    // A deliberate move out of the rut opens a passing lane.
+    // Emergency avoidance alone leaves us following the wheel.
+    if (lead < 5.3f && fabsf(r->x) > .47f)
+      d->passing = 1;
+    if (lead > 5.7f)
+      d->passing = 0;
+    float press = 1 - ease(fabsf(d->passing ? dx : r->x), .28f, .68f);
+    float avoid = fmaxf(0, need - lead);
+    drive -= press * fminf(13, 11 * avoid);
+    if (lead < 3.6f && press > .5f)
+      d->blocked = 26;
+  }
+  return drive;
+}
+// Give the passing bike room until both rear wheels are clear. Keep
+// the gap cue responsive at low speed or on a steep cross slope.
+static void chaseLine(Ride *r) {
+  Duel *d = &r->duel;
+  if (d->refused)
+    --d->refused;
+  if (!d->attempts)
+    return;
+  float lead = separation(r);
+  // Look ahead by the closing speed. Pick a side before the front
+  // wheels overlap and stay there until the bars have cleared.
+  // At takeoff tyre speed no longer measures closing velocity.
+  float towards = 60 * (d->distance - fabsf(lead));
+  d->distance = fabsf(lead);
+  float range = fabsf(lead) - fminf(7, .51f * fmaxf(0, towards));
+  float position = r->x + .16f * r->slide;
+  if (range > 5.46f)
+    d->side = 0;
+  if (range < 5.25f && (!d->side || (range > 3.4f && position * d->side > .5f))) {
+    if (fabsf(position) > .41f || range < 2.83f)
+      d->side = fabsf(position) < .1f ? copysignf(1, d->line - position) : copysignf(1, -position);
+  }
+  float u = guideTrack(r, r->rival);
+  float room = fminf(1.14f, edge(r->route, r->rival) - .078f);
+  float clear = d->side ? 1 - ease(range, 3.38f, 5.61f) : 0;
+  float aim = u + clear * (room * d->side - u);
+  // Accelerate across the tread like the player. A direct blend of
+  // lane positions gives a sharp lateral kick in a narrow switchback.
+  float desired = fminf(3.45f, fmaxf(-3.45f, 9.6f * (aim - d->line)));
+  float change = fminf(.32f, fmaxf(-.32f, .33f * (desired - d->rate)));
+  d->rate += change;
+  // Lean into the acceleration, then straighten as the line settles.
+  float roll = -.31f * tanhf(change * 6.12f);
+  d->bank += .125f * (roll - d->bank);
+  d->line += d->rate / 60.f;
+  // Ease off steering into the next bike. At full overlap leave the
+  // other bar a hand's width of clearance.
+  if (fabsf(lead) < 2.85f && d->side && r->phase == RACING) {
+    float weight = 1 - ease(fabsf(lead), 1.75f, 2.85f);
+    float limit = d->side * d->line - .727f;
+    float overlap = d->side * r->x - limit;
+    if (overlap > 0) {
+      r->x -= fminf(.057f, weight * overlap) * d->side;
+      r->slide -= weight * fmaxf(0, d->side * r->slide) * d->side;
+      r->bankHeight = bankRise(r->s, bankSide(r->route) * r->x);
+    }
+  }
+  if (d->blocked)
+    --d->blocked;
+  if (d->notice)
+    --d->notice;
+  if (!d->time)
+    return;
+  d->gap = lead;
+  if (lead < -.65f)
+    d->ahead++;
+  else
+    d->ahead = 0;
+  ++d->elapsed;
+  --d->time;
+  bool over = fmaxf(r->s, r->rival) >= length(r->route);
+  if (r->phase == FALL || !d->time || over || d->ahead >= HOLD_LEAD || lead > 39) {
+    d->won = r->phase != FALL && (d->ahead >= HOLD_LEAD || (over && lead < 0));
+    d->time = d->blocked = 0;
+    d->notice = CHASE_NOTICE;
+    d->wins += d->won;
+    r->draft = 0;
+  }
+}

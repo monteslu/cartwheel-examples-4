@@ -102,7 +102,20 @@ export function material(ctx, moving, shade) {
   // The close tyre uses the same channel for the thickness of dirt.
   let coverage;
   if (moving) {
-    coverage = mix(albedo, vec3(1), coating);
+    // Re-dye the numbered panel for a Trail win. The teal channel
+    // carries the folds. Keep the original ink, seam and weave masks
+    // through the entire pedal stroke, including the tucked pose.
+    const cloth = texel.b.mul(.7).add(texel.g.mul(.3));
+    const dye = cloth.div(cloth.add(.024));
+    const gold = smoothstep(1, 2, p.jersey);
+    const yarn = mix(vec3(.79, .019, .048), vec3(1.14, .631, .032), gold);
+    const number = mix(albedo, vec3(.014, .017, .027), gold);
+    const ink = smoothstep(.10, .37, texel.g);
+    const seam = smoothstep(.027, .17, texel.r.sub(texel.g));
+    const ribbon = mix(vec3(.015, .026, .063), vec3(.97, .844, .651), seam.mul(gold.oneMinus()));
+    const panel = mix(mix(yarn.mul(dye), number, ink), ribbon, seam);
+    const race = mix(albedo, panel, smoothstep(0, 1, p.jersey));
+    coverage = mix(race, vec3(1), coating);
   } else {
     // The colour coat on two of the frames shares the base map's
     // abrasion, grime and lettering. Leave tyres and unpainted alloy alone.

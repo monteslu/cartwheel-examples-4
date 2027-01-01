@@ -98,6 +98,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
 #include "podium.inc"
 #include "launch.inc"
 #include "direct.inc"
+#include "jersey.inc"
 #include "rush.inc"
 #include "flow.inc"
 #include "rewind.inc"
@@ -238,6 +239,7 @@ static void draw(void *u, double dt) {
     float remaining = wheelDistance(length(k)) - wheelDistance(g.s);
     if (g.direct)
       directMap();
+    breakawayHud();
     box(1685, 99, 370, 104, INK);
     snprintf(str, sizeof str, "%02d", (int)roundf(roadSpeed() * 3.6f));
     label(heavy, str, 1568, 86, roadSpeed() >= 27.65f ? 56 : 67, -1, CW_WHITE);
@@ -673,6 +675,7 @@ static void fixed(void *u, double dt) {
       if (mode == TRAIL_MODE) {
         startTrail(&g);
         g.direct = directSelected;
+        g.jersey = jerseyRank(records, g.route, g.direct);
       }
       g.freeride = mode == FREERIDE_MODE;
       g.flow = mode == FLOW_MODE;
@@ -704,6 +707,10 @@ static void fixed(void *u, double dt) {
     // Ease into corrections near centre. Digital input still gives full lock.
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
+    if (g.trail && tap[9] && challenge(&g)) {
+      hitSound(PAWL, .42f, 1.55f, 0);
+      cw_input_rumble(0, .08f, .26f, 65);
+    }
     if (tap[8])
       pump(&g);
     g.pulling = held[9];
@@ -746,7 +753,8 @@ static void fixed(void *u, double dt) {
       newStreak = storeTrailStreak(records, &g);
       trailBest = trailRecord(records, &g);
       trailFastest = trailTime(records, &g);
-      if (newBest || newStreak)
+      bool jersey = awardJersey(records, &g);
+      if (newBest || newStreak || jersey)
         cw_shell_save_commit();
     } else if (storeCopy(records, &g)) {
       newBest = 1;
@@ -827,7 +835,17 @@ static void init(void *u) {
   cw_debug_f32("game.delta", &deltaSeconds);
   cw_debug_i32("game.mode", &mode);
   cw_debug_i32("game.trail", &g.trail);
+  cw_debug_i32("game.duelTime", &g.duel.time);
+  cw_debug_i32("game.duelElapsed", &g.duel.elapsed);
+  cw_debug_i32("game.duelHold", &g.duel.ahead);
+  cw_debug_i32("game.duelWins", &g.duel.wins);
+  cw_debug_i32("game.duelAttempts", &g.duel.attempts);
+  cw_debug_i32("game.duelBlocked", &g.duel.blocked);
+  cw_debug_f32("game.duelGap", &g.duel.gap);
+  cw_debug_f32("game.duelLine", &g.duel.line);
+  cw_debug_i32("game.jerseys", (int *)&records->jerseys);
   cw_debug_i32("game.direct", &g.direct);
+  cw_debug_i32("game.jersey", &g.jersey);
   cw_debug_i32("game.trailFastest", &trailFastest);
   cw_debug_f32("game.lookX", &g.lookX);
   cw_debug_f32("game.lookY", &g.lookY);

@@ -5,10 +5,10 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
+    { "path": "breakaway-lead.jpg", "label": "Pass the guide over the crest in Breakaway" },
     { "path": "grove-ridge.jpg", "label": "Ride through the wildflowers on Crownline" },
     { "path": "plunge-station.jpg", "label": "Follow the red jersey down to the railway" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
-    { "path": "grove-shoulder.jpg", "label": "Look over the edge in Shoulder view" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }
   ]

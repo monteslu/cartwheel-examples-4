@@ -20,7 +20,12 @@ typedef struct {
   // Upper 12 bits for the best streak, lower 20 for the time in ticks.
   // Leave the two assisted tables in place for older saves.
   uint32_t direct[ROUTES];
+  // Two bits per mountain for the assisted jersey, then two for
+  // Direct. A fast win upgrades that jersey to gold.
+  uint32_t jerseys;
 } RecordBook;
+_Static_assert(offsetof(RecordBook, jerseys) == 6140, "Save prefix must match v0.36");
+_Static_assert(4 * ROUTES <= 32, "One pair of jersey ranks per route");
 _Static_assert(offsetof(RecordBook, direct) == 6112, "Save prefix must match v0.35");
 _Static_assert(offsetof(RecordBook, trailStreak) == 6096, "Save prefix must match v0.33");
 _Static_assert(offsetof(RecordBook, trail) == 6068, "Save prefix must match v0.31");
@@ -129,6 +134,21 @@ static bool storeRound(RecordBook *book, const Ride *bike) {
 }
 
 enum { DIRECT_BITS = 20, DIRECT_TIME = (1u << DIRECT_BITS) - 1, DIRECT_STREAK = UINT32_MAX >> DIRECT_BITS };
+static unsigned jerseyBit(int k, bool direct) { return 2 * (k + ROUTES * direct); }
+static int jerseyRank(const RecordBook *book, int k, bool direct) {
+  return (book->jerseys >> jerseyBit(k, direct)) & 3;
+}
+static bool awardJersey(RecordBook *book, const Ride *r) {
+  if (!r->trail || r->practice || !r->duel.won || r->duel.notice != CHASE_NOTICE ||
+      (r->phase != RACING && r->phase != FIRST))
+    return false;
+  unsigned shift = jerseyBit(r->route, r->direct);
+  int rank = 1 + (r->duel.elapsed <= GOLD_CHASE);
+  if (rank <= jerseyRank(book, r->route, r->direct))
+    return false;
+  book->jerseys = (book->jerseys & ~(3u << shift)) | ((uint32_t)rank << shift);
+  return true;
+}
 static int trailTime(const RecordBook *book, const Ride *bike) {
   int k = bike->route;
   return bike->direct ? (int)(book->direct[k] & DIRECT_TIME) : book->trail[k];

@@ -16,6 +16,16 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Racing for the crest on Crownline](games/skybreak/art/breakaway-lead.jpg)
+
+[Watch the pass in Shoulder view at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.39.0/skybreak-preview-breakaway.mp4)
+
+**[Breakaway](games/skybreak/README.md#breakaway)** · In Trail, tap Up to race the red jersey.
+Stay close in the draft. When the gap drops below five metres, pull
+alongside and hold the lead for two seconds. Win in ten seconds for gold.
+
+![Looking left as the bikes lift off together](games/skybreak/art/breakaway-glance.jpg)
+
 ![Climbing the ridge through the wildflowers](games/skybreak/art/grove-ridge.jpg)
 
 [Ride through the grove at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.38.0/skybreak-preview-grove.mp4)

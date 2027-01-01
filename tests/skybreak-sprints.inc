@@ -6,7 +6,7 @@ static void checkSprints(int output) {
   assert(offsetof(RecordBook, flips) == 5156 && offsetof(RecordBook, copy) == 6052);
   assert(offsetof(RecordBook, trail) == 6068 && offsetof(RecordBook, trailStreak) == 6096);
   assert(offsetof(RecordBook, direct) == 6112);
-  assert(sizeof(RecordBook) == 6140);
+  assert(offsetof(RecordBook, jerseys) == 6140 && sizeof(RecordBook) == 6144);
   for (int k = 0; k < ROUTES; ++k) {
     book.cup[k] = cupFinish(k, 0);
     book.best[recordIndex(k, RACE_MODE)] = 3210;

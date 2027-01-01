@@ -115,6 +115,8 @@ static float approach(int k, float s, Gradient g) {
   }
   return sqrtf(speed2);
 }
+static float trailDrive(const Ride *, Gradient, bool, bool, float);
+#include "breakaway.inc"
 static void guideTrail(Ride *r, float travel) {
   int k = r->route;
   float s = r->rival;
@@ -149,7 +151,8 @@ static void guideTrail(Ride *r, float travel) {
       if (s >= lip[i] && s - r->rivalSpeed / 60 < lip[i])
         hop = (i ? 3.84f : 3.27f) * g.forward * ease(r->guide.speed, 2.5f, 6.2f);
   }
-  rollTrail(&r->guide, k, &r->rival, g, change - 9.81f * g.down, hop);
+  float drive = r->duel.time ? chasePace(r, g) : change - 9.81f * g.down;
+  rollTrail(&r->guide, k, &r->rival, g, drive, hop);
   r->rivalSpeed = 60 * (r->rival - s);
   float pedal = 1 - ease(g.down, .024f, .43f);
   if (!r->guide.airTicks)
@@ -257,6 +260,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     w->speed = sqrtf(fmaxf(0, w->speed * w->speed - 19.62f * (rise - bankRise(s, offset))));
   float rough = ease(fminf(fabsf(r->x), fabsf(r->x - fork)), .42f, 1.4f);
   float drive = trailDrive(r, slope, pedal, brake, rough);
+  if (r->duel.time)
+    drive = pursue(r, drive, brake);
   // Load the rear tyre against the concave side of the lip. On a
   // fast approach the fork is already unloading as the rider rises.
   float pop = 2.69f;
@@ -332,4 +337,5 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->phase = FALL;
   else if (r->s >= length(k))
     r->phase = FIRST;
+  chaseLine(r);
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.0
+
+**Skybreak** adds Breakaway to all seven mountains. Tap Up in Trail,
+tuck in behind the guide, then pull alongside. Stay clear for two
+seconds to win the red jersey. Win within ten seconds for gold.
+Wear your best jersey on your next ride. Assisted and Direct steering
+keep separate collections.
+
 ## 0.38.0
 
 **Skybreak** adds windblown grass, ferns and wildflowers to Crownline.

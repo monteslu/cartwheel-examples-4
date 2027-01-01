@@ -14,7 +14,8 @@ static void registerKit(void) {
       {"beam", CW_SURFACE_VEC3},     {"crossU", CW_SURFACE_VEC3},    {"crossV", CW_SURFACE_VEC3},
       {"finish", CW_SURFACE_VEC4},   {"colour", CW_SURFACE_TEXTURE}, {"depth", CW_SURFACE_TEXTURE},
       {"poses", CW_SURFACE_TEXTURE}, {"pedal", CW_SURFACE_VEC4},     {"neck", CW_SURFACE_VEC3},
-      {"lean", CW_SURFACE_VEC4},     {"grain", CW_SURFACE_TEXTURE},  {"horizon", CW_SURFACE_TEXTURE}};
+      {"lean", CW_SURFACE_VEC4},     {"grain", CW_SURFACE_TEXTURE},  {"horizon", CW_SURFACE_TEXTURE},
+      {"jersey", CW_SURFACE_FLOAT}};
   const char *names[] = {"sbrider", "sbgear", "sbform", "sbsolid"};
   for (int i = 0; i < 4; ++i)
     if (!cw_surface_register(&(cw_surface_desc){.name = names[i],
