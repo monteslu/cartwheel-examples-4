@@ -78,3 +78,6 @@ basic+vcol+trans+ds
 standard+shadow+senv+l1001+xgslava
 # closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
 standard+shadow+senv+l1001+xgslava_plain
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+depth+instbig+map+atest+xgssway
+depth+instbig+map+atest+xgssway_plain

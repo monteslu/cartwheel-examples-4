@@ -17,6 +17,7 @@ static void selectRoute(int k) {
     g.jersey = jerseyRank(records, g.route, g.direct);
   }
   bestBalance = manualRecord(records, &g);
+  bestSlide = slideRecord(records, &g);
   trailBest = trailRecord(records, &g);
   trailFastest = trailTime(records, &g);
   if (mode == CUP_MODE)

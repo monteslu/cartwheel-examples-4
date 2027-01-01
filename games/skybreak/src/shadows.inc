@@ -43,6 +43,7 @@ enum { RECEIVER_ROWS = 512 };
 typedef struct {
   int mountain, quarter;
   bool open;
+  float across[MAX_COLS + 1];
   P points[MAX_COLS + 1];
 } Receiver;
 static Receiver *receiverAt(int quarter, int cols) {
@@ -55,6 +56,7 @@ static Receiver *receiverAt(int quarter, int cols) {
     row->open = !washout(t - .125f);
     for (int i = 0; i <= cols; i++) {
       float x = trailColumn(t, i);
+      row->across[i] = x;
       row->points[i] = ground(t, x);
       row->points[i].y += .009f;
     }

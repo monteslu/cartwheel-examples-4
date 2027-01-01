@@ -1,6 +1,6 @@
 # cartwheel-examples-4
 
-Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.132.0.
+Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.305.0.
 Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU and GL.
 
 | Game | Players | Download |
@@ -16,24 +16,32 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Catching a rear-wheel slide on the cliff above the city](games/skybreak/art/slide-edge.jpg)
+
+Choose **Play** during the first demo to ride Crownline in **Trail**.
+Hold Pedal to follow the red jersey. Tap Camera for Helmet, Shoulder
+or Chase.
+
+**Catch a slide.** Steer uphill and squeeze Brake. When the bar
+turns orange, release Brake and steer back towards the trail.
+Slide the other way within two seconds to keep the distance climbing.
+
+![Four linked slides on Crownline with the record on screen](games/skybreak/art/slide-record.jpg)
+
+[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
+
+<details>
+<summary>More Skybreak screenshots and gameplay videos</summary>
+
 ![Whipping the bike over the outside line on Crownline](games/skybreak/art/highland-ledge.jpg)
 
 [Watch the outside line in all three views, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.42.0/skybreak-preview-highland.mp4)
-
-Choose **Play** during the first demo to start on Crownline in **Trail**.
-Hold Pedal to follow the red jersey. Tap Camera to switch between
-Helmet, Shoulder and Chase.
 
 **Take the outside line.** After the first big drop, watch for the
 trail to split. Steer left while the two ruts are still close, jump
 just as the red jersey lifts off, then straighten up before the bend.
 
 ![Looking down past the bars towards the river](games/skybreak/art/highland-drop.jpg)
-
-[Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
-
-<details>
-<summary>More Skybreak screenshots and gameplay videos</summary>
 
 ![Holding the front wheel up above the city](games/skybreak/art/balance-manual.jpg)
 
@@ -511,7 +519,7 @@ All six carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_aut
 | `node tests/check-no-keys.mjs` | the games bind and name no keys |
 
 Run the exploration checks after a native build. The Rainfield and Groundswell plans in `tests/explore/` use engine
-v0.132.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
+v0.305.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
 Each run writes the reduced inputs, search report and per-frame traces under `out/gate/search-*/`.
 The romdev check also saves a screenshot from each renderer.
 
@@ -531,6 +539,11 @@ Groundswell:
 When the GPU host lacks ImageMagick, use `node tests/groundswell-twins.mjs --capture out/twins`
 on that host, copy the six PNGs back, then run `node tests/groundswell-twins.mjs --compare out/twins`
 locally. Only the comparison checks whether the renderers agree.
+
+For the sea test, use `node tests/groundswell-sea.mjs --gpu webgpu --capture out/sea-webgpu`
+on the rendering host. Run `node tests/groundswell-sea.mjs --compare out/sea-webgpu` on the
+36 returned frames. Repeat with `gl` in a separate directory. Each run covers four corners,
+three zoom levels and three moments per view.
 
 To refresh the gallery, choose a new lowercase set name and run
 `scripts/groundswell-make-art.sh <set> --capture` on the GPU host. Copy

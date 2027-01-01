@@ -130,8 +130,24 @@ static void slab(P root, P normal, P across, float r, float angle) {
     stoneFace(upper[i], upper[j], lip, hue, beam, normal);
   }
 }
-// Isolated outcrops become fans of finer fragments below the parent
-// fracture. Keep larger blocks outside the line through every gate.
+// Seat each block on a specific triangle of bankStrip. A centre on
+// an interpolated contour would float over concave bends in the bank.
+static P bankBlock(float t, int side, float row, P *tangent, P *normal) {
+  float s = .25f * floorf(4 * t);
+  int j = (int)row;
+  int l = j + (side < 0), r = j + (side > 0);
+  P a = flank(s, side, l), b = flank(s, side, r);
+  P c = flank(s + .25f, side, l), d = flank(s + .25f, side, r);
+  float u = side * (row - l), v = (t - s) * 4;
+  bool lower = u + v <= 1;
+  P dx = lower ? t3_vec3_sub(b, a) : t3_vec3_sub(d, c);
+  P ds = lower ? t3_vec3_sub(c, a) : t3_vec3_sub(d, b);
+  *normal = unit(cross(dx, ds));
+  *tangent = unit(dx);
+  return add(lower ? a : d, add(mul(dx, lower ? u : u - 1), mul(ds, lower ? v : v - 1)));
+}
+// The playable shelf runs all the way up the bank. Only small
+// fragments remain inside it, where a wheel can roll over them.
 static void scree(int end) {
   material(ROCK);
   seed = 0xfa819bc1u + 539 * route;
@@ -147,20 +163,19 @@ static void scree(int end) {
       if (washout(t) || edge(route, t) < 1.67f)
         continue;
       float radius = r * (1 - .9f * f) * (.64f + .61f * rnd());
-      float edgeX = fminf(edge(route, t), shoulder(t, side));
       float x = side * (1.25f + radius + offset + .73f * f * (rnd() - .5f));
       if (fabsf(x) < 1.19f + radius)
         continue;
       P root;
       P tangent = lateral(bearing(t), 1);
       P normal = uphillNormal(t, incline(t));
-      if (fabsf(x) > edgeX) {
-        int row = 1 + (int)(2 * rnd());
-        root = flank(t, side, row);
-        P across = mul(t3_vec3_sub(flank(t, side, row + 1), flank(t, side, row - 1)), side);
-        P alongRock = t3_vec3_sub(flank(t + .12f, side, row), flank(t - .12f, side, row));
-        normal = unit(add(normal, unit(cross(across, alongRock))));
-        tangent = unit(cross(alongRock, normal));
+      float reach = shoulder(t, side);
+      if (radius > .058f || fabsf(x) > reach) {
+        // Larger fractures sit farther into the slope. Clusters fan
+        // out across several rings, with the fine end facing the edge.
+        float depth = .89f + 1.76f * radius + 1.06f * offset + rnd() * (1.12f + .31f * f);
+        root = bankBlock(t, side, fminf(5.94f, depth), &tangent, &normal);
+        root = add(root, mul(normal, -.067f * radius));
       } else {
         root = ground(t, x);
         P across = t3_vec3_sub(ground(t, x + .08f), ground(t, x - .08f));

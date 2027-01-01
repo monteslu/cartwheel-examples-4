@@ -1,6 +1,6 @@
 // Keep contact samples in course coordinates so the trail persists in the
 // world after a turn or takeoff. Record at simulation rate, even on slow frames.
-enum { TRAIL_TICKS = 30 };
+enum { TRAIL_TICKS = 30, FRAGMENTS = 9 };
 typedef struct {
   float s, x, force, drift, smear;
 } ContactSample;
@@ -42,11 +42,13 @@ static void recordTrail(bool braking, bool landed) {
   }
   float slip = fminf(1, fabsf(g.slide) * .27f);
   float weight = .38f + slip * .56f + .63f * braking + 1.7f * landed;
-  float force = g.height || g.phase == FALL ? 0 : weight * fminf(1, g.speed * .084f);
+  float speed = g.trail ? g.bike.speed : g.speed;
+  float force = g.height || g.phase == FALL ? 0 : weight * fminf(1, speed * .084f);
   // Rear contact moves out under the frame as it pivots about the fork.
-  float rear = .433f - 1.232f * (1 - cosf(.61f * g.drift));
+  float yaw = wheelYaw();
+  float rear = 1.232f * cosf(yaw + .61f * g.drift) - .799f * cosf(yaw);
   float stride = fmaxf(1, wheelDistance(g.s + .5f) - wheelDistance(g.s - .5f));
-  float x = g.x - 1.232f * sinf(.61f * g.drift) - .433f * sinf(.08f * g.slide);
+  float x = g.x - 1.232f * sinf(yaw + .61f * g.drift) + .799f * sinf(yaw);
   track[1][j] = (ContactSample){g.s - rear / stride, x, force, -.47f * g.slide - 1.5f * g.drift,
                                 fmaxf(fabsf(g.drift), g.sideways / 42.f)};
 }
@@ -62,12 +64,25 @@ static void spray(void) {
     }
   opacity = 1;
   material(PLAIN);
-  for (int j = 0; j < FIELD * TRAIL_TICKS * 4; j++)
+  for (int j = 0; j < FIELD * TRAIL_TICKS * FRAGMENTS; j++)
     tri(PT(0, 0, 0), PT(0, 0, 0), PT(0, 0, 0), WHITE);
   chips = (t3_mesh *)flush();
   chips->base.frustum_culled = false;
   chips->geometry->attributes[T3_ATTR_POSITION]->usage = T3_DYNAMIC_DRAW;
   chips->geometry->attributes[T3_ATTR_COLOR]->usage = T3_DYNAMIC_DRAW;
+}
+// The tyre cuts grass, scatters gravel or breaks up snow according to
+// its own track, including the second ribbon below the Crownline fork.
+static float sodAt(float s, float x) {
+  if (bareRock())
+    return 0;
+  int side = x < 0 ? -1 : 1;
+  float edge = fabsf(x) - margin(s, side);
+  if (route == CROWNLINE && x < 0) {
+    float split = outsideLine(route, s);
+    edge = fminf(edge, fabsf(x - split) - branchWidth(s) * turnProgress(-2 * split));
+  }
+  return turnProgress(.38f + 2.95f * edge + .28f * regrowth(s, side));
 }
 static void scatter(P right, P up) {
   unsigned saved = seed;
@@ -96,31 +111,51 @@ static void scatter(P right, P up) {
       if (i == 1)
         start = add(ground(a.s, a.x), mul(normal, .035f));
       float light = cloudCover(start);
+      float grass = sodAt(a.s, a.x);
       float churn = a.smear * a.force;
+      // The wheel shreds turf on the shoulder. Loose dry silt stays
+      // aloft longer and broadens into a thin wake in the air.
+      float soil = 1.f - .72f * grass;
       float spread = time * (.8f + a.force + .6f * churn);
       P center = add(start, add(lateral(angle, time * a.drift + spread * (rnd() - .5f)),
                                 mul(normal, .055f + spread * (.48f + .6f * rnd()) + .17f * churn)));
-      float size = (.16f + .19f * churn + spread * (1.7f + rnd())) * (.83f + .44f * a.force);
+      float size = (.13f + .15f * churn + spread * (1.26f + rnd())) * (.84f + .35f * a.force);
       m->base.visible = true;
-      m->materials[0]->opacity = fminf(.47f, (.21f + .19f * churn) * a.force * fade * fade *
+      m->materials[0]->opacity = fminf(.47f, soil * (.19f + .12f * churn) * a.force * fade * fade *
                                                  (.6f + .6f * rnd()) * (.54f + .46f * light));
       t3_object_set_position((t3_object *)m, center.x, center.y, center.z);
       t3_object_set_quaternion(
           (t3_object *)m,
           t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), rnd() * 6.28f + time)));
-      t3_object_set_scale((t3_object *)m, size, size * .78f, size);
-      for (int k = 0; k < 4; k++) {
-        float lift = time * ((.55f + 1.28f * churn + 1.55f * rnd()) * (.76f + .6f * a.force) - 4.905f * time);
-        float side = time * (a.drift + (rnd() - .5f) * (1.7f + 2 * a.force));
-        float radius = (.003f + .012f * rnd()) * fade * (.62f + .54f * a.force + .62f * churn);
+      t3_object_set_scale((t3_object *)m, size, size * (.55f + rnd() * .42f), size);
+      int countHere = 2 + (int)(rnd() * fminf(FRAGMENTS - 1, 1.f + 3.94f * churn + .94f * a.force));
+      for (int k = 0; k < countHere; k++) {
+        bool leaf = rnd() < .77f * grass;
+        float strength = (.72f + .51f * a.force);
+        float upSpeed = (.61f + .87f * churn + 1.85f * rnd()) * strength;
+        float sideSpeed = a.drift + (rnd() - .5f) * (2.1f + 2.56f * a.force);
+        float trailSpeed = (rnd() - .74f) * (2.2f + 2.68f * a.force);
+        float radius = (.004f + .012f * rnd()) * fade * (.73f + .48f * a.force + .38f * churn);
         float spin = 6.28f * rnd() + time * (15 + 25 * rnd());
-        float shade = .48f + rnd();
-        if (lift < 0)
+        float shade = .45f + 1.02f * rnd();
+        float curl = cosf(6.28f * rnd() + time * (16 + 15 * rnd()));
+        unsigned mineral = rnd() < .71f ? 0x653b20 : 0xc89d75;
+        unsigned straw = rnd() < .68f ? 0x86a738 : 0xd2b85c;
+        // Consume all random values before culling. Each fragment
+        // keeps its own colour, spin and path for its entire flight.
+        float travel = leaf ? (1 - expf(-3.4f * time)) / 3.4f : time;
+        float gravity = leaf ? (time - travel) * 9.81f / 3.4f : 4.905f * time * time;
+        if (gravity * normal.y > .03f + travel * upSpeed)
           continue;
-        P p = add(start, add(lateral(angle, side), mul(normal, lift)));
-        P dx = mul(add(mul(right, cosf(spin)), mul(up, sinf(spin))), radius);
-        P dy = mul(add(mul(up, cosf(spin)), mul(right, -sinf(spin))), radius * .74f);
-        Tint tint = lit(daylight(t3_color_hex(route == ICEFALL ? 0xd7e6f3 : 0x805436), normal, light), shade);
+        P downhill = add(along(angle, cosf(slope)), PT(0, -sinf(slope), 0));
+        P launch = add(lateral(angle, sideSpeed), add(mul(normal, upSpeed), mul(downhill, trailSpeed)));
+        P p = add(start, mul(launch, travel));
+        p.y -= gravity;
+        P dx = mul(add(mul(right, cosf(spin)), mul(up, sinf(spin))), radius * (leaf ? 1.55f : 1));
+        P dy = mul(add(mul(up, cosf(spin)), mul(right, -sinf(spin))),
+                   radius * (leaf ? .21f : .88f) * (.31f + .69f * fabsf(curl)));
+        unsigned hue = route == ICEFALL ? 0xd7e6f3 : leaf ? straw : mineral;
+        Tint tint = lit(daylight(t3_color_hex(hue), normal, light), shade);
         v[count] = add(p, dx);
         c[count++] = tint;
         v[count] = add(p, dy);

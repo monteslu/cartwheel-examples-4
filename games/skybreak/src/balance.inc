@@ -41,3 +41,35 @@ static void manualHud(void) {
     }
   }
 }
+
+// Let the rider see the release cue by the speed readout. The thin
+// bar is time left to catch after release, then time to change sides.
+static void slideHud(void) {
+  char text[64];
+  bool turning = g.driftTicks > 0;
+  bool waiting = g.driftCatch == SLIDE_CATCH;
+  bool link = turning && g.skidTime && g.skidSide * g.drift < 0;
+  float total = turning ? g.skidRun + (link ? g.skidChain : 0) : g.skidChain;
+  int links = turning ? (link ? g.skidCount + 1 : 1) : g.skidCount;
+  box(1685, 218, 370, 108, INK);
+  if (links > 1)
+    snprintf(text, sizeof text, "%d SLIDES    %.1f m", links, total);
+  else
+    snprintf(text, sizeof text, "SLIDE    %.1f m", total);
+  label(heavy, text, 1685, 191, 28, .17f, turning ? CW_WHITE : AQUA);
+  if (turning && g.driftCatch)
+    prompt(g.drift > 0 ? (waiting ? "Release {brake} and turn {left}" : "Turn {left} to catch")
+                       : (waiting ? "Release {brake} and turn {right}" : "Turn {right} to catch"),
+           1685, 216, 25);
+  else if (turning)
+    prompt("Hold {brake} and steer", 1685, 216, 25);
+  else if (g.skidTime > SLIDE_LINK - SLIDE_REPORT)
+    label(heavy, newSkid ? "NEW BEST" : "CAUGHT", 1685, 229, 23, 1, APRICOT);
+  else
+    prompt(g.skidSide > 0 ? "Link {brake} + {left}" : "Link {brake} + {right}", 1685, 216, 25);
+  float time = turning ? (g.driftCatch ? g.driftCatch / (float)SLIDE_CATCH
+                                       : fminf(.95f, g.driftTicks / (float)SLIDE_LOAD))
+                       : g.skidTime / (float)SLIDE_LINK;
+  box(1685, 256, 322, 6, C(0x48627aff));
+  box(1524 + 161 * time, 256, 322 * time, 6, turning && g.driftCatch ? APRICOT : AQUA);
+}

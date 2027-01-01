@@ -158,7 +158,11 @@ static void trailResult(void) {
   resultValue("LONGEST", s, 1645, 586, CW_WHITE);
   snprintf(s, sizeof s, "STREAK    %d        %s    %d", g.longest, newStreak ? "NEW BEST" : "BEST",
            trailBest);
-  railTitle(heavy, s, 1193, 695, 30, .6f, APRICOT);
+  railTitle(heavy, s, 1193, 695, g.drifts ? 24 : 30, .6f, APRICOT);
+  if (g.drifts) {
+    snprintf(s, sizeof s, "SLIDES    %.1f m", g.bestSkid);
+    railTitle(heavy, s, 1572, 695, 24, .35f, AQUA);
+  }
   int bestTime = trailFastest;
   snprintf(s, sizeof s, "%s    /    %d:%05.2f", newBest ? "NEW BEST" : "PERSONAL BEST", bestTime / 3600,
            bestTime % 3600 / 60.f);

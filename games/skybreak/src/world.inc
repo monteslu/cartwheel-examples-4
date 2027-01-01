@@ -572,6 +572,10 @@ static void ridge(int length) {
   }
 }
 #include "mist.inc"
+static float wheelYaw(void) { return g.trail ? atanf(g.slide / fmaxf(9.f, g.bike.speed)) : .08f * g.slide; }
+static float wheelLean(void) {
+  return g.trail ? .45f * g.bankRoll - .215f * g.lean : .62f * g.bankRoll - .25f * g.lean;
+}
 #include "spray.inc"
 #include "shadows.inc"
 #include "cyclist.inc"
@@ -594,6 +598,7 @@ static bool showRival(void) {
   return !(g.sprint || g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
 }
 #include "contact.inc"
+#include "tyre.inc"
 #include "blade.inc"
 #include "bank.inc"
 #include "seep.inc"
@@ -1351,7 +1356,12 @@ static void view(void) {
                : route == CLOUDSPIRE       ? 5 + 4 * turnProgress((s - 43) / 5)
                                            : 12;
   float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
-  float climb = atanf(fabsf(g.bankRoll) * g.slide * mountainSide() / fmaxf(5, g.speed));
+  // In Trail, station speed is compressed on the long descents.
+  // Use metres per second on both axes for the approach to a berm.
+  float pace = fmaxf(5, g.trail ? g.bike.speed : g.speed);
+  float climb = atanf(fabsf(g.bankRoll) * g.slide * mountainSide() / pace);
+  float yawSlip = wheelYaw();
+  float bankLean = wheelLean();
   float rise = g.trail ? fminf(g.height, .88f) : g.height;
   float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * rise);
   if (route == CROWNLINE) {
@@ -1438,15 +1448,15 @@ static void view(void) {
     float pz = bikePos.z;
     t3_object_set_position(player, px, py, pz);
     float liftAngle = g.trail ? g.bike.pitch : .16f * g.height * 1.65f;
-    pose(player, slope - climb + diveAngle - liftAngle, -angle - .08f * g.slide, spin,
-         .62f * g.bankRoll - .25f * g.lean - bankAngle(s) + .4f * sinf(spin * 3.141593f));
+    pose(player, slope - climb + diveAngle - liftAngle, -angle - yawSlip, spin,
+         bankLean - bankAngle(s) + .4f * sinf(spin * 3.141593f));
     if (g.drift) {
       // Yaw in the slope plane before leaning. Rotating around the
       // leaned seat tube would lever the back tyre off the ground.
       P pivot = PT(0, g.compression, -.799f);
       P axis = t3_vec3_apply_quat(pivot, player->quaternion);
-      pose(player, slope - climb + diveAngle, -angle - .08f * g.slide, -.61f * g.drift / 6.2831853f,
-           .62f * g.bankRoll - .25f * g.lean - bankAngle(s));
+      pose(player, slope - climb + diveAngle, -angle - yawSlip, -.61f * g.drift / 6.2831853f,
+           bankLean - bankAngle(s));
       P delta = difference(axis, t3_vec3_apply_quat(pivot, player->quaternion));
       t3_object_set_position(player, px + delta.x, py + delta.y, pz + delta.z);
     }
@@ -1462,13 +1472,17 @@ static void view(void) {
       P correction = difference(axis, t3_vec3_apply_quat(pivot, player->quaternion));
       t3_object_set_position(player, px + correction.x, py + correction.y, pz + correction.z);
     }
+    // Solve before lifting the bars. Rotation about the rear axle
+    // keeps its entire tyre circle in the same plane during a manual.
+    settleTyres(player, s);
     if (g.frontLift > 0) {
       P rear = PT(0, .372f, .433f);
       P axle = t3_vec3_apply_quat(rear, player->quaternion);
       t3_quat pitchUp = t3_quat_from_axis_angle(PT(1, 0, 0), .66f * g.frontLift);
       t3_object_set_quaternion(player, t3_quat_multiply(player->quaternion, pitchUp));
       P delta = difference(axle, t3_vec3_apply_quat(rear, player->quaternion));
-      t3_object_set_position(player, px + delta.x, py + delta.y, pz + delta.z);
+      P seat = add(player->position, delta);
+      t3_object_set_position(player, seat.x, seat.y, seat.z);
     }
     if (g.flip)
       somersault(player, flipTurn(g.tick - g.flipStart, g.flip), g.spot);
@@ -1608,11 +1622,26 @@ static void view(void) {
   relight(&rigs[1], g.crank, s, !g.fallTicks, g.flip ? flipTurn(g.tick - g.flipStart, g.flip) : 0, 0);
   rideGhost();
   if (!bareRock()) {
-    float swing = .08f * g.slide + .61f * g.drift;
+    float swing = yawSlip + .61f * g.drift;
+    float dx = sinf(swing), ds = cosf(swing), reach = .799f;
+    float tx = g.x + .799f * (sinf(yawSlip) - dx);
+    float ts = wheelDistance(g.s) + .799f * (cosf(yawSlip) - ds);
+    if (frontTouch.supported && rearTouch.supported) {
+      float u = frontTouch.across - rearTouch.across;
+      float v = frontTouch.road - rearTouch.road;
+      float span = sqrtf(u * u + v * v);
+      if (span > .01f) {
+        dx = u / span;
+        ds = v / span;
+        reach = span - .433f;
+        tx = rearTouch.across + dx * .433f;
+        ts = rearTouch.road + ds * .433f;
+      }
+    }
     float load = g.fallTicks ? 0 : 1 - turnProgress(g.height / .31f);
     cw_surface_set(trailMaterial, "sbtread", "contact",
-                   (float[]){g.x, wheelDistance(g.s), load, 1 - turnProgress(g.frontLift / .24f)}, 4);
-    cw_surface_set(trailMaterial, "sbtread", "roll", (float[]){sinf(swing), cosf(swing), 0, 0}, 4);
+                   (float[]){tx, ts, load, 1 - turnProgress(g.frontLift / .24f)}, 4);
+    cw_surface_set(trailMaterial, "sbtread", "roll", (float[]){dx, ds, reach, 0}, 4);
   }
   flattenGrass();
   shadeMeadow();

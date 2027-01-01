@@ -20,6 +20,7 @@ static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
 static int bestBalance, newManual;
+static int bestSlide, newSkid;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
 static int titleTicks, demo, showcase = -1, replay, longLens;
@@ -259,7 +260,11 @@ static void draw(void *u, double dt) {
     label(heavy, str, 1751, 80, 37, 0, CW_WHITE);
     snprintf(str, sizeof str, "%d m LEFT", (int)ceilf(remaining));
     label(heavy, g.practice ? "PRACTICE" : str, 1751, 122, 23, 1, AQUA);
-    if (g.rear || (!g.bike.airTicks && (g.washout || g.setDown)))
+    bool sliding = !g.bike.airTicks && !g.rear &&
+                   (g.driftTicks >= 5 || (g.skidTime && !g.landing && !g.washout && !g.setDown));
+    if (sliding)
+      slideHud();
+    else if (g.rear || (!g.bike.airTicks && (g.washout || g.setDown)))
       manualHud();
     else if (g.bike.airTicks && g.bike.span >= TRICK_FLIGHT) {
       // Keep the middle of the view clear. The remaining bar drains
@@ -300,7 +305,8 @@ static void draw(void *u, double dt) {
     }
     if (g.linked && !g.bike.airTicks) {
       // Keep the streak clear of the landing distance.
-      int y = g.rear                                  ? 335
+      int y = sliding                                 ? 312
+              : g.rear                                ? 335
               : g.setDown && g.manualEntry != MANUAL  ? 312
               : (g.landing || g.setDown || g.washout) ? 284
                                                       : 195;
@@ -786,7 +792,12 @@ static void fixed(void *u, double dt) {
         bestBalance = manualRecord(records, &g);
         hitSound(PAWL, newManual ? .46f : .34f, newManual ? 1.35f : 1.07f, 0);
       }
-      if (newBest || newStreak || jersey || (newManual && g.setDown == MANUAL_NOTICE))
+      if (g.driftBoost == SLIDE_REPORT) {
+        newSkid = storeSlide(records, &g);
+        bestSlide = slideRecord(records, &g);
+      }
+      if (newBest || newStreak || jersey || (newManual && g.setDown == MANUAL_NOTICE) ||
+          (newSkid && g.driftBoost == SLIDE_REPORT))
         cw_shell_save_commit();
     } else if (storeCopy(records, &g)) {
       newBest = 1;
@@ -918,6 +929,13 @@ static void init(void *u) {
   cw_debug_i32("game.passes", &g.passes);
   cw_debug_f32("game.rival", &g.rival);
   cw_debug_i32("game.drifts", &g.drifts);
+  cw_debug_i32("game.skidCount", &g.skidCount);
+  cw_debug_i32("game.skidTime", &g.skidTime);
+  cw_debug_i32("game.bestSlide", &bestSlide);
+  cw_debug_f32("game.skidRun", &g.skidRun);
+  cw_debug_f32("game.treadGap", &treadGap);
+  cw_debug_f32("game.seatedGap", &seatedGap);
+  cw_debug_f32("game.skidChain", &g.skidChain);
   cw_debug_f32("game.drift", &g.drift);
   cw_debug_i32("game.driftCatch", &g.driftCatch);
   cw_debug_i32("game.whips", &g.whips);

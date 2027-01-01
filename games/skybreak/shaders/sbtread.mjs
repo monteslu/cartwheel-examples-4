@@ -89,7 +89,7 @@ export function surface(ctx) {
   };
   const centre = along.sub(.17);
   const occlude = TSL.exp(cross.mul(cross).mul(-6.1).sub(centre.mul(centre).mul(1.47)));
-  const near = tyre(-.433).add(tyre(.799).mul(p.contact.w));
+  const near = tyre(-.433).add(tyre(p.roll.z).mul(p.contact.w));
   const ambient = occlude.mul(.385).add(near.mul(.664)).mul(p.contact.z);
   const albedo = mix(clay, cover, grass).mul(TSL.max(.094, ambient.oneMinus())).toVar();
 

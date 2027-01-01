@@ -226,6 +226,12 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
   float roll = rig != &rigs[1] ? -1.6f * bankAngle(s) : -.25f * g.lean - bankAngle(s);
   if (rig == &rigs[1]) {
     turn += 1.32f * g.kick - .95f * g.drift;
+    if (g.trail) {
+      // Hold the line of sight towards the exit as the back wheel
+      // steps out. Absorb the bank with the hips under the chest.
+      roll = wheelLean() - bankAngle(s);
+      turn -= .34f * g.drift;
+    }
     roll -= .68f * g.kick * turnProgress(g.height / .51f);
   } else if (table) {
     // Counter the bike with the torso. The helmet stays turned
@@ -235,6 +241,11 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
   }
 
   float tuck = rig == &rigs[1] ? turnProgress(g.frontLift / .83f) : 0;
+  if (rig == &rigs[1] && g.trail) {
+    float drop = fabsf(g.drift) * g.brakePull;
+    brace += (1 - brace) * .77f * drop;
+    tuck = fmaxf(tuck, .19f * drop);
+  }
   if (inversion > 0) {
     // Draw the heels and shoulders back on takeoff, tuck through
     // inversion, then extend the arms to absorb the landing.

@@ -57,8 +57,12 @@ static void mountainSound(float speed, float gain, bool coast) {
   cw_voice_set_pitch(freewheel, .61f + .79f * wind);
   cw_voice_set_volume(freewheel, hubGain);
   cw_voice_set_pan(freewheel, .15f * g.lean);
-  cw_voice_set_pitch(trail, .64f + .77f * fminf(1, speed / 43));
-  cw_voice_set_volume(trail, gain * rollingGain * (.18f + wind * .59f) * (1 - .97f * lift) *
+  // Loaded gravel rasps behind the swingarm, on the side opposite
+  // the turn. Bring the freewheel back in as the lever releases.
+  float slip = g.trail ? fabsf(g.drift) * g.brakePull : 0;
+  cw_voice_set_pan(trail, -.41f * slip * g.drift);
+  cw_voice_set_pitch(trail, .64f + .77f * fminf(1, speed / 43) + .31f * slip);
+  cw_voice_set_volume(trail, gain * rollingGain * (.18f + wind * .59f + .23f * slip) * (1 - .97f * lift) *
                                  (1 - .36f * g.frontLift));
 }
 static void finishCrowd(void) {
@@ -213,9 +217,19 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(GRIT, (g.trail ? .203f : .46f) * turnProgress(roadSpeed() / 9), rate, pan);
   if (g.driftTicks == 5 && brake)
     hitSound(GRIT, .57f, .73f, -pan);
-  if (g.driftBoost == 42) {
+  if (g.trail && g.driftTicks == SLIDE_LOAD && g.driftCatch)
+    cw_input_rumble(0, .035f, .33f, 51);
+  if (g.trail && g.driftTicks > 7 && brake && !(g.tick % 8)) {
+    float grit = .5f + .5f * tuftField(4.9f * g.s, .2f * g.x);
+    hitSound(GRIT, (.125f + .13f * grit) * fabsf(g.drift), .52f + .44f * grit, -.41f * g.drift);
+  }
+  if (g.driftBoost == SLIDE_REPORT) {
     cw_input_rumble(0, .27f, .19f, 80);
-    hitSound(WHOOSH, .48f, rate, pan);
+    if (g.trail) {
+      hitSound(FORK, .25f, .93f, pan);
+      hitSound(PAWL, .21f, fminf(1.54f, .86f + .16f * g.skidCount), -pan);
+    } else
+      hitSound(WHOOSH, .48f, rate, pan);
   }
   if (g.sideways == 42)
     hitSound(GRIT, .67f, .75f, pan);

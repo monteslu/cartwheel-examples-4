@@ -5,12 +5,12 @@
 #include <stdint.h>
 #include <stdlib.h>
 enum { STEP_M = 5, LONGEST_LINE = 2700 / STEP_M, ALL_LINES = 12150 / STEP_M, TRICK_BYTES = 16 };
-// The longest course ends at mark 60. Entries 62 and 63 of each
-// 64-word timing row were zero in previous releases. They now keep
-// two independent manual records in decimetres. Ghost writes stop
-// before either slot, even after changing steering modes.
-enum { FLIP_STAMPS = 62, MANUAL_SLOT = 62 };
-_Static_assert(LONGEST_LINE *STEP_M / 45 < FLIP_STAMPS, "Reserve both manual records");
+// A flip starts at a gate. They are numbered 1 to 60. Earlier
+// carts left 0 and 61 zero, and 0.41 records manuals in 62 and 63.
+// Keep slides in 0 and 61 so the save stays at 6144 bytes. Only
+// gate slots move between the timing row and the ghost.
+enum { FLIP_STAMPS = 61, MANUAL_SLOT = 62 };
+_Static_assert(LONGEST_LINE *STEP_M / 45 < FLIP_STAMPS, "Reserve the Trail records");
 typedef struct {
   int best[ROUTES * MODES];
   uint16_t time[ROUTES], lines[ALL_LINES];
@@ -110,6 +110,17 @@ static void recordCrossing(Recording *r, const Ride *bike) {
   r->last = bike->tick;
 }
 
+static int slideSlot(const Ride *r) { return r->direct ? FLIP_STAMPS : 0; }
+static int slideRecord(const RecordBook *book, const Ride *r) { return book->flips[r->route][slideSlot(r)]; }
+static bool storeSlide(RecordBook *book, const Ride *r) {
+  if (!r->trail || r->practice || r->driftBoost != SLIDE_REPORT || (r->phase != RACING && r->phase != FIRST))
+    return false;
+  int decimetres = (int)fminf(UINT16_MAX, roundf(10 * r->skidChain));
+  if (decimetres <= slideRecord(book, r))
+    return false;
+  book->flips[r->route][slideSlot(r)] = decimetres;
+  return true;
+}
 static int manualRecord(const RecordBook *book, const Ride *r) {
   return book->flips[r->route][MANUAL_SLOT + !!r->direct];
 }
@@ -216,7 +227,7 @@ static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
   if (r->last == bike->tick && r->count == length(k) / STEP_M && offset + r->count <= ALL_LINES) {
     memcpy(book->lines + offset, r->sample, r->count * sizeof(uint16_t));
     memcpy(book->tricks[k], r->tricks, TRICK_BYTES);
-    memcpy(book->flips[k], r->flips, FLIP_STAMPS * sizeof r->flips[0]);
+    memcpy(book->flips[k] + 1, r->flips + 1, (FLIP_STAMPS - 1) * sizeof r->flips[0]);
     book->time[k] = bike->tick;
   }
   return true;
@@ -245,7 +256,7 @@ static bool readLap(GhostLap *lap, const RecordBook *book, int k) {
   memcpy(lap->tricks, book->tricks[k], TRICK_BYTES);
   lap->count = count;
   memset(lap->flips, 0, sizeof lap->flips);
-  memcpy(lap->flips, book->flips[k], FLIP_STAMPS * sizeof lap->flips[0]);
+  memcpy(lap->flips + 1, book->flips[k] + 1, (FLIP_STAMPS - 1) * sizeof lap->flips[0]);
   lap->finish = tick;
   return true;
 }

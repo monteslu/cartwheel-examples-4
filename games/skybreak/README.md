@@ -1,23 +1,31 @@
 # Skybreak
 
+![Catching a rear-wheel slide on the cliff above the city](art/slide-edge.jpg)
+
+Choose **Play** during the first demo to ride Crownline in **Trail**.
+Hold Pedal to follow the red jersey. Tap Camera for Helmet, Shoulder
+or Chase.
+
+**Catch a slide.** Steer uphill and squeeze Brake. When the bar
+turns orange, release Brake and steer back towards the trail.
+Slide the other way within two seconds to keep the distance climbing.
+
+![Four linked slides on Crownline with the record on screen](art/slide-record.jpg)
+
+[Trail](#trail) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+
+<details>
+<summary>More rides, camera views and trick videos</summary>
+
 ![Whipping the bike over the outside line on Crownline](art/highland-ledge.jpg)
 
 [Watch the outside line in all three views, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.42.0/skybreak-preview-highland.mp4)
-
-Choose **Play** during the first demo to start on Crownline in **Trail**.
-Hold Pedal to follow the red jersey. Tap Camera to switch between
-Helmet, Shoulder and Chase.
 
 **Take the outside line.** After the first big drop, watch for the
 trail to split. Steer left while the two ruts are still close, jump
 just as the red jersey lifts off, then straighten up before the bend.
 
 ![Looking down past the bars towards the river](art/highland-drop.jpg)
-
-[Trail](#trail) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
-
-<details>
-<summary>More rides, camera views and trick videos</summary>
 
 ![Holding the front wheel up above the city](art/balance-manual.jpg)
 
@@ -213,6 +221,28 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### Linked slides
+
+![The approach to the first slide from Chase view](art/slide-fall.jpg)
+
+![The bike coming back down the bank](art/slide-bank.jpg)
+
+Try the grassy bank on the right after the first big drop on Crownline.
+Keep pedalling, turn right and squeeze Brake. Watch the rear tyre
+move left. When the bar turns orange, release Brake and turn left.
+You have just under a third of a second to catch the slide after
+letting go. A short pulse in the pad marks the catch.
+
+On the way back across the dirt, squeeze Brake while turning left.
+Release and steer right before the front tyre gets too close to the
+drop. Each opposite catch within two seconds adds its distance to
+the chain. Repeating a side starts a fresh chain. A straight stop,
+a hop or a missed catch earns no distance.
+
+Each mountain saves the longest chain in metres for assisted and
+Direct steering separately. You can see your record at the start.
+Practice lets you retry the line without changing it.
 
 #### Outside line
 
@@ -723,7 +753,8 @@ a tuck, release down and press it again on the way down.
 
 [Watch the slide and recovery](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.19.0/skybreak-preview-drift.mp4)
 
-At speed, brake and steer on dirt until the rear tyre breaks loose.
+In Trail, try [linked slides](#linked-slides) for distance.
+In a race, brake at speed and steer on dirt until the rear tyre breaks loose.
 Release Brake and steer the other way when the arrow appears.
 Catching the slide back on the trail gives a burst of speed once between gates. Holding too long scrubs off speed.
 The dark mark shows where your back wheel slid.
@@ -1020,6 +1051,19 @@ phase changes with the direction of the sun.
 The angled ring east of the moon is a distant orbital station.
 The sky shader projects its rails and docking bays into the same
 view as the moon before the clouds drift across both.
+
+The slide test links four catches, rides up the bank, checks wheel
+contact and reloads the records. Add `--upgrade` with the 0.42.0
+cartridge at `build/skybreak-042/skybreak.wasc` to start with an
+existing manual record. Add `--finish` for the full descent, retry
+and recovery after riding over the edge.
+
+```sh
+node tests/skybreak-slide.mjs gl --shoulder
+node tests/skybreak-slide.mjs webgpu --clean --shoulder
+node tests/skybreak-slide.mjs webgpu --clean --chase
+bash scripts/skybreak-slide.sh
+```
 
 The outer fork test checks that the bike takes off to the left,
 lands a whip and pump on the shelf, then returns to the main rut.

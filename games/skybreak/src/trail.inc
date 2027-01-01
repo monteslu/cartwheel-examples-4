@@ -165,6 +165,66 @@ static void guideTrail(Ride *r, float travel) {
   if (!r->guide.airTicks)
     r->rivalCrank += fminf(.153f, .013f * r->guide.speed) * pedal;
 }
+// Rear-brake slides use the tyre's velocity in metres per second.
+// The front contact still follows the rider's input. A locked rear
+// carries lateral momentum, even after the lever comes back out.
+static void releaseSlide(Ride *r) {
+  r->driftTicks = r->driftCatch = 0;
+  r->skidRun = 0;
+}
+static void trailSlide(Ride *r, float steer, bool brake, bool offGround) {
+  Wheels *w = &r->bike;
+  if (r->driftBoost)
+    --r->driftBoost;
+  if (r->skidTime)
+    --r->skidTime;
+  if (offGround || r->sideways || r->rear || r->frontLift || w->speed < 4.4f) {
+    releaseSlide(r);
+    r->drift = offGround ? 0 : .68f * r->drift;
+  } else if (brake && fabsf(steer) > .45f && (w->speed >= 6.8f || r->driftTicks)) {
+    if (r->drift * steer < 0)
+      releaseSlide(r);
+    float load = .66f + .34f * ease(w->speed, 5, 14);
+    r->drift += (steer * load - r->drift) * .159f;
+    r->driftTicks++;
+    if (r->driftTicks >= SLIDE_LOAD && fabsf(r->drift) > .49f && r->skidRun >= 1.85f)
+      r->driftCatch = SLIDE_CATCH;
+  } else {
+    if (!brake && r->driftCatch && r->drift * steer < -.104f) {
+      // Recover a fraction of the sideways velocity and let the
+      // rider pump the fork on the bank as the wheels straighten.
+      float bank = ease(r->bankHeight, .032f, .47f);
+      float slip = r->slide * r->slide;
+      float store = slip * .73f + bank * 3.27f;
+      w->speed = sqrtf(w->speed * w->speed + store);
+      r->forkVelocity -= .36f + .26f * bank;
+      r->slide *= .38f;
+      // Reverse the turn and catch again inside two seconds
+      // to add to the same distance. Exclude any time rolling
+      // straight, airborne or waiting to catch on the countersteer.
+      int side = r->drift > 0 ? 1 : -1;
+      if (!r->skidTime || side == r->skidSide) {
+        r->skidCount = 0;
+        r->skidChain = 0;
+      }
+      r->skidCount++;
+      r->skidChain += r->skidRun;
+      r->skidTime = SLIDE_LINK;
+      r->skidSide = side;
+      r->bestSkid = fmaxf(r->bestSkid, r->skidChain);
+      r->driftBoost = SLIDE_REPORT;
+      r->drifts++;
+      releaseSlide(r);
+    }
+    if (r->driftCatch)
+      --r->driftCatch;
+    if (!r->driftCatch)
+      releaseSlide(r);
+    r->drift *= r->driftCatch ? .933f : .73f;
+  }
+  if (fabsf(r->drift) < .004f)
+    r->drift = 0;
+}
 // Roll off speed into tight bends. A tuck trades the extra grip and
 // visibility for a lower drag area and a later braking point.
 static float trailDrive(const Ride *r, Gradient g, bool pedal, bool brake, float rough) {
@@ -190,7 +250,14 @@ static float trailDrive(const Ride *r, Gradient g, bool pedal, bool brake, float
     entry = fminf(entry, sqrtf(12.62f * 12.62f + 8.65f * reach));
   }
   float control = (v - entry) * 4;
-  float roll = push - rolling - drag - fmaxf(trim, brake ? 12.7f : 0);
+  // A rear lock leaves the front tyre free to steer. Both
+  // brakes come back on as the bars return to centre.
+  float slip = fabsf(r->drift);
+  // Squeezing the lever for longer than a second progressively
+  // applies the front brake too, even while turning downhill.
+  float rearOnly = 1 - ease(r->driftTicks, 54, 103);
+  float braking = brake ? 12.7f - 7.39f * slip * rearOnly : 0;
+  float roll = push - rolling - drag - fmaxf(trim, braking);
   return fminf(roll, fmaxf(-5.7f, -control) - 9.81f * g.down);
 }
 // A bend rotates the local frame under both tyres. In Direct steering
@@ -236,6 +303,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->kick = 0;
     r->peakKick = 0;
   }
+  trailSlide(r, steer, brake, air || (jump && !brake));
   float tuck = r->crouch && !brake && !air && !r->rear ? 1 : 0;
   r->tuck += (tuck - r->tuck) * .11f;
   r->lean += (steer - r->lean) * .129f;
@@ -259,9 +327,12 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   } else {
     slide = steer * 16.4f + (1 - ease(fabsf(steer), 0, .86f)) * 17 * (follow - r->x);
   }
+  float lock = fabsf(r->drift);
+  slide *= 1 - .29f * lock;
   slide -= uphill * bank * 9.81f * face;
   slide -= uphill * 52 * fmaxf(0, offset - fminf(2.17f, edge(k, s) - .43f));
   float damp = air ? 1.9f : brake ? 5.53f : 4.15f;
+  damp *= 1 - .51f * lock;
   r->slide += ((air ? .22f : grip) * slide - damp * r->slide) / 60;
   if (!air && !grip)
     r->slide = 0;
@@ -288,6 +359,12 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->contactSpeed = impact;
   r->speed = (r->s - s) * 60;
   float distance = (r->s - s) * slope.metres;
+  if (!air && w->airTicks) {
+    r->drift = 0;
+    releaseSlide(r);
+  } else if (brake && r->driftTicks && !air) {
+    r->skidRun += distance * ease(fabsf(r->drift), .065f, .62f);
+  }
   int entry = MANUAL;
   r->height = w->height;
   r->lift = 0;

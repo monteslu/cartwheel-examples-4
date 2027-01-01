@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.43.0
+
+**Skybreak** adds rear-wheel slides to Trail. Brake into a turn, let
+the back wheel step out, then release the brake and steer the other
+way to catch it. Link opposite turns to stretch your best distance.
+Each mountain remembers separate records for assisted and Direct
+steering. Existing manual records and race ghosts still fit in the
+same save.
+
+The tyres follow the actual ground under each wheel. The rider
+lowers their hips and looks into the exit, the rear wheel kicks
+grass or grit out of the turn and the pad cues the catch. Large
+rocks sit beyond the rideable part of the bank.
+
+All six games move to **Cartwheel Engine 0.305.0** with three.c
+0.187.96. The engine reports the sample count supported by its
+scene target. The upgrade includes the fix for WebGPU adapters
+that cannot resolve a multisampled floating-point target.
+
+Checked native and dual-renderer builds, 163 WebGPU shaders,
+cartridge smoke, artwork, version, prompts and input names. Replayed
+the Rainfield renderer checks, Groundswell people and sea checks,
+pad input and exploration traces, Crownfall, Foreshore and Trash
+Kingdoms gameplay. Skybreak checks include all seven mountains,
+both steering settings, five recorded input suites, bank contact,
+manuals and a save brought forward from 0.42.0.
+
 ## 0.42.0
 
 **Skybreak** gives Crownline a new skyline. Light filters through a
