@@ -25,13 +25,15 @@ static t3_texture *cityShade, *rooftops, *valleyAir;
 static cw_res addresses, outerPlan, streets, villagePlan;
 
 #include "divide.inc"
+#include "avenues.inc"
 static void registerCity(void) {
   registerDivide();
   static const cw_surface_param skyParams[] = {
-      {"estuary", CW_SURFACE_TEXTURE},  {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
-      {"county", CW_SURFACE_TEXTURE},   {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
-      {"mapBox", CW_SURFACE_VEC4},      {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE},
-      {"rooftops", CW_SURFACE_TEXTURE}, {"wind", CW_SURFACE_FLOAT},       {"air", CW_SURFACE_TEXTURE}};
+      {"estuary", CW_SURFACE_TEXTURE},   {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
+      {"county", CW_SURFACE_TEXTURE},    {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
+      {"mapBox", CW_SURFACE_VEC4},       {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE},
+      {"rooftops", CW_SURFACE_TEXTURE},  {"wind", CW_SURFACE_FLOAT},       {"air", CW_SURFACE_TEXTURE},
+      {"boulevards", CW_SURFACE_TEXTURE}};
   static const cw_surface_param urban[] = {{"sun", CW_SURFACE_VEC3},      {"mapBox", CW_SURFACE_VEC4},
                                            {"shade", CW_SURFACE_TEXTURE}, {"plan", CW_SURFACE_TEXTURE},
                                            {"grit", CW_SURFACE_TEXTURE},  {"rooftops", CW_SURFACE_TEXTURE},
@@ -124,6 +126,7 @@ static void makeDistrict(void) {
   cw_surface_set_texture(citySky, "sbsky", "shadow", cityShade);
   cw_surface_set(citySky, "sbsky", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
   cw_surface_set(citySky, "sbsky", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+  paveStreets();
   surveyAir();
   cw_surface_set_texture(metro, "sbmetro", "shade", cityShade);
   cw_surface_set_texture(metro, "sbmetro", "plan", cw_res_texture(townImages[2]));
@@ -144,6 +147,7 @@ static void freeDistrict(void) {
   t3_release(valleyAir);
   t3_release(cityShade);
   t3_release(rooftops);
+  t3_release(boulevards);
   cw_res_release(addresses);
   cw_res_release(outerPlan);
   cw_res_release(streets);
@@ -335,7 +339,7 @@ static bool skylineTower(P base, P u, P v, float h, Tint stone, float bay, float
   return true;
 }
 static void tower(P base, float size, float height, float angle, Tint hue) {
-  if (underCliff(base, 9 + 1.62f * size))
+  if (underCliff(base, 9 + 1.62f * size) || inStreet(base, 1.27f * size + 1.5f))
     return;
   P u = lateral(angle, size), v = along(angle, size * (.58f + .73f * rnd()));
   float bay = 1.7f + 2 * rnd(), floor = 3.1f + 1.5f * rnd();
@@ -652,7 +656,7 @@ static void riverTowns(void) {
     float x = (a * .44792f - b * .00065f) / det;
     float z = (b * .45074f - a * .00084f) / det;
     P base = PT(TOWN_X + x * TOWN_SPAN, TOWN_Y, TOWN_Z + z * TOWN_SPAN);
-    if (underCliff(base, 21) || stationReserve(base))
+    if (underCliff(base, 21) || stationReserve(base) || inStreet(base, 13))
       continue;
     float reach = turnProgress((.408f - hypotf(u, v)) / .083f);
     seed = 0x42bccd47u ^ 0x917bf095u * (unsigned)(i + 41);
@@ -746,6 +750,7 @@ static void metropolis(int end) {
   riverTowns();
   beyondQuays();
   neighbourhoods();
+  streetTrees();
   terminus();
   for (int i = 0; i < SPIRES; i++)
     landmark(i);

@@ -45,6 +45,8 @@ static void neighbourhoods(void) {
     float a = e[4] / 255.f * 3.14159265f;
     seed = 0x75d019ad ^ (unsigned)(i + e[11]) * 0xc7101u;
     float x = e[5] * .1f, z = e[6] * .1f;
+    if (inStreet(root, e[10] ? 1.6f : sqrtf(x * x + z * z) + .62f))
+      continue;
     if (e[10]) {
       float sun = .61f + .51f * rnd();
       Tint base = {sun * (.024f + .045f * rnd()), sun * (.054f + .083f * rnd()),
@@ -71,6 +73,42 @@ static void neighbourhoods(void) {
       chimney.y += height + .37f * pitch;
       float w = pitch > 0 ? .84f : z * .41f;
       block(chimney, lateral(a, w * 1.19f), along(a, w * .76f), 1.39f + .64f * pitch, lit(wall, .65f), 4, 4);
+    }
+  }
+  flush();
+}
+// Avenues planted at different dates. Short runs of plane trees line
+// broad pavements. Leave space at side streets, on the quays, and on
+// both sides of the bridge ramps.
+static void streetTrees(void) {
+  seed = 0xc36a7d1u;
+  for (int row = 0; row < AVENUES; ++row) {
+    const Avenue *ave = &avenues[row];
+    float height = (10 + 8 * rnd()) * (ave->width / 16 + .5f);
+    float planted = .32f + .55f * rnd();
+    for (int j = 0; j < turns(ave); ++j) {
+      if (j == ave->deck || rnd() > planted)
+        continue;
+      P a = junction(ave, j), ab = t3_vec3_sub(junction(ave, j + 1), a);
+      float len = sqrtf(dot(ab, ab));
+      P f = mul(ab, 1 / len), side = PT(-f.z, 0, f.x);
+      for (int e = -1; e <= 1; e += 2) {
+        float h = height * (.78f + .27f * rnd());
+        for (float s = 17 + 8 * rnd(); s < len - 16; s += h * (.72f + .76f * rnd())) {
+          if (rnd() < .14f)
+            continue;
+          float w = .33f * h * (.86f + .42f * rnd());
+          P p = add(a, add(mul(f, s), mul(side, e * (ave->width + 3.82f + rnd()))));
+          float u = ((p.x - TOWN_X) / TOWN_SPAN + .5f) * 660;
+          float v = ((p.z - TOWN_Z) / TOWN_SPAN + .5f) * 660;
+          if (u < 33 || u > 628 || v < 32 || v > 625 || fabsf(u - riverX(v)) < 38 || inPlaza(p) ||
+              underCliff(p, w) || inStreet(p, 2.55f))
+            continue;
+          float t = rnd();
+          Tint foliage = {.029f + .037f * t, .067f + .071f * t, .014f + .019f * t};
+          estateTree(p, w, 3.14f * rnd(), foliage, h * (.78f + .45f * rnd()));
+        }
+      }
     }
   }
   flush();

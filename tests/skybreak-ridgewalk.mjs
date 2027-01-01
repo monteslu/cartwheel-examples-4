@@ -70,11 +70,49 @@ try {
   await play(15);
   for (const k of ['south', 'left', 'up', 'up', 'l']) await tap(k);
   const tread = process.argv.includes('--tread');
-  await play(tread ? 1242 : 1763, pedal);
+  const city = process.argv.includes('--city');
+  const midday = process.argv.includes('--midday');
+  if (midday) {
+    for (const key of ['west', 'right']) await tap(key);
+    assert.equal((await read()).sunset, 0);
+  }
+  await play(city ? 553 : tread ? 1242 : 1763, pedal);
   await play(183, brake);
   const { distance: s } = await read();
   await tap('west', brake);
-  if (tread) {
+  if (city) {
+    const prefix = midday ? 'noon-' : 'city-';
+    await aim(-0.46, 0.41);
+    await view(prefix + 'crest', 1, s);
+    await tap('south', brake);
+    for (const [k, x, y] of [
+      ['arc', 0.16, 0.31],
+      ['river', -0.36, 0.61],
+      ['canyon', -0.69, 0.81],
+      ['park', -1.13, 0.64],
+      ['market', -1.62, 0.63],
+      ['north', -2.18, 0.54],
+    ]) {
+      await aim(x, y);
+      await view(prefix + k, 2, s);
+    }
+    await tap('south', brake);
+    for (const [id, x, y] of [
+      ['quays', -0.305, 0.797],
+      ['roofs', -1.09, 0.612],
+      ['clock', -0.628, 0.691],
+      ['fork', -0.5, 0.52],
+      ['spires', -0.31, 0.58],
+      ['cliff', -0.072, 0.34],
+    ]) {
+      await aim(x, y);
+      await view(prefix + id, 3, s);
+      if (id === "clock") {
+        await play(48, brake);
+        await view(prefix + "commute", 3, s);
+      }
+    }
+  } else if (tread) {
     // Stop near the open fork. Use the player’s own Lookout controls
     // to follow the groove from its distant shoulder to the front tyre.
     assert.ok(s > 118 && s < 152);

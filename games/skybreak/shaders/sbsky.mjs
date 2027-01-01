@@ -1,4 +1,4 @@
-import { districtLight, valleySun, valleyAir, streetMaps } from './sbvalley.mjs';
+import { districtLight, ridgeShadow, valleySun, valleyAir, streetMaps } from './sbvalley.mjs';
 // A fixed world horizon above a map of the valley floor. Intersecting
 // the view ray with the quays keeps streets and buildings together as
 // the camera travels along either side of the bend.
@@ -7,6 +7,7 @@ const page = { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true, sr
 export const params = {
   air: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   estuary: page, lowlands: page, quays: page, county: page, valley: page,
+  boulevards: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   rooftops: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   shadow: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   mapBox: 'vec4', sun: 'vec3', wind: 'float',
@@ -198,21 +199,31 @@ export function surface({ TSL, p, base, caster }) {
   const hills = texture(p.valley, valley).rgb;
   const blend = smoothstep(0.42, 0.49, max(extent.x, extent.y)).oneMinus().mul(smoothstep(0.003, 0.025, down));
   const districts = texture(p.county, rural).rgb;
-  const core = texture(p.quays, grid).rgb;
+  const core = texture(p.quays, grid).rgb.toVar();
   // Retain the contrast at the edges of roads and courtyards under
   // a long lens. Fade into the original anisotropic sample at speed.
   const footprint = length(TSL.dFdx(point)).add(length(TSL.dFdy(point)));
   const detail = smoothstep(1.24,5.74,footprint).oneMinus();
-  const low = texture(p.quays, grid).level(1.47).rgb;
+  const low = texture(p.quays, grid).level(1.47).rgb.toVar();
   const relief = clamp(core.sub(low),vec3(-.044),vec3(.14)).mul(detail).mul(.71);
   const blocks = mix(max(core.add(relief),vec3(.012)), districts, smoothstep(0.36, 0.478, edge));
   const floor = mix(blocks, hills, smoothstep(0.364, 0.48, far));
   // The shadow spans both surveys, including the outer station district.
   const { shade } = districtLight(TSL, p.shadow, uv);
   const cloud = valleySun(TSL, p, point);
-  const sun = shade.oneMinus().mul(cloud);
-  const tint = mix(vec3(1.27,1.14,.867),vec3(1.64,1.14,.626),lowSun)
-    .mul(sun).add(vec3(.371,.427,.52));
+  // The same height survey feeds window reflections and the occlusion
+  // under a building. Narrow contact at the sill, wider obstruction of
+  // skylight by the block, then the opposite side of the street.
+  const coreWeight = smoothstep(.452,.498,edge).oneMinus().toVar();
+  const roofAt = scale => texture(p.rooftops,grid).level(scale).r;
+  const footing = smoothstep(.001,.061,roofAt(.67)).mul(coreWeight).toVar();
+  const street = smoothstep(.001,.055,roofAt(2.27)).mul(coreWeight).toVar();
+  const block = smoothstep(.012,.097,roofAt(4.21)).mul(coreWeight).toVar();
+  const litFloor = smoothstep(.045,.61,shade).oneMinus();
+  const sun = ridgeShadow(TSL,p,p.shadow,uv,float(0),litFloor).mul(cloud);
+  const ambient = vec3(.27,.34,.445).mul(block.mul(-.37).add(1)).mul(street.mul(-.35).add(1));
+  const tint = mix(vec3(1.49,1.27,.93),vec3(1.93,1.38,.78),lowSun)
+    .mul(sun).add(ambient).mul(footing.mul(-.68).add(1));
   // The deep green-blue river is present on both maps. Water
   // reflects a colder sky when looking out along the valley.
   // Roof slates and deep shadows can also be blue. Restrict the
@@ -224,9 +235,19 @@ export function surface({ TSL, p, base, caster }) {
   const river = smoothstep(.046, .071, abs(grid.x.sub(path))).oneMinus();
   const pond = length(grid.sub(vec2(.63,.767)).mul(vec2(12.7,16.5)));
   const basin = max(river, smoothstep(.71,1.18,pond).oneMinus());
-  const water = smoothstep(.003, .021, floor.b.sub(floor.r))
+  const paper = smoothstep(.003, .021, floor.b.sub(floor.r))
     .mul(smoothstep(.018, .033, abs(floor.g.sub(floor.b))).oneMinus())
     .mul(smoothstep(.028, .081, floor.r).oneMinus()).mul(mix(basin,1,smoothstep(.44,.51,edge)));
+  // Survey data runs 330 points upstream and 264 west of the inner
+  // plan, with the original registration at all five crossings.
+  const wharf = grid.mul(660).add(vec2(264,330)).div(990).toVar();
+  const roads = texture(p.boulevards, wharf).toVar();
+  const margin = abs(wharf.sub(.5));
+  const reach = smoothstep(.469,.499,max(margin.x,margin.y)).oneMinus().toVar();
+  // Within the port we have the harbourmaster's actual soundings. Use
+  // those even below a photographed deck or the wake of an old ferry.
+  const port = reach.mul(smoothstep(.343,.399,grid.x).oneMinus());
+  const water = mix(paper, roads.g, port);
   // Walk a reflected ray up through the height map of the actual
   // waterfront. Only water in the central survey needs this work.
   // A filtered hit near the edge of a roof leaves the next bank
@@ -279,11 +300,20 @@ export function surface({ TSL, p, base, caster }) {
     const incoming = vec3(ray.x, down, ray.z);
     const alignment = max(0, dot(incoming, p.sun));
     const glitter = pow(alignment, 61).mul(sun).mul(ripple.mul(.41).add(.83));
-    const bed = vec3(.012, .067, .078).mul(tint).add(floor.mul(.31));
+    const silt = mix(floor,vec3(.019,.048,.06),port);
+    const bed = vec3(.012, .067, .078).mul(tint).add(silt.mul(.31));
     return mix(bed, mirror, fresnel).mul(ripple.mul(.106).add(1))
       .add(vec3(2.37, 1.95, 1.34).mul(glitter));
   });
-  const surface = mix(floor.mul(.943).mul(tint), reflection(), water);
+  // Subdue the larger islands of photographed roof colour under
+  // the actual buildings. Small changes in paving and rock remain.
+  const closeUp = smoothstep(.94, 6.35, footprint).oneMinus();
+  const grout = clamp(core.g.sub(low.g).mul(2.71),-.28,.36).mul(closeUp);
+  const paving = floor.mul(vec3(.35,.41,.5)).add(vec3(.064,.062,.055)).mul(grout.add(1));
+  const dressed = vec3(.368,.351,.312).mul(roads.r).mul(grout.mul(.23).add(1));
+  const back = mix(floor.mul(.943), paving, street.mul(.82));
+  const blocksAndRoads = back.mul(reach.mul(roads.b).oneMinus()).add(dressed.mul(reach));
+  const surface = mix(blocksAndRoads.mul(tint), reflection(), water);
   const houses = valleyAir(TSL, p, p.shadow, surface, distance, cosine, point, float(0));
   const view = mix(sky, houses, blend).toVar();
   const halo = pow(cosine, 13).mul(0.165).add(pow(cosine, 275).mul(1.6))

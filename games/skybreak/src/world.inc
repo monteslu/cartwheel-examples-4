@@ -532,6 +532,7 @@ static void forest(int end) {
 #include "range.inc"
 #include "headland.inc"
 #include "river.inc"
+#include "traffic.inc"
 #include "rail.inc"
 #include "course.inc"
 // Build each short finish once with its feet on the sloped trail.
@@ -1480,6 +1481,7 @@ static void view(void) {
     if (route == CROWNLINE) {
       launchEagle();
       launchFerries();
+      startTraffic();
       buildExpress();
     }
     shortFinishes();
@@ -1869,6 +1871,7 @@ static void view(void) {
   t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
   if (route == CROWNLINE) {
     riverTraffic();
+    motorTraffic();
     expressTraffic();
     t3_object_set_position(sky, x, y, z);
   } else {

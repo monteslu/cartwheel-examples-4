@@ -1,5 +1,18 @@
 # Skybreak
 
+![Above the first bend in Shoulder view](art/port-621.jpg)
+
+[Ride the riverfront in Shoulder view, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/skybreak-preview-riverfront.mp4)
+
+**Look down over the bars.** After the first big jump on Crownline,
+follow the red jersey to the narrowing shelf. Hold Brake until you stop,
+tap Jump and pan left. Tap Pedal once for the river and again to see
+the buses crossing the bridge behind the clock tower.
+
+| Midday on the river | The same ridge in evening light |
+| --- | --- |
+| ![Rider eight above the docks](art/port-river.jpg) | ![Looking over the city from the ridge](art/port-ridge.jpg) |
+
 ![Tucking through the grass beside the drop on Crownline](art/edge-brink.jpg)
 
 [Watch the 15-second Helmet run with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.51.0/skybreak-preview-edge.mp4)
@@ -793,6 +806,18 @@ rewind starts a practice run, which leaves your records untouched.
 
 ### Crownline
 
+Set the sun to midday on the Crownline guide to see into the bend.
+The roads on both banks meet the same five bridges. A ferry heading
+north casts a wake under the road while the traffic climbs over it.
+
+| Through the 7× lens | Around the bend |
+| --- | --- |
+| ![Vehicles passing the west exchange](art/port-exchange.jpg) | ![The towpath leads towards the west bank](art/port-bend.jpg) |
+
+Turn right across the grass to find the upper path.
+
+![Following the headland past the walking trails](art/port-park.jpg)
+
 ![Passing the teal jersey above the river](art/river-pass.jpg)
 
 To ride the Cup clip, start on Crownline and go down twice from Race
@@ -1361,6 +1386,16 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+Capture the two light settings and the Shoulder run from the opening
+edge challenge with the same controls as the riverfront gallery.
+
+```sh
+node tests/skybreak-ridgewalk.mjs gl --city
+node tests/skybreak-ridgewalk.mjs webgpu --city --midday
+node tests/skybreak-edge.mjs gl --clean --shoulder --video
+bash scripts/skybreak-riverfront.sh
+```
 
 The evening ride follows the eagle over the first drop. The replay
 test checks the position of the outermost wing feather after a rewind,

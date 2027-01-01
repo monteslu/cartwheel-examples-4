@@ -10,6 +10,36 @@ export function districtLight(TSL, image, uv) {
   return { shade: ray.x, ceiling: ray.y.mul(ray.y).mul(255 * 255 / 32) };
 }
 
+// A low sun projects its disc to a long ellipse on the river floor.
+// The near field keeps its small contact filter. Widen it only where
+// the coarse survey sees a second, much higher blocker (the headland).
+export function ridgeShadow(TSL, p, image, uv, height, visible) {
+  const { smoothstep, max, min, abs, texture, dot, vec2, mix } = TSL;
+  const slope = p.sun.xz;
+  const wide = uv.div(3.76).add(.5).toVar();
+  const mean = texture(image,wide).level(2.47).g;
+  const survey = max(abs(uv.x),abs(uv.y));
+  const lift = mean.mul(mean).mul(255*255/32).sub(height);
+  const sharp = smoothstep(1.695,1.872,survey);
+  const fade = smoothstep(21,317,lift).mul(sharp.oneMinus());
+  const reach = max(0,min(1660, TSL.float(1470).sub(height)));
+  const radius = reach.mul(.0051).div(p.sun.y.mul(3900*3.76));
+  const light = p.sun.y.add(1).mul(p.sun.y);
+  const taps = [ [-.73,-.2],[.36,-.83],[.71,.24],[-.33,.67],[-.1,-.38],[.21,.41],[-.46,.06],[.34,-.14] ];
+  let coverage = TSL.float(0);
+  for(const [x,y] of taps){
+    const disk = vec2(x,y);
+    const stretch = disk.add(slope.mul(dot(disk,slope).div(light)));
+    const block = texture(image,wide.add(stretch.mul(radius))).level(.77).g;
+    const top = block.mul(block).mul(255*255/32);
+    coverage = coverage.add(smoothstep(51,373,top.sub(height)));
+  }
+  const skyline = coverage.mul(1/taps.length);
+  // At an exposed parapet a clear part of the disc can still reach
+  // the receiver. Preserve the inner shadows cast by lower buildings.
+  return mix(visible, skyline.oneMinus().mul(visible.mul(.24).add(.76)), fade.mul(.96));
+}
+
 // A long bank of cloud drifts across the outer hills. The projection
 // lies on the ground plane so that a tower and its shadow stay together.
 export function cloudLight(TSL, point) {

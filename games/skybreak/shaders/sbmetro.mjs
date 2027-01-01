@@ -1,4 +1,4 @@
-import { districtLight, valleySun, valleyAir } from './sbvalley.mjs';
+import { districtLight, ridgeShadow, valleySun, valleyAir } from './sbvalley.mjs';
 // Real footprints, setbacks and roof levels supply the silhouettes.
 // The louvres are integrated out once the spacing falls below a pixel.
 export const name = 'sbmetro';
@@ -124,7 +124,8 @@ export function surface({ TSL, p, base, caster }) {
     const d = texture(p.shade, nearShadow.add(vec2(x / 2048, y / 2048))).level(0).a;
     penumbra = penumbra.add(visible(d.mul(d).mul((255 * 255) / 32)));
   }
-  const open = mix(shade, penumbra.mul(0.125), sunWidth).mul(cloud).toVar();
+  const clear = mix(shade, penumbra.mul(0.125), sunWidth);
+  const open = ridgeShadow(TSL,p,p.shade,shadow,height,clear).mul(cloud).toVar();
   // Estimate how much of the hemisphere the opposite block cuts out.
   // Coarser levels measure the average skyline between the towers.
   const site = positionWorld.xz.sub(p.mapBox.xy).toVar();
@@ -144,10 +145,18 @@ export function surface({ TSL, p, base, caster }) {
     .add(smoothstep(15, 94, altitude(far).sub(height)).mul(0.49));
   const skyView = skyline.mul(survey).oneMinus().toVar();
   const reach = smoothstep(17, 176, height);
-  const indirect = vec3(0.165, 0.218, 0.325)
-    .mul(skyView.mul(0.78).add(0.39))
-    .add(vec3(0.112, 0.103, 0.092).mul(reach))
-    .add(near.gba.mul(0.102).mul(survey));
+  // A roof sees the blue sky above a street. A facade below the
+  // neighbouring parapet sees mostly masonry and the dark pavement.
+  // Keep a grazing shadow where the two surfaces meet the road.
+  const foundation = smoothstep(.22,5.9,height).mul(.52).add(.48);
+  const window = smoothstep(.07,.9,normal.y);
+  const scoop = clamp(dot(normal.xz, p.sun.xz), -.76,.76);
+  const reflectedLight = near.gba.mul(.21).add(far.gba.mul(.12)).mul(survey);
+  const indirect = vec3(.158,.216,.298)
+    .mul(skyView.mul(.96).add(.29)).mul(window.mul(.97).add(.76))
+    .add(vec3(.15,.139,.12).mul(reach))
+    .add(reflectedLight.mul(scoop.mul(.51).add(.95)))
+    .mul(foundation);
   const evening = smoothstep(0.344, 0.574, p.sun.y).oneMinus().toVar();
   const direct = mix(vec3(3.75, 3.21, 2.36), vec3(4.92, 3.46, 1.91), evening)
     .mul(sun.mul(open)).add(indirect);
@@ -156,8 +165,15 @@ export function surface({ TSL, p, base, caster }) {
     .add(abs(dFdy(uv)))
     .mul(0.55)
     .add(0.014);
-  const glass = smoothstep(cells.sub(filter), cells.add(filter), vec2(0.427, 0.324));
-  const coverage = mix(glass.x.mul(glass.y), 0.55, smoothstep(0.38, 1.1, max(filter.x, filter.y)));
+  // Recessed pairs of narrow windows in brick, wider bays on the
+  // offices, curtain walls with deep vertical fins on the towers.
+  const stoneKey = floor(paint.mul(317).add(.37));
+  const plan = fract(sin(dot(stoneKey,vec3(23.71,37.87,9.31))).mul(2528.33)).toVar();
+  const office = smoothstep(.19,.75,plan);
+  const lights = mix(vec2(.269,.313), vec2(.458,.406), office);
+  const glass = smoothstep(cells.sub(filter), cells.add(filter), lights);
+  const coverage = mix(glass.x.mul(glass.y), lights.x.mul(lights.y).mul(4),
+    smoothstep(.41,1.04,max(filter.x, filter.y)));
   const detail = smoothstep(0.2, 0.72, max(filter.x, filter.y)).oneMinus();
   const blind = sin(dot(floor(uv), vec2(257.37, 77.79)).add(paint.b.mul(256))).mul(detail);
   const through = coverage.mul(blind.mul(0.24).add(0.77)).mul(smoothstep(-0.02, 0, uv.y));
@@ -188,7 +204,10 @@ export function surface({ TSL, p, base, caster }) {
   const sky = mix(reflectedCity, vec3(0.29, 0.443, 0.663), smoothstep(-0.48, 0.09, horizon).mul(skyView));
   const glint = pow(max(0, dot(reflected, p.sun)), 103).mul(open);
   const edge = pow(clamp(dot(normal, eyeRay.negate()).oneMinus(), 0, 1), 4);
-  const glassColor = sky.mul(edge.mul(0.79).add(0.535)).add(vec3(4.8, 4.36, 3.24).mul(glint));
+  const tint = mix(vec3(.472,.363,.286),vec3(.379,.634,.796),plan);
+  const pane = mix(vec3(.855,.912,.968),tint,.71).mul(skyView.mul(.61).add(.61));
+  const glassColor = sky.mul(edge.mul(.88).add(.67)).mul(pane)
+    .add(vec3(4.8,4.36,3.24).mul(glint)).mul(foundation);
   // Weather darkens roof edges and the strip under the eaves. The
   // clumps of foliage have their own negative marker in the facade UV.
   const roof = smoothstep(-1.42, -1, uv.y).mul(smoothstep(-0.02, 0, uv.y).oneMinus());
@@ -206,8 +225,13 @@ export function surface({ TSL, p, base, caster }) {
     0.094,
     detail.oneMinus(),
   ).mul(smoothstep(0, 0.16, uv.y));
-  const rim = vec3(1.15, 0.94, 0.61).mul(sill).mul(open).mul(sun.mul(0.67).add(0.33));
-  const facade = mix(paint.mul(direct).mul(patina), glassColor, clamp(through, 0, 1)).add(rim);
+  const rim = vec3(1.21,.98,.71).mul(sill).mul(open).mul(sun.mul(.59).add(.41));
+  const fin = max(0,dot(vec2(normal.z,normal.x.negate()),p.sun.xz));
+  const flank = smoothstep(.36,.481,cells.x).mul(detail);
+  const mullion = mix(.138,flank,detail).mul(fin).mul(open)
+    .mul(smoothstep(.1,.86,uv.y)).mul(office.mul(.58).add(.22));
+  const ribs = vec3(.95,.829,.626).mul(mullion);
+  const facade = mix(paint.mul(direct).mul(patina),glassColor,clamp(through,0,1)).add(rim).add(ribs);
   // Vary the pavement albedo over worn areas, vehicle tracks and
   // aggregate. Sample the hillside grit on oblique, incommensurate
   // planes for the dapple on leaves. Filter before applying contrast.

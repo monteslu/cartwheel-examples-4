@@ -16,6 +16,19 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Above the first bend in Shoulder view](games/skybreak/art/port-621.jpg)
+
+[Ride the riverfront in Shoulder view, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/skybreak-preview-riverfront.mp4)
+
+**Look down over the bars.** After the first big jump on Crownline,
+follow the red jersey to the narrowing shelf. Hold Brake until you stop,
+tap Jump and pan left. Tap Pedal once for the river and again to see
+the buses crossing the bridge behind the clock tower.
+
+| Midday on the river | The same ridge in evening light |
+| --- | --- |
+| ![Rider eight above the docks](games/skybreak/art/port-river.jpg) | ![Looking over the city from the ridge](games/skybreak/art/port-ridge.jpg) |
+
 ![Tucking through the grass beside the drop on Crownline](games/skybreak/art/edge-brink.jpg)
 
 [Watch the 15-second Helmet run with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.51.0/skybreak-preview-edge.mp4)
