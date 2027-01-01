@@ -2,6 +2,8 @@
 
 ![Taking the outside line over the city](art/berm-edge.jpg)
 
+[Ride the bank, whip over the crest and jump to the outer fork in 25 seconds, with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.47.0/skybreak-preview-berm.mp4)
+
 **Pump the bank.** On Crownline, steer right and hold Down to
 press the bike into the hillside. Turn left as you climb. Release
 Down on the way back into the rut to carry speed into the next jump.

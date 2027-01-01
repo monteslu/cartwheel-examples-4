@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.47.0
+
+**Skybreak** adds a bank pump to Trail on every mountain. Hold Down as
+you ride up the bank, turn back into the trail and release on the way
+down. A pulse in the pad marks the opening. Time it near the bottom
+for the biggest push. The speedometer shows how much you gained.
+
+Both forks on Crownline carry worn wheel tracks through the grass.
+Look for fine shale along the edges, wet channels, half-buried roots
+and bent straw where tyres have pressed it down. Wind moves the
+taller grass across the hillside. Water and tyre shadows now stay
+in focus with the ground beneath them in Lookout.
+
+The 25-second ride shows two bank pumps, a whip and a jump onto the
+outer fork. The rules tests cover early and late releases, braking,
+jumping and both steering settings on all seven routes.
+
 ## 0.46.0
 
 **Skybreak** adds a Trackside replay camera on all seven mountains.
