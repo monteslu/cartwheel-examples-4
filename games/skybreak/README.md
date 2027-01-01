@@ -1,5 +1,24 @@
 # Skybreak
 
+![Lifting the front wheel over Saddle at the edge of Crownline](art/helmet-saddle.jpg)
+
+**Take the helmet camera upside down.** Choose **Crownline → Trail**,
+tap Jump to open the [riding guide](art/helmet-guide.jpg) and press Up
+to change **Helmet flips** to **Ride along**. Tap Brake for **Big Air**
+and choose **Saddle**. Pedal into the jump, then lean left and hop at
+the edge. Hold Up once the wheels lift. Release on the click and
+steer right to catch the trail.
+
+| Midway through the flip | Looking for the landing |
+| --- | --- |
+| ![Looking up at the cliff over the handlebars](art/helmet-invert.jpg) | ![Levelling out above the dirt](art/helmet-catch.jpg) |
+
+The default **Side view** keeps the horizon steady. Try Shoulder
+for a close view from the hill and Chase to watch from over the drop.
+Replays use a separate trackside camera.
+
+![Following the red rider over The Plunge at midday](art/helmet-plunge.jpg)
+
 ![Taking the outer rut towards the broken edge of Low Water](art/gap-approach.jpg)
 
 [Watch the jump and its slow-motion replay, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/skybreak-preview-cliffs.mp4)
@@ -120,8 +139,8 @@ over. Tap Down just before touchdown to pump the landing.
 
 ![The release cue at 6.01 metres over The Plunge](art/diamond-release.jpg)
 
-For a tilted flip, lean left or right as you press Up. The camera
-swings alongside the rider, then returns to your chosen view.
+For a tilted flip, lean left or right as you press Up. With the default
+Helmet setting, the camera swings alongside you for the flip.
 Try it on a long jump during a full Trail run, too.
 
 ![Over the first drop on Crownline with the red jersey](art/diamond-ridge.jpg)

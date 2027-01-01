@@ -287,6 +287,7 @@ bool startTrailFlip(Ride *r, float steer) {
   if (!trailFlipWindow(r))
     return false;
   r->flipStart = r->tick;
+  r->flipStation = r->s;
   r->flip = r->bike.span - r->bike.airTicks;
   r->offAxis = steer < -.42f ? -1 : steer > .42f ? 1 : 0;
   r->spot = r->flipNotice = 0;

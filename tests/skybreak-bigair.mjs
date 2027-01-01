@@ -47,7 +47,9 @@ const invert = has('flip') || crooked;
 const releaseMistake = has('early') ? -1 : has('late') ? -2 : 0;
 assert.ok(!releaseMistake || invert);
 const camera = has('chase') ? 2 : has('shoulder') ? 1 : 0;
-const label = tour ? 'tour' : ['helmet', 'shoulder', 'chase'][camera];
+const ride = has('ride-along');
+assert.ok(!ride || (invert && camera === 0 && !tour && !survey));
+const label = ride ? 'ride' : tour ? 'tour' : ['helmet', 'shoulder', 'chase'][camera];
 const dir = ROOT + (invert ? '/out/skybreak-diamond/' : '/out/skybreak-bigair/');
 mkdirSync(dir, { recursive: true });
 const key =
@@ -103,7 +105,7 @@ async function snap(name) {
   if (!film) {
     const file = key + name + '-' + gpu + '.png';
     await cart.shot(file);
-    if (name !== 'guide') checkWorld(file);
+    if (name !== 'guide' && name !== 'lock') checkWorld(file);
     else {
       // The opaque guide covers the course. Check the actual prompt
       // in its bottom row, including the action glyph.
@@ -116,6 +118,15 @@ async function snap(name) {
           if (rgb[i + 1] > 149 && rgb[i + 1] > rgb[i] + 37 && rgb[i + 2] > 151) ++ink;
         }
       assert.ok(ink > 620, 'No Big Air prompt in the riding guide');
+      if (name === 'lock') {
+        let mode = 0;
+        for (let y = 198; y < 248; y++)
+          for (let x = 1400; x < 1662; x++) {
+            const i = 3 * (y * w + x);
+            if (rgb[i + 1] > 147 && rgb[i + 1] > rgb[i] + 30 && rgb[i + 2] > 140) ++mode;
+          }
+        assert.ok(mode > 630, 'Missing ride-along setting');
+      }
     }
   }
   return s;
@@ -232,6 +243,12 @@ async function run() {
       await tap('west');
     }
   }
+  if (ride) {
+    assert.equal(k, 6);
+    assert.equal((await read()).helmetFlips, 0);
+    await tap('up');
+    assert.equal((await snap('lock')).helmetFlips, 1);
+  }
   await tap('north');
   const begin = await read();
   assert.equal(begin.guide, 2);
@@ -332,6 +349,10 @@ async function run() {
       assert.equal(s.flip, period);
       assert.equal(s.offAxis, crooked ? -1 : 0);
       assert.equal(s.flipStart, roll);
+    }
+    if (ride && !crooked && !releaseMistake && t === roll + Math.round(period * 0.5)) {
+      assert.ok(s.headVertical < -0.55, 'camera must be upside down');
+      assert.equal(s.camera, 0);
     }
     if (invert && t === release + 1) assert.equal(s.spot, releaseMistake || 1);
     if (t === land) {

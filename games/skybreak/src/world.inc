@@ -757,6 +757,7 @@ static int patchId[PATCHES];
 // soil, film and stems enter the scene together. Slot PATCHES holds
 // pending stems, so a replay seek can discard work without touching
 // any live blades.
+_Static_assert(SHALE_VERTS <= 99, "Reserve enough room for trail gravel");
 enum { PLANT_STEPS = 4, STRIP_STEPS = PLANT_STEPS + 3 };
 static struct {
   int id, step, count;
@@ -988,7 +989,7 @@ static void wash(int id) {
                                                : 0x715749);
     int fragments = 5 + (int)(rnd() * 26);
     bool branch = wornLine(id * METRES + t0) < -.62f && rnd() < .46f;
-    for (int j = 0; j < fragments && n <= MAXV - 63; j++) {
+    for (int j = 0; j < fragments && n <= MAXV - SHALE_VERTS; j++) {
       float t = t0 + extent * (rnd() + rnd() - 1);
       float s = id * METRES + t;
       if (t < 0 || t >= METRES || washout(s))
@@ -1834,8 +1835,9 @@ static void view(void) {
     z = p.z;
     bank = 0;
   }
-  bool glance =
-      !observing && g.phase == RACING && !replay && !flipView() && !resultView && (g.lookX || g.lookY);
+  bool spinning = helmetLocked() && g.flip;
+  bool glance = !observing && !spinning && g.phase == RACING && !replay && !flipView() && !resultView &&
+                (g.lookX || g.lookY);
   if (glance && cameraMode != HELMET) {
     P lens = lookAcross(PT(x, y, z), s, angle, &facing, &pitch);
     x = lens.x;
@@ -1929,11 +1931,28 @@ static void view(void) {
   }
   t3_object_set_quaternion(
       eye, t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), bank)));
+  if (spinning) {
+    // Rotate around the rider's hips at the true centre of flight,
+    // rather than rolling the picture around its centre. Keep the
+    // local horizon as a quaternion through the two verticals.
+    P pivot = flipCentre(player);
+    P offset = difference(PT(x, y, z), pivot);
+    float arc = sinf(3.141593f * flipTurn(g.tick - g.flipStart, g.flip));
+    P head = add(pivot, t3_vec3_apply_quat(mul(offset, 1 - .24f * arc * arc), pilotTurn));
+    x = head.x;
+    y = head.y;
+    z = head.z;
+    t3_object_set_position(eye, x, y, z);
+    t3_object_set_quaternion(eye, t3_quat_multiply(pilotTurn, eye->base.quaternion));
+    forward = t3_vec3_apply_quat(PT(0, 0, -1), eye->base.quaternion);
+    t3_object_set_position(sky, x, y, z);
+  }
   controls->visible = helmetWheel->visible = !observing && !falling && cameraMode == HELMET;
   if (helmetWheel->visible && !glance)
     cockpit(angle, facing, pitch, incline(s));
   P right = t3_vec3_apply_quat(PT(1, 0, 0), eye->base.quaternion);
   P up = cross(right, forward);
+  headVertical = up.y;
   if (route == CROWNLINE) {
     moveCrowd(s);
     overflight();

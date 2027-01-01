@@ -79,7 +79,14 @@ export function paintCrag(ctx, park) {
     // Angular blocks break along weaker joints. Stain the lower surface
     // of each lip and bleach exposed stone above the shadow.
     const joint = pillars.x.add(fractures.z.mul(.43)).add(planes.y.mul(.22)).toVar();
+    // Splitting planes meet in a broken zigzag. Shade their open
+    // lips in world metres and soften lines smaller than a pixel.
     const split = smoothstep(.12, .4, joint);
+    const step = joint.add(fractures.w.mul(.17)).add(seam.x.mul(.09));
+    const cleavage = TSL.abs(step.sub(.063)).toVar();
+    const gate = smoothstep(-.19,.18,fractures.y.add(beds.z.mul(.49)));
+    const flaw = smoothstep(.004,.041,cleavage).oneMinus().mul(gate);
+    const salt = smoothstep(.006,.076,cleavage).oneMinus().mul(smoothstep(.06,.11,step)).mul(gate);
     const dark = smoothstep(.006, .084, TSL.abs(joint.sub(.195))).oneMinus()
       .mul(smoothstep(-.16, .18, pillars.w.add(seam.w.mul(.34))));
     const soft = planes.y.add(planes.z.mul(.42)).add(seam.y.mul(.31));
@@ -95,11 +102,20 @@ export function paintCrag(ctx, park) {
     const ledge = raw.y.mul(.43).add(planes.w.mul(.47)).add(block.z.mul(.31))
       .add(seam.y.mul(.22)).add(pillars.x.mul(.26)).add(.06);
     const bushes = smoothstep(.11, .49, soil).mul(smoothstep(.15, .62, ledge));
-    const limestone = mix(gneiss.mul(vein).mul(minerals).mul(chalkFace),
+    // Massive horizontal beds weather back at the shale layers.
+    // The dip varies between tilted blocks of the same formation.
+    const marl = beds.y.add(fold.w.mul(.34)).add(planes.x.mul(.137)).add(seam.w.mul(.087));
+    const line = smoothstep(.016,.104,TSL.abs(marl.sub(.084))).oneMinus();
+    const coal = line.mul(smoothstep(-.24,.32,beds.w.add(fractures.y.mul(.24))));
+    const knuckle = smoothstep(-.036,.094,marl).mul(smoothstep(.123,.32,marl).oneMinus());
+    const cap = mix(vec3(.77,.82,.905),vec3(1.12,1.116,1.04),smoothstep(-.32,.01,marl));
+    const shade = coal.mul(.56).add(flaw.mul(.49)).mul(-1).add(1).max(.21);
+    const patina = cap.mul(shade).mul(salt.mul(.95).add(knuckle.mul(.13)).add(1));
+    const limestone = mix(gneiss.mul(vein).mul(minerals).mul(chalkFace).mul(patina),
       grass.mul(vec3(.39, .62, .59)).mul(fractures.y.mul(.62).add(1)), bushes);
     const face = beds.x.mul(1.59).add(pillars.z.mul(3.92)).sub(hollow.mul(.46))
       .add(planes.w.mul(1.74)).add(fractures.x.mul(.69)).add(seam.z.mul(.127))
-      .sub(split.mul(.86)).sub(dark.mul(.23)).toVar();
+      .sub(split.mul(.86)).sub(dark.mul(.23)).sub(coal.mul(.47)).sub(flaw.mul(.19)).toVar();
     // Erosion exposes angular limestone in steep meadows. Protect
     // the running surface and the worn path across a switchback.
     const scar = fold.y.add(slope.z.mul(.81)).add(pillars.w.mul(.46)).add(planes.y.mul(.54));

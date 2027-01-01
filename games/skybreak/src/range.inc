@@ -181,6 +181,16 @@ static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) 
     float oxide = tuftField(.042f * p.x - .021f * p.z, .038f * p.y);
     c = blendSun((Tint){1.32f + .28f * oxide, 1.28f + .18f * oxide, 1.19f - .11f * oxide}, c, sod);
   }
+  if (route == CROWNLINE && side < 0) {
+    // Dissolved joints stay cool in the shade. Open, upturned faces
+    // collect turf on the windward edge and progressively less at depth.
+    float water = tuftField(.0171f * p.x - .031f * p.z, .0123f * p.y);
+    float flat = turnProgress((nrm.y - .42f + .18f * water) * 2.85f);
+    float lichen = flat * turnProgress((117 - d) / 91) * turnProgress(.38f + water + .21f * roll);
+    float lime = .42f + .19f * roll + .148f * water;
+    c = blendSun(c, (Tint){lime * 1.12f, lime * 1.29f, lime * 1.52f}, (1 - sod) * .87f);
+    c = blendSun(c, (Tint){.425f, .648f, .431f}, (1 - sod) * lichen * .71f);
+  }
   Tint color = lit(c, .55f + .78f * roll + .23f * sod);
   if (route == CROWNLINE)
     return (Hillside){p, faceLight(color, nrm, cloudCover(p), rangeShelter(side, s, j, end, nrm)), sod};
@@ -295,6 +305,11 @@ static void bankStrip(int end) {
       for (int k = 0; k < 6; k++) {
         P p = here[k], outer = here[k + 1], inner = here[k - (k > 0)];
         float sod = bareRock() ? 0 : fminf(1, fmaxf(0, .45f + .41f * (grass - k)));
+        if (route == CROWNLINE && side < 0) {
+          float steep = turnProgress((here[0].y - here[6].y - 2.9f) * .105f);
+          float drop = turnProgress((here[0].y - p.y - .11f) * .93f);
+          sod *= 1 - .98f * steep * drop;
+        }
         if (k > 3)
           sod += (b[6].cover - sod) * turnProgress((k - 3) / 3.f);
         P normal = bankNormal(side > 0 ? inner : outer, side > 0 ? outer : inner, before[k], next[k], smooth,

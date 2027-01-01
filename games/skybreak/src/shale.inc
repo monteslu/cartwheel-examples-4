@@ -1,6 +1,8 @@
 // Chips fracture along a bedding plane. The outline below ground
 // is wider than the broken top. The angle, cut and amount above
 // the soil vary independently for each stone.
+// Up to seven corners, two broken rings, and a fan of five triangles.
+enum { SHALE_VERTS = 3 * (7 * 4 + 5) };
 static void shaleFace(P a, P b, P c, Tint mineral, float light, float foot, float shoulder) {
   P axis = cross(t3_vec3_sub(b, a), t3_vec3_sub(c, a));
   if (dot(axis, axis) < 1.e-15f)
@@ -22,7 +24,14 @@ static void shale(Footing foot, float t, float x, float size, float light, Tint 
   float taper = .34f + .54f * rnd();
   P offset = add(mul(axis, longSide * (rnd() - .5f) * .37f), mul(minor, shortSide * (rnd() - .5f) * .35f));
   int corners = 4 + (int)(4 * rnd());
-  P low[7], high[7];
+  P low[7], high[7], seam[7];
+  // Water scours the upper edges of loose plates. Keep a clean split
+  // on buried slivers and on the very fine grit swept to the margins.
+  float cut = turnProgress((size - .008f) * 111.f);
+  bool weathered = cut > 0 && depth > .205f;
+  float wear = (.17f + .32f * shortSide / size) * cut;
+  float vein = .57f * tilt + .22f * bank;
+  float glaze[7];
   for (int i = 0; i < corners; i++) {
     float a = 6.283185f * (i + .52f * rnd()) / corners;
     float u = cosf(a), v = sinf(a);
@@ -30,20 +39,36 @@ static void shale(Footing foot, float t, float x, float size, float light, Tint 
     P lateral = add(mul(axis, longSide * u), mul(minor, shortSide * v));
     float length = .86f + .25f * rnd();
     low[i] = add(foot.base, add(mul(foot.normal, -.144f * size), mul(lateral, length)));
-    high[i] = add(add(foot.base, offset), add(mul(foot.normal, h), mul(lateral, taper * length)));
+    float nick = fminf(1, fabsf(u * bank - v * tilt + 2.29f * (length - .98f)));
+    float lip = wear * (.21f + .79f * nick);
+    P face = add(foot.base, offset);
+    high[i] = add(face, add(mul(foot.normal, h), mul(lateral, taper * length * (1 - lip * .63f))));
+    if (weathered) {
+      float rim = taper + (1 - taper) * (.345f + .37f * nick);
+      seam[i] = add(add(foot.base, mul(offset, .79f)),
+                    add(mul(foot.normal, h * (.74f - .29f * nick)), mul(lateral, rim * length)));
+      // Bleached calcite is exposed on just the freshly split edges.
+      glaze[i] = turnProgress(3.89f * (.18f - fabsf(.52f * u + vein * v - .21f)));
+    }
   }
   // A scuffed upper face picks up dust from the rut. Occlusion
   // belongs at the buried lip rather than at the centre of a cone.
   Tint cap = blendSun(mineral, (Tint){.178f, .132f, .094f}, .17f + .27f * pressed);
   for (int i = 0; i < corners; i++) {
     int j = (i + 1) % corners;
-    Tint side = lit(mineral, .63f + .24f * rnd());
-    shaleFace(low[i], low[j], high[i], side, light, .27f, .29f);
-    shaleFace(low[j], high[j], high[i], side, light, .29f, .96f);
+    Tint side = lit(mineral, .75f + .24f * rnd());
+    P p = weathered ? seam[i] : high[i], q = weathered ? seam[j] : high[j];
+    shaleFace(low[i], low[j], p, side, light, .31f, .38f);
+    shaleFace(low[j], q, p, side, light, .38f, .96f);
+    if (weathered) {
+      Tint chip = blendSun(lit(cap, 1.18f), (Tint){.295f, .272f, .239f}, glaze[i]);
+      shaleFace(p, q, high[i], chip, light, .86f, .93f);
+      shaleFace(q, high[j], high[i], chip, light, .94f, 1.09f);
+    }
     if (i >= 1 && j)
-      shaleFace(high[0], high[i], high[j], cap, light, .97f, .97f);
+      shaleFace(high[0], high[i], high[j], cap, light, 1.02f, .92f);
   }
-  imprint(t, x, foot, fmaxf(shortSide * 1.65f, longSide * 1.14f), top, light);
+  imprint(t, x, foot, fmaxf(shortSide * 1.48f, longSide * 1.07f), top, light);
 }
 static void brokenStone(Footing foot, float t, float x, float s, float r, float transmission, float shade) {
   float lane = wheelRut(s);

@@ -20,7 +20,9 @@ const gpu = process.argv[2] || 'webgpu';
 const has = s => process.argv.includes('--' + s);
 const spot = +(process.argv.find(x => x.startsWith('--spot='))?.slice(7) ?? 25);
 const camera = has('chase') ? 2 : has('shoulder') ? 1 : 0;
-const lens = ['helmet', 'shoulder', 'chase'][camera];
+const locked = has('ride-along');
+assert.ok(!locked || camera === 0);
+const lens = locked ? 'ride' : ['helmet', 'shoulder', 'chase'][camera];
 const film = has('video'),
   survey = has('all'),
   plain = has('clean'),
@@ -62,8 +64,9 @@ async function run(i) {
   const end = land + 42;
   const roll = hop + 12,
     release = roll + Math.round((land - roll) * 0.55);
+  const inverted = Math.round((roll + land) * 0.5);
   const frames = survey
-    ? [hop - 5, hop + 18, apex, land - 4, land + 3]
+    ? [hop - 5, hop + 18, inverted, apex, land - 4, land + 3]
     : [
         46,
         hop - 62,
@@ -104,6 +107,7 @@ async function run(i) {
     end,
   ]);
   let now = 0,
+    lowest = 1,
     widest = 0,
     record = 0;
   const script = [];
@@ -142,6 +146,10 @@ async function run(i) {
         assert.equal(s.phase, 1);
         assert.equal(s.tick, t);
         widest = Math.max(widest, s.gapOutside);
+        lowest = Math.min(lowest, s.headVertical);
+        if (t === land + 3 || t === hop - 5 || t === land + 5)
+          assert.ok(s.headVertical > 0.22, 'camera points away from trail');
+        if (t === inverted) console.log('vertical', idx, s.headVertical);
       }
       if (t === land + 1) {
         assert.equal(s.gapRuns, 0);
@@ -166,6 +174,8 @@ async function run(i) {
   assert.equal(result.newGap, 1);
   if (film) return;
   assert.ok(widest > 0.3);
+  if (locked) assert.ok(lowest < -0.24, 'camera did not invert');
+  else assert.ok(lowest > 0, 'camera inverted without opt-in');
   assert.equal(result.bestGap, record);
   if (!survey) {
     assert.equal(result.replayRun, 0);
@@ -196,6 +206,12 @@ async function run(i) {
 try {
   await play(18);
   for (const k of ['south', 'left', 'up', 'up', 'west']) await tap(k);
+  assert.equal((await read()).helmetFlips, 0);
+  if (locked) {
+    await tap('up');
+    assert.equal((await read()).helmetFlips, 1);
+    if (!film) await cart.shot(dir + 'guide-' + lens + '-' + gpu + '.png');
+  }
   if (noon) {
     await tap('left');
     await tap('west');
@@ -203,6 +219,7 @@ try {
   await tap('north');
   const row = await read();
   assert.equal(row.route, 6);
+  assert.equal(row.helmetFlips, +locked);
   assert.equal(row.spotChoice, 18);
   for (let n = 0; n < (camera + 3 - row.camera) % 3; n++) await tap('r');
   if (!!row.hidden !== plain) await tap('l');

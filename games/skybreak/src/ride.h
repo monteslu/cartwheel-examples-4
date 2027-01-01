@@ -97,6 +97,7 @@ typedef struct {
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
   int whips, whipNotice, sideways;
   int flip, flipStart, spot, flips, flipNotice, offAxis;
+  float flipStation;
   int outsideGates, outsideBoost, splitTick;
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
   int crouch, passes, passNotice, passSide;

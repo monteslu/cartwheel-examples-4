@@ -337,7 +337,12 @@ static void ridingGuide(void) {
   if (g.route == CROWNLINE)
     keyLine(lateLight ? "{left|right}    Switch to midday" : "{left|right}    Switch to evening", 637, 190,
             30, AQUA);
-  railTitle(heavy, "Riding guide", 1210, 190, 56, -1, CW_WHITE);
+  if (g.route == CROWNLINE && g.trail) {
+    railTitle(heavy, "Riding guide", 1211, 162, 50, -1, CW_WHITE);
+    keyLine(helmetFlips ? "{up}  Helmet flips   /   Ride along" : "{up}  Helmet flips   /   Side view", 1212,
+            220, 28, AQUA);
+  } else
+    railTitle(heavy, "Riding guide", 1210, 190, 56, -1, CW_WHITE);
   cw_r2d_line(V(211, 267), V(1707, 267), 2, C(0x72919e88));
   const char *left[] = {"{pedal}   Pedal",
                         "{left|right}   Steer",

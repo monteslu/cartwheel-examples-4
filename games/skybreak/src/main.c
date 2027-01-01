@@ -22,7 +22,8 @@ static int copySelected, copyBest, copyBonus;
 static int bestBalance, newManual, bestEdge, newEdge, bestGap, newGap;
 static int bestSlide, newSkid, bestSweep;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
-static int cameraMode, hideDisplay;
+static int cameraMode, hideDisplay, airLens, helmetFlips;
+static float headVertical;
 enum { ORBIT, TELEPHOTO, TRACKSIDE, SHOTS };
 static int titleTicks, demo, showcase = -1, replay, replayShot;
 static float tracksideStation, tracksideFrame;
@@ -211,6 +212,9 @@ static void draw(void *u, double dt) {
   refreshCup();
   ghostClock();
   resultView = !title && !replay && atLine();
+  // The player mesh is visible to an external stunt camera. Keep
+  // the actual perspective choice available to the lens solver.
+  airLens = cameraMode;
   if (flipView() || g.phase == FALL)
     cameraMode = CHASE;
   if (resultView) {
@@ -647,6 +651,9 @@ static void fixed(void *u, double dt) {
       lateLight ^= 1;
       guide = 0;
       hitSound(PAWL, .44f, lateLight ? .79f : 1.32f, .08f);
+    } else if (tap[9] && g.trail && g.route == CROWNLINE) {
+      helmetFlips ^= 1;
+      hitSound(PAWL, .39f, helmetFlips ? 1.28f : .85f, 0);
     } else if (tap[6] && g.trail && (bestSweep >= 3 || hasSolar())) {
       changeFrame();
       hitSound(PAWL, .42f, .83f + g.paint * .094f, 0);
@@ -1130,6 +1137,8 @@ static void init(void *u) {
   cw_debug_f32("game.bankRoll", &g.bankRoll);
   cw_debug_i32("game.hidden", &hideDisplay);
   cw_debug_i32("game.camera", &cameraMode);
+  cw_debug_i32("game.helmetFlips", &helmetFlips);
+  cw_debug_f32("game.headVertical", &headVertical);
   cw_debug_i32("game.tricks", &g.tricks);
   cw_debug_i32("game.spin", &g.spin);
   cw_debug_i32("game.phase", &g.phase);

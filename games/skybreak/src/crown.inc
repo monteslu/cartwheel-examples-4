@@ -33,6 +33,44 @@ static float crownSod(float s, int side, float d) {
   float rim = crownWidth(s, side);
   return turnProgress(.68f + (rim - d) * .21f);
 }
+// The near wall is built from the same rock as the crest. One set
+// of joints runs downhill at a steep angle, and another set cuts
+// across it. Vary the width and bevel of each block independently.
+// A joint's profile is a physical recess in the ridge silhouette.
+static float jointProfile(float x, int salt, float width) {
+  int cell = floorf(x);
+  float closest = 2;
+  for (int k = cell - 1; k <= cell + 1; ++k) {
+    float crack = k + .48f + .44f * tuftValue(k, salt);
+    float w = width * (1 + .36f * tuftValue(k, salt + 1));
+    closest = fminf(closest, fabsf(x - crack) / w);
+  }
+  return turnProgress(closest);
+}
+// The exposed limestone and the trees beside the trail are lit by
+// the same height map. Make the projecting ledges deep enough to
+// cast shadows, including on the scree at the bottom of the wall.
+static float outerScarp(float s, float y, float depth, float rock, float chip) {
+  float fault = tuftField(s * .0127f - 4.3f, y * .0057f);
+  float slope = tuftField(s * .00363f + 1.5f, y * .0019f - 25.8f);
+  float strike = .0436f * s + .00157f * y + .34f * slope + .037f * fault;
+  float plate = jointProfile(strike, 542, .42f);
+  float wedge = jointProfile(.117f * s - .00361f * y + slope * .42f + rock * .073f, 85, .37f);
+  float dip = y + .293f * s + 12.7f * slope + 2.3f * rock;
+  float stratum = tuftField(.0072f * s + .18f * fault, dip * .028f);
+  float bed = turnProgress((stratum + .26f * chip + .023f) * 3.45f);
+  float gullies = tuftField(.031f * s + .18f * slope, .0091f * y + .077f * rock);
+  float buttress = turnProgress(.47f + 1.19f * fault + .44f * slope);
+  float notch = turnProgress(.52f + .97f * gullies + .24f * chip);
+  float knobs = (plate - .51f) * (6.46f + 4.82f * buttress) + 3.14f * (wedge - .46f);
+  float layers = (2.1f + 1.8f * notch) * (bed - .41f) + 2.37f * stratum;
+  float face = 5.42f + knobs + layers + 6.33f * gullies + 7.28f * fault + 1.54f * rock + .88f * chip;
+  float gorge = 8.94f * buttress + 6.21f * notch + 5.7f * slope;
+  float fluting = (1.48f * plate + .95f * wedge + .8f * chip + .96f * bed) * turnProgress(depth * .179f);
+  // Keep a steep shadowed undercut beneath the first ledge. Broad
+  // stacks emerge from the lower wall where there is room for them.
+  return fluting + turnProgress(depth / 22) * fmaxf(-1.13f, face) + turnProgress((depth - 15) / 55) * gorge;
+}
 // The long-range normal turns at the pace of the whole ridge. The
 // steering direction can reverse in a few metres without folding the
 // outside wall back over the trail.
@@ -127,25 +165,26 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     float soften = turnProgress(below / 14);
     // Broken ribs project beyond the dark clefts. They taper at
     // both ends so the crests and river plain stay firmly joined.
-    float notch = tuftField(.075f * s + fold * .64f, .014f * below + rib * .52f);
-    float fin = 1 - fabsf(notch + .17f * joint);
-    float fan = tuftField(.015f * s + .17f * rock, .0034f * below);
-    float strata = tuftField(.033f * s + .011f * below, .062f * below + .14f * rock);
     float span = height - TOWN_Y;
     // Across the steep inland faces the samples are far apart. Keep
     // successive beds in order even in a near-vertical gully.
-    float fall = side > 0 ? 2.67f + .32f * tuftField(.021f * s, 4.17f) : 2.46f + .6f * rib + .27f * rock;
+    float fall = side > 0 ? 2.67f + .32f * tuftField(.021f * s, 4.17f) : 2.46f + .24f * rib + .092f * rock;
     float wall = below * tanhf(.39f * below) * fall / fmaxf(1, span);
     float foot = turnProgress((d - 152) / 568);
     float depth = (wall + foot) / (1 + wall);
     y -= depth * span;
     y += (2.4f * rock + 1.21f * joint) * soften * (1 - foot);
-    reach = crest + 5.7f * tanhf(below * .18f) + below * .073f +
-            soften * (9.8f * rib + 3.15f * rock + 1.1f * joint) + foot * 42;
-    reach += soften * (1 - foot) * (6.9f * fin * fin + .79f * strata + 8.f * fan + 4.24f);
-    // Break up the curtain below the inland meadows. The outer
-    // wall recedes in stages into gullies beneath the overhangs.
-    if (side > 0) {
+    if (side < 0) {
+      float ledge = outerScarp(s, y, height - y, rock, joint);
+      // Keep the first courses close to the turf. If they expand too
+      // early the apron would be stretched across the tops of blocks.
+      float lip = 3.89f * tanhf(.347f * below) + 1.43f * rib * soften;
+      float split = .09f + .91f * turnProgress((d - 8.4f) / 15.1f);
+      reach = crest + lip + .085f * below + 58 * foot + (1 - foot) * ledge * split;
+    } else {
+      float notch = tuftField(.075f * s + fold * .64f, .014f * below + rib * .52f);
+      float fin = 1 - fabsf(notch + .17f * joint);
+      float fan = tuftField(.015f * s + .17f * rock, .0034f * below);
       float split = tuftField(.021f * s - .004f * below, .0204f * below + .006f * s);
       float seam = tuftField(.063f * s - .019f * below, .051f * below + .45f * split);
       float deep = turnProgress(below / 95) * (1 - foot);
