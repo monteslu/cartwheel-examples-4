@@ -242,7 +242,7 @@ static void reflectTraffic(const Race *run, int car) {
   float t = traffic(car, run->ticks), d = t - run->s;
   P p = at(t, lane(car), 1.13f);
   p.z += .843f;
-  float mix = run->mode == CRUISE ? 0 : ease((53 - d) / 22) * ease((d + 14) / 8);
+  float mix = solo(run) ? 0 : ease((53 - d) / 22) * ease((d + 14) / 8);
   cw_surface_set_global("fstraffic", "probeEye", (float[]){p.x, p.y, p.z, mix}, 4);
   if (mix <= 0)
     return;

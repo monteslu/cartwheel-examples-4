@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run after WebGPU practice and the full race. All gameplay stills keep the original
+# Run the WebGPU practice, Open and Slalom tests first. All gameplay stills keep the original
 # resolution and framing. The portrait cover and icon use the title camera.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,6 +15,7 @@ capture slide
 capture close pass
 capture hatch
 capture window lesson
+capture narrow slalom
 capture cliff
 capture overtake
 capture harbour
@@ -36,4 +37,11 @@ if [[ -f "$src/learn-to-ride-webgpu.mp4" ]]; then
   ffmpeg -nostdin -loglevel error -y -threads 5 -i "$src/learn-to-ride-webgpu.mp4" \
     -c:v libx264 -crf 18 -maxrate 10800k -bufsize 16700k -preset medium -threads 7 \
     -pix_fmt yuv420p -c:a copy -movflags +faststart games/foreshore/preview/learn-to-ride.mp4
+fi
+
+if [[ -f "$src/slalom-webgpu.mp4" ]]; then
+  mkdir -p games/foreshore/preview
+  ffmpeg -nostdin -loglevel error -y -threads 4 -ss 3 -i "$src/slalom-webgpu.mp4" \
+    -t 24 -c:v libx264 -crf 18 -maxrate 12700k -bufsize 17000k -preset medium -threads 6 \
+    -pix_fmt yuv420p -c:a aac -b:a 196k -movflags +faststart games/foreshore/preview/slalom.mp4
 fi

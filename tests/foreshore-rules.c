@@ -123,7 +123,58 @@ static void coach(void) {
   training(&p, &r, 60, 0, false, false);
   assert(p.state == READY_TO_RACE && r.phase == WON && p.retries == 5);
 }
+static void slalom(bool record) {
+  assert(medal(0) == NO_MEDAL);
+  assert(medal(GOLD_TICKS) == GOLD && medal(GOLD_TICKS + 1) == SILVER);
+  assert(medal(SILVER_TICKS) == SILVER && medal(SILVER_TICKS + 1) == BRONZE);
+  assert(medal(BRONZE_TICKS) == BRONZE && medal(BRONZE_TICKS + 1) == NO_MEDAL);
+  Race r;
+  raceClass(&r, SLALOM);
+  float gap;
+  assert(solo(&r) && coming(&r, &gap) < 0);
+  for (int m = 0; m < GATES; m++) {
+    const Gate *pole = &gates[m];
+    assert(fabsf(pole->x) + pole->clearance + .31f < 3.9f);
+    assert(pole->station > r.s && pole->station < FINISH);
+    // Position before the timing line and pass it in one tick. A miss
+    // must spoil the chain, add one penalty and still let us ride on.
+    r.s = pole->station - .011f;
+    r.x = pole->x + (m % 3 == 0 ? .08f : m % 3 == 1 ? pole->clearance - .03f : pole->clearance + .03f);
+    r.vx = 0;
+    ride(&r, 0, true, false);
+    assert(r.trial.gate == m + 1);
+    assert(r.trial.split[m] == r.ticks + r.trial.missed * MISSED_TICKS);
+    assert(r.event == (m % 3 == 0 ? CENTRE : m % 3 == 1 ? THROUGH : WIDE));
+    if (m % 3 == 2)
+      assert(r.lines == 0 && r.combo == 0);
+    ride(&r, 0, true, false);
+    assert(r.trial.gate == m + 1 && r.trial.missed == (m + 1) / 3);
+  }
+  raceClass(&r, SLALOM);
+  assert(!r.trial.clock && !r.trial.missed && !r.trial.gate && !r.trial.centres);
+  while (r.phase == RIDING && r.ticks < 4200) {
+    int m = r.trial.gate;
+    float goal = m < GATES ? gates[m].x : 0;
+    float bend = curve(r.s + r.speed * .14f) * r.speed * r.speed;
+    float correction = 13 * (goal - r.x) - 3 * r.vx + .43f * bend;
+    int dir = correction > 1.8f ? 1 : correction < -1.8f ? -1 : 0;
+    bool slide = fabsf(bend) > 16 && r.speed > 24;
+    if (record)
+      printf("%d %d\n", dir, slide);
+    for (int j = 0; j < 6 && r.phase == RIDING; j++)
+      ride(&r, dir, true, slide);
+  }
+  assert(r.phase == WON && r.trial.gate == GATES && !r.trial.missed);
+  assert(r.trial.centres == 15 && r.trial.clock == 2483 && medal(r.trial.clock) == GOLD);
+  assert(!r.passes && !r.passed && !r.credited && r.exits == 2 && r.points == 16625);
+  for (int i = 1; i < GATES; i++)
+    assert(r.trial.split[i] > r.trial.split[i - 1]);
+  fprintf(stderr, "slalom %d ticks, %d centres, %d misses, %d pts\n", r.trial.clock, r.trial.centres,
+          r.trial.missed, r.points);
+}
+
 int main(int argc, char **argv) {
+  slalom(argc > 1 && !strcmp(argv[1], "slalom"));
   coach();
   for (int i = 0; i < CARS; i++) {
     encounter(i, 1.28f, true, false);
@@ -179,6 +230,14 @@ int main(int argc, char **argv) {
   while (r.phase == RIDING && r.ticks < 4200)
     exhibition(&r);
   assert(r.phase == WON && r.exits > 3 && r.passed);
+  for (int mode = PRO; mode < CLASSES; mode++) {
+    raceClass(&r, mode);
+    while (r.phase == RIDING && r.ticks < 4200)
+      exhibition(&r);
+    assert(r.phase == WON);
+    if (mode == SLALOM)
+      assert(!r.trial.missed && r.trial.gate == GATES);
+  }
   bool print = argc > 1 && !strcmp(argv[1], "replay");
   Race race = run(OPEN, true, print);
   Race repeat = run(OPEN, true, false);

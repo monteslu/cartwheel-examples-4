@@ -3,6 +3,7 @@ import { image, random, air } from './fsair.mjs';
 export const name = 'fsseal';
 export const params = {
   aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', axles:'vec4', contactPoint:'vec4',blueAxles:'vec4',blueContact:'vec4',
+  tracks:{...random,mipmaps:false},
 };
 
 // Asphalt, repairs and the paint on top are one layer, so the lettering
@@ -108,7 +109,15 @@ export function surface(ctx) {
   const paint = mix(vec3(.817,.774,.706),vec3(.907,.423,.056),middle)
     .mul(tread.x.mul(.173).add(beds.a.mul(.149)).add(.978));
   const stencil = max(edge,middle).mul(scuff).mul(wear.oneMinus());
-  const albedo = mix(asphalt,paint.mul(stone.mul(1.48).add(.61)),stencil);
+  // Narrow, powdery wheel deposits pick out the high points in the
+  // road. Limit the moving texture to the rows behind this board.
+  const age = p.racer.y.sub(q.y);
+  const inView = smoothstep(-.81,-.51,age).mul(smoothstep(9,12,age).oneMinus());
+  const slide = texture(p.tracks,vec2(q.x.mul(.1).add(.5),q.y.mul(.0625))).r.mul(inView);
+  const fleck = clamp(rough.y.mul(.47).add(micro.r.mul(.41)).add(fines.x.mul(.34))
+    .add(stone.mul(.48)).add(.22),0,.825).mul(wear.oneMinus());
+  const painted = mix(asphalt,paint.mul(stone.mul(1.48).add(.61)),stencil);
+  const albedo = mix(painted,vec3(.67,.424,.296),slide.mul(fleck));
   // A worn centre line and the rarely swept verge reflect differently.
   const detail = smoothstep(.044,.296,face);
   const ripple = rough.xw.mul(.143).add(micro.yz.mul(.131)).add(fines.xy.mul(.059))

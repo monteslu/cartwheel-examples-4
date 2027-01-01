@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openCart, ROOT, call } from './lib/romdev.mjs';
-import { race, controls, runMovie } from './foreshore-trace.mjs';
+import { race, controls, runMovie, rideTo } from './foreshore-trace.mjs';
 
 const dir = ROOT + '/out/gate/foreshore';
 mkdirSync(dir, { recursive: true });
@@ -34,8 +34,16 @@ for (const gpu of hosts.length ? hosts : ['webgpu', 'gl']) {
   };
   const shot = async (name, expected = 1) => {
     const s = await h.state();
-    console.log(gpu,name,s['game.phase'],s['game.ticks'],s['game.points'],s['game.camera']);
+    console.log(gpu,name,s['game.phase'],s['game.ticks'],s['game.points'],s['game.camera'],s['game.marks'],s['game.grit']);
     assert.equal(s['game.phase'],expected,name);
+    if(['tuck','coast','retry','cliff'].includes(name)){
+      assert.equal(s['game.marks'],0,name + ' should have clean pavement');
+      assert.equal(s['game.grit'],0,name + ' should have no loose chips');
+    }
+    if(['slide','grip','exit'].includes(name)){
+      assert(s['game.marks']>2, name + ' should mark the pavement');
+      assert(s['game.grit']>0, name + ' should shed urethane');
+    }
     await h.shot(dir + '/' + name + '-' + gpu + '.png');
     return s;
   };
@@ -112,18 +120,7 @@ for (const gpu of hosts.length ? hosts : ['webgpu', 'gl']) {
     let tick=0;
     for(const [name,to,passes] of targets){
       if(gallery && to>137*6)break;
-      // romdev input windows are absolute and the end is exclusive.
-      // A screenshot takes no tick. Extra gallery views cannot change the run.
-      let frame=h.frame;
-      const entries=[];
-      while(tick<to){
-        const n=Math.min(to-tick,6-tick%6);
-        const action=controls(Math.floor(tick/6));
-        entries.push({frame,until:frame+n,buttons:Object.keys(action)});
-        tick+=n;
-        frame+=n;
-      }
-      await h.timeline(entries,frame);
+      tick=await rideTo(h,controls,tick,to);
       const s=await shot(name,name==='finish'?2:1);
       if(name==='finish')verify(s);
       else assert.equal(s['game.ticks'],to);

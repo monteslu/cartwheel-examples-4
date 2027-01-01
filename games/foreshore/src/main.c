@@ -24,9 +24,37 @@ static float stick;
 static int chosen, camera, titleTicks, lensNotice;
 typedef struct {
   // A version 1 save already stores the Open record in the first int.
-  int best[CLASSES], score[CLASSES], wins[CLASSES];
+  // Keep the offsets used by the three existing classes. The shell
+  // preserves this prefix and zeroes the extension on an old save.
+  int best[3], score[3], wins[3];
+  int time, high, runs, split[GATES];
 } Records;
 static Records *book;
+static int oldBest, award, delta;
+static int bestTime(int mode) { return mode == SLALOM ? book->time : book->best[mode]; }
+static void saveResult(void) {
+  oldBest = bestTime(g.mode);
+  if (g.mode == SLALOM) {
+    int time = g.trial.clock;
+    award = medal(time);
+    if (!oldBest || time < oldBest) {
+      book->time = time;
+      memcpy(book->split, g.trial.split, sizeof book->split);
+    }
+    if (g.points > book->high)
+      book->high = g.points;
+    book->runs++;
+  } else {
+    int k = g.mode;
+    if (!oldBest || g.ticks < oldBest)
+      book->best[k] = g.ticks;
+    if (g.points > book->score[k])
+      book->score[k] = g.points;
+    book->wins[k]++;
+  }
+  cw_shell_save_commit();
+}
+
 #include "world.inc"
 #include "coastal_audio.inc"
 static cw_font heavy, sans;
@@ -49,15 +77,21 @@ static void prompt(const char *s, float x, float y, float sz) {
 #include "presentation.inc"
 
 static void resetDemo(void) {
-  start(&attract);
+  wipeMarks();
+  raceClass(&attract, chosen);
   titleTicks = 0;
-  for (int k = 0; k < 253; k++)
+  int opening = chosen == SLALOM ? 1015 : 253;
+  for (int k = 0; k < opening; k++) {
     exhibition(&attract);
+    if (k >= opening - 68)
+      skateTrace(&attract);
+  }
 }
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
   practice = (Practice){0};
+  oldBest = award = delta = 0;
   menuAxis = 0;
   lensTicks = 0;
   for (int i = 0; i < 3; i++)
@@ -91,6 +125,7 @@ static void cameraInput(void) {
 }
 static void startRun(void) {
   practice = (Practice){0};
+  oldBest = award = delta = 0;
   lensNotice = 0;
   raceClass(&g, chosen);
 }
@@ -116,14 +151,19 @@ static void fixed(void *u, double dt) {
   if (g.phase == TITLE) {
     int dir = (raw > .564f) - (raw < -.564f);
     if (!menuAxis && dir) {
-      chosen = (chosen + dir + CLASSES) % CLASSES;
+      // Leave the shortcuts to Pro (right) and Cruise (left) intact.
+      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO}, {PRO, SLALOM, OPEN, CRUISE}};
+      chosen = turn[dir > 0][chosen];
       menuAxis = dir;
+      resetDemo();
       cw_input_rumble(0, .049f, .11f, 34);
     }
     if (fabsf(raw) < .288f)
       menuAxis = 0;
-    if ((++titleTicks & 1) == 0)
+    if ((++titleTicks & 1) == 0) {
       exhibition(&attract);
+      skateTrace(&attract);
+    }
     if (attract.phase != RIDING)
       resetDemo();
     if (lessonPressed) {
@@ -153,6 +193,7 @@ static void fixed(void *u, double dt) {
       return;
   } else
     ride(&g, stick, tuck, slide);
+  skateTrace(&g);
   if (g.ticks == 13 || g.ticks == 29)
     impact(KICK, .42f, g.ticks == 13 ? 1.03f : .88f);
   if (!practice.lesson && g.notice == 75 && g.event == EXIT)
@@ -169,18 +210,26 @@ static void fixed(void *u, double dt) {
       cw_input_rumble(0, .154f, .284f, 71);
     return;
   }
+  // A centre stud or loose gravel cannot cancel a timing cue.
+  bool timingPulse = g.mode == SLALOM && g.event >= THROUGH && (75 - g.notice < (g.event == WIDE ? 9 : 5));
   int station = (int)g.s;
-  bool tapped = previousStation < station && fabsf(g.x) < .191f && hasStud(station);
+  bool tapped = !timingPulse && previousStation < station && fabsf(g.x) < .191f && hasStud(station);
   if (tapped)
     impact(SNAP, .167f, .754f);
+  if (timingPulse && g.notice == 75) {
+    int last = g.trial.gate - 1;
+    delta = book->time ? g.trial.split[last] - book->split[last] : 0;
+    if (g.event == WIDE) {
+      impact(KICK, .373f, .614f);
+      cw_input_rumble(0, .484f, .16f, 141);
+    } else {
+      impact(TIMER, .29f, g.event == CENTRE ? 1.18f : .881f);
+      cw_input_rumble(0, .049f, g.event == CENTRE ? .51f : .241f, 69);
+    }
+    return;
+  }
   if (g.phase == WON) {
-    int k = g.mode;
-    if (!book->best[k] || g.ticks < book->best[k])
-      book->best[k] = g.ticks;
-    if (book->score[k] < g.points)
-      book->score[k] = g.points;
-    book->wins[k]++;
-    cw_shell_save_commit();
+    saveResult();
     cw_input_rumble(0, .31f, .48f, 191);
   } else if (g.phase == TRAFFIC || g.phase == SHOULDER)
     cw_input_rumble(0, .71f, .4f, 260);
@@ -188,6 +237,8 @@ static void fixed(void *u, double dt) {
     cw_input_rumble(0, .25f, .48f, 93);
   else if (g.drift == 12)
     cw_input_rumble(0, .154f, .284f, 71);
+  else if (timingPulse)
+    return;
   else if (g.penalty > .34f && g.ticks % 9 == 0)
     cw_input_rumble(0, .396f, .11f, 92);
   else if (tapped)
@@ -220,6 +271,16 @@ static void init(void *u) {
   book = cw_shell_game_save();
   setupAudio();
   cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.gates", &g.trial.gate);
+  cw_debug_i32("game.clock", &g.trial.clock);
+  cw_debug_i32("game.missed", &g.trial.missed);
+  cw_debug_i32("game.centres", &g.trial.centres);
+  cw_debug_i32("game.split", &delta);
+  cw_debug_i32("game.medal", &award);
+  cw_debug_i32("game.trialBest", &book->time);
+  cw_debug_i32("game.trialCount", &book->runs);
+  cw_debug_i32("game.grit", &grit.count);
+  cw_debug_i32("game.marks", &trace.marked);
   cw_debug_i32("game.lesson", &practice.lesson);
   cw_debug_i32("game.instruction", &practice.state);
   cw_debug_i32("game.retry", &practice.retries);

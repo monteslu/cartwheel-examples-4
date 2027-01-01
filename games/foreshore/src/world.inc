@@ -224,16 +224,23 @@ static void block(float x, float y, float z, float w, float h, float d, unsigned
 }
 #include "coachwork.inc"
 #include "harbour.inc"
-static void place(t3_object *o, float s, float x, float angle) {
-  P p = at(s, x, .0015f);
-  t3_object_set_position(o, p.x, p.y, p.z);
+static t3_quat boardFrame(float s, float x, float angle) {
   P up = unit(slope(s, x)), tangent = unit(t3_vec3_sub(at(s - 1, x, 0), at(s + 1, x, 0)));
   P side = unit(cross(up, tangent));
   t3_mat4 frame = {
       {side.x, side.y, side.z, 0, up.x, up.y, up.z, 0, tangent.x, tangent.y, tangent.z, 0, 0, 0, 0, 1}};
-  t3_object_set_quaternion(
-      o, t3_quat_multiply(t3_quat_from_rotation_matrix(&frame), t3_quat_from_axis_angle(PT(0, 1, 0), angle)));
+  return t3_quat_multiply(t3_quat_from_rotation_matrix(&frame), t3_quat_from_axis_angle(PT(0, 1, 0), angle));
 }
+static void place(t3_object *o, float s, float x, float angle) {
+  P p = at(s, x, .0015f);
+  t3_object_set_position(o, p.x, p.y, p.z);
+  t3_object_set_quaternion(o, boardFrame(s, x, angle));
+}
+static float slipAngle(float steer, float slide) { return steer * (.917f * slide - .092f); }
+#include "timing.inc"
+#include "chippings.inc"
+#include "tracks.inc"
+
 // Each view keeps the road tangent centred ahead of the board. The
 // truck camera looks past the rear axle while the high view opens
 // an extra two seconds of the following bend.
@@ -266,17 +273,22 @@ static void view(const Race *run, int title) {
     sky = flush();
     course();
     buildHarbour();
+    buildGrit();
     for (int i = 0; i < 2; i++)
       skater(&rigs[i]);
     for (int i = 0; i < CARS; i++)
       sedan(i);
   }
+  if (trace.run != run || run->ticks != trace.tick)
+    wipeMarks();
+  drawGrit();
+  timing(run);
   float nearest = 1.e5f;
   int leadCar = 0;
   for (int i = 0; i < CARS; i++) {
     float t = traffic(i, run->ticks);
     place(cars[i], t, lane(i), 0);
-    cars[i]->visible = run->mode != CRUISE && t > run->s - 24 && t < run->s + 310;
+    cars[i]->visible = !solo(run) && t > run->s - 24 && t < run->s + 310;
     rollCar(i, t);
     if (fabsf(t - run->s) < nearest) {
       nearest = fabsf(t - run->s);
@@ -289,7 +301,7 @@ static void view(const Race *run, int title) {
     sections[part]->visible = FIRST + part * SECTION + SECTION > s - 10 && FIRST + part * SECTION < s + 492;
   for (int j = 0; j < 2; j++) {
     Rig *r = &rigs[j];
-    r->body->visible = j || run->mode != CRUISE;
+    r->body->visible = j || !solo(run);
     if (!r->body->visible)
       continue;
     float steer = j ? run->lean : fmaxf(-1, fminf(1, curve(run->rival + 3) * 52));
@@ -299,12 +311,12 @@ static void view(const Race *run, int title) {
       steer = slide = tuck = 0;
     slide = ease(slide / .891f);
     steer += (run->side - steer) * slide;
-    float angle = steer * (.917f * slide - .092f);
+    float angle = slipAngle(steer, slide);
     motion(r, tuck, slide, steer, j && run->phase == RIDING ? run->ticks : -1, j && run->phase == WON);
     place(r->body, j ? s : run->rival, x, angle);
     footprint(j ? "racer" : "rival", x, j ? s : run->rival, -angle);
   }
-  if (run->mode == CRUISE)
+  if (solo(run))
     footprint("rival", 0, -1000, 0);
   float yaw = heading(s + 2.55f) + .032f * run->lean;
   float chase = lensWeight[0], truck = lensWeight[1], high = lensWeight[2];
@@ -314,7 +326,7 @@ static void view(const Race *run, int title) {
   float pitch = .045f * truck + .244f * high + .122f * chase + .5f * (grade(s - 1) - grade(s + 1));
   float span = 58 + 11 * truck + .274f * (run->speed - 13);
   float pan = -.084f * truck;
-  if (title < 0 && run->phase == RIDING && run->mode != CRUISE && high < 1) {
+  if (title < 0 && run->phase == RIDING && !solo(run) && high < 1) {
     // The rider we just passed can still be between the lens and
     // our back wheel. Follow through the whole overtake from above
     // their helmet, including the very low trucks camera.
@@ -378,7 +390,7 @@ static void view(const Race *run, int title) {
   projectSun(at(s + 7, 0, 1));
   truckShadows(&rigs[0], true);
   truckShadows(&rigs[1], false);
-  groundWheels(leadCar, run->mode != CRUISE);
+  groundWheels(leadCar, !solo(run));
   reflectTraffic(run, leadCar);
   cw_render3d_window_target(render);
   float speed = run->phase == RIDING && title < 0 ? run->speed : 0;

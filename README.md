@@ -312,6 +312,14 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ## Foreshore
 
+![The low view through gate twelve above Gull Point](games/foreshore/art/slalom.jpg)
+
+[Watch the first 24 seconds of Slalom at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.50.0/foreshore-preview-slalom.mp4)
+
+For **Slalom**, move two places from Open on the title screen.
+Aim for the middle of each of the 16 gates. Every miss adds 2.50 seconds.
+Beat your previous splits and finish within 43 seconds for gold.
+
 ![Drafting on the run to the lighthouse](games/foreshore/art/harbour.jpg)
 
 [Watch all three lessons, a missed pass and the start of Open, 32 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.49.0/foreshore-preview-learn-to-ride.mp4)

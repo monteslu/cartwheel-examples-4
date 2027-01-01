@@ -34,7 +34,7 @@ void start(Race *r) { raceClass(r, OPEN); }
 int coming(const Race *r, float *metres) {
   *metres = 1e5f;
   int nearest = -1;
-  if (r->mode != CRUISE)
+  if (!solo(r))
     for (int i = 0; i < CARS; i++) {
       float gap = traffic(i, r->ticks) - r->s;
       if (gap > 0 && gap < *metres) {
@@ -55,6 +55,46 @@ static void earn(Race *r, int event, int points) {
   r->points += points * (r->lines > 5 ? 5 : r->lines);
   if (r->lines > r->streak)
     r->streak = r->lines;
+}
+// The two short combinations at the start and finish cut across the
+// road. The longer intervals place a pair of timing wands just inside
+// each apex. Clearance is the permitted distance of the deck centre.
+const Gate gates[GATES] = {
+    {44, 1.21f, 1.19f},  {78, -1.76f, 1.14f},  {151, 1.48f, 1.23f},  {231, -2.01f, 1.08f},
+    {307, 1.66f, 1.09f}, {390, -1.91f, 1.17f}, {464, 1.72f, 1.02f},  {530, -1.84f, 1.17f},
+    {614, 1.91f, 1.07f}, {696, -1.84f, 1.09f}, {771, 1.65f, 1.12f},  {847, -1.71f, 1.03f},
+    {935, 1.87f, 1.15f}, {996, -1.85f, 1.08f}, {1043, 1.42f, 1.17f}, {1091, -1.71f, 1.22f}};
+int medal(int time) {
+  if (time <= 0 || time > BRONZE_TICKS)
+    return NO_MEDAL;
+  return time <= GOLD_TICKS ? GOLD : time <= SILVER_TICKS ? SILVER : BRONZE;
+}
+static void crossGate(Race *r, float from, float left) {
+  TimeTrial *c = &r->trial;
+  c->clock = r->ticks + MISSED_TICKS * c->missed;
+  if (c->gate >= GATES)
+    return;
+  const Gate *pole = &gates[c->gate];
+  if (pole->station > r->s || from >= pole->station)
+    return;
+  // Test exactly where the deck crosses the line between samples.
+  float u = (pole->station - from) / (r->s - from);
+  float x = left + (r->x - left) * u;
+  float d = fabsf(x - pole->x);
+  if (d > pole->clearance) {
+    c->missed++;
+    c->clock += MISSED_TICKS;
+    r->combo = r->lines = 0;
+    r->event = WIDE;
+    r->notice = 75;
+  } else if (d <= .325f) {
+    c->centres++;
+    earn(r, CENTRE, 225);
+  } else
+    earn(r, THROUGH, 100);
+  c->line[c->gate] = x;
+  c->split[c->gate] = c->clock;
+  c->gate++;
 }
 // The rival reads the bend and the oncoming cars from the road ahead.
 // Their pace is independent of the player's progress.
@@ -131,7 +171,7 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
     r->notice--;
   if (r->combo > 0)
     r->combo--;
-  if (r->mode != CRUISE) {
+  if (!solo(r)) {
     opponent(r);
     draft(r, tuck, slide);
   }
@@ -155,20 +195,23 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   if (r->peak < r->speed)
     r->peak = r->speed;
   float bend = curve(r->s) * v * v;
-  float assist = r->mode == PRO ? 0 : r->mode == CRUISE ? .67f : .255f;
+  float assist = r->mode == PRO ? 0 : r->mode == CRUISE ? .67f : r->mode == SLALOM ? .48f : .255f;
   float grip = 12.6f + 7.9f * r->slide;
   r->vx += (r->steer * grip - bend * (1 - assist) - r->vx * (2.87f + .62f * edge)) / 60;
+  float from = r->s, previousX = r->x;
   r->x += r->vx / 60;
   r->s += r->speed / 60;
   if (fabsf(r->x) > 4.018f) {
-    if (r->mode == CRUISE) {
+    if (solo(r)) {
       r->x = copysignf(3.98f, r->x);
       r->vx = -r->vx * .48f;
       r->speed *= .885f;
     } else
       r->phase = SHOULDER;
   }
-  if (r->mode != CRUISE) {
+  if (r->mode == SLALOM)
+    crossGate(r, from, previousX);
+  if (!solo(r)) {
     for (int i = 0; i < CARS; i++) {
       float d = traffic(i, r->ticks) - r->s;
       float gap = fabsf(lane(i) - r->x);
@@ -186,12 +229,26 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
     if (fabsf(r->s - r->rival) < 1.13f && fabsf(split) < .871f)
       r->rivalX = clamp(r->x - copysignf(.871f, split), -3.26f, 3.26f);
   }
-  if (r->phase == RIDING && (r->s >= FINISH || (r->mode != CRUISE && r->rival >= FINISH)))
-    r->phase = r->mode == CRUISE || r->s >= r->rival ? WON : BEATEN;
+  if (r->phase == RIDING && (r->s >= FINISH || (!solo(r) && r->rival >= FINISH)))
+    r->phase = solo(r) || r->s >= r->rival ? WON : BEATEN;
 }
 // An unattended title run takes its line from the same bends and
 // traffic as a player. It exercises both slides and the tuck.
 void exhibition(Race *r) {
+  if (solo(r)) {
+    int i = r->trial.gate;
+    float signedTurn = curve(r->s + r->speed * .114f);
+    float bend = signedTurn * r->speed * r->speed;
+    float aim = r->mode == SLALOM && i < GATES ? gates[i].x : 1.733f * tanhf(48 * signedTurn);
+    float effort = (r->mode == CRUISE ? .33f : .52f) * bend + 11 * (aim - r->x) - 1.41f * r->vx;
+    bool sliding = fabsf(bend) > 9.3f && r->s >= r->awardAt;
+    if (r->drift > 18)
+      sliding = false;
+    else if (r->drift > 0)
+      sliding = true;
+    ride(r, clamp(effort / 9.55f, -1, 1), true, sliding);
+    return;
+  }
   float aim = .36f + .72f * tanhf(54 * curve(r->s + 8));
   for (int j = 0; j < CARS; j++) {
     float gap = traffic(j, r->ticks) - r->s;
@@ -199,9 +256,9 @@ void exhibition(Race *r) {
       aim = -.92f * lane(j);
   }
   float bend = curve(r->s + r->speed * .114f) * r->speed * r->speed;
-  float correction = .745f * bend + 6 * (aim - r->x) - 2.29f * r->vx;
+  float correction = (r->mode == PRO ? 1 : .745f) * bend + 6 * (aim - r->x) - 2.29f * r->vx;
   float steer = clamp(correction / 10, -1, 1);
-  bool brake = fabsf(bend) > 6.8f && r->speed > 21 && r->s >= r->awardAt;
+  bool brake = fabsf(bend) > (r->mode == PRO ? 13 : 6.8f) && r->speed > 21 && r->s >= r->awardAt;
   if (r->drift > 23)
     brake = false;
   else if (r->drift > 0)

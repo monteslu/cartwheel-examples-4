@@ -8,7 +8,7 @@
     { "path": "tuck.jpg", "label": "Tuck into the blue rider’s draft" },
     { "path": "slide.jpg", "label": "Plant a glove and slide" },
     { "path": "pass.jpg", "label": "Thread the gap past oncoming traffic" },
-    { "path": "cliff.jpg", "label": "Read the next bend from above" },
+    { "path": "slalom.jpg", "label": "Thread a timing gate in Slalom" },
     { "path": "overtake.jpg", "label": "Take the lead on the headland" },
     { "path": "harbour.jpg", "label": "Race to the lighthouse" }
   ]

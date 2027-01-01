@@ -18,12 +18,13 @@ Finish all three and press **South** to race Open at full speed. Practice leaves
 
 ## Choose your run
 
-Use left or right on the title screen to pick a class. Each class keeps its own best time and best score.
+Use left or right on the title screen to pick a class. The demonstration changes with your selection. Each class keeps its own best time and best score.
 
 | Class | What to expect |
 |---|---|
 | Open | Race 1.12 km along the cliff road with some steering help. |
 | Pro | Take on a quicker rival with full control of your line through the bends. |
+| Slalom | Chase a medal through 16 timing gates on a closed road. |
 | Cruise | Explore without cars or a rival. The shoulders slow you down and let you ride back onto the road. |
 
 | Gamepad | Action |
@@ -39,12 +40,30 @@ Use small stick movements for corrections and the directional pad for full steer
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
 
+## Race the clock
+
+[Watch the first 24 seconds of Slalom at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.50.0/foreshore-preview-slalom.mp4)
+
+From Open, tap left or right twice to select **Slalom**. Follow the arrows into the gaps between the timing poles. The white mark below the next gate distance shows your board position. Get it inside the orange band and the band turns cyan.
+
+A clear gate earns 100 points. Thread the middle for 225. A miss adds 2.50 seconds and breaks your scoring streak. Keep riding through the next bend. Once you have a personal best, the timer compares each clean split against that run.
+
+| Medal | Time including penalties |
+|---|---|
+| Gold | 43 s or faster |
+| Silver | 49 s or faster |
+| Bronze | 58 s or faster |
+
+![Carving through gate twelve in the low camera](art/slalom.jpg)
+
 ## Find the fast line
 
 * **Draft.** Hold a tuck behind the blue rider. The cyan gauge shows the shelter you’re getting from the wind. Keep it up for just under a second to score.
 * **Slide.** Steer into the bend and hold Slide. When the cyan release bar appears, let go of Slide while holding Tuck. The wheels bite and you recover part of the speed you lost. Wait too long and the opportunity passes.
 * **Pass.** Check the warning at the top of the screen. A close pass is worth 225 points. A collision ends the race. The gravel at the edge costs speed, and crossing the shoulder ends an Open or Pro run.
 * **Chain.** Link passes, recoveries, overtakes and clean exits within six seconds of each other to build a multiplier up to five. The orange bar under your score shows how long you have left.
+
+Look for the four pale streaks behind a slide. Each wheel leaves a mark where it crosses the stones. The loose fragments that bounce up at the shoulder are a cue to carve back onto the tarmac.
 
 ![Passing the red coupe, with the driver visible behind the wheel](art/pass.jpg)
 
@@ -61,15 +80,18 @@ scripts/build.sh foreshore
 tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
+node tests/foreshore-slalom.mjs
 scripts/foreshore-make-art.sh
 scripts/build.sh foreshore
 node tests/cart-art.mjs foreshore
 node tests/cart-version.mjs foreshore
 ```
 
-The simulation test rides all three classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+The simulation test rides all four classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
 The lesson test checks analogue steering, interrupted camera moves, rumble, retries and the transition into Open. Run `node tests/foreshore-coach.mjs webgpu --film` to record a first lesson and the opening of a race in `out/gate/foreshore/learn-to-ride-webgpu.mp4`.
+
+The Slalom test runs a gold time of 41.38 seconds, misses a gate on a retry and checks the stored splits on another attempt. Regenerate its input trace with `tests/foreshore-rules.sh slalom > tests/foreshore-slalom.inputs`. To record the full gold run in `out/gate/foreshore/slalom-webgpu.mp4`, use `node tests/foreshore-slalom.mjs webgpu --film`.
 
 The race test checks the Open finish, 4 clean exits, 4 close passes and 4,850 points on GL and WebGPU. Each input lasts six ticks. Changing the screenshot list leaves the inputs on the same simulation frames.
 

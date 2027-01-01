@@ -2,16 +2,30 @@
 #include <stdbool.h>
 
 enum { TITLE, RIDING, WON, BEATEN, SHOULDER, TRAFFIC };
-enum { OPEN, PRO, CRUISE, CLASSES };
+enum { OPEN, PRO, CRUISE, SLALOM, CLASSES };
 enum { FINISH = 1120, CARS = 7 };
-enum { NONE, TOW, OVERTAKE, CLOSE, EXIT, SAVED };
+enum { NONE, TOW, OVERTAKE, CLOSE, EXIT, SAVED, THROUGH, CENTRE, WIDE };
+enum { GATES = 16, MISSED_TICKS = 150, GOLD_TICKS = 43 * 60, SILVER_TICKS = 49 * 60, BRONZE_TICKS = 58 * 60 };
+enum { NO_MEDAL, BRONZE, SILVER, GOLD };
+typedef struct {
+  int station;
+  float x, clearance;
+} Gate;
+extern const Gate gates[GATES];
+int medal(int time);
+typedef struct {
+  int gate, missed, centres, clock, split[GATES];
+  float line[GATES];
+} TimeTrial;
 typedef struct {
   int phase, ticks, passes, event, notice, mode;
   int drafting, exits, drift, side, lines, combo, streak, points, brushed;
   float s, x, vx, speed, rival, steer, tuck, slide;
   float rivalX, rivalSpeed, lean, tow, entry, awardAt, peak, penalty;
   bool wasSliding, passed, credited;
+  TimeTrial trial;
 } Race;
+static inline bool solo(const Race *r) { return r->mode == CRUISE || r->mode == SLALOM; }
 float road(float s);
 float grade(float s);
 float heading(float s);

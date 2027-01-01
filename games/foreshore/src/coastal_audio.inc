@@ -1,6 +1,6 @@
 // Road contact, the rush of the air, a passing engine and the growl
 // of a wheel moving sideways have separate speed and pan controls.
-enum { WHEELS, AIRFLOW, SLIP, MOTOR, PASSBY, SURF, KICK, HIT, SNAP, SOURCES };
+enum { WHEELS, AIRFLOW, SLIP, MOTOR, PASSBY, SURF, KICK, HIT, SNAP, TIMER, SOURCES };
 static cw_voice sound[SOURCES];
 static cw_sound sample[SOURCES];
 static float motorPitch;
@@ -58,6 +58,11 @@ static cw_sound sampleFoley(int source) {
     case KICK:
       v = (.39f * r + .54f * sinf(phase * (181 - 271 * t))) * expf(-28 * t) + .47f * air * expf(-12 * t);
       break;
+    case TIMER:
+      // Photocell confirmation, brief enough to hear the wheels over it.
+      v = (.38f * sinf(phase * 1124) + .127f * sinf(phase * 2216)) * expf(-22 * t) +
+          .11f * r * expf(-190 * t);
+      break;
     case SNAP:
       v = (.48f * (r - body) + .57f * sinf(phase * 782)) * expf(-64 * t) +
           .39f * sinf(phase * 247) * expf(-24 * t);
@@ -104,7 +109,7 @@ static void foley(bool active) {
                                                       : .047f + .15f * ease((g.s - 836) / 247));
   cw_voice_set_pan(sound[SURF], .419f);
   float nearest = 500, pan = 0, pitch = 1;
-  if (riding && g.mode != CRUISE)
+  if (riding && !solo(&g))
     for (int i = 0; i < CARS; i++) {
       float along = traffic(i, g.ticks) - g.s;
       if (fabsf(along) < fabsf(nearest)) {

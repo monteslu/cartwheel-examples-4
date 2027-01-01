@@ -7,7 +7,8 @@ static t3_camera *oncoming;
 static t3_render_target *depths;
 static t3_camera *solar;
 static t3_scene *casters;
-static t3_texture *grain;
+static t3_texture *grain, *tracks;
+static t3_texture *newTracks(void);
 static P sun, across, below;
 typedef struct {
   t3_mesh *mesh, *shade;
@@ -69,14 +70,16 @@ static void sunset(void) {
   cw_surface_set_texture(sea, "fscoast", "grain", grain);
   direction("fscoast", "sun", sun);
   static const cw_surface_param roadParams[] = {
-      {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},   BEAM_PARAMS,
-      {"frontTyres", CW_SURFACE_VEC4},   {"rearTyres", CW_SURFACE_VEC4},  {"racer", CW_SURFACE_VEC4},
-      {"rival", CW_SURFACE_VEC4},        {"axles", CW_SURFACE_VEC4},      {"contactPoint", CW_SURFACE_VEC4},
-      {"blueAxles", CW_SURFACE_VEC4},    {"blueContact", CW_SURFACE_VEC4}};
+      {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},    BEAM_PARAMS,
+      {"frontTyres", CW_SURFACE_VEC4},   {"rearTyres", CW_SURFACE_VEC4},   {"racer", CW_SURFACE_VEC4},
+      {"rival", CW_SURFACE_VEC4},        {"axles", CW_SURFACE_VEC4},       {"contactPoint", CW_SURFACE_VEC4},
+      {"blueAxles", CW_SURFACE_VEC4},    {"blueContact", CW_SURFACE_VEC4}, {"tracks", CW_SURFACE_TEXTURE}};
   seal = layer("fsseal", roadParams, sizeof roadParams / sizeof *roadParams);
   cw_res_texture(surface[ROAD])->anisotropy = 12;
   cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));
   cw_surface_set_texture(seal, "fsseal", "grain", grain);
+  tracks = newTracks();
+  cw_surface_set_texture(seal, "fsseal", "tracks", tracks);
   beam("fsseal", seal);
   static const cw_surface_param bankParams[] = {
       {"moss", CW_SURFACE_TEXTURE}, {"rock", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE}, BEAM_PARAMS};
@@ -167,6 +170,8 @@ static void clearSunset(void) {
   t3_release(sea);
   t3_release(silhouette);
   t3_release(grain);
+  t3_release(tracks);
+  tracks = NULL;
   t3_release(depths);
   t3_release(solar);
   projectionCount = 0;

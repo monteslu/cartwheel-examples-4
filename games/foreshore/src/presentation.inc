@@ -3,7 +3,7 @@
 // controller selected in the shell.
 #define CREAM C(0xfff2dfff)
 #define AQUA C(0x79e1edff)
-static const char *className[CLASSES] = {"Open", "Pro", "Cruise"};
+static const char *className[CLASSES] = {"Open", "Pro", "Cruise", "Slalom"};
 static const char *lensName[3] = {"Chase", "Trucks", "High"};
 static void fade(float x, float y, float w, float h, cw_color a, cw_color b, bool vertical) {
   cw_vertex2d v[] = {{V(x, y), {0}, a},
@@ -45,16 +45,21 @@ static void entrance(void) {
   textLeft(heavy, "FORESHORE", 80, 286, 137, -5, CW_WHITE);
   textLeft(sans, "Gull Point to the harbour", 94, 398, 39, 0, CREAM);
   const char *rules[] = {"Catch the blue rider. Finish first.", "Beat the expert without steering help.",
-                         "Ride the coast without traffic."};
+                         "Ride the coast without traffic.", "16 gates. Each miss adds 2.5 seconds."};
   action("{left}    {right}", 91, 548, 37);
   textLeft(heavy, className[chosen], 266, 566, 48, 1, CW_WHITE);
   textLeft(sans, rules[chosen], 96, 632, 32, 0, CREAM);
   slash(91, 704, 272, 83, ORANGE);
   prompt(chosen == CRUISE ? "{tuck}    Ride" : "{tuck}    Race", 236, 722, 38);
-  if (book->best[chosen] > 0) {
-    snprintf(text, sizeof text, "Best  %.2f s", book->best[chosen] / 60.f);
+  if (bestTime(chosen) > 0) {
+    if (chosen == SLALOM)
+      snprintf(text, sizeof text, "Best  %.2f s   /   %d pts", bestTime(chosen) / 60.f, book->high);
+    else
+      snprintf(text, sizeof text, "Best  %.2f s", bestTime(chosen) / 60.f);
     textLeft(heavy, text, 411, 743, 33, 1, CREAM);
   }
+  if (chosen == SLALOM && !bestTime(chosen))
+    textLeft(heavy, "Gold in 43 s", 411, 743, 33, 1, CREAM);
   action("{slide}    Learn to ride", 96, 831, 36);
   action("{left} {right}  Carve", 93, 962, 33);
   action("{tuck}  Hold to tuck", 448, 962, 33);
@@ -78,23 +83,35 @@ static void speedo(void) {
   textLeft(heavy, text, 73, 81, 95, -3, CW_WHITE);
   textLeft(heavy, "KM/H", speed >= 100 ? 265 : 213, 107, 28, 1, CREAM);
   pressure(speed / 120.f, 42, 145, 249, ORANGE);
-  snprintf(text, sizeof text, "%05.2f s", g.ticks / 60.f);
+  snprintf(text, sizeof text, "%05.2f s", (g.mode == SLALOM ? g.trial.clock : g.ticks) / 60.f);
   textLeft(heavy, text, 50, 178, 29, .5f, CREAM);
   fade(1433, 0, 487, 167, C(0x0a0c1700), C(0x0a0c17ca), false);
   snprintf(text, sizeof text, "%d m", (int)ceilf(FINISH - g.s));
   label(heavy, text, 1735, 66, 49, -1, CW_WHITE);
-  if (g.mode != CRUISE) {
+  if (!solo(&g)) {
     snprintf(text, sizeof text, "%s %.1f m", g.s >= g.rival ? "Lead" : "Chase", fabsf(g.s - g.rival));
     label(heavy, text, 1735, 121, 31, 0, g.s >= g.rival ? CREAM : AQUA);
+  } else if (g.mode == SLALOM) {
+    snprintf(text, sizeof text, "%d / %d gates", g.trial.gate - g.trial.missed, GATES);
+    label(heavy, text, 1735, 121, 31, 0, AQUA);
   } else
     label(heavy, "Cruise", 1735, 121, 31, 1, AQUA);
   float x = 695, y = 51, w = 530;
   slash(x, y, w, 9, C(0x080e1dc7));
   pressure(g.s / FINISH, x, y, w, ORANGE);
-  if (g.mode != CRUISE)
+  if (!solo(&g))
     slash(x + w * g.rival / FINISH - 4, y - 6, 11, 23, AQUA);
+  if (g.mode == SLALOM) {
+    for (int m = 0; m < GATES; m++) {
+      cw_color ink = m >= g.trial.gate                                           ? C(0xffffdda0)
+                     : fabsf(g.trial.line[m] - gates[m].x) <= gates[m].clearance ? AQUA
+                                                                                 : C(0xe43224ff);
+      slash(x + w * gates[m].station / FINISH - 2, y - 4, 5, 17, ink);
+    }
+  }
   slash(x + w * g.s / FINISH - 5, y - 8, 11, 26, CREAM);
 }
+#include "slalom.inc"
 static void advisory(void) {
   float d;
   int car = coming(&g, &d);
@@ -113,6 +130,8 @@ static void advisory(void) {
     slash(707, 90, 491, 68, INK);
     prompt("Release {slide}    Hold {tuck}", 960, 103, 33);
     pressure((45 - g.drift) / 33.f, 718, 162, 469, AQUA);
+  } else if (g.mode == SLALOM) {
+    lineUp();
   } else if (corner) {
     slash(776, 90, 353, 61, INK);
     label(heavy, turn > 0 ? "SLIDE RIGHT" : "SLIDE LEFT", 960, 119, 30, 2, CREAM);
@@ -124,11 +143,13 @@ static void points(void) {
     slash(1693, 925, 173, 54, INK);
     label(heavy, lensName[camera], 1785, 953, 26, 1, CREAM);
   }
-  if (g.tow > .097f && g.mode != CRUISE) {
+  if (g.tow > .097f && !solo(&g)) {
     slash(728, 931, 450, 76, INK);
     label(heavy, "DRAFTING", 960, 959, 30, 3, AQUA);
     pressure(g.tow, 781, 983, 351, AQUA);
   }
+  if (g.mode == SLALOM)
+    showSplit();
   if (g.points > 0) {
     fade(0, 847, 551, 233, C(0x080d1dc7), C(0x080d1d00), false);
     if (g.combo > 0 && g.lines > 1)
@@ -138,13 +159,17 @@ static void points(void) {
     textLeft(heavy, text, 51, 969, 43, -1, CREAM);
     if (g.combo > 0)
       pressure(g.combo / 360.f, 53, 1007, 247, ORANGE);
-    if (g.notice) {
+    if (g.notice && g.event <= SAVED) {
       static const char *names[] = {"", "IN THE DRAFT", "OVERTAKE", "CLOSE PASS", "CLEAN EXIT", "RECOVERED"};
       textLeft(heavy, names[g.event], 51, 904, 27, 2, AQUA);
     }
   }
 }
 static void result(void) {
+  if (g.mode == SLALOM) {
+    slalomResult();
+    return;
+  }
   const char *result[] = {"", "", "FIRST HOME", "OUTPACED", "OFF ROAD", "COLLISION"};
   char text[106];
   fade(0, 0, 1329, 1080, C(0x080c19fa), C(0x080c1900), false);
