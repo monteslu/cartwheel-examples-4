@@ -1,7 +1,7 @@
 // Enter the Cup from the same title screen as the player. The opening
 // lets us see every rival up close in a slipstream and at the first lip.
 import assert from 'node:assert/strict';
-import { checkWorld } from './lib/skybreak-frame.mjs';
+import { checkCrownline, checkWorld } from './lib/skybreak-frame.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { ROOT, call, openCart } from './lib/romdev.mjs';
 
@@ -9,9 +9,10 @@ const flag = key => process.argv.includes('--' + key);
 const gpu = process.argv[2] || 'gl';
 const full = flag('full');
 const valley = flag('valley');
+const river = flag('river');
 const survey = flag('survey');
 const line = flag('line') || survey;
-const route = flag('crown') || full || valley || survey ? 6 : 0;
+const route = flag('crown') || full || valley || river || survey ? 6 : 0;
 const lens = flag('chase') || valley ? 2 : flag('shoulder') ? 1 : 0;
 const dir = ROOT + '/out/gate/skybreak';
 mkdirSync(dir, { recursive: true });
@@ -34,6 +35,7 @@ const shot = async name => {
   const path = dir + '/' + file + '-' + name + '-' + gpu + '.png';
   await h.shot(path);
   checkWorld(path);
+  if (line && route === 6 && lens === 0 && name === 187 && flag('clean')) checkCrownline(path);
   const state = await h.state();
   console.log(name, ...['phase', 'tick', 'route', 'mode', 'place', 'passes', 'wake', 'draft', 'distance', 'teal', 'gold', 'cupRounds', 'cupBest', 'cupPoints']
     .map(key => state['game.' + key]));
@@ -105,6 +107,24 @@ async function valleyPasses() {
     at = end;
   }
 }
+// One continuous take from the handlebars. Use the same steering tape
+// for the stills, the sound recording and the full Cup finish.
+async function recordRiver() {
+  const frames = 863;
+  assert.equal(lens, 0);
+  await call('frame', {
+    op: 'video', frames, steps: steps(race.slice(0, frames)),
+    path: dir + '/river-' + gpu + '.mp4',
+  }, h.session);
+  const state = await shot('river');
+  assert.equal(state['game.phase'], 1);
+  assert.equal(state['game.tick'], frames - 1);
+  assert.equal(state['game.cup'], 1);
+  assert.equal(state['game.hidden'], 1);
+  assert.equal(state['game.camera'], 0);
+  assert.ok(state['game.cleared'] >= 3 && state['game.gates'] >= 5);
+}
+
 async function main() {
   await play(15);
   await tap({ south: true });
@@ -112,7 +132,7 @@ async function main() {
   await tap({ down: true });
   await tap({ down: true });
   for (let i = 0; i < lens; i++) await tap({ r: true });
-  if (flag('clean') || full || valley) await tap({ l: true });
+  if (flag('clean') || full || valley || river) await tap({ l: true });
   const menu = await shot('menu');
   assert.equal(menu['game.cup'], 1);
   assert.equal(menu['game.route'], route);
@@ -120,6 +140,7 @@ async function main() {
   assert.equal(menu['game.camera'], lens);
   if (full) return recordCup();
   if (valley) return valleyPasses();
+  if (river) return recordRiver();
   const beats = survey ?
     [74, 215, 518, 1165, 1620, 1973, 1990, 2000, 2004, 2010, 2016, 2020, 2045, 2430, 2800, 3370, 3524, 3569, 3745, 3990, 4100, 4121] :
     line ?

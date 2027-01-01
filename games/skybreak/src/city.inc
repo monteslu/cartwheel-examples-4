@@ -1,7 +1,7 @@
 // The city stays on one level beneath the entire course. Streets and
 // shadows share the same coordinate transform as the 3D architecture.
 // Keep the shadow extents in sync with the district surveys in sbsky and sbmetro.
-enum { DISTRICT = 1536, SHADOW_SPAN = TOWN_SPAN * 217 / 100 };
+enum { DISTRICT = 2048, SHADOW_SPAN = TOWN_SPAN * 217 / 100 };
 static uint8_t silhouettes[DISTRICT][DISTRICT][4];
 static t3_material *citySky;
 static t3_texture *cityShade;
@@ -40,7 +40,12 @@ static void makeDistrict(void) {
   for (int i = 0; i < 5; ++i) {
     cw_res_texture_set_srgb(paths[i], true);
     townImages[i] = cw_res_load(paths[i], CW_RES_TEXTURE);
-    cw_surface_set_texture(citySky, "sbsky", keys[i], cw_res_texture(townImages[i]));
+    // The short screen axis can see across a whole block, while
+    // its neighbour still resolves windows across the same street.
+    t3_texture *plan = cw_res_texture(townImages[i]);
+    if (i >= 2)
+      plan->anisotropy = 12;
+    cw_surface_set_texture(citySky, "sbsky", keys[i], plan);
   }
   cityShade = t3_data_texture_new(DISTRICT, DISTRICT, &silhouettes[0][0][0]);
   cityShade->generate_mipmaps = true;
@@ -270,15 +275,14 @@ static void tower(P base, float size, float height, float angle, Tint hue) {
     }
   }
 }
-// Five addresses on the west bank, the station road and the east
+// Addresses on the west bank, the station road and the east
 // embankment. Keep the plaza around each building clear of other roofs.
-static const P landmarks[] = {{-392, TOWN_Y, -1650},
-                              {371, TOWN_Y, -1771},
-                              {1652, TOWN_Y, -989},
-                              {-1692, TOWN_Y, -2832},
-                              {-1670, TOWN_Y, -850}};
+static const P landmarks[] = {{-392, TOWN_Y, -1650},  {371, TOWN_Y, -1771},  {1652, TOWN_Y, -989},
+                              {-1692, TOWN_Y, -2832}, {-1670, TOWN_Y, -850}, {-742, TOWN_Y, -1240},
+                              {-612, TOWN_Y, -796},   {728, TOWN_Y, -2628}};
+enum { SPIRES = sizeof landmarks / sizeof landmarks[0] };
 static bool inPlaza(P p) {
-  for (int i = 0; i < 5; i++)
+  for (int i = 0; i < SPIRES; i++)
     if (hypotf(p.x - landmarks[i].x, p.z - landmarks[i].z) < (i == 1 ? 78 : 70))
       return true;
   return false;
@@ -299,13 +303,75 @@ static void lantern(P foot, P u, P v, float rise, float trim, Tint stone) {
 }
 static void landmark(int index) {
   P base = landmarks[index];
-  const float angle[] = {-.34f, .36f, -.41f, .17f, -.12f};
+  const float angle[] = {-.34f, .36f, -.41f, .17f, -.12f, -.58f, .27f, -.326f};
   P x = lateral(angle[index], 1), z = along(angle[index], 1);
   Tint limestone = t3_color_hex(0xdeb992), copper = t3_color_hex(0xb68045), slate = t3_color_hex(0x455267);
   Tint steel = t3_color_hex(0x939fa4), ink = t3_color_hex(0x294355);
   block(base, mul(x, 46), mul(z, 45), 35, steel, 2.2f, 5);
   base.y += 35;
-  if (index == 3) {
+  if (index == 7) {
+    // The station tower stands in the saddle beyond the high park.
+    // Three interlocking lobes change width at unequal setbacks.
+    const int tiers[] = {122, 181, 164, 97, 83, 45};
+    for (int j = 0; j < 6; j++) {
+      float w = 46 - j * 5.8f;
+      float h = tiers[j];
+      drum(base, mul(x, w), mul(z, .84f * w), h, .86f, 9, lit(steel, .86f), 2.9f, 4.6f);
+      for (int k = 0; k < 3; k++) {
+        float a = angle[index] + k * 2.0943951f;
+        P axis = lateral(a, w), out = along(a, w);
+        P root = add(base, mul(axis, .72f));
+        drum(root, mul(axis, .54f), mul(out, .43f), h + 7, .83f, 7, ink, 3.2f, 4);
+        block(add(root, mul(axis, .46f)), mul(axis, .067f), mul(out, .144f), h + 14, limestone, 8, 19);
+      }
+      base.y += h;
+      lantern(base, mul(x, w * .98f), mul(z, w * .94f), 9, .93f, copper);
+      base.y += 8;
+    }
+    lantern(base, mul(x, 16), mul(z, 16), 79, .27f, limestone);
+    base.y += 79;
+    lantern(base, mul(x, 4.6f), mul(z, 4.6f), 103, .028f, steel);
+  } else if (index == 5) {
+    // Four long ribs frame the bronze shoulder of the west exchange.
+    // Its narrower companion faces the other bend in the river.
+    block(base, mul(x, 38), mul(z, 35), 74, slate, 3.7f, 5);
+    base.y += 74;
+    for (int k = 0; k < 4; k++) {
+      P toe = add(base, add(mul(x, k & 1 ? 23 : -23), mul(z, k & 2 ? 21 : -21)));
+      block(toe, mul(x, 6.5f), mul(z, 6.5f), 303, limestone, 8, 8);
+      toe.y += 303;
+      lantern(toe, mul(x, 7), mul(z, 7), 35, .21f, copper);
+    }
+    block(base, mul(x, 24), mul(z, 23), 277, ink, 2.7f, 3.7f);
+    base.y += 277;
+    block(base, mul(x, 25), mul(z, 24), 17, limestone, 3, 7);
+    base.y += 17;
+    drum(base, mul(x, 22), mul(z, 22), 66, .72f, 8, steel, 3, 4);
+    base.y += 66;
+    lantern(base, mul(x, 18), mul(z, 18), 34, .69f, copper);
+    base.y += 34;
+    lantern(base, mul(x, 12.4f), mul(z, 12.4f), 25, .3f, copper);
+    base.y += 25;
+    lantern(base, mul(x, 4), mul(z, 4), 64, .04f, steel);
+  } else if (index == 6) {
+    // An observatory on a narrow glass shaft with a split colonnade.
+    drum(base, mul(x, 43), mul(z, 45), 71, .83f, 12, slate, 4, 4);
+    base.y += 71;
+    drum(base, mul(x, 31), mul(z, 31), 232, .81f, 12, ink, 3, 4);
+    for (int k = 0; k < 8; k++) {
+      float a = k * .78539816f + .17f;
+      P toe = add(base, lateral(a, 29));
+      block(toe, lateral(a, 4), along(a, 3), 241, limestone, 12, 14);
+    }
+    base.y += 232;
+    drum(base, mul(x, 39), mul(z, 39), 18, .92f, 16, steel, 5, 6);
+    base.y += 18;
+    lantern(base, mul(x, 36), mul(z, 36), 24, .43f, slate);
+    base.y += 24;
+    lantern(base, mul(x, 16), mul(z, 16), 21, .31f, copper);
+    base.y += 21;
+    lantern(base, mul(x, 5), mul(z, 5), 42, .02f, copper);
+  } else if (index == 3) {
     // A fluted bell tower on the north bank. Set the gold dome on
     // an open drum behind four corner turrets.
     block(base, mul(x, 42), mul(z, 37), 141, limestone, 3.5f, 5);
@@ -400,9 +466,10 @@ static void beyondQuays(void) {
       {-1.70f, -2.94f, 457, 364, .22f}, {-.83f, -2.72f, 613, 485, -.17f},  {-.63f, -2.36f, 408, 327, .16f},
       {-2.3f, -2.12f, 382, 190, .52f},  {-1.49f, -2.22f, 390, 240, -.19f}, {-2.25f, -1.65f, 319, 235, .15f},
       {.23f, -3.02f, 481, 352, .38f},   {-.15f, -2.47f, 308, 266, .39f},   {.61f, -3.47f, 341, 152, .51f},
-      {1.28f, -3.13f, 460, 263, -.07f}, {1.96f, -2.83f, 532, 352, .62f},   {-1.67f, -.86f, 384, 256, .32f},
-      {3.15f, -1.65f, 358, 289, .55f},  {3.1f, -.26f, 591, 340, -.46f},    {2.69f, 1.42f, 568, 229, .38f},
-      {2.05f, 2.83f, 518, 194, .12f},   {.84f, 2.94f, 467, 209, -.33f},    {-.16f, 1.95f, 385, 287, -.04f}};
+      {.784f, -2.68f, 410, 724, -.32f}, {1.189f, -2.72f, 363, 617, .23f},  {1.41f, -3.087f, 422, 479, -.07f},
+      {1.96f, -2.83f, 532, 352, .62f},  {-1.67f, -.86f, 384, 256, .32f},   {3.15f, -1.65f, 358, 289, .55f},
+      {3.1f, -.26f, 591, 340, -.46f},   {2.69f, 1.42f, 568, 229, .38f},    {2.05f, 2.83f, 518, 194, .12f},
+      {.84f, 2.94f, 467, 209, -.33f},   {-.16f, 1.95f, 385, 287, -.04f}};
   seed = 0xa3b6502u;
   for (size_t i = 0; i < plan->len; i += 8) {
     const uint8_t *entry = plan->data + i;
@@ -414,6 +481,7 @@ static void beyondQuays(void) {
     P foot = PT(TOWN_X + TOWN_SPAN * x, TOWN_Y, TOWN_Z + TOWN_SPAN * y);
     float span = fmaxf(fabsf(a), fabsf(b));
     float taper = turnProgress((.449f - span) / .093f);
+    float suburb = turnProgress((.388f - span) / .144f);
     float peak = 0, axis = 3.14159265f * (entry[7] / 255.f - .5f);
     for (unsigned j = 0; j < sizeof centres / sizeof centres[0]; j++) {
       const float *q = centres[j];
@@ -429,20 +497,21 @@ static void beyondQuays(void) {
     float tier = rnd();
     float grain = tuftField(foot.x * .0082f, foot.z * .0069f);
     float skyline =
-        (8 + 36 * rnd() * rnd() + peak * (.066f + .93f * tier * tier) * (.88f + .35f * grain)) * taper;
+        (8 + suburb * 10 + 36 * rnd() * rnd() + peak * (.066f + .93f * tier * tier) * (.88f + .35f * grain)) *
+        taper;
     axis += .217f * grain + .19f * (rnd() - .5f);
-    if (skyline < 18 || inPlaza(foot))
+    if (skyline < 18 - 6 * suburb || inPlaza(foot))
       continue;
-    float extent = 7.8f + 11.2f * rnd() + turnProgress(skyline / 271) * 4.1f;
+    float extent = (7.8f + 11.2f * rnd()) * (1 - .26f * suburb) + turnProgress(skyline / 271) * 4.1f;
     const unsigned wall[] = {0x566c72, 0x947566, 0xd4b988, 0xbba494, 0x484f57, 0x78898e};
     Tint color = t3_color_hex(wall[(int)(rnd() * 6)]);
     if (skyline < 57 && peak < 40) {
       // Continue the low terraces and rooflines beyond the last station.
       // A narrow side street or a courtyard often separates the wings.
-      float ht = skyline * (.54f + .28f * rnd());
-      float w = extent * (.45f + .38f * rnd());
+      float ht = skyline * (.57f + .34f * rnd());
+      float w = extent * (.53f + .37f * rnd());
       tower(foot, w, ht, axis, color);
-      if (extent > 14 && rnd() > .46f) {
+      if (extent > 10 && rnd() > .62f) {
         P adjacent = add(foot, lateral(axis, w * 1.78f));
         tower(adjacent, w * .73f, ht * (.57f + .67f * rnd()), axis + rnd() * .25f, color);
       }
@@ -453,8 +522,12 @@ static void beyondQuays(void) {
 
 // Locate clusters along different streets. The seed image supplies
 // roof colours and keeps roads, the stadium and the river free of towers.
+static void northRidge(void);
+static void crossings(void);
 static void metropolis(int end) {
   memset(silhouettes, 0, sizeof silhouettes);
+  northRidge();
+  crossings();
   for (int i = -19; i <= end; i++) {
     for (int side = -1; side <= 1; side += 2) {
       P *a = section(side, i - 1), *b = section(side, i);
@@ -503,17 +576,16 @@ static void metropolis(int end) {
     Tint hue = t3_color_hex((roof[0] << 16) + (roof[1] << 8) + roof[2]);
     if (height > 49)
       hue = t3_color_hex(rnd() < .43f ? 0x78929d : rnd() < .54f ? 0xd3c8ac : 0x88939e);
-    // Near the descent use fitted terraces instead of city-wide
-    // sampling. Keep the taller skyline and taper through the suburbs.
-    float near = hypotf((u - .734f) * TOWN_SPAN, (v - .618f) * TOWN_SPAN);
-    if (height < 24 && near < 1060 + 650 * rnd())
+    // The fitted terraces on both sides of the river supply smaller
+    // houses. Raise just the tall buildings from the skyline samples.
+    if (height < 24)
       continue;
     if (!inPlaza(base))
       tower(base, size, height, angle, hue);
   }
   beyondQuays();
   neighbourhoods();
-  for (int i = 0; i < 5; i++)
+  for (int i = 0; i < SPIRES; i++)
     landmark(i);
   flush();
   memcpy(cityShade->pixels, silhouettes, sizeof silhouettes);

@@ -370,6 +370,8 @@ static void forest(int end) {
 #include "park.inc"
 #include "grove.inc"
 #include "range.inc"
+#include "headland.inc"
+#include "river.inc"
 #include "course.inc"
 // Build each short finish once with its feet on the sloped trail.
 // The riders can still see the finish with the instruments off.
@@ -1122,6 +1124,8 @@ static void view(void) {
       metropolis(end);
     clouds(end);
     staticCourse = false;
+    if (route == CROWNLINE)
+      launchFerries();
     shortFinishes();
     makeAir();
     riderCount = 2;
@@ -1360,6 +1364,7 @@ static void view(void) {
   P forward = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
   t3_object_look_at(eye, x + forward.x, y + forward.y, z + forward.z);
   if (route == CROWNLINE) {
+    riverTraffic();
     t3_object_set_position(sky, x, y, z);
   } else {
     if (route != CLOUDSPIRE)

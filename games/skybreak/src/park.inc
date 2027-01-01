@@ -36,14 +36,14 @@ static void parkMark(float s, float d, float radius, int channel, float alpha) {
 static float laneCurve(float a, float b, float c, float d, float t) {
   return b + .5f * t * ((c - a) + t * ((2 * a - 5 * b + 4 * c - d) + t * (3 * (b - c) + d - a)));
 }
-static void footpath(const Knot *line, int count, float width) {
+static void footpath(const Knot *line, int count, float width, bool clip) {
   for (int i = 1; i < count; i++) {
     Knot a = line[i > 1 ? i - 2 : 0], b = line[i - 1], c = line[i], d = line[i + 1 < count ? i + 1 : i];
     int steps = (int)(1 + 3.5f * hypotf(1.86f * (c.s - b.s), c.d - b.d));
     for (int k = 0; k < steps; k++) {
       float t = k / (float)steps;
       float s = laneCurve(a.s, b.s, c.s, d.s, t), u = laneCurve(a.d, b.d, c.d, d.d, t);
-      float fade = turnProgress((crownWidth(s, u > 0 ? 1 : -1) - fabsf(u) - 1.2f) * .5f);
+      float fade = clip ? turnProgress((crownWidth(s, u > 0 ? 1 : -1) - fabsf(u) - 1.2f) * .5f) : 1;
       float spread = .86f + .26f * tuftField(.11f * s, .19f * u) + .13f * tuftField(.32f * s, .39f * u);
       parkMark(s, u, width * .64f * spread, 0, fade * .91f);
     }
@@ -102,7 +102,7 @@ static void makePark(void) {
     static const Knot belvedere[] = {{1369, 78}, {1371, 96}, {1395, 108}, {1406, 93},
                                      {1410, 81}, {1428, 74}, {1449, 54},  {1460, 27}};
     static const Knot gardens[] = {{1262, 68}, {1260, 59}, {1270, 46}};
-#define WALK(p, w) footpath(p, sizeof(p) / sizeof(p[0]), w)
+#define WALK(p, w) footpath(p, sizeof(p) / sizeof(p[0]), w, true)
     WALK(lookoutWalk, .88f);
     WALK(ridgeFork, .77f);
     WALK(rim, 1.12f);
@@ -127,6 +127,7 @@ static void makePark(void) {
     WALK(belvedere, .68f);
     WALK(gardens, .61f);
 #undef WALK
+    walkways->anisotropy = 8;
     parkMaterial = landMaterial("sbcrown", ROCK, soilNoise, walkways);
     walkways->version++;
   }

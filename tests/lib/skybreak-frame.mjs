@@ -46,3 +46,26 @@ export function checkSprintCover(file, shot) {
   const detail = sample(...verge[shot], (r, g, b, next) => Math.abs(g - next) > 21);
   assert.ok(detail > .07, 'Missing grass in ' + shot + ' view');
 }
+
+// From the first crest in the Cup, the city and the headland both
+// need fine detail. The sky and grass can mask a missing draw in either
+// region. Check only the unobstructed Helmet view on the recorded line.
+export function checkCrownline(file) {
+  const { w, h, rgb } = readPng(file);
+  assert.deepEqual([w, h], [1920, 1080]);
+  function detail(x0, y0, x1, y1) {
+    let count = 0, contrast = 0, haze = 0;
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+      const i = 3 * (x + y * w);
+      const g = rgb[i + 1], b = rgb[i + 2];
+      contrast += Math.abs(g - rgb[i + 4]) + Math.abs(g - rgb[i + w * 3 + 1]);
+      if (b > rgb[i] * 1.12 && b > g * 1.04) haze++;
+      count++;
+    }
+    return { contrast: contrast / count, haze: haze / count };
+  }
+  const blocks = detail(67, 412, 644, 721);
+  const ridge = detail(972, 116, 1461, 316);
+  assert.ok(blocks.contrast > 11, 'Missing riverfront detail in ' + file);
+  assert.ok(ridge.contrast > 10 && ridge.haze < .48, 'Obscured headland in ' + file);
+}

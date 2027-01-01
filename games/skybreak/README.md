@@ -1,6 +1,8 @@
 # Skybreak
 
-![The dive toward the city after the first jump](art/valley-dive.jpg)
+![Following the red jersey over the lip above the river](art/river-park.jpg)
+
+[Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.26.0/skybreak-preview-river-15ce204540.mp4)
 
 [Watch four sections of the descent through three cameras at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-valley.mp4)
 
@@ -11,7 +13,7 @@ Go left for the teal flags after the second gate to pass the red jersey.
 
 [Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-crownline.mp4) · [Watch the complete Crownline race at 1080p60 (v0.22.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-crownline-0.22.0.mp4)
 
-![Looking over the front wheel at the city below Crownline](art/crownline.jpg)
+![Looking over the front wheel into the first long left bend](art/river-bend.jpg)
 
 ![A first-person ride through the hollow and past rider eight at the second jump](art/cloudspire.webp)
 
@@ -47,6 +49,14 @@ Tidefall sweeps around a tropical bay. Red Cathedral threads
 short turns through red sandstone. Icefall plunges into a glacial valley.
 
 ### Crownline
+
+![Passing the teal jersey above the river](art/river-pass.jpg)
+
+To ride the opening clip, start on Crownline and go down twice from Race
+to Cup. Stay in Helmet view and tap Display to hide the HUD. Hold Pedal.
+Pass the first two bikes before the jump, then tuck behind the red jersey.
+Look left for the boats between the bridges. Follow the thin rut along
+the cliff as the wider paths split off toward the walkers.
 
 ![The teal gate on the left and the orange gate on the right](art/outside-split.jpg)
 
@@ -520,6 +530,15 @@ Regenerate the two input fixtures with `tests/skybreak-rules.sh --cup` and
 `node tests/skybreak-cup.mjs webgpu --full`, then
 join the segments with `scripts/skybreak-full.sh webgpu cup`.
 Run `scripts/skybreak-cup.sh` to export the four stills and the 19-second preview.
+For the current opening clip and river stills, run the following from the repository root.
+
+```sh
+node tests/skybreak-cup.mjs webgpu --river
+node tests/skybreak-cup.mjs webgpu --crown --line --clean
+node tests/skybreak-cup.mjs webgpu --crown --line --clean --chase
+scripts/skybreak-river.sh
+```
+
 Use `node tests/skybreak-cup.mjs webgpu --valley` to record four sections of the same
 race. Run `scripts/skybreak-full.sh webgpu valley` to check all 1,291 frames and
 join the clips, then `scripts/skybreak-cup.sh valley` to update the gallery.
@@ -607,9 +626,14 @@ share one ground plane. Three aerial maps line up at the bridges and stadium.
 Run `node scripts/skybreak-roofs.mjs` after changing `quays.png` or `county.png`.
 It finds likely roofs in the inner city and suburbs, samples the colour and estimates
 the angle of each street. Run `node scripts/skybreak-blocks.mjs` to fit the smaller
-terraces and tree crowns along the last descent. Two overlapping shadow maps
-let buildings shade the streets and the walls of neighbouring towers.
+terraces and tree crowns on both banks. Five bridge decks follow the roads on the
+map. Seven ferries leave wakes as they pass under the spans. Two overlapping
+2048 × 2048 shadow maps let buildings shade the streets and neighbouring towers.
 The inner map resolves individual houses. The outer map extends to the rail yard.
+
+A second ridge branches off beyond the high park. Its crest carries four paths
+through the trees before it descends into the suburbs. The paths share the same
+ground texture atlas as the race course.
 
 The high ground curves so far around the city that light can cross the ridge twice.
 The game stores the highest point between each section of the slope and the sun.

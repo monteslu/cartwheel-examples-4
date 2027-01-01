@@ -12,7 +12,7 @@ static const Daylight weather[ROUTES] = {
     {{-.57f, .81f, .13f}, {1.26f, 1.15f, .94f}, {.28f, .43f, .55f}},
     {{-.82f, .52f, -.24f}, {1.73f, .98f, .56f}, {.37f, .35f, .43f}},
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
-    {{.912f, .434f, .216f}, {2.64f, 2.272f, 1.525f}, {.128f, .193f, .298f}},
+    {{.902f, .601f, .102f}, {2.39f, 2.074f, 1.415f}, {.165f, .239f, .348f}},
 };
 static Daylight day;
 // Work in horizontal coordinates parallel and perpendicular to the
@@ -142,7 +142,7 @@ static float cloudCover(P p) {
   if (route == CROWNLINE) {
     float c = .56f * sinf(.0214f * x + .0137f * z) + .48f * cosf(.0277f * z - .0121f * x);
     float taper = turnProgress(.91f + .77f * c + field * .31f);
-    return localLight(p) * ridgeLight(p) * (.18f + .82f * taper) * (.87f + .13f * beam);
+    return localLight(p) * ridgeLight(p) * (.29f + .71f * taper) * (.91f + .09f * beam);
   }
   if (route == CLOUDSPIRE)
     return localLight(p) * ridgeLight(p) * (.49f + .51f * beam);

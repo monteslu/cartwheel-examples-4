@@ -25,8 +25,11 @@ export function surface({ TSL, p, base, caster }) {
   const cloud = cloudLight(TSL, projected);
   const open = smoothstep(3.5, 12, ceiling.sub(height)).oneMinus().mul(cloud).toVar();
   const canyon = smoothstep(.5, 21, height).mul(.48).add(.52);
-  const indirect = vec3(.079, .133, .204).mul(canyon);
-  const direct = vec3(2.12, 1.82, 1.26).mul(sun.mul(open)).add(indirect);
+  // Higher floors see sky between the surrounding buildings. Inside
+  // the cast shadow, light from the warm riverbank still reaches glass.
+  const reach = smoothstep(17, 176, height);
+  const indirect = vec3(.139, .196, .262).mul(canyon).add(vec3(.049, .053, .063).mul(reach));
+  const direct = vec3(2.51, 2.17, 1.58).mul(sun.mul(open)).add(indirect);
   const cells = abs(fract(uv).sub(0.5));
   const filter = abs(dFdx(uv)).add(abs(dFdy(uv))).mul(0.55).add(0.014);
   const glass = smoothstep(cells.sub(filter), cells.add(filter), vec2(0.427, 0.324));
@@ -39,7 +42,7 @@ export function surface({ TSL, p, base, caster }) {
   // they pick up strips of sky and the bright tops of office blocks.
   const horizon = reflected.y.add(sin(dot(reflected.xz, vec2(29, 53))).mul(.07));
   const light = smoothstep(-.54, .11, horizon);
-  const sky = mix(vec3(.012, .019, .024), vec3(.145, .277, .44), light);
+  const sky = mix(vec3(.019, .031, .043), vec3(.145, .277, .44), light);
   const glint = pow(max(0, dot(reflected, p.sun)), 128).mul(open);
   const edge = pow(dot(normal, normalize(eye)).oneMinus(), 4);
   const glassColor = sky.mul(edge.mul(.8).add(.46)).add(vec3(3.4, 2.91, 1.73).mul(glint));

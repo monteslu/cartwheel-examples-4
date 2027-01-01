@@ -21,11 +21,13 @@ function plan(outskirts) {
     return (seed >>> 0) / 4294967296;
   };
   const occupied = new Uint8Array(w * h);
-  for (let trial = 0; trial < 85000; ++trial) {
+  const trials = outskirts ? 235000 : 85000;
+  for (let trial = 0; trial < trials; ++trial) {
     const x = Math.floor((0.064 + 0.872 * random()) * w);
     const y = Math.floor((0.064 + 0.872 * random()) * h);
     if (occupied[y * w + x]) continue;
     const u = x / w, v = y / h;
+    let spacing = 9;
     if (outskirts) {
       // Use the inverse of the two surveys' registration in sbsky.
       // Leave room for the rail yard and the inner survey.
@@ -33,7 +35,12 @@ function plan(outskirts) {
       const det = 0.45074 * 0.44792 - 0.00084 * 0.00065;
       const e = (a * 0.44792 - b * 0.00065) / det;
       const n = (b * 0.45074 - a * 0.00084) / det;
-      if (Math.max(Math.abs(e), Math.abs(n)) < 0.393) continue;
+      const radius = Math.max(Math.abs(e), Math.abs(n));
+      if (radius < .416) continue;
+      // On the west bank and beyond the rail cut a roof is still
+      // several pixels wide from the trail. Fit whole streets there.
+      const fromTown = Math.max(0, radius - .56);
+      spacing = Math.min(8, 3.84 + 11.5 * fromTown + (e > .44 || n > .26 ? 1.4 : 0));
       if (u > 0.51 && u < 0.79 && Math.abs(v + 0.45 * u - 0.601) < 0.032) continue;
     } else if ((u - 0.813) ** 2 + (v - 0.431) ** 2 < 0.0067) continue;
     if (!outskirts && v < 0.25 && u > 0.58 && Math.abs(v + 0.52 * u - 0.554) < 0.041) continue;
@@ -53,10 +60,10 @@ function plan(outskirts) {
       g += green;
       b += blue;
     }
-    if (water > 6 || warm < 9) continue;
-    const gap = outskirts ? 8 : 9;
+    if (water > 6 || warm < (spacing < 6 ? 7 : 9)) continue;
+    const gap = Math.ceil(spacing);
     for (let j = -gap; j <= gap; j++) for (let i = -gap; i <= gap; i++) {
-      if (i * i + j * j <= gap * gap) occupied[(y + j) * w + x + i] = 1;
+      if (i * i + j * j <= spacing * spacing) occupied[(y + j) * w + x + i] = 1;
     }
     const item = Buffer.alloc(8);
     item.writeUInt16LE(Math.round(65535 * (x + 0.5) / w), 0);
@@ -67,7 +74,7 @@ function plan(outskirts) {
     item[7] = 255 * (0.5 + 0.5 * Math.atan2(2 * xy, xx - yy) / Math.PI);
     samples.push(item);
   }
-  if (samples.length < 2000 || samples.length > 11000) throw Error('Check the quays survey');
+  if (samples.length < 2000 || samples.length > (outskirts ? 32000 : 11000)) throw Error('Check the quays survey');
   const path = outskirts ? 'outskirts.bin' : 'roofs.bin';
   writeFileSync(dir + path, Buffer.concat(samples));
   console.log(path, samples.length);

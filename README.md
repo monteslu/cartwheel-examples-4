@@ -16,11 +16,19 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Following the red jersey over the lip above the river](games/skybreak/art/river-park.jpg)
+
+[Watch the first 14 seconds from the handlebars at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.26.0/skybreak-preview-river-15ce204540.mp4)
+
+Go left once from Cloudspire and down twice from Race. In the Cup,
+pass the first two riders on the ridge and chase the red jersey over
+the blind crest. The trail turns left as it drops into the park.
+
 **Beat 12.27 seconds on First dive.** Press up twice from Race and left once
 for Crownline. Catch all five gates on the way down. Tap down just before
 landing to push ahead of the gold rider.
 
-[Watch the 11.83-second run with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-sprint.mp4) · [All 28 sprints](games/skybreak/README.md#sprint)
+[Watch the 11.83-second run with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-sprint.mp4) · [Full bitrate (v0.25.0, 93 MB)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-sprint-0.25.0.mp4) · [All 28 sprints](games/skybreak/README.md#sprint)
 
 ![Clearing the first gap in Sprint on Crownline](games/skybreak/art/sprint-lip.jpg)
 
@@ -28,7 +36,7 @@ landing to push ahead of the gold rider.
 [Skybreak Cup](games/skybreak/README.md#cup). Tuck behind another bike, catch the draft
 and pull alongside before the trail narrows.
 
-![Crownline above the river just beyond the first jump](games/skybreak/art/valley-dive.jpg)
+![Crownline above the river just beyond the first jump](games/skybreak/art/river-dive.jpg)
 
 [Watch four sections of the descent through three cameras at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-valley.mp4)
 

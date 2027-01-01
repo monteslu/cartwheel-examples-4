@@ -1,4 +1,4 @@
-// Fit the smaller east-bank houses to the roof ridges in the source map.
+// Fit the smaller houses along both river banks to the roof ridges in the source map.
 // The dimensions in this file are survey pixels. Convert to metres when
 // placing a building in the valley. The game needs no CPU texture copy.
 import { readPng } from '../tests/lib/png.mjs';
@@ -37,11 +37,11 @@ function cell(x, y) {
 function wanted(x, y) {
   const u = x / w,
     v = y / h;
-  if (u > 0.94 || v > 0.937 || u < 0.257 || v < 0.165) return false;
+  if (u > 0.962 || v > 0.949 || u < 0.044 || v < 0.034) return false;
   if (((u - 0.815) / 0.085) ** 2 + ((v - 0.427) / 0.087) ** 2 < 1) return false;
   if (u > 0.57 && v < 0.255 && Math.abs(v + 0.498 * u - 0.535) < 0.044) return false;
-  const d = Math.hypot((u - 0.734) * 3900, (v - 0.618) * 3900);
-  return d < 1060 || random() < Math.max(0, (1710 - d) / 650);
+  const edge = Math.max(Math.abs(u - .5), Math.abs(v - .5));
+  return edge < .402 || random() < (.46 - edge) * 17;
 }
 // A structure tensor finds the direction along each row of tiles. Where
 // two streets meet, give the roof at the centre the stronger vote.
@@ -74,7 +74,7 @@ function record(x, y, angle, u, v, r, g, b, tree) {
   out[11] = Math.floor(random() * 256);
   lots.push(out);
 }
-for (let attempt = 0; attempt < 285000; attempt++) {
+for (let attempt = 0; attempt < 347000; attempt++) {
   const x = Math.floor(random() * w),
     y = Math.floor(random() * h),
     i = cell(x, y);
@@ -137,7 +137,7 @@ for (let attempt = 0; attempt < 285000; attempt++) {
     for (let v = -width - 0.45; v <= width + 0.45; v += 0.66) taken[at(u, v)] = 1;
 }
 const buildings = lots.length;
-for (let attempt = 0; attempt < 127000; attempt++) {
+for (let attempt = 0; attempt < 98000; attempt++) {
   const x = Math.floor(random() * w),
     y = Math.floor(random() * h),
     i = cell(x, y);

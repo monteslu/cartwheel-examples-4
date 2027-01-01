@@ -37,9 +37,13 @@ export function surface({ TSL, p, base, caster }) {
   const fields = texture(p.lowlands, vec2(v, h)).rgb;
   const horizon = mix(city, fields, smoothstep(-0.145, 0.145, level.y));
   const zenith = mix(vec3(0.08, 0.325, 0.66), vec3(0.014, 0.146, 0.36), smoothstep(0.25, 0.98, ray.y));
-  const clear = mix(horizon, zenith, smoothstep(0.29, 0.49, ray.y));
+  // Between cloud shadows and full sun the haze over the upland
+  // catches enough light to lift the lower sky above the blue of the river.
+  const daylight = mix(horizon, zenith, smoothstep(0.29, 0.49, ray.y));
+  const vapour = vec3(.165, .284, .424).mul(smoothstep(-.014, .084, ray.y)).mul(smoothstep(.133, .54, ray.y).oneMinus());
+  const clear = daylight.mul(vec3(.73,.794,.874)).add(vapour.mul(.42));
   const tintFar = vec3(0.07, 0.129, 0.197);
-  const terrain = horizon.mul(vec3(0.152, 0.22, 0.28)).add(tintFar.mul(0.69));
+  const terrain = horizon.mul(vec3(.318, .361, .34)).add(tintFar.mul(.52));
   const sky = mix(clear, terrain, smoothstep(-0.024, 0.098, ray.y.negate())).toVar();
   // Register the three aerial surveys by the bridges, stadium, park
   // and railway. There is only one coordinate for each address.
@@ -64,7 +68,7 @@ export function surface({ TSL, p, base, caster }) {
   const { shade } = districtLight(TSL, p.shadow, uv);
   const cloud = cloudLight(TSL, point);
   const sun = shade.oneMinus().mul(cloud);
-  const tint = vec3(.765, .685, .54).mul(sun).add(vec3(.153, .225, .307));
+  const tint = vec3(.99, .92, .737).mul(sun).add(vec3(.257, .32, .378));
   const cosine = max(0, dot(ray, p.sun));
   // The deep green-blue river is present on both maps. Water
   // reflects a colder sky when looking out along the valley.
@@ -72,7 +76,7 @@ export function surface({ TSL, p, base, caster }) {
     .mul(smoothstep(.018, .033, abs(floor.g.sub(floor.b))).oneMinus())
     .mul(smoothstep(.028, .081, floor.r).oneMinus());
   const reflected = vec3(.035, .097, .123).mul(down.oneMinus()).add(floor.mul(.52));
-  const surface = mix(floor.mul(.59), reflected, water);
+  const surface = mix(floor.mul(.741), reflected, water);
   const houses = aerial(TSL, surface.mul(tint), distance, cosine);
   const view = mix(sky, houses, blend).toVar();
   const halo = pow(cosine, 13).mul(0.165).add(pow(cosine, 275).mul(1.6))

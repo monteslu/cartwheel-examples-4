@@ -9,7 +9,7 @@ export function surface(ctx) { return paintCrag(ctx, false); }
 export function paintCrag(ctx, park) {
   const { TSL, p, caster } = ctx;
   if (caster) return {};
-  const { attribute, positionWorld, dot, mix, smoothstep, vec3, texture } = TSL;
+  const { attribute, positionWorld, dot, mix, smoothstep, vec2, vec3, texture } = TSL;
   const cover = attribute('shelf', park ? 'vec4' : 'vec2');
   const { raw, slope, block, chips, triplanar, noise, q, grass, stems } = meadow(ctx);
   const point = positionWorld;
@@ -35,7 +35,22 @@ export function paintCrag(ctx, park) {
     const chalk = vec3(0.41, 0.283, 0.14).mul(chips.y.mul(0.61).add(slope.z.mul(0.38)).add(1));
     const tawny = mix(grass.mul(vec3(1.22, 1.04, 0.89)), chalk, smoothstep(0.06, 0.8, tread));
     const field = mix(grass, tawny, smoothstep(0, 0.18, mark.r)).mul(mark.g.mul(-0.61).add(1));
-    albedo = mix(gneiss, field, living).toVar();
+    // At hundreds of metres a single sample spans an entire boulder.
+    // Keep bedding, seepage and fractures in metres so the shaded side
+    // of a bluff still shows the scale of the escarpment.
+    const band = dot(point, vec3(.18, 1, -.095));
+    const course = dot(point, vec3(.809, 0, .528));
+    const fold = noise(vec2(course.mul(.016), band.mul(.021)));
+    const planes = noise(vec2(course.mul(.041), band.mul(.185)).add(fold.xz.mul(1.38)).add(slope.xz.mul(.46)));
+    const seam = noise(vec2(course.mul(.172), band.mul(.92)).add(planes.xw.mul(1.04)).add(block.yz.mul(.31)));
+    const fractures = noise(vec2(course.mul(.192).add(fold.w), band.mul(.027)).add(planes.xy.mul(.43)));
+    const split = smoothstep(.12, .38, fractures.y.add(seam.z.mul(.47)));
+    const warm = smoothstep(-.22, .22, fold.z.add(planes.y.mul(.71)));
+    const minerals = mix(vec3(.84, .93, 1.13), vec3(1.21, 1.13, .93), warm);
+    const vein = seam.w.mul(.49).add(planes.x.mul(.84)).add(fold.w.mul(.48))
+      .sub(split.mul(.39)).add(1.08).max(.22);
+    const limestone = gneiss.mul(vein).mul(minerals);
+    albedo = mix(limestone, field, living).toVar();
   }
   const height = mix(stone.g.mul(0.38).div(cover.y).add(chips.w.mul(0.041)), stems.g.mul(0.051), living);
   return relief(ctx, albedo, height, 0.023);

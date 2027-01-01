@@ -16,14 +16,14 @@ export function cloudLight(TSL, point) {
   const { sin, cos, dot, vec2, smoothstep } = TSL;
   const bank = sin(dot(point, vec2(.0041, -.0034))).add(cos(dot(point, vec2(.0023, .0072))).mul(.85));
   const breaks = sin(dot(point, vec2(.018, .013)).add(bank)).add(sin(dot(point, vec2(.043, -.026))).mul(.48));
-  return smoothstep(-.91, .81, bank.add(breaks.mul(.46))).mul(.71).add(.29);
+  return smoothstep(-.91, .81, bank.add(breaks.mul(.46))).mul(.62).add(.38);
 }
 
 // Preserve warm highlights over a cool veil at the bottom of the ravine.
 export function aerial(TSL, color, distance, cosine) {
   const { smoothstep, vec3, mix, pow } = TSL;
-  const depth = smoothstep(100, 2280, distance).mul(.31)
-    .add(smoothstep(1290, 5310, distance).mul(.38)).add(smoothstep(4170, 10420, distance).mul(.235));
-  const scatter = vec3(.032, .078, .138).add(vec3(.085, .072, .047).mul(pow(cosine, 4)));
+  const depth = smoothstep(120, 2570, distance).mul(.264)
+    .add(smoothstep(1660, 5760, distance).mul(.32)).add(smoothstep(4540, 11350, distance).mul(.267));
+  const scatter = vec3(.047, .088, .137).add(vec3(.085, .072, .047).mul(pow(cosine, 4)));
   return mix(color, scatter, depth);
 }

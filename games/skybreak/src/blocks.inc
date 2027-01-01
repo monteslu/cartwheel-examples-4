@@ -1,5 +1,5 @@
-// Replace the broad city blocks with individual houses near the last
-// three headwalls, where the drop to the rooftops shrinks to 260 m.
+// Replace the broad city blocks with individual houses along the river.
+// In the final bend the drop to the rooftops shrinks to 260 metres.
 static void estateTree(P root, float size, float angle, Tint leaf, float height) {
   // A rounded clump and a dark crown base. Keep the sides irregular
   // and let the tree cast a shadow along the same ray as the buildings.
@@ -29,7 +29,7 @@ static void estateTree(P root, float size, float angle, Tint leaf, float height)
 static void neighbourhoods(void) {
   const cw_blob *plan = cw_res_blob(streets);
   if (!plan || !plan->len || plan->len % 12)
-    CW_FATAL("Missing east bank plan");
+    CW_FATAL("Missing riverfront plan");
   int last = -1;
   for (size_t i = 0; i < plan->len; i += 12) {
     const uint8_t *e = plan->data + i;
@@ -55,7 +55,7 @@ static void neighbourhoods(void) {
     // Clay and lead roofs carry separate pitches. The underlying image
     // supplies a local palette for a block of adjoined masonry houses.
     float zone = tuftField(root.x * .0082f, root.z * .0064f);
-    float floors = fmaxf(1, roundf(2.42f + zone + 2.46f * rnd()));
+    float floors = fmaxf(1, roundf(2.62f + 1.38f * zone + 3.2f * rnd()));
     Tint roof = t3_color_hex((e[7] << 16) + (e[8] << 8) + e[9]);
     bool tile = e[7] > e[8] + 22;
     float pitch = tile ? z * (.39f + .48f * rnd()) : rnd() > .76f ? .32f * z : 0;
@@ -63,7 +63,7 @@ static void neighbourhoods(void) {
     float warm = .7f + .3f * rnd();
     unsigned colour = rnd() < .28f ? 0xa7907a : rnd() < .47f ? 0xc3b69f : 0xe3dfca;
     Tint wall = lit(t3_color_hex(colour), .38f + .36f * rnd());
-    roof = lit(roof, (tile ? .59f : .35f) * warm);
+    roof = lit(roof, (tile ? .8f : .55f) * warm);
     P d = lateral(a, x), l = along(a, z);
     building(root, d, l, height, wall, 2.35f + rnd(), 3.3f, pitch, roof);
     if (rnd() < .46f) {
