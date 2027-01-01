@@ -1,10 +1,11 @@
-import { districtLight, cloudLight, aerial, streetMaps } from './sbvalley.mjs';
+import { districtLight, valleySun, valleyAir, streetMaps } from './sbvalley.mjs';
 // A fixed world horizon above a map of the valley floor. Intersecting
 // the view ray with the quays keeps streets and buildings together as
 // the camera travels along either side of the bend.
 export const name = 'sbsky';
 const page = { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true, srgb: true };
 export const params = {
+  air: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   estuary: page, lowlands: page, quays: page, county: page, valley: page,
   rooftops: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   shadow: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
@@ -201,7 +202,7 @@ export function surface({ TSL, p, base, caster }) {
   const floor = mix(blocks, hills, smoothstep(0.364, 0.48, far));
   // The shadow spans both surveys, including the outer station district.
   const { shade } = districtLight(TSL, p.shadow, uv);
-  const cloud = cloudLight(TSL, point);
+  const cloud = valleySun(TSL, p, point);
   const sun = shade.oneMinus().mul(cloud);
   const tint = vec3(1.27, 1.14, .867).mul(sun).add(vec3(.371, .427, .52));
   // The deep green-blue river is present on both maps. Water
@@ -275,7 +276,7 @@ export function surface({ TSL, p, base, caster }) {
       .add(vec3(2.37, 1.95, 1.34).mul(glitter));
   });
   const surface = mix(floor.mul(.943).mul(tint), reflection(), water);
-  const houses = aerial(TSL, surface, distance, cosine);
+  const houses = valleyAir(TSL, p, p.shadow, surface, distance, cosine, point, float(0));
   const view = mix(sky, houses, blend).toVar();
   const halo = pow(cosine, 13).mul(0.165).add(pow(cosine, 275).mul(1.6))
     .add(smoothstep(0.99994, 0.99999, cosine).mul(4.2));

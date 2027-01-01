@@ -133,6 +133,13 @@ static float localLight(P p) {
   return visibility;
 }
 static float tuftField(float x, float y);
+static float sunBreak(float x, float z) {
+  float bank = tuftField(.0065f * x - .0019f * z, .0054f * z + .0029f * x);
+  float mist = tuftField(.0197f * x + .53f * bank, .0142f * z - .45f * bank);
+  float wisps = tuftField(.044f * z - .21f * mist, .048f * x - .13f * bank);
+  float cover = turnProgress(1.04f + .93f * bank + .46f * mist + .21f * wisps);
+  return .127f + .873f * cover;
+}
 static float cloudCover(P p) {
   // Project the same broken cloud layer onto rock, plants and both riders.
   float x = p.x - p.y * day.direction.x / day.direction.y;
@@ -140,11 +147,7 @@ static float cloudCover(P p) {
   if (route == CROWNLINE) {
     // Broken cumulus leaves large pools of direct sun and ragged
     // penumbras at the same coordinates on the rider and the grass.
-    float bank = tuftField(.0065f * x - .0019f * z, .0054f * z + .0029f * x);
-    float mist = tuftField(.0197f * x + .53f * bank, .0142f * z - .45f * bank);
-    float wisps = tuftField(.044f * z - .21f * mist, .048f * x - .13f * bank);
-    float cover = turnProgress(1.04f + .93f * bank + .46f * mist + .21f * wisps);
-    return localLight(p) * ridgeLight(p) * (.127f + .873f * cover);
+    return localLight(p) * ridgeLight(p) * sunBreak(x, z);
   }
   float field = sinf(.051f * x + .037f * z) + .58f * cosf(.079f * z - .104f * x) +
                 .23f * sinf(.171f * z + .13f * x + .9f * sinf(.31f * x));

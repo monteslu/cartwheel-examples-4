@@ -1,5 +1,34 @@
 # Skybreak
 
+![Over the lip at The Plunge in Helmet view](art/bigair-plunge.jpg)
+
+**Big Air** puts you a few seconds from takeoff at 28 jumps on
+seven mountains. Pick **Trail**, open the guide with **Jump** and
+press **Brake** for Big Air. On Crownline, try **The Plunge**.
+Follow the red jersey off the lip and clear 4.80 metres for silver.
+Tap Down as the ground comes up to land gold.
+
+Choose **Play** during the first demo to ride Crownline in **Trail**.
+Follow the red jersey over the first lip. Tap Camera for Helmet,
+Shoulder or Chase.
+
+![Following the red jersey over the Viaduct](art/bigair-viaduct.jpg)
+
+Hold Display after a jump to watch it again. Tap Camera twice
+for **Trackside**. Hold Brake to rewind and tap Jump to play
+at half speed. The camera stays on the hillside as the bikes go by.
+
+[Trail](#trail) · [Big Air](#big-air) · [Berm timing](#pump-the-bank) · [Trackside](#trackside) · [Clean Sweep](#clean-sweep) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+
+<details>
+<summary>More rides, camera views and trick videos</summary>
+
+![At the top of the jump over River Bend](art/bigair-river.jpg)
+
+![Takeoff at the Needle on Saint Vertigo](art/bigair-needle.jpg)
+
+![Trackside replay from the rim of the Viaduct](art/bigair-flight.jpg)
+
 ![Taking the outside line over the city](art/berm-edge.jpg)
 
 [Ride the bank, whip over the crest and jump to the outer fork in 25 seconds, with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.47.0/skybreak-preview-berm.mp4)
@@ -8,20 +37,7 @@
 press the bike into the hillside. Turn left as you climb. Release
 Down on the way back into the rut to carry speed into the next jump.
 
-Choose **Play** during the first demo to ride Crownline in **Trail**.
-Follow the red jersey over the first lip. Tap Camera for Helmet,
-Shoulder or Chase.
-
 ![Back over the bars for the next descent](art/berm-helmet.jpg)
-
-Hold Display after a jump to watch it again. Tap Camera twice
-for **Trackside**. Hold Brake to rewind and tap Jump to play
-at half speed. The camera stays on the hillside as the bikes go by.
-
-[Trail](#trail) · [Berm timing](#pump-the-bank) · [Trackside](#trackside) · [Clean Sweep](#clean-sweep) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
-
-<details>
-<summary>More rides, camera views and trick videos</summary>
 
 ![Both bikes over the fork on Crownline](art/heath-flight.jpg)
 
@@ -257,6 +273,7 @@ the race washouts. You can still go over the edge.
 | Pick up speed | Hold Down on a straight to tuck. |
 | [Pump a bank](#pump-the-bank) | Hold Down going up the bank. Release on the return. |
 | Challenge the guide | Tap Up when the red jersey is a few metres ahead. |
+| [Big Air](#big-air) | On the Trail menu, tap Jump then Brake. |
 | Bunny hop | Tap Jump as the ground rolls away. |
 | Land in a [manual](#manuals) in Trail | Hold Jump through touchdown. Release to lower the front wheel. |
 | Whip | Hold Brake and steer in the air. Let go of both while the bar is still orange. |
@@ -269,6 +286,40 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### Big Air
+
+Pick **Trail** and tap Jump, then Brake. You can start on any
+mountain. Left and Right step through the 28 jumps. Up and Down
+switch mountains. Brake changes the steering assist. Pick a camera
+and hold Pedal to roll in at 14 metres per second.
+
+![Choosing a 4.80 metre jump on Crownline](art/bigair-spots.jpg)
+
+Watch the moving pin. The high click comes just before the crest.
+Tap Jump as the pin crosses the green strip. The height is the
+clearance under the tyres above the hillside. The road falls away
+fast enough to put you 21 metres up on Saint Vertigo.
+
+![The instant to jump on The Plunge](art/bigair-cue.jpg)
+
+* **Bronze** — land a jump at the chosen crest and ride away.
+* **Silver** — reach the target height and ride away.
+* **Gold** — also pump the landing. Tap Down on the lower click.
+  If you whip the bike out to the side, straighten it first.
+
+![The Plunge, 6.15 metres up for 2.17 seconds](art/bigair-gold.jpg)
+
+Stay on the trail for 0.7 seconds after landing to bank the result.
+The replay starts automatically at half speed. Use Left and Right
+to move the Trackside camera, Up and Down to zoom or Camera to
+change the lens. Tap Display for a clean frame. Brake shows the
+jump again. Pedal retries, Jump returns to the jumps and Back
+returns to the route list.
+
+Best height and highest medal are saved independently for Assisted
+and Direct steering. Jump attempts leave your long ride records,
+race ghosts and frame unlocks alone.
 
 #### Pump the bank
 
@@ -1163,6 +1214,21 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+The Big Air rules test checks every green tick on a full-pedal run
+in both steering modes. These controller runs reproduce the gallery,
+the crash and retry, the medal and the slow-motion replay. The
+command-line spot numbers begin at zero.
+
+```sh
+node tests/skybreak-bigair.mjs webgpu --spot=18 --clean --menu
+node tests/skybreak-bigair.mjs gl --spot=18 --switch --falls
+node tests/skybreak-bigair.mjs gl --spot=22 --clean --chase
+node tests/skybreak-bigair.mjs gl --spot=24 --clean --shoulder
+node tests/skybreak-bigair.mjs webgpu --spot=6 --clean
+node tests/skybreak-bigair.mjs webgpu --spot=18 --switch --video
+bash scripts/skybreak-bigair.sh
+```
 
 The high pasture ride checks five crests. The lookout test stops
 between the first two forks and tracks a raised hand at 7×. The

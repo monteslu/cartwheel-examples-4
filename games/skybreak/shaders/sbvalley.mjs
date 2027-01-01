@@ -28,6 +28,66 @@ export function aerial(TSL, color, distance, cosine) {
   return mix(color, scatter, depth);
 }
 
+// The camera, the rooftops and the estuary use the same cloud shadow in
+// light space. Moving along a ray from the sun cannot move its shadow.
+export function valleySun(TSL, p, projected) {
+  const { texture, mix, smoothstep, max, abs } = TSL;
+  const uv = projected.div(p.mapBox.w.mul(3.76)).toVar();
+  const bank = texture(p.air, uv.add(.5)).r;
+  return mix(bank, cloudLight(TSL, projected), smoothstep(.408, .489, max(abs(uv.x), abs(uv.y))));
+}
+
+// Integrate single scattering between the eye and the first visible
+// surface. Spend more of the sample budget among the roofs, where the
+// air is thickest and the shadow changes fastest. The shadow maps store
+// the elevation of the first blocker along the ray to the sun.
+export function valleyAir(TSL, p, image, colour, range, cosine, site, height) {
+  const { Fn, If, Loop, cameraPosition, float, vec3, texture, smoothstep, max, abs, mix, exp, pow, clamp } = TSL;
+  const span = p.mapBox.w;
+  const slope = p.sun.xz.div(p.sun.y).toVar();
+  const start = site.sub(slope.mul(height)).div(span).toVar();
+  const eye = cameraPosition.y.sub(p.mapBox.z).toVar();
+  const end = cameraPosition.xz.sub(p.mapBox.xy).sub(slope.mul(eye)).div(span).toVar();
+  const reach = max(abs(start.x), abs(start.y));
+  const weight = smoothstep(1.07, 1.86, reach).oneMinus().mul(smoothstep(6030,8600,range).oneMinus());
+  const path = Fn(() => {
+    const optical = float(0).toVar(), illumination = float(0).toVar();
+    If(weight.greaterThan(.00001), () => {
+      const step = float(0).toVar();
+      Loop(16, () => {
+        const u = step.add(.5).div(16).toVar();
+        const t = u.mul(u.mul(.69).add(.31)).toVar();
+        const ds = u.mul(1.38).add(.31).div(16);
+        const here = mix(start,end,t).toVar();
+        const h = mix(height,eye,t).toVar();
+        const wide = here.div(3.76).add(.5);
+        const weather = texture(p.air,wide).level(u.mul(1.63).add(.56)).toVar();
+        const near = texture(image,here.add(.5)).level(u.mul(2.62).add(1.5)).a;
+        const far = texture(image,wide).level(u.mul(1.96).add(.47)).g;
+        const edge = max(abs(here.x),abs(here.y));
+        const relief = mix(near, far, smoothstep(.417,.486,edge)).toVar();
+        const top = relief.mul(relief).mul(255 * 255 / 32).mul(smoothstep(1.72,1.878,edge).oneMinus());
+        const soft = u.mul(54).add(8);
+        const beam = smoothstep(soft.negate(),soft,h.sub(top)).mul(weather.r);
+        const density = exp(max(0,h).mul(-.00128)).mul(weather.g.mul(.62).add(.68)).add(.29).mul(ds);
+        optical.addAssign(density);
+        illumination.addAssign(density.mul(beam));
+        step.addAssign(1);
+      });
+    });
+    const lit = illumination.div(max(.0001,optical));
+    // Low-angle views through the warm shafts pick up forward
+    // scattering. The blue skylight remains in the cliff shadow.
+    const phase = pow(clamp(cosine,0,1),5);
+    const blue = vec3(.045,.089,.158);
+    const inscatter = blue.add(vec3(.106,.102,.082).mul(lit).mul(phase.mul(1.86).add(.78)));
+    const depth = max(0,range).mul(optical).mul(-.000252);
+    const transmit = exp(vec3(.867,1,1.208).mul(depth));
+    return mix(inscatter,colour,transmit);
+  });
+  return mix(aerial(TSL,colour,range,cosine),path(),weight);
+}
+
 // Keep the foothills on the same survey as the road network.
 export function streetMaps(TSL,uv) {
   const { vec2, dot } = TSL;

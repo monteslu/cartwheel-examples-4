@@ -182,6 +182,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-slide.inc"
 #include "skybreak-sweep.inc"
 #include "skybreak-berm.inc"
+#include "skybreak-bigair.inc"
 
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "--sweep")) {
@@ -200,6 +201,7 @@ int main(int argc, char **argv) {
     checkSlides();
     checkSweep();
     checkBerm();
+    checkBigAir();
     flipLine(false);
   }
   if (argc > 1 && !strcmp(argv[1], "--direct")) {

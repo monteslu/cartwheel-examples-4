@@ -42,6 +42,34 @@ _Static_assert(offsetof(RecordBook, flips) == 5156, "Keep v0.25 sprint times");
 _Static_assert(offsetof(RecordBook, sprints) == 5100, "Preserve earlier races and Cup rounds");
 _Static_assert(offsetof(RecordBook, cup) == 5072, "Save prefix must match v0.23");
 
+// Cloudspire has 24 gates, Tidefall has 30. Older versions zeroed
+// the tail of each ghost row. A new lap only replaces real gates.
+// Words 33..60 now hold height and medal separately for both steering
+// settings. Slots 0 and 61..63 still belong to slides and manuals.
+enum { BIG_AIR_FIRST = FLIP_STAMPS - TAKEOFFS, HEIGHT_MASK = 0x3fff };
+_Static_assert(BIG_AIR_FIRST == 33, "Big Air storage must not move");
+static int jumpRecord(const RecordBook *book, bool direct, int spot) {
+  return book->flips[direct ? TIDEFALL : CLOUDSPIRE][BIG_AIR_FIRST + spot];
+}
+static bool storeJump(RecordBook *book, const Ride *r) {
+  const BigAir *j = &r->jump;
+  if (!j->id || j->id > TAKEOFFS || j->rank < 1 || j->rank > 3 || j->rolled < ROLLOUT || r->phase != RACING ||
+      !r->trail || r->route != takeoffs[j->id - 1].route)
+    return false;
+  int slot = j->id - 1;
+  int previous = jumpRecord(book, r->direct, slot);
+  int height = previous & HEIGHT_MASK, rank = previous >> 14;
+  if (j->peak > height)
+    height = j->peak < HEIGHT_MASK ? j->peak : HEIGHT_MASK;
+  if (j->rank > rank)
+    rank = j->rank;
+  int combined = height | (rank << 14);
+  if (combined == previous)
+    return false;
+  book->flips[r->direct ? TIDEFALL : CLOUDSPIRE][BIG_AIR_FIRST + slot] = (uint16_t)combined;
+  return true;
+}
+
 typedef struct {
   int count, last;
   uint16_t sample[LONGEST_LINE];
@@ -248,7 +276,7 @@ static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
     memcpy(book->lines + offset, r->sample, r->count * sizeof(uint16_t));
     memcpy(book->tricks[k], r->tricks, SWEEP_ROW);
     book->tricks[k][SWEEP_ROW] = (book->tricks[k][SWEEP_ROW] & ~3u) | (r->tricks[SWEEP_ROW] & 3u);
-    memcpy(book->flips[k] + 1, r->flips + 1, (FLIP_STAMPS - 1) * sizeof r->flips[0]);
+    memcpy(book->flips[k] + 1, r->flips + 1, (length(k) / 45) * sizeof r->flips[0]);
     book->time[k] = bike->tick;
   }
   return true;
@@ -278,7 +306,7 @@ static bool readLap(GhostLap *lap, const RecordBook *book, int k) {
   lap->tricks[SWEEP_ROW] &= 3u;
   lap->count = count;
   memset(lap->flips, 0, sizeof lap->flips);
-  memcpy(lap->flips + 1, book->flips[k] + 1, (FLIP_STAMPS - 1) * sizeof lap->flips[0]);
+  memcpy(lap->flips + 1, book->flips[k] + 1, (length(k) / 45) * sizeof lap->flips[0]);
   lap->finish = tick;
   return true;
 }

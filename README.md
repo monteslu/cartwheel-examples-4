@@ -16,6 +16,35 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Over the lip at The Plunge in Helmet view](games/skybreak/art/bigair-plunge.jpg)
+
+**Big Air** puts you a few seconds from takeoff at 28 jumps on
+seven mountains. Pick **Trail**, open the guide with **Jump** and
+press **Brake** for Big Air. On Crownline, try **The Plunge**.
+Follow the red jersey off the lip and clear 4.80 metres for silver.
+Tap Down as the ground comes up to land gold.
+
+Choose **Play** during the first demo to ride Crownline in **Trail**.
+Follow the red jersey over the first lip. Tap Camera for Helmet,
+Shoulder or Chase.
+
+![Following the red jersey over the Viaduct](games/skybreak/art/bigair-viaduct.jpg)
+
+Hold Display after a jump to watch it again. Tap Camera twice
+for **Trackside**. Hold Brake to rewind and tap Jump to play
+at half speed. The camera stays on the hillside as the bikes go by.
+
+[Big Air medals and replay](games/skybreak/README.md#big-air) · [Berm timing](games/skybreak/README.md#pump-the-bank) · [Trackside camera](games/skybreak/README.md#trackside) · [How to earn each finish](games/skybreak/README.md#clean-sweep) · [Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
+
+<details>
+<summary>More Skybreak screenshots and gameplay videos</summary>
+
+![At the top of the jump over River Bend](games/skybreak/art/bigair-river.jpg)
+
+![Takeoff at the Needle on Saint Vertigo](games/skybreak/art/bigair-needle.jpg)
+
+![Trackside replay from the rim of the Viaduct](games/skybreak/art/bigair-flight.jpg)
+
 ![Taking the outside line over the city](games/skybreak/art/berm-edge.jpg)
 
 [Ride the bank, whip over the crest and jump to the outer fork in 25 seconds, with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.47.0/skybreak-preview-berm.mp4)
@@ -24,20 +53,7 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 press the bike into the hillside. Turn left as you climb. Release
 Down on the way back into the rut to carry speed into the next jump.
 
-Choose **Play** during the first demo to ride Crownline in **Trail**.
-Follow the red jersey over the first lip. Tap Camera for Helmet,
-Shoulder or Chase.
-
 ![Back over the bars for the next descent](games/skybreak/art/berm-helmet.jpg)
-
-Hold Display after a jump to watch it again. Tap Camera twice
-for **Trackside**. Hold Brake to rewind and tap Jump to play
-at half speed. The camera stays on the hillside as the bikes go by.
-
-[Berm timing](games/skybreak/README.md#pump-the-bank) · [Trackside camera](games/skybreak/README.md#trackside) · [How to earn each finish](games/skybreak/README.md#clean-sweep) · [Controls and all seven routes](games/skybreak/README.md#riding) · [Challenge the red jersey](games/skybreak/README.md#breakaway) · [Ride without steering assist](games/skybreak/README.md#direct-steering)
-
-<details>
-<summary>More Skybreak screenshots and gameplay videos</summary>
 
 ![Both bikes over the fork on Crownline](games/skybreak/art/heath-flight.jpg)
 

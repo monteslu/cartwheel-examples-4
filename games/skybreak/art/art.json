@@ -5,9 +5,9 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
-    { "path": "berm-edge.jpg", "label": "Ride the outside line above the city" },
-    { "path": "berm-helmet.jpg", "label": "Pump the bank on Crownline" },
-    { "path": "heath-pan.jpg", "label": "Catch a jump in Trackside replay" },
+    { "path": "bigair-plunge.jpg", "label": "Jump with the red jersey at The Plunge" },
+    { "path": "bigair-viaduct.jpg", "label": "Fly over the cliff at the Viaduct" },
+    { "path": "bigair-flight.jpg", "label": "Look up from the Trackside camera" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }

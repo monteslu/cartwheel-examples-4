@@ -110,6 +110,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
 #include "flow.inc"
 #include "rewind.inc"
 #include "replay.inc"
+#include "jumpstage.inc"
 static const char *medal(int routeId, int points) {
   int sectors = length(routeId) / 45;
   if (points >= 900 * sectors)
@@ -229,9 +230,14 @@ static void draw(void *u, double dt) {
   } else if (!playing) {
     // Shell menus own the foreground.
   } else if (replay) {
-    replayPanel();
+    if (jumpFilm)
+      jumpCard();
+    else
+      replayPanel();
   } else if (g.phase == SELECT) {
-    if (guide)
+    if (guide == 2)
+      jumpMenu();
+    else if (guide)
       ridingGuide();
     else
       routePanel();
@@ -244,6 +250,8 @@ static void draw(void *u, double dt) {
     prompt("{pedal}  Resume       {back}  Routes", 960, 927, 35);
   } else if (g.phase == RACING && !hideDisplay && g.scope) {
     outlookStrip();
+  } else if (g.phase == RACING && !hideDisplay && g.jump.id) {
+    jumpHud();
   } else if (g.phase == RACING && !hideDisplay && g.trail) {
     if (canLookOut()) {
       box(960, 985, 610, 72, INK);
@@ -480,6 +488,9 @@ static void draw(void *u, double dt) {
     }
   } else if (resultView) {
     resultPanel();
+  } else if (g.phase == FALL && g.jump.id) {
+    box(960, 965, 1060, 108, INK);
+    prompt("{pedal}  Retry     {jump}  Choose jump     {back}  Routes", 960, 948, 34);
   } else if (g.phase == FALL && g.fallTicks >= 64 && !finishHidden)
     fallPanel();
   cw_r2d_end();
@@ -511,7 +522,7 @@ static void titlePose(void) {
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
-  reviewing = replay = replayHeld = 0;
+  reviewing = jumpFilm = replay = replayHeld = 0;
   guide = titleTicks = demo = waitingToRide = 0;
   stopBeds();
   selectedSprint = 1;
@@ -533,7 +544,7 @@ static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
 static void menu(cw_shell_screen s, void *u) {
   (void)u;
   if (s == CW_SHELL_TITLE)
-    replay = replayHeld = 0;
+    jumpFilm = replay = replayHeld = 0;
   if (s != CW_SHELL_TITLE) {
     stopBeds();
     return;
@@ -605,6 +616,8 @@ static void fixed(void *u, double dt) {
     tap[i] = cw_action_just_pressed(0, button[i]);
     held[i] = cw_action_pressed(0, button[i]);
   }
+  if (jumpButtons(tap))
+    return;
   if (g.phase == SELECT && (tap[2] || tap[5] || tap[4]))
     hitSound(PAWL, .54f, tap[2] ? 1.13f : tap[5] ? .67f : .86f, 0);
   else if (g.phase == SELECT && !guide) {
@@ -741,7 +754,7 @@ static void fixed(void *u, double dt) {
     float travel = fmaxf(0, (fabsf(axis) - .12f) / .88f);
     float steer = copysignf(travel * (.56f + .44f * travel), axis);
     outlookInput(held, tap, look);
-    if (g.trail && !g.scope && tap[9] && challenge(&g)) {
+    if (g.trail && !g.jump.id && !g.scope && tap[9] && challenge(&g)) {
       hitSound(PAWL, .42f, 1.55f, 0);
       cw_input_rumble(0, .08f, .26f, 65);
     }
@@ -753,7 +766,19 @@ static void fixed(void *u, double dt) {
     float oldMargin = g.direct ? marginAtWheel() : 0;
     float oldS = g.s;
     bool bermReady = g.berm.ready;
+    // The click precedes the sweet spot by one typical reaction time.
+    bool approaching = g.jump.id && !g.jump.launch && !g.jump.landing && ticksToLip(&g) > 13;
+    bool descending = pumpWindow(&g);
     advance(&g, g.scope ? 0 : steer, held[2] && !g.scope, held[3], tap[4] && !g.scope);
+    if (g.jump.id && g.phase == RACING) {
+      if (approaching && !g.bike.airTicks && ticksToLip(&g) <= 13) {
+        hitSound(PAWL, .46f, 1.53f, 0);
+        cw_input_rumble(0, .04f, .41f, 66);
+      } else if (!descending && !g.pumpReady && pumpWindow(&g)) {
+        hitSound(PAWL, .38f, .83f, 0);
+        cw_input_rumble(0, .25f, .09f, 82);
+      }
+    }
     if (!bermReady && g.berm.ready)
       cw_input_rumble(0, .052f, .31f, 56);
     recordCrossing(&currentLine, &g);
@@ -795,7 +820,17 @@ static void fixed(void *u, double dt) {
                                        : .25f,
                         g.pumped ? .32f : .18f, 95);
     }
-    if (g.trail) {
+    if (g.jump.id) {
+      if (g.jump.rolled == ROLLOUT && g.phase == RACING)
+        screenJump();
+      else if (g.phase == FIRST) {
+        // An unusually fast attempt can run off the end of the
+        // course during the rollout. Keep retry on the selected lip.
+        g.phase = RACING;
+        g.jump.rolled = ROLLOUT;
+        screenJump();
+      }
+    } else if (g.trail) {
       newBest = storeTrail(records, &g);
       newStreak = storeTrailStreak(records, &g);
       trailBest = trailRecord(records, &g);
@@ -1021,6 +1056,17 @@ static void init(void *u) {
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
   cw_debug_f32("game.brakePull", &g.brakePull);
+  cw_debug_i32("game.spotChoice", &jumpChoice);
+  cw_debug_i32("game.jumpId", &g.jump.id);
+  cw_debug_i32("game.jumpApex", &g.jump.apex);
+  cw_debug_i32("game.jumpPeak", &g.jump.peak);
+  cw_debug_i32("game.jumpLaunch", &g.jump.launch);
+  cw_debug_i32("game.jumpLanding", &g.jump.landing);
+  cw_debug_i32("game.jumpFilm", &jumpFilm);
+  cw_debug_i32("game.jumpMedal", &jumpMedal);
+  cw_debug_i32("game.jumpBest", &jumpBest);
+  cw_debug_i32("game.jumpResult", &liveBike.jump.rank);
+  cw_debug_i32("game.jumpNew", &jumpNew);
   cw_debug_i32("game.bermLoad", &g.berm.load);
   cw_debug_i32("game.bermReady", &g.berm.ready);
   cw_debug_i32("game.bermPumps", &g.berm.pumps);

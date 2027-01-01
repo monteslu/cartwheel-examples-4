@@ -57,14 +57,20 @@ static void checkSlides(void) {
     for (int i = 0; i < race.tick; i++)
       line.sample[i] = 1;
     line.flips[1] = 0x296a;
+    int last = length(k) / 45;
     line.flips[60] = 0x296b;
+    line.flips[last] = 0x296b;
     book.flips[k][0] = 122;
     book.flips[k][61] = 235;
     book.flips[k][62] = 91;
     book.flips[k][63] = 89;
     GhostLap lap;
     assert(storeRace(&book, &line, &race) && readLap(&lap, &book, k));
-    assert(!lap.flips[0] && !lap.flips[61] && lap.flips[1] == 0x296a && lap.flips[60] == 0x296b);
+    assert(!lap.flips[0] && !lap.flips[61] && lap.flips[1] == 0x296a && lap.flips[last] == 0x296b);
+    // Gate 60 exists only on Saint Vertigo. Shorter routes reserve
+    // this part of the save for the jump board.
+    if (last < 60)
+      assert(!lap.flips[60]);
     assert(slideRecord(&book, &race) == 122 && manualRecord(&book, &race) == 91);
     race.direct = 1;
     assert(slideRecord(&book, &race) == 235 && manualRecord(&book, &race) == 89);

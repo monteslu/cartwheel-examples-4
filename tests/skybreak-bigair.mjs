@@ -1,0 +1,262 @@
+// Jump trials use the controller only. The cart controls the score and
+// switches to a fixed camera for the half-speed landing review.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { call, openCart, ROOT } from './lib/romdev.mjs';
+import { readPng } from './lib/png.mjs';
+import { checkWorld } from './lib/skybreak-frame.mjs';
+const marks = [
+  [0, 312, 399, 469, 510], // Sky Gate
+  [1, 262, 329, 379, 159], // Long Lake
+  [1, 252, 309, 354, 163], // The Cut
+  [1, 237, 319, 381, 323], // Copper Falls
+  [1, 262, 346, 407, 300], // Last Light
+  [2, 252, 446, 548, 2101], // Saint Vertigo
+  [2, 272, 400, 498, 962], // The Needle
+  [2, 267, 385, 472, 760], // Cloud Bank
+  [2, 277, 336, 385, 171], // River Bend
+  [3, 297, 398, 470, 498], // High Tide
+  [4, 222, 284, 331, 154], // East Wall
+  [4, 207, 276, 330, 222], // Red Arch
+  [4, 317, 433, 520, 781], // The Pulpit
+  [4, 297, 401, 480, 656], // Sandstone
+  [4, 247, 340, 411, 464], // The Chimney
+  [5, 232, 342, 422, 601], // Ice Shelf
+  [5, 242, 324, 385, 315], // Cold Front
+  [5, 312, 381, 436, 232], // The Crevasse
+  [6, 232, 300, 362, 615], // The Plunge
+  [6, 317, 381, 433, 400], // Skyline
+  [6, 307, 364, 405, 329], // Saddle
+  [6, 212, 299, 360, 537], // High Pasture
+  [6, 242, 304, 366, 539], // The Viaduct
+  [6, 297, 346, 399, 362], // Headwall
+  [6, 292, 368, 443, 613], // River Bend
+  [6, 262, 325, 381, 373], // Low Water
+  [6, 197, 268, 326, 514], // Lower Bowl
+  [6, 317, 360, 419, 401], // The Finish
+];
+const gpu = process.argv[2] || 'gl';
+const has = k => process.argv.includes('--' + k);
+const spot = Number(process.argv.find(p => p.startsWith('--spot='))?.slice(7) ?? 18);
+const film = has('video'),
+  clean = has('clean'),
+  tour = has('switch');
+const camera = has('chase') ? 2 : has('shoulder') ? 1 : 0;
+const label = tour ? 'tour' : ['helmet', 'shoulder', 'chase'][camera];
+const dir = ROOT + '/out/skybreak-bigair/';
+mkdirSync(dir, { recursive: true });
+const key = dir + spot + '-' + label + (clean ? '-clean-' : '-');
+const cart = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak-bigair' });
+const pedal = { south: true };
+async function play(n, pad = {}) {
+  if (!n) return;
+  await call('input', { op: 'set', ports: [pad] }, cart.session);
+  await cart.step(n);
+}
+async function tap(k) {
+  await play(3, { [k]: true });
+  await play(3);
+}
+async function read() {
+  return Object.fromEntries(
+    Object.entries(await cart.state())
+      .filter(([k]) => k.startsWith('game.'))
+      .map(([k, x]) => [k.slice(5), x]),
+  );
+}
+async function snap(name) {
+  const s = await read();
+  console.log(
+    name,
+    s.tick,
+    s.route,
+    s.phase,
+    s.guide,
+    s.jumpId,
+    s.jumpPeak,
+    s.jumpFilm,
+    s.jumpMedal,
+    s.jumpBest,
+    s.jumpResult,
+    s.jumpNew,
+    s.trailAir,
+    s.pumped,
+    s.lens,
+  );
+  if (!film) {
+    const file = key + name + '-' + gpu + '.png';
+    await cart.shot(file);
+    if (name !== 'guide') checkWorld(file);
+    else {
+      // The opaque guide covers the course. Check the actual prompt
+      // in its bottom row, including the action glyph.
+      const { w, h, rgb } = readPng(file);
+      assert.deepEqual([w, h], [1920, 1080]);
+      let ink = 0;
+      for (let y = 866; y < 943; y++)
+        for (let x = 880; x < 1630; x++) {
+          const i = 3 * (y * w + x);
+          if (rgb[i + 1] > 149 && rgb[i + 1] > rgb[i] + 37 && rgb[i + 2] > 151) ++ink;
+        }
+      assert.ok(ink > 620, 'No Big Air prompt in the riding guide');
+    }
+  }
+  return s;
+}
+try {
+  const [k, hop, apex, land, peak] = marks[spot];
+  await play(18);
+  await tap('south');
+  const home = await read();
+  const stepsToRoute = (k + 7 - home.route) % 7;
+  for (let i = 0; i < Math.min(stepsToRoute, 7 - stepsToRoute); i++)
+    await tap(stepsToRoute <= 3 ? 'right' : 'left');
+  for (const b of ['up', 'up']) await tap(b);
+  assert.equal((await snap('route')).mode, 5);
+  await tap('west');
+  assert.equal((await snap('guide')).guide, 1);
+  await tap('north');
+  const begin = await read();
+  assert.equal(begin.guide, 2);
+  assert.equal(begin.route, k);
+  assert.equal(
+    begin.spotChoice,
+    marks.findIndex(a => a[0] === k),
+  );
+  for (let j = begin.spotChoice; j < spot; j++) await tap('right');
+  for (let j = 0; j < (camera + 3 - begin.camera) % 3; ++j) await tap('r');
+  if (!!begin.hidden !== clean) await tap('l');
+  const menu = await snap('board');
+  assert.equal(menu.camera, camera);
+  assert.equal(menu.spotChoice, spot);
+  if (has('menu')) {
+    for (let n = 0; n < 7; n++) {
+      await tap('down');
+      const sample = await snap('summit' + n);
+      assert.equal(sample.route, (k + n + 1) % 7);
+      assert.equal(
+        sample.spotChoice,
+        marks.findIndex(a => a[0] === sample.route),
+      );
+    }
+    for (let j = marks.findIndex(a => a[0] === k); j < spot; j++) await tap('right');
+  }
+  const end = land + 42;
+  const script = [];
+  let now = 0;
+  await play(1, pedal);
+  if (!film) assert.equal((await snap('start')).tick, 0);
+  const times = [
+    24,
+    73,
+    124,
+    hop - 53,
+    hop - 27,
+    hop - 14,
+    hop - 7,
+    hop - 1,
+    hop + 3,
+    hop + 9,
+    hop + 19,
+    ...Array.from({ length: 13 }, (_, i) => Math.round(hop + ((land - hop) * (i + 1)) / 14)),
+    apex,
+    apex - 7,
+    apex + 14,
+    land - 31,
+    land - 16,
+    land - 15,
+    land - 6,
+    land - 1,
+    land,
+    land + 1,
+    land + 15,
+    land + 39,
+    end,
+  ];
+  const playTo = async (t, pad, name = t) => {
+    if (film) script.push({ frames: t - now, input: { ports: [pad] } });
+    else {
+      await play(t - now, pad);
+      if (name !== null) return await snap(name);
+    }
+  };
+  for (const t of [...new Set(times)].sort((a, b) => a - b)) {
+    const pad = { ...pedal };
+    if (t >= hop && t <= hop + 3) pad.west = true;
+    if (t > land - 16 && t <= land + 1) pad.down = true;
+    if (tour && (t === hop - 53 || t === hop + 19)) pad.r = true;
+    const s = await playTo(t, pad);
+    now = t;
+    if (film || t === end) continue;
+    assert.equal(s.phase, 1);
+    assert.equal(s.jumpId, spot + 1);
+    assert.equal(s.tick, t);
+    if (t === apex) assert.ok(Math.abs(s.jumpPeak - peak) <= 4);
+    if (t === land) assert.ok(s.pumped > 0);
+  }
+  const start = Math.max(hop - 19, end - 361);
+  const length = 2 * (end - start);
+  for (const d of [
+    6,
+    32,
+    2 * (apex - start) - 52,
+    2 * (apex - start) - 14,
+    2 * (apex - start),
+    2 * (apex - start) + 23,
+    2 * (land - start) - 38,
+    2 * (land - start),
+    length - 23,
+    length,
+  ]) {
+    if (end + d <= now) continue;
+    await playTo(end + d, {}, 'side' + d);
+    now = end + d;
+  }
+  if (film)
+    await call('frame', { op: 'video', steps: script, frames: now, path: key + gpu + '.mp4' }, cart.session);
+  const result = await snap('end');
+  assert.equal(result.jumpFilm, 1);
+  assert.equal(result.lens, 2);
+  assert.equal(result.jumpResult, 3);
+  assert.ok(result.jumpBest >= peak - 4);
+  assert.equal(result.jumpMedal, 3);
+  assert.equal(result.replayRun, 0);
+  if (!film) {
+    await tap('north');
+    const repeat = await snap('repeat');
+    assert.equal(repeat.jumpFilm, 1);
+    assert.equal(repeat.replayRun, 1);
+    assert.ok(repeat.tick < result.tick);
+    await tap('south');
+    const fresh = await snap('again');
+    assert.equal(fresh.jumpFilm, 0);
+    assert.equal(fresh.tick, 5);
+    assert.equal(fresh.jumpPeak, 0);
+    assert.equal(fresh.jumpId, spot + 1);
+    if (has('falls')) {
+      await play(122, { south: true, left: true });
+      await play(3);
+      const crash = await snap('fall');
+      assert.equal(crash.phase, 4);
+      assert.equal(crash.jumpFilm, 0);
+      await tap('south');
+      const restarted = await snap('recovered');
+      assert.equal(restarted.phase, 1);
+      assert.equal(restarted.tick, 5);
+      assert.equal(restarted.jumpPeak, 0);
+      assert.equal(restarted.jumpBest, fresh.jumpBest);
+      await play(122, { south: true, left: true });
+      await tap('west');
+      const choose = await snap('choose');
+      assert.equal(choose.guide, 2);
+      assert.equal(choose.spotChoice, spot);
+    }
+    await tap('east');
+    const normal = await snap('back');
+    assert.equal(normal.phase, 0);
+    assert.equal(normal.jumpId, 0);
+    assert.equal(normal.practice, 0);
+  }
+} finally {
+  await cart.close();
+}

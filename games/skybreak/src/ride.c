@@ -532,6 +532,7 @@ static void copyLanding(Ride *r, int move) {
 }
 
 #include "trail.inc"
+#include "bigair.inc"
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
@@ -540,7 +541,10 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->brakePull < .0001f)
     r->brakePull = 0;
   if (r->trail) {
+    float previous = r->s;
     rideTrail(r, fminf(1, fmaxf(-1, steer)), pedal, brake, jump);
+    if (r->jump.id)
+      measureJump(r, previous);
     return;
   }
   if (r->responseTicks)

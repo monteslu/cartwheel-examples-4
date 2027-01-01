@@ -90,7 +90,7 @@ static bool replayInput(const bool *tap, const bool *held) {
     if (replayRun && g.tick == replayEnd())
       watchFrame(oldest);
   }
-  if (held[3]) {
+  if (held[3] && liveBike.jump.rolled < ROLLOUT) {
     replayRun = 0;
     watchFrame(g.tick - (tap[3] ? 1 : 3));
   } else if (replayRun && (replayHalf ^= 1)) {

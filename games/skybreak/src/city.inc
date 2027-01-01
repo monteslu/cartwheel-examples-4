@@ -21,7 +21,7 @@ static bool underCliff(P p, float radius) {
   return false;
 }
 static t3_material *citySky;
-static t3_texture *cityShade, *rooftops;
+static t3_texture *cityShade, *rooftops, *valleyAir;
 static cw_res addresses, outerPlan, streets, villagePlan;
 
 #include "divide.inc"
@@ -31,15 +31,46 @@ static void registerCity(void) {
       {"estuary", CW_SURFACE_TEXTURE},  {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
       {"county", CW_SURFACE_TEXTURE},   {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
       {"mapBox", CW_SURFACE_VEC4},      {"sun", CW_SURFACE_VEC3},         {"clouds", CW_SURFACE_TEXTURE},
-      {"rooftops", CW_SURFACE_TEXTURE}, {"wind", CW_SURFACE_FLOAT}};
+      {"rooftops", CW_SURFACE_TEXTURE}, {"wind", CW_SURFACE_FLOAT},       {"air", CW_SURFACE_TEXTURE}};
   static const cw_surface_param urban[] = {{"sun", CW_SURFACE_VEC3},      {"mapBox", CW_SURFACE_VEC4},
                                            {"shade", CW_SURFACE_TEXTURE}, {"plan", CW_SURFACE_TEXTURE},
-                                           {"grit", CW_SURFACE_TEXTURE},  {"rooftops", CW_SURFACE_TEXTURE}};
+                                           {"grit", CW_SURFACE_TEXTURE},  {"rooftops", CW_SURFACE_TEXTURE},
+                                           {"air", CW_SURFACE_TEXTURE}};
   if (!cw_surface_register(&(cw_surface_desc){
           .name = "sbsky", .params = skyParams, .param_count = sizeof skyParams / sizeof skyParams[0]}) ||
       !cw_surface_register(&(cw_surface_desc){
           .name = "sbmetro", .params = urban, .param_count = sizeof urban / sizeof urban[0]}))
     CW_FATAL("Could not register the city surfaces");
+}
+// The cover over the road is evaluated at each vertex. A second
+// projection of the same field at the height of the quays lets light
+// shafts fall between the city blocks. Use a second channel for the
+// density of the air trapped between the two walls of the valley.
+static void surveyAir(void) {
+  enum { SIDE = 1024 };
+  const float sunX = TOWN_X - TOWN_Y * day.direction.x / day.direction.y;
+  const float sunZ = TOWN_Z - TOWN_Y * day.direction.z / day.direction.y;
+  // The first upload owns a copy. The existing raster buffer is still
+  // empty and can be reused before metropolis draws the city shadows.
+  _Static_assert(SIDE <= DISTRICT, "valley survey fits the raster buffer");
+  uint8_t *pixels = (uint8_t *)silhouettes;
+  for (int row = 0; row < SIDE; row++) {
+    float v = ((row + .5f) / SIDE - .5f) * SHADOW_SPAN;
+    for (int col = 0; col < SIDE; col++) {
+      float u = ((col + .5f) / SIDE - .5f) * SHADOW_SPAN;
+      float moist = .68f * tuftField(u * .00112f, v * .0017f) + .32f * tuftField(v * .0037f, u * .00261f);
+      pixels[0] = (uint8_t)(255 * sunBreak(sunX + u, sunZ + v) + .5f);
+      pixels[1] = (uint8_t)(127.5f * (1 + moist));
+      pixels += 4;
+    }
+  }
+  valleyAir = t3_data_texture_new(SIDE, SIDE, (uint8_t *)silhouettes);
+  valleyAir->generate_mipmaps = true;
+  valleyAir->min_filter = T3_LINEAR_MIPMAP_LINEAR;
+  valleyAir->mag_filter = T3_LINEAR;
+  valleyAir->wrap_s = valleyAir->wrap_t = T3_CLAMP_TO_EDGE;
+  cw_surface_set_texture(citySky, "sbsky", "air", valleyAir);
+  cw_surface_set_texture(metro, "sbmetro", "air", valleyAir);
 }
 static void makeDistrict(void) {
   if (citySky)
@@ -93,6 +124,7 @@ static void makeDistrict(void) {
   cw_surface_set_texture(citySky, "sbsky", "shadow", cityShade);
   cw_surface_set(citySky, "sbsky", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
   cw_surface_set(citySky, "sbsky", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+  surveyAir();
   cw_surface_set_texture(metro, "sbmetro", "shade", cityShade);
   cw_surface_set_texture(metro, "sbmetro", "plan", cw_res_texture(townImages[2]));
   cw_surface_set_texture(metro, "sbmetro", "grit", cw_res_texture(surface[SOIL]));
@@ -107,6 +139,7 @@ static void freeDistrict(void) {
   cw_surface_remove(metro, "sbmetro");
   t3_release(metro);
   t3_release(citySky);
+  t3_release(valleyAir);
   t3_release(cityShade);
   t3_release(rooftops);
   cw_res_release(addresses);

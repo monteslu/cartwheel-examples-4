@@ -48,6 +48,19 @@ typedef struct {
   int load, ready, exit, cooldown, notice, pumps;
   float peak, gain;
 } Berm;
+enum { TAKEOFFS = 28, ROLLOUT = 42 };
+typedef struct {
+  int route;
+  const char *name;
+  float run, lip;
+  int target;      // tyre clearance in centimetres
+  int early, late; // safe takeoff window in ticks around the lip
+} Takeoff;
+extern const Takeoff takeoffs[TAKEOFFS];
+typedef struct {
+  int id, launch, apex, landing, rolled, peak, pump, whip, rank, missed;
+  float station, offset;
+} BigAir;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
@@ -57,6 +70,7 @@ typedef struct {
   Duel duel;
   Sweep sweep;
   Berm berm;
+  BigAir jump;
   int paint;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route
@@ -85,6 +99,12 @@ typedef struct {
   float bankHeight, bankRoll, compression, forkVelocity;
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
+int firstTakeoff(int route);
+void startJump(Ride *r, int spot, bool direct);
+float lipDistance(const Ride *r);
+float ticksToLip(const Ride *r);
+bool hopWindow(const Ride *r);
+bool pumpWindow(const Ride *r);
 int recordIndex(int route, int mode);
 int length(int route);
 float crownAxis(float s);

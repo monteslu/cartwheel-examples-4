@@ -1,8 +1,9 @@
-import { districtLight, cloudLight, aerial } from './sbvalley.mjs';
+import { districtLight, valleySun, valleyAir } from './sbvalley.mjs';
 // Real footprints, setbacks and roof levels supply the silhouettes.
 // The louvres are integrated out once the spacing falls below a pixel.
 export const name = 'sbmetro';
 export const params = {
+  air: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   sun: 'vec3',
   mapBox: 'vec4',
   grit: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true, srgb: true },
@@ -99,7 +100,7 @@ export function surface({ TSL, p, base, caster }) {
   const projection = positionWorld.xz.sub(p.sun.xz.mul(height.div(p.sun.y)));
   const projected = projection.sub(p.mapBox.xy).toVar();
   const { ceiling } = districtLight(TSL, p.shade, projected.div(p.mapBox.w));
-  const cloud = cloudLight(TSL, projected);
+  const cloud = valleySun(TSL, p, projected);
   // The solar disc softens a cast shadow across several pixels
   // at 7x. Filter only after testing each receiver against the height.
   const shadow = projected.div(p.mapBox.w).toVar();
@@ -228,6 +229,6 @@ export function surface({ TSL, p, base, caster }) {
   const wall = select(canopy, leaf, select(uv.y.lessThan(-5.55), lane, dry));
   const cosine = max(0, dot(normalize(eye).negate(), p.sun));
   const rails = railColour(TSL, p, uv, grid, positionWorld, normal, eyeRay.negate(), open, direct);
-  const color = aerial(TSL, select(uv.y.lessThan(-8), rails, wall), length(eye), cosine);
+  const color = valleyAir(TSL, p, p.shade, select(uv.y.lessThan(-8), rails, wall), length(eye), cosine, site, height);
   return { output: vec4(color.mul(base.color.rgb).add(base.emissive), 1) };
 }

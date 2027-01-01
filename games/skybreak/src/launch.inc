@@ -257,7 +257,10 @@ static void routePanel(void) {
   cw_r2d_line(V(87, 531), V(664, 531), 1.7f, C(0x90b5cb69));
   modeList(k);
   startButton();
-  keyLine("{jump}   Guide", 433, 958, 32, CW_WHITE);
+  if (g.trail)
+    keyLine("{jump}  Guide & Big Air", 393, 958, 27, CW_WHITE);
+  else
+    keyLine("{jump}   Guide", 433, 958, 32, CW_WHITE);
   cw_r2d_set_transform(NULL);
   if (g.sprint)
     sprintCard(k);
@@ -367,8 +370,8 @@ static void ridingGuide(void) {
     unsigned tint[] = {0xf89149ff, 0, 0, 0xd6dddfff, 0x3dbeffff, 0x31df9aff, 0xeb4d97ff};
     skyBand(778, 838, 888, 915, C(tint[g.paint]), C(g.paint == 6 ? 0x4dfbffff : tint[g.paint]));
   }
-  railTitle(sans,
-            g.trail ? "Six moves in 30 s. Ride up the bank and back."
-                    : "Flow, Cup and Sprint jump automatically at speed.",
-            889, 899, 30, 0, AQUA);
+  if (g.trail)
+    keyLine("{brake}    Big Air     /     28 jump challenges", 889, 901, 31, AQUA);
+  else
+    railTitle(sans, "Flow, Cup and Sprint jump automatically at speed.", 889, 899, 30, 0, AQUA);
 }
