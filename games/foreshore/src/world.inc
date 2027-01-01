@@ -24,7 +24,7 @@ static t3_renderer *render;
 static t3_camera *eye;
 static t3_scene *world;
 static t3_object *parent, *sky, *cars[CARS];
-enum { VISTA, GRASS, ROAD, PINE, ROCK, PLAIN, AUTO, MAXV = 60000 };
+enum { VISTA, GRASS, ROAD, PINE, ROCK, PLAIN, AUTO, GLAZING, MAXV = 60000 };
 static cw_res surface[PLAIN];
 static float opacity = 1;
 static int n, tex, coating;
@@ -38,8 +38,10 @@ static t3_object *flush(void) {
   if (!n)
     return NULL;
   t3_geometry *geo = t3_geometry_new();
-  bool paint = tex == AUTO || tex == ROAD || tex == VISTA || tex == GRASS;
-  t3_material *mat = paint ? t3_retain(tex == AUTO    ? carPaint
+  bool automotive = tex == AUTO || tex == GLAZING;
+  bool paint = automotive || tex == ROAD || tex == VISTA || tex == GRASS;
+  t3_material *mat = paint ? t3_retain(tex == GLAZING ? carWindow
+                                       : tex == AUTO  ? carPaint
                                        : tex == ROAD  ? seal
                                        : tex == GRASS ? terrainPaint
                                                       : sea)
@@ -47,7 +49,7 @@ static t3_object *flush(void) {
   t3_attribute *a = t3_attribute_new(T3_FLOAT32, xyz, n, 3);
   t3_geometry_set_attribute(geo, T3_ATTR_POSITION, a);
   t3_release(a);
-  if (tex == AUTO)
+  if (automotive)
     trafficGeometry(geo);
   else if (tex != VISTA) {
     a = t3_attribute_new(T3_FLOAT32, rgb, n, 3);
@@ -103,7 +105,7 @@ static void vertex(P p, Tint c, float u, float v) {
     flush();
   xyz[n] = p;
   rgb[n] = c;
-  uv[n++] = (t3_vec2){tex == AUTO ? coating : u, v};
+  uv[n++] = (t3_vec2){(tex == AUTO || tex == GLAZING) ? coating : u, v};
 }
 static void tri(P a, P b, P c, Tint t) {
   vertex(a, t, 0, 0);
@@ -263,18 +265,17 @@ static void view(const Race *run, int mode, int title) {
       sedan(i);
   }
   float nearest = 1.e5f;
+  int leadCar = 0;
   for (int i = 0; i < CARS; i++) {
     float t = traffic(i, run->ticks);
     place(cars[i], t, lane(i), 0);
     cars[i]->visible = run->mode != CRUISE && t > run->s - 24 && t < run->s + 310;
     rollCar(i, t);
     if (fabsf(t - run->s) < nearest) {
-      footprint("vehicle", lane(i), t, 0);
       nearest = fabsf(t - run->s);
+      leadCar = i;
     }
   }
-  if (run->mode == CRUISE)
-    footprint("vehicle", 0, -1000, 0);
   float s = run->s;
   tide(s, run->ticks / 60.f);
   for (int part = 0; part < COUNT; part++)
@@ -360,6 +361,8 @@ static void view(const Race *run, int mode, int title) {
   projectSun(at(s + 7, 0, 1));
   truckShadows(&rigs[0], true);
   truckShadows(&rigs[1], false);
+  groundWheels(leadCar, run->mode != CRUISE);
+  reflectTraffic(run, leadCar);
   cw_render3d_window_target(render);
   expose(w, h, (heading(s) - yaw) * .5f, .108f, run->phase == RIDING && title < 0 ? run->speed : 0, 1.077f);
 }

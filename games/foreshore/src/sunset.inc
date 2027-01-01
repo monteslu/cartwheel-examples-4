@@ -1,7 +1,9 @@
 // The panorama's sun is 34 degrees east of north and five degrees
 // above the horizon. Keep the shadow, rim light and sea aligned with it.
 #include "cartwheel/surface.h"
-static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint;
+static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint, *carWindow;
+static t3_render_target *surround;
+static t3_camera *oncoming;
 static t3_render_target *depths;
 static t3_camera *solar;
 static t3_scene *casters;
@@ -67,10 +69,10 @@ static void sunset(void) {
   cw_surface_set_texture(sea, "fscoast", "grain", grain);
   direction("fscoast", "sun", sun);
   static const cw_surface_param roadParams[] = {
-      {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},     BEAM_PARAMS,
-      {"vehicle", CW_SURFACE_VEC4},      {"racer", CW_SURFACE_VEC4},        {"rival", CW_SURFACE_VEC4},
-      {"axles", CW_SURFACE_VEC4},        {"contactPoint", CW_SURFACE_VEC4}, {"blueAxles", CW_SURFACE_VEC4},
-      {"blueContact", CW_SURFACE_VEC4}};
+      {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},   BEAM_PARAMS,
+      {"frontTyres", CW_SURFACE_VEC4},   {"rearTyres", CW_SURFACE_VEC4},  {"racer", CW_SURFACE_VEC4},
+      {"rival", CW_SURFACE_VEC4},        {"axles", CW_SURFACE_VEC4},      {"contactPoint", CW_SURFACE_VEC4},
+      {"blueAxles", CW_SURFACE_VEC4},    {"blueContact", CW_SURFACE_VEC4}};
   seal = layer("fsseal", roadParams, sizeof roadParams / sizeof *roadParams);
   cw_res_texture(surface[ROAD])->anisotropy = 12;
   cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));
@@ -85,12 +87,30 @@ static void sunset(void) {
   cw_surface_set_texture(terrainPaint, "fsbank", "rock", cw_res_texture(surface[ROCK]));
   cw_surface_set_texture(terrainPaint, "fsbank", "grain", grain);
   beam("fsbank", terrainPaint);
-  static const cw_surface_param carParams[] = {
-      BEAM_PARAMS, {"panorama", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE}};
+  static const cw_surface_param carParams[] = {BEAM_PARAMS,
+                                               {"panorama", CW_SURFACE_TEXTURE},
+                                               {"grain", CW_SURFACE_TEXTURE},
+                                               {"surround", CW_SURFACE_TEXTURE},
+                                               {"probeEye", CW_SURFACE_VEC4}};
   carPaint = layer("fstraffic", carParams, sizeof carParams / sizeof *carParams);
-  cw_surface_set_texture(carPaint, "fstraffic", "panorama", cw_res_texture(surface[VISTA]));
-  cw_surface_set_texture(carPaint, "fstraffic", "grain", grain);
-  beam("fstraffic", carPaint);
+  carWindow = t3_mesh_lambert_material_new(0xffffff);
+  carWindow->side = T3_DOUBLE_SIDE;
+  carWindow->transparent = true;
+  carWindow->fog = false;
+  carWindow->depth_write = false;
+  if (!cw_surface_apply(carWindow, "fstraffic"))
+    CW_FATAL("Foreshore glazing material unavailable");
+  t3_render_target_options reflective = t3_render_target_options_default();
+  reflective.type = T3_HALF_FLOAT_TYPE;
+  surround = t3_render_target_new(448, 280, &reflective);
+  oncoming = t3_perspective_camera_new(118, 1.6f, .085f, 4000);
+  for (int j = 0; j < 2; j++) {
+    t3_material *piece = j ? carPaint : carWindow;
+    cw_surface_set_texture(piece, "fstraffic", "panorama", cw_res_texture(surface[VISTA]));
+    cw_surface_set_texture(piece, "fstraffic", "grain", grain);
+    cw_surface_set_texture(piece, "fstraffic", "surround", surround->texture);
+    beam("fstraffic", piece);
+  }
 }
 static void cast(t3_mesh *mesh) {
   if (projectionCount == (int)(sizeof projections / sizeof *projections))
@@ -138,6 +158,10 @@ static void clearSunset(void) {
   t3_release(terrainPaint);
   cw_surface_remove(carPaint, "fstraffic");
   t3_release(carPaint);
+  cw_surface_remove(carWindow, "fstraffic");
+  t3_release(carWindow);
+  t3_release(surround);
+  t3_release(oncoming);
   t3_release(casters);
   t3_release(seal);
   t3_release(sea);

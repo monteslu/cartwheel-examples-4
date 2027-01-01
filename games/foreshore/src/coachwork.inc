@@ -1,6 +1,6 @@
 // Rounded fenders follow the wheel openings. The roof line, glass,
 // wheelbase and nose profiles change for each car on the road.
-static t3_object *wheel[CARS][2];
+static t3_object *wheel[CARS][4];
 static void trafficGeometry(t3_geometry *geo) {
   static P normals[MAXV], flat[MAXV];
   static t3_vec4 paint[MAXV];
@@ -40,68 +40,133 @@ typedef struct {
   int style;
 } Car;
 static const Car fleet[CARS] = {
-    {0xc33023, 1.345f, -1.07f, .39f, 1.315f, .091f, 0}, {0xf1d9ae, 1.611f, -1.645f, .738f, 1.421f, .127f, 1},
+    {0xa91c18, 1.345f, -1.07f, .39f, 1.315f, .091f, 0}, {0xf1d9ae, 1.611f, -1.645f, .738f, 1.421f, .127f, 1},
     {0x166269, 1.372f, -.94f, .418f, 1.346f, .074f, 2}, {0x593839, 1.47f, -1.238f, .612f, 1.277f, .121f, 3},
     {0xb57921, 1.432f, -1.56f, .43f, 1.344f, .096f, 1}, {0x1d314e, 1.404f, -1.07f, .512f, 1.353f, .072f, 2},
     {0x7597a9, 1.342f, -.93f, .31f, 1.284f, .081f, 0},
 };
-enum { METALLIC, GLASS, TYRE, CHROME, LAMP };
+enum { METALLIC, GLASS, TYRE, CHROME, LAMP, LINING };
+#include "cabin.inc"
+enum { LIP = 10, RIBS = 17 };
 static void coach(const Car *car, int side, float z, P *ring) {
-  float nose = ease((fabsf(z) - 1.635f) / .452f);
-  float flare = expf(-8.34f * (fabsf(z) - car->base) * (fabsf(z) - car->base));
-  float w = .862f + .058f * flare - nose * car->flare;
+  float width = ease((fabsf(z) - 1.654f) / .534f);
   float arch = fabsf(z) - car->base;
-  float h = .839f + .056f * flare - .138f * ease((z - 1.08f) / .98f) + .021f * car->style;
-  float opening = fabsf(arch) < .372f ? .324f + sqrtf(.372f * .372f - arch * arch) : .172f;
-  float noseTop = fmaxf(0, z - 1.37f);
-  ring[0] = PT(side * (w - .09f), opening, z);
-  ring[1] = PT(side * (w - .031f), opening + .014f, z);
-  ring[2] = PT(side * (w - .016f), opening + .034f, z);
-  ring[3] = PT(side * w, h * .75f + opening * .25f, z);
-  ring[4] = PT(side * (w + .006f), h - .038f, z);
-  ring[5] = PT(side * (w - .009f), h, z);
-  ring[6] = PT(side * (w - .061f), h + .034f, z);
-  ring[7] = PT(side * .631f, h + .029f, z);
-  ring[8] = PT(side * .453f, h + .018f + .018f * noseTop, z);
-  ring[9] = PT(0, h + .033f + .033f * noseTop, z);
+  float flare = expf(-8.34f * arch * arch);
+  float w = .855f + .067f * flare - width * car->flare;
+  float h = .833f + .056f * flare - .127f * ease((z - 1.1f) / 1.f) + .02f * car->style;
+  float opening = fabsf(arch) < .374f ? .321f + sqrtf(.374f * .374f - arch * arch) : .17f;
+  float waist = h - opening;
+  float shroud = .052f * ease((z - 1.157f) / .353f) * ease((2.148f - z) / .427f);
+  ring[0] = PT(side * (w - .093f), opening, z);
+  ring[1] = PT(side * (w - .022f), opening + .006f, z);
+  ring[2] = PT(side * (w - .013f), opening + .019f, z);
+  ring[3] = PT(side * (w - .024f), opening + waist * .231f, z);
+  ring[4] = PT(side * (w - .021f), opening + waist * .365f, z);
+  ring[5] = PT(side * (w - .014f), opening + waist * .482f, z);
+  ring[6] = PT(side * w, opening + waist * .717f, z);
+  ring[7] = PT(side * (w + .009f), opening + waist * .868f, z);
+  ring[8] = PT(side * (w + .006f), h - .023f, z);
+  ring[9] = PT(side * (w - .009f), h + .015f, z);
+  ring[10] = PT(side * (w - .049f), h + .034f, z);
+  ring[11] = PT(side * (w - .096f), h + .041f, z);
+  ring[12] = PT(side * .612f, h + .033f, z);
+  ring[13] = PT(side * .534f, h + .018f, z);
+  ring[14] = PT(side * .422f, h + .021f + .21f * shroud, z);
+  ring[15] = PT(side * .307f, h + .024f + .5f * shroud, z);
+  ring[16] = PT(0, h + .028f + .49f * shroud, z);
+  for (int k = 0; k < RIBS; k++) {
+    float x = ring[k].x;
+    float curve = x * x;
+    float radius = .027f * curve + .23f * curve * curve * curve;
+    ring[k].z -= copysignf(width * radius, z);
+  }
+}
+static void doors(const Car *car, int side) {
+  // Follow both rocker panels and the swage line above each wheel.
+  P p[RIBS], q[RIBS];
+  coating = TYRE;
+  for (int k = 0; k < 3; k++) {
+    if (k == 1 && car->style != 1)
+      continue;
+    float z = k == 0 ? (car->style == 1 ? -.836f : -.431f) : k == 1 ? -.167f : .813f;
+    coach(car, side, z, p);
+    for (int j = 2; j <= LIP; j++) {
+      P out = PT(side * .0018f, .002f, 0);
+      rod(add(p[j - 1], out), add(p[j], out), .0026f, .0026f, 0x101019, 4);
+    }
+  }
+  for (int k = -40; k <= 41; k++) {
+    float z = k * .047f;
+    coach(car, side, z, p);
+    if (k > -40) {
+      if (z > car->nose + .58f || z < -1.62f) {
+        P up = PT(0, .0018f, 0);
+        rod(add(q[12], up), add(p[12], up), .0032f, .0032f, 0x11111a, 4);
+      }
+      if (fabsf(z) < .884f) {
+        P out = PT(side * .004f, -.009f, 0);
+        rod(add(q[2], out), add(p[2], out), .016f, .016f, 0x1a171c, 6);
+      }
+    }
+    memcpy(q, p, sizeof q);
+  }
+  coating = CHROME;
+  rod(PT(.861f * side, .292f, -.94f), PT(.861f * side, .255f, .893f), .007f, .007f, 0xc1b8a5, 5);
+  coating = TYRE;
+  P slot = PT(.873f * side, .687f, .824f);
+  for (int j = 0; j < 3; j++) {
+    rod(slot, add(slot, PT(-.015f * side, -.11f, -.026f)), .011f, .012f, 0x151217, 6);
+    slot.z -= .034f;
+  }
 }
 static void bodywork(const Car *car) {
   for (int side = -1; side <= 1; side += 2) {
-    P old[10], ring[10];
+    P old[RIBS], ring[RIBS];
     for (int k = 0; k <= 126; k++) {
       float z = (k - 63) / 30.f;
       coach(car, side, z, ring);
       if (k) {
-        for (int j = 1; j < 10; j++) {
-          Tint base = t3_color_hex(j == 1 ? 0x211c24 : car->paint);
+        for (int j = 1; j < RIBS; j++) {
+          if (j > LIP && z > -1.636f && z < car->nose + .674f)
+            continue;
           coating = j == 1 ? TYRE : METALLIC;
-          panel(old[j - 1], old[j], ring[j], ring[j - 1], lit(base, j == 2 ? .78f : j == 4 ? 1.19f : 1));
+          Tint color = t3_color_hex(j == 1 ? 0x211c24 : car->paint);
+          float light = j <= 3 ? .754f : j == 7 ? 1.152f : j == 13 ? .868f : 1;
+          panel(old[j - 1], old[j], ring[j], ring[j - 1], lit(color, light));
         }
       }
       if (k == 0 || k == 126) {
-        for (int j = 1; j <= 6; j++) {
+        // A shallow convex nose ties the fenders into the grille.
+        coating = METALLIC;
+        for (int j = 1; j <= 7; j++) {
           P a = ring[j - 1], b = ring[j];
           panel(a, b, PT(0, b.y, z), PT(0, a.y, z), t3_color_hex(car->paint));
         }
-        panel(ring[6], ring[7], ring[8], ring[9], t3_color_hex(car->paint));
+        P anchor = PT(0, ring[7].y, z);
+        for (int j = 8; j < RIBS; j++)
+          tri(anchor, ring[j - 1], ring[j], t3_color_hex(car->paint));
       }
       memcpy(old, ring, sizeof old);
     }
+    doors(car, side);
   }
   coating = TYRE;
-  block(0, .27f, 0, .738f, .092f, 1.98f, 0x111119);
-  block(0, .591f, 0, .719f, .112f, 1.933f, 0x121119);
+  block(0, .27f, 0, .725f, .092f, 1.982f, 0x111119);
+  block(0, .591f, 0, .709f, .112f, 1.924f, 0x121119);
 }
-
 static P roofPoint(const Car *car, int side, float z, float x) {
   float cap = car->height;
   float rear = 1 - ease((z + 1.837f) / (1.837f + car->cabin));
-  float front = ease((z - car->nose) / (.74f));
+  float rise = fminf(1, fmaxf(0, (z - car->nose) / .74f));
+  float front = .727f * rise + .273f * ease(rise);
   float t = fmaxf(rear, front);
-  return PT(x * side * (.655f + .153f * t), cap - (cap - .856f - .017f * car->style) * t - .043f * x * x, z);
+  return PT(x * side * (.655f + .153f * t), cap - (cap - .856f - .017f * car->style) * t - .043f * x * x,
+            z - .081f * x * x * front);
 }
 
-static void roof(const Car *car) {
+#include "trim.inc"
+
+static void roof(const Car *car, bool glass) {
   float last = -1.84f, end = car->nose + .74f;
   for (int side = -1; side <= 1; side += 2) {
     for (int k = 1; k <= 48; k++) {
@@ -110,33 +175,49 @@ static void roof(const Car *car) {
       P a = roofPoint(car, side, last, 1), b = roofPoint(car, side, z, 1);
       P c = PT(.811f * side, .834f + .022f * car->style, z);
       P d = PT(c.x, c.y, last);
-      bool pillar = (!cabin && z < car->cabin) || fabsf(z + .278f) < .051f || z > car->nose + .587f;
+      bool pillar = (!cabin && z < car->cabin) || fabsf(z + .326f) < .044f || z > car->nose + .641f;
       coating = pillar ? METALLIC : GLASS;
-      panel(a, b, c, d, t3_color_hex(pillar ? car->paint : 0x192536));
+      if (glass != pillar) {
+        if (!glass && cabin)
+          coating = TYRE;
+        panel(a, b, c, d, t3_color_hex(pillar ? (cabin ? 0x211e21 : car->paint) : 0x192536));
+      }
       for (int j = 0; j < 10; j++) {
         float u = j * .1f, v = u + .1f;
         bool paint = cabin || j == 9 || z > car->nose + .678f || z < car->cabin - .74f;
+        if (paint == glass)
+          continue;
         coating = paint ? METALLIC : GLASS;
         panel(roofPoint(car, side, last, u), roofPoint(car, side, z, u), roofPoint(car, side, z, v),
               roofPoint(car, side, last, v), t3_color_hex(paint ? car->paint : 0x1a2531));
       }
-      if (!cabin) {
+      if (!glass) {
         coating = TYRE;
-        rod(a, b, .017f, .017f, 0x141415, 6);
+        rod(a, b, .014f, .014f, 0x141415, 6);
+        rod(c, d, .012f, .012f, 0x201e23, 6);
+        if (!cabin) {
+          P u = roofPoint(car, side, last, .895f), v = roofPoint(car, side, z, .895f);
+          rod(u, v, .012f, .012f, 0x131019, 6);
+        }
       }
       last = z;
     }
     last = -1.84f;
+    if (glass)
+      continue;
+    coating = TYRE;
+    // Twin blades rest along the lower edges of the laminated screen.
+    P start = roofPoint(car, side, car->nose + .585f, .068f);
+    P endTip = roofPoint(car, side, car->nose + .508f, .786f);
+    start.y += .022f;
+    endTip.y += .025f;
+    P centre = add(mul(start, .467f), mul(endTip, .533f));
+    P base = roofPoint(car, side, car->nose + .682f, .721f);
+    rod(start, endTip, .009f, .008f, 0x101115, 5);
+    rod(base, add(centre, PT(0, .004f, .011f)), .013f, .008f, 0x141419, 6);
     coating = CHROME;
     rod(PT(side * .844f, .888f, -1.211f), PT(side * .844f, .888f, .989f), .012f, .012f, 0x818385, 7);
-    coating = TYRE;
-    float z = car->nose + .38f;
-    rod(PT(side * .796f, .932f, z), PT(side * 1.013f, 1.010f, z), .021f, .028f, 0x15131b, 7);
-    coating = METALLIC;
-    rod(PT(side * .934f, 1.027f, z), PT(side * 1.081f, 1.027f, z), .054f, .046f, car->paint, 10);
-    coating = TYRE;
-    for (int j = 0; j < (car->style == 1 ? 2 : 1); j++)
-      block(side * .868f, .73f, -.09f - j * .771f, .016f, .022f, .098f, 0x201e22);
+    doorMirror(car, side);
     if (car->style == 1) {
       coating = CHROME;
       rod(PT(.524f * side, car->height + .028f, car->cabin), PT(.524f * side, car->height + .028f, car->nose),
@@ -150,101 +231,39 @@ static void roof(const Car *car) {
   }
 }
 
-static void lamp(float x, float y, float z, float radius) {
-  coating = CHROME;
-  rod(PT(x, y, z), PT(x, y, z + .033f), radius, radius * .91f, 0x534b46, 20);
-  coating = LAMP;
-  rod(PT(x, y, z + .034f), PT(x, y, z + .051f), radius * .84f, radius * .64f, 0xffd18a, 20);
-  rod(PT(x, y, z + .051f), PT(x, y, z + .056f), radius * .56f, radius * .43f, 0xffecc5, 18);
-}
-static void fascia(const Car *car) {
-  coating = TYRE;
-  float lift = .036f * car->style;
-  block(0, .599f + lift, 2.096f, .71f, .109f, .034f, 0x131019);
-  block(0, .286f, 2.107f, .667f, .076f, .031f, 0x211e23);
-  coating = CHROME;
-  for (int i = 0; i < 6; i++) {
-    float y = .521f + lift + .028f * i;
-    rod(PT(-.357f, y, 2.135f), PT(.357f, y, 2.135f), .006f, .006f, 0x938780, 6);
-  }
-  for (int i = -7; i <= 7; i++) {
-    float x = i * .076f;
-    rod(PT(x, .241f, 2.142f), PT(x, .337f, 2.142f), .004f, .004f, 0x645c5a, 5);
-  }
-  for (int side = -1; side <= 1; side += 2) {
-    coating = METALLIC;
-    rod(PT(side * .673f, .429f, 2.127f), PT(side * .812f, .434f, 2.034f), .06f, .062f, car->paint, 9);
-    rod(PT(0, .429f, 2.127f), PT(side * .673f, .429f, 2.127f), .06f, .06f, car->paint, 9);
-    if (car->style == 2 || car->style == 1) {
-      lamp(side * .473f, .611f + lift, 2.133f, .083f);
-      lamp(side * .642f, .611f + lift, 2.133f, .085f);
-    } else {
-      coating = CHROME;
-      block(side * .539f, .603f + lift, 2.132f, .167f, .073f, .009f, 0x89746c);
-      lamp(side * .471f, .6f + lift, 2.139f, .057f);
-      lamp(side * .614f, .6f + lift, 2.139f, .054f);
-      coating = LAMP;
-      block(side * .546f, .67f + lift, 2.143f, .161f, .008f, .007f, 0xefbc8c);
-      block(side * .694f, .61f + lift, 2.143f, .013f, .064f, .006f, 0xff7225);
-    }
-    coating = LAMP;
-    block(side * .719f, .61f + lift, 2.124f, .023f, .058f, .011f, 0xd05312);
-    block(side * .575f, .682f, -2.112f, .173f, .063f, .019f, 0xab1910);
-    coating = TYRE;
-    rod(PT(side * .702f, .183f, 2.108f), PT(side * .855f, .214f, 1.795f), .025f, .031f, 0x151018, 9);
-    rod(PT(0, .181f, 2.108f), PT(side * .702f, .183f, 2.108f), .021f, .026f, 0x151018, 9);
-  }
-  coating = CHROME;
-  block(0, .422f, 2.198f, .193f, .058f, .012f, 0xd6cac2);
-  coating = TYRE;
-  for (int i = 0; i < 6; i++)
-    block(-.132f + i * .052f, .422f, 2.212f, .012f, .028f, .003f, 0x242228);
-  coating = CHROME;
-  rod(PT(0, .616f + lift, 2.139f), PT(0, .616f + lift, 2.146f), .043f, .043f, 0xf8ede3, 4);
-}
+#include "headlights.inc"
 
-static void tyre(int side, int spokes) {
-  float ring[] = {.664f, .691f, .846f, .893f, .909f, .913f, .915f, .918f, .92f};
-  float size[] = {.263f, .319f, .319f, .304f, .269f, .212f, .201f, .186f, .058f};
-  coating = TYRE;
-  for (int i = 0; i < 8; i++) {
-    if (i == 5)
-      coating = CHROME;
-    if (i == 7)
-      coating = TYRE;
-    rod(PT(side * ring[i], 0, 0), PT(side * ring[i + 1], 0, 0), size[i], size[i + 1],
-        i <= 4   ? 0x19161b
-        : i == 7 ? 0x29272c
-                 : 0xb3aea9,
-        30);
+#include "suspension.inc"
+
+// Render a wide, upward-looking view through the centre of the nearest
+// windshield. The riders, trees, coast and their shadows move across the
+// clear coat in real time. Hide the cars while their own target is bound.
+static void reflectTraffic(const Race *run, int car) {
+  float t = traffic(car, run->ticks), d = t - run->s;
+  P p = at(t, lane(car), 1.13f);
+  p.z += .843f;
+  float mix = run->mode == CRUISE ? 0 : ease((53 - d) / 22) * ease((d + 14) / 8);
+  cw_surface_set_global("fstraffic", "probeEye", (float[]){p.x, p.y, p.z, mix}, 4);
+  if (mix <= 0)
+    return;
+  bool save[COUNT], shown[CARS];
+  for (int i = 0; i < CARS; i++) {
+    shown[i] = cars[i]->visible;
+    cars[i]->visible = false;
   }
-  coating = CHROME;
-  for (int k = 0; k < spokes; k++) {
-    float a = k * 6.28318531f / spokes;
-    rod(PT(side * .943f, .034f * cosf(a), .034f * sinf(a)),
-        PT(side * .933f, .202f * cosf(a + .17f), .202f * sinf(a + .17f)), .024f, .015f, 0xc8bdb8, 6);
+  for (int i = 0; i < COUNT; i++) {
+    save[i] = sections[i]->visible;
+    float ahead = FIRST + i * SECTION - t;
+    sections[i]->visible = ahead < 75 && ahead + SECTION > -178;
   }
-  rod(PT(side * .934f, 0, 0), PT(side * .953f, 0, 0), .052f, .043f, 0xa8a198, 14);
-}
-static void sedan(int i) {
-  parent = cars[i] = mount((t3_object *)world, 0, 0, 0);
-  material(AUTO);
-  const Car *car = &fleet[i];
-  bodywork(car);
-  roof(car);
-  fascia(car);
-  flush();
-  for (int k = 0; k < 2; k++) {
-    parent = wheel[i][k] = mount(cars[i], 0, .319f, (k ? 1 : -1) * car->base);
-    for (int side = -1; side <= 1; side += 2)
-      tyre(side, 5 + car->style);
-    flush();
-  }
-  coating = 0;
-}
-static void rollCar(int i, float station) {
-  for (int k = 0; k < 2; k++) {
-    wheel[i][k]->visible = cars[i]->visible;
-    t3_object_set_rotation(wheel[i][k], -station / .319f, 0, 0);
-  }
+  t3_object_set_position(oncoming, p.x, p.y, p.z);
+  t3_object_look_at(oncoming, p.x, p.y + .563f, p.z + 1);
+  t3_renderer_set_render_target(render, surround);
+  t3_renderer_render(render, world, oncoming);
+  t3_renderer_set_render_target(render, NULL);
+  t3_renderer_reset_bindings(render);
+  for (int i = 0; i < CARS; i++)
+    cars[i]->visible = shown[i];
+  for (int i = 0; i < COUNT; i++)
+    sections[i]->visible = save[i];
 }

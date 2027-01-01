@@ -13,6 +13,7 @@ capture title
 capture tuck
 capture slide
 capture close pass
+capture hatch
 capture cliff
 capture overtake
 capture harbour

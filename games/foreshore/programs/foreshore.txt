@@ -21,5 +21,6 @@ lambert+ds+l0000+xfsleathers
 lambert+ds+l0000+xfsbank
 # extend: ../shaders/fstraffic.mjs
 lambert+ds+l0000+xfstraffic
+lambert+trans+ds+l0000+xfstraffic
 # extend: ../shaders/fsstock.mjs
 lambert+ds+l0000+xfsstock

@@ -5,6 +5,7 @@ import { openCart, ROOT, call } from './lib/romdev.mjs';
 const dir = ROOT + '/out/gate/foreshore';
 mkdirSync(dir, { recursive: true });
 const gallery = process.argv.includes('--gallery');
+const traffic = process.argv.includes('--traffic');
 const film = process.argv.includes('--film');
 const stretch = process.argv.includes('--stretch');
 const hosts = process.argv.slice(2).filter((name) => !name.startsWith('--'));
@@ -65,38 +66,40 @@ for (const gpu of hosts.length ? hosts : ['webgpu', 'gl']) {
       verify(final);
       continue;
     }
-    await shot('title',0);
-    await play(38, { south:true });
-    await shot('tuck');
-    await play(35);
-    await shot('coast');
-    await play(15, { west:true,right:true });
-    await shot('slide');
-    await play(111, { right:true });
-    await shot('crash',4);
-    await play(10, { south:true });
-    const fresh = await shot('retry');
-    assert.equal(fresh['game.ticks'],9);
-    assert.equal(fresh['game.points'],0);
-    await tap('east');
-    if(!gallery){
-      // Check Pro selection, then take a direct line into the first car in Open.
-      await tap('right');
-      assert.equal((await h.state())['game.mode'],1);
-      await tap('left');
-      await play(1,{south:true});
-      await play(55,{south:true,left:true});
-      await play(290,{south:true});
-      await shot('impact',5);
+    if (!traffic) {
+      await shot('title',0);
+      await play(38, { south:true });
+      await shot('tuck');
+      await play(35);
+      await shot('coast');
+      await play(15, { west:true,right:true });
+      await shot('slide');
+      await play(111, { right:true });
+      await shot('crash',4);
+      await play(10, { south:true });
+      const fresh = await shot('retry');
+      assert.equal(fresh['game.ticks'],9);
+      assert.equal(fresh['game.points'],0);
       await tap('east');
-      await tap('left');
-      await play(1,{south:true});
-      await play(184,{right:true,south:true});
-      const cruise=await shot('cruise');
-      assert.equal(cruise['game.mode'],2);
-      assert(cruise['game.x']>3.2);
-      await tap('east');
-      await tap('right');
+      if(!gallery){
+        // Check Pro selection, then take a direct line into the first car in Open.
+        await tap('right');
+        assert.equal((await h.state())['game.mode'],1);
+        await tap('left');
+        await play(1,{south:true});
+        await play(55,{south:true,left:true});
+        await play(290,{south:true});
+        await shot('impact',5);
+        await tap('east');
+        await tap('left');
+        await play(1,{south:true});
+        await play(184,{right:true,south:true});
+        const cruise=await shot('cruise');
+        assert.equal(cruise['game.mode'],2);
+        assert(cruise['game.x']>3.2);
+        await tap('east');
+        await tap('right');
+      }
     }
     await play(1, { south:true });
     const route = [
@@ -108,26 +111,53 @@ for (const gpu of hosts.length ? hosts : ['webgpu', 'gl']) {
     ];
     if(stretch)route.push(['coasting',37],['push',3],['pull',112],['left',143],['road',180],
       ['lamp',231],['islet',349],['light',395],['cross',425],['checker',449]);
-    let i=0;
-    for(const [name,to] of route.sort((a,b)=>a[1]-b[1])){
-      if(gallery && to>137)break;
+    // Front, side and clear views of the first car. The longer trace
+    // also checks all seven crossings, including three wider passes.
+    const approach = [
+      ['headon',286], ['nose',291], ['grille',293], ['close',294],
+      ['driver',296], ['side',298], ['clear',300], ['mirror',304],
+    ];
+    const crossings = [
+      ['estate',663], ['pass2',669,2], ['hatch',1012], ['pass3',1018,2],
+      ['saloon',1395], ['pass4',1401,3], ['bronze',1768], ['pass5',1774,4],
+      ['blue',2182], ['pass6',2188,4], ['steel',2644], ['pass7',2650,4],
+      ['finish',race.length*6],
+    ];
+    if (stretch) approach.push(...crossings);
+    const targets = traffic ? approach : [
+      ...route.map(([name,i])=>[name,i*6]), ['hatch',1012],
+    ].sort((a,b)=>a[1]-b[1]);
+    let tick=0;
+    for(const [name,to,passes] of targets){
+      if(gallery && to>137*6)break;
       // romdev input windows are absolute and the end is exclusive.
       // A screenshot takes no tick. Extra gallery views cannot change the run.
       let frame=h.frame;
       const entries=[];
-      while(i<to){
-        entries.push({frame,until:frame+6,buttons:Object.keys(controls(i++))});
-        frame+=6;
+      while(tick<to){
+        const n=Math.min(to-tick,6-tick%6);
+        const action=controls(Math.floor(tick/6));
+        entries.push({frame,until:frame+n,buttons:Object.keys(action)});
+        tick+=n;
+        frame+=n;
       }
       await h.timeline(entries,frame);
       const s=await shot(name,name==='finish'?2:1);
       if(name==='finish')verify(s);
-      else assert.equal(s['game.ticks'],to*6);
+      else assert.equal(s['game.ticks'],to);
+      if(passes!==undefined) assert.equal(s['game.close'],passes,name);
       if(name==='trucks')assert.equal(s['game.camera'],1);
       if(name==='cliff')assert.equal(s['game.camera'],2);
       if(name==='grip')assert.equal(s['game.sliding'],12);
       if(name==='exit')assert.equal(s['game.exits'],1);
-      if(name==='close')assert(s['game.wake']>=0 && s['game.points']>=100);
+      if(name==='close') {
+        assert.equal(s['game.close'],0);
+        assert(s['game.wake']>.21 && s['game.points']===100);
+      }
+      if(name==='clear' || name==='mirror') {
+        assert.equal(s['game.close'],1);
+        assert.equal(s['game.points'],550);
+      }
     }
   } finally {
     await h.close();

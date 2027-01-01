@@ -2,7 +2,7 @@ import { sunlight, lighting } from './fsshadow.mjs';
 import { image, random, air } from './fsair.mjs';
 export const name = 'fsseal';
 export const params = {
-  aggregate:image, grain:random, ...lighting, vehicle:'vec4', racer:'vec4', rival:'vec4', axles:'vec4', contactPoint:'vec4',blueAxles:'vec4',blueContact:'vec4',
+  aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', axles:'vec4', contactPoint:'vec4',blueAxles:'vec4',blueContact:'vec4',
 };
 
 // Asphalt, repairs and the paint on top are one layer, so the lettering
@@ -106,7 +106,24 @@ export function surface(ctx) {
   const tyre = max(pair(p.axles,p.contactPoint),pair(p.blueAxles,p.blueContact));
   const palm = smoothstep(.03,.142,length(positionWorld.xz.sub(p.contactPoint.xy))).oneMinus();
   const rolling = max(palm,tyre);
-  const mat = ao.mul(.48).add(contact(p.vehicle,1.76,3.34).mul(.93));
-  const occlusion = clamp(rolling.add(mat),0,1);
-  return air(ctx,cloth.mul(occlusion.mul(.973).oneMinus()));
+  // Low beams and tyre contact follow the nearest car through the
+  // bends. The spot is wider and weaker at the end of each light cone.
+  const front = p.frontTyres.xy.add(p.frontTyres.zw).mul(.5);
+  const rear = p.rearTyres.xy.add(p.rearTyres.zw).mul(.5);
+  const ahead = normalize(front.sub(rear));
+  const centre = front.add(rear).mul(.5);
+  const axleLine = normalize(p.frontTyres.zw.sub(p.frontTyres.xy));
+  const r = positionWorld.xz.sub(centre);
+  const d = vec2(dot(r,axleLine),dot(r,ahead));
+  const underbody = smoothstep(.338,1,length(d.div(vec2(1.48,3.117)))).oneMinus();
+  const mat = ao.mul(.48).add(underbody.mul(.886));
+  const pairDistance = abs(d.x);
+  const thread = ax => min(length(positionWorld.xz.sub(ax.xy)),length(positionWorld.xz.sub(ax.zw)));
+  const tyres = smoothstep(.076,.304,min(thread(p.frontTyres),thread(p.rearTyres))).oneMinus();
+  const occlusion = clamp(rolling.add(mat).add(tyres),0,1);
+  const beam = max(0,d.y.sub(2.117));
+  const reach = smoothstep(.003,2.31,beam).mul(smoothstep(3.26,14.09,beam).oneMinus());
+  const lamp = abs(pairDistance.sub(.563)).div(beam.mul(.176).add(.206));
+  const throwLight = reach.mul(smoothstep(.21,1,lamp).oneMinus()).mul(vec3(.102,.051,.016));
+  return air(ctx,cloth.add(throwLight).mul(occlusion.mul(.973).oneMinus()));
 }

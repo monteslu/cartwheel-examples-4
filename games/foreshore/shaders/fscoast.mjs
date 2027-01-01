@@ -12,7 +12,9 @@ export function surface({ TSL, p, caster }) {
   const ray = normalize(positionWorld.sub(cameraPosition)).toVar();
   const angle = atan(ray.x, ray.z.negate());
   const elevation = atan(ray.y, max(.00001, length(ray.xz)));
-  const u = clamp(angle.mul(.298).add(.54), .001, .999);
+  const forward = clamp(angle.mul(.298).add(.54), .001, .999);
+  // Continue the cloud field behind the rider for the traffic camera.
+  const u = mix(forward,ray.x.mul(.406).add(.527),smoothstep(.019,.64,ray.z));
   const v = clamp(elevation.mul(-.529).add(.575), .001, .575);
   const clouds = texture(p.panorama, vec2(u,v)).rgb;
   const halo = max(0, dot(p.sun,ray)).toVar();

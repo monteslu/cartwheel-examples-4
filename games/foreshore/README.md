@@ -1,8 +1,8 @@
 # Foreshore
 
-[![Cutting inside the blue rider on the cliff road](art/overtake.jpg)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4)
+![Meeting an oncoming hatchback at sunset](art/hatch.jpg)
 
-[Watch the opening 22 seconds of an uncut race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4) · [Download the cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/foreshore.wasc)
+[Watch the first 22 seconds of the earlier v0.48.0 race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4) · [Download the cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/foreshore.wasc)
 
 Nine metres down. One last run to the harbour. Stay in the blue rider’s wake, watch for oncoming headlights and carry your speed through the last bend. The first board across the stripe wins.
 
@@ -34,6 +34,10 @@ Use left or right on the title screen to pick a class. Each class keeps its own 
 * **Pass.** Check the warning at the top of the screen. A close pass is worth 225 points. A collision ends the race. The gravel at the edge costs speed, and crossing the shoulder ends an Open or Pro run.
 * **Chain.** Link passes, recoveries, overtakes and clean exits within six seconds of each other to build a multiplier up to five. The orange bar under your score shows how long you have left.
 
+![Passing the red coupe, with the driver visible behind the wheel](art/pass.jpg)
+
+The cars approach from either lane. As they draw near, a second camera looks uphill from the windscreen to capture the road, riders and trees reflected in the glass and paint. The front wheels steer through each bend and all four follow the bank independently.
+
 ![The lighthouse and moorings on the final approach](art/harbour.jpg)
 
 ## Build and verify
@@ -56,10 +60,11 @@ The romdev test checks the Open finish, 4 clean exits, 4 close passes and 4,850 
 
 ```sh
 node tests/foreshore-play.mjs webgpu --stretch
+node tests/foreshore-play.mjs webgpu --traffic --stretch
 node tests/foreshore-play.mjs webgpu --film
 ```
 
-The first command adds extra camera checks. The second records one continuous run including the title and finish to `out/gate/foreshore/gull-point-webgpu.mp4`. Both use the same inputs as the full replay.
+The first command adds extra camera checks. The second checks all seven encounters, including three wide passes that must not score. The last records one continuous run from title to finish in `out/gate/foreshore/gull-point-webgpu.mp4`. All three use the same inputs as the full replay.
 
 ## Assets
 
