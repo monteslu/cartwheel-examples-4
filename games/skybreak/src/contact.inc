@@ -80,7 +80,7 @@ static void imprint(float s, float x, Footing foot, float radius, float height, 
 }
 // Stamp only new rows of the rival's track into the contact texture. Mud
 // takes a deeper impression than hardpack. Break the edges up with grit.
-static int stamped[PATCHES], pressedThrough[PATCHES];
+static int stamped[OPPONENTS][PATCHES], pressedThrough[PATCHES];
 // Interpolate the actual tyre path between physics ticks. Replaying the
 // history rebuilds just the visible portion after a rewind. Never bridge air.
 static void rearPrint(int id, int slot) {
@@ -139,32 +139,32 @@ static void rearPrint(int id, int slot) {
     map->version++;
   }
 }
-static void tyrePrint(int id, int slot) {
-  rearPrint(id, slot);
-  if (!showRival())
-    return;
-  int end = (int)((g.rival - id * METRES) * CONTACT / METRES);
+static void treadPrint(int id, int slot, int rider) {
+  float pos = station(rider);
+  int end = (int)((pos - id * METRES) * CONTACT / METRES);
   if (end > CONTACT)
     end = CONTACT;
-  if (end <= stamped[slot] || id < 0)
+  if (end <= stamped[rider][slot] || id < 0)
     return;
   t3_texture *map = contact[slot]->materials[0]->map;
   uint8_t *data = map->pixels;
   unsigned saved = seed;
-  for (int y = stamped[slot]; y < end; y++) {
+  for (int y = stamped[rider][slot]; y < end; y++) {
     float s = id * METRES + (y + .5f) * METRES / CONTACT;
     if (fabsf(rivalAir(route, s)) < 1)
       continue;
     float q = 4 * s;
     int k = (int)q;
     float x;
-    if (s <= 6.75f)
+    if (!g.cup && s <= 6.75f)
       x = .45f * sinf(s * .21f);
     else {
-      float next = k + 1 <= 4 * g.rival ? wheelLine[k + 1] : rivalLine(g.rival, g.s);
-      x = wheelLine[k] + (next - wheelLine[k]) * (q - k);
+      float next = k + 1 <= 4 * pos ? wheelLine[rider][k + 1] : lateralLine(rider);
+      x = wheelLine[rider][k] + (next - wheelLine[rider][k]) * (q - k);
     }
     float dirt = fminf(1, 12 * (margin(s, x < 0 ? -1 : 1) - fabsf(x)));
+    if (g.cup && route == CROWNLINE && x < -1.35f && outsideLine(route, s) < -.2f)
+      dirt = fmaxf(dirt, fminf(1, 12 * (branchWidth(s) - fabsf(x - outsideLine(route, s)))));
     if (dirt <= 0)
       continue;
     seed = 0xa319c8d7u ^ (unsigned)(id * CONTACT + y) * 0x9e3779b9u;
@@ -183,8 +183,21 @@ static void tyrePrint(int id, int slot) {
     }
   }
   seed = saved;
-  stamped[slot] = end;
+  stamped[rider][slot] = end;
   map->version++;
+}
+static bool tracksCurrent(int id, int slot) {
+  for (int i = 0; i < OPPONENTS; i++)
+    if (stamped[i][slot] &&
+        (!showRival() || i >= racers() || stamped[i][slot] > (station(i) - id * METRES) * CONTACT / METRES))
+      return false;
+  return true;
+}
+static void tyrePrint(int id, int slot) {
+  rearPrint(id, slot);
+  if (showRival())
+    for (int i = 0; i < racers(); i++)
+      treadPrint(id, slot, i);
 }
 static void finishStrip(int id, int slot) {
   if (!contact[slot]) {
@@ -192,7 +205,9 @@ static void finishStrip(int id, int slot) {
   }
   t3_mesh *mesh = contact[slot];
   t3_texture *map = mesh->materials[0]->map;
-  pressedThrough[slot] = stamped[slot] = 0;
+  pressedThrough[slot] = 0;
+  for (int i = 0; i < OPPONENTS; i++)
+    stamped[i][slot] = 0;
   memcpy(map->pixels, contactMap, sizeof contactMap);
   map->version++;
   mesh->materials[0]->opacity = .92f;

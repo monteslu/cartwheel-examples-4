@@ -3,12 +3,15 @@
 static t3_material *blades;
 static float bend[MAXV];
 static void makeBlades(void) {
-  static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},     {"wind", CW_SURFACE_FLOAT},
-                                            {"axisU", CW_SURFACE_VEC3},   {"axisV", CW_SURFACE_VEC3},
-                                            {"player", CW_SURFACE_VEC4},  {"other", CW_SURFACE_VEC4},
-                                            {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE}};
-  if (!cw_surface_register(
-          &(cw_surface_desc){.name = "sbblade", .params = params, .param_count = 8, .moves_vertices = true}))
+  static const cw_surface_param params[] = {
+      {"sun", CW_SURFACE_VEC3},     {"wind", CW_SURFACE_FLOAT},    {"axisU", CW_SURFACE_VEC3},
+      {"axisV", CW_SURFACE_VEC3},   {"player", CW_SURFACE_VEC4},   {"other", CW_SURFACE_VEC4},
+      {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE}, {"third", CW_SURFACE_VEC4},
+      {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},  {"gold", CW_SURFACE_TEXTURE}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = "sbblade",
+                                              .params = params,
+                                              .param_count = sizeof params / sizeof params[0],
+                                              .moves_vertices = true}))
     CW_FATAL("Could not register grass surface");
   blades = t3_mesh_lambert_material_new(0xffffff);
   blades->side = T3_DOUBLE_SIDE;
@@ -16,16 +19,27 @@ static void makeBlades(void) {
   if (!cw_surface_apply(blades, "sbblade"))
     CW_FATAL("Could not apply grass surface");
 }
+static void bindSilhouettes(void) {
+  const char *textures[FIELD] = {"rival", "bike", "aqua", "gold"};
+  for (int j = 0; j < FIELD; j++)
+    cw_surface_set_texture(blades, "sbblade", textures[j],
+                           rigs[j < riderCount ? j : 0].shadow->materials[0]->map);
+}
 static void shadeMeadow(void) {
   float seconds = (g.tick + g.fallTicks + titleTicks) / 60.f;
   cw_surface_set_float(blades, "sbblade", "wind", seconds);
   cw_surface_set(blades, "sbblade", "axisU", (float[]){shadowX.x, shadowX.y, shadowX.z}, 3);
   cw_surface_set(blades, "sbblade", "axisV", (float[]){shadowY.x, shadowY.y, shadowY.z}, 3);
-  for (int j = 0; j < 2; ++j) {
+  const char *origins[FIELD] = {"other", "player", "third", "fourth"};
+  for (int j = 0; j < FIELD; j++) {
+    if (j >= riderCount) {
+      cw_surface_set(blades, "sbblade", origins[j], (float[]){0, 0, 0, 0}, 4);
+      continue;
+    }
     t3_mesh *mesh = rigs[j].shadow;
     P p = rigs[j].body->position;
     float visibility = mesh->base.visible ? mesh->materials[0]->opacity : 0;
-    cw_surface_set(blades, "sbblade", j ? "player" : "other", (float[]){p.x, p.y, p.z, visibility}, 4);
+    cw_surface_set(blades, "sbblade", origins[j], (float[]){p.x, p.y, p.z, visibility}, 4);
   }
 }
 static void leaf(P a, Tint c, float flex) {

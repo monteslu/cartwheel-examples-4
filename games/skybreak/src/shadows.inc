@@ -35,6 +35,32 @@ static float trailColumn(float t, int i) {
   float x = abs(k) <= 4 ? k * width * .25f : shoulderX(t, side, abs(k) - 4, width);
   return x;
 }
+// The light and contact passes for all four bikes project onto the
+// same quarter-metre rows. Only the UVs depend on the rider. Keep a
+// window of the actual surface around the pack so the second tyre or
+// the next bike does not evaluate the entire mountain profile again.
+enum { RECEIVER_ROWS = 512 };
+typedef struct {
+  int mountain, quarter;
+  bool open;
+  P points[MAX_COLS + 1];
+} Receiver;
+static Receiver *receiverAt(int quarter, int cols) {
+  static Receiver grid[RECEIVER_ROWS];
+  Receiver *row = grid + (unsigned)quarter % RECEIVER_ROWS;
+  if (row->mountain != route + 1 || row->quarter != quarter) {
+    float t = .25f * quarter;
+    row->mountain = route + 1;
+    row->quarter = quarter;
+    row->open = !voidAt(route, t - .125f);
+    for (int i = 0; i <= cols; i++) {
+      float x = trailColumn(t, i);
+      row->points[i] = ground(t, x);
+      row->points[i].y += .009f;
+    }
+  }
+  return row;
+}
 static void projectShadow(t3_mesh *mesh, P origin, float s) {
   // Match the terrain's exact triangles so the contact patch follows
   // ruts and banking and never bridges the open air between ledges.
@@ -42,26 +68,33 @@ static void projectShadow(t3_mesh *mesh, P origin, float s) {
   t3_attribute *pos = geo->attributes[T3_ATTR_POSITION], *coords = geo->attributes[T3_ATTR_UV];
   P *p = pos->array;
   t3_vec2 *st = coords->array;
-  int count = 0;
-  P row[2][MAX_COLS + 1];
+  int count = 0, cols = contactCols(), first = (int)floorf(s * 4) - ROWS / 2;
+  t3_vec2 uvRow[2][MAX_COLS + 1];
+  const P *prev = NULL;
   for (int j = 0; j <= ROWS; j++) {
-    float t = .25f * (floorf(s * 4) + j - ROWS / 2);
-    P *now = row[j % 2], *prev = row[1 - j % 2];
-    for (int i = 0; i <= contactCols(); i++) {
-      float x = trailColumn(t, i);
-      now[i] = ground(t, x);
-      now[i].y += .009f;
+    const Receiver *row = receiverAt(first + j, cols);
+    const P *now = row->points;
+    t3_vec2 *a = uvRow[1 - j % 2], *b = uvRow[j % 2];
+    for (int i = 0; i <= cols; i++) {
+      t3_vec2 q = shadowUV(t3_vec3_sub(now[i], origin));
+      b[i] = (t3_vec2){fminf(.999f, fmaxf(.001f, q.x)), fminf(.999f, fmaxf(.001f, q.y))};
     }
-    if (!j || voidAt(route, t - .125f))
-      continue;
-    for (int i = 0; i < contactCols(); i++) {
-      P quad[] = {prev[i], prev[i + 1], now[i], now[i], prev[i + 1], now[i + 1]};
-      for (int k = 0; k < 6; k++) {
-        t3_vec2 q = shadowUV(t3_vec3_sub(quad[k], origin));
-        st[count] = (t3_vec2){fminf(.999f, fmaxf(.001f, q.x)), fminf(.999f, fmaxf(.001f, q.y))};
-        p[count++] = quad[k];
+    if (prev && row->open)
+      for (int i = 0; i < cols; i++) {
+        p[count] = prev[i];
+        st[count++] = a[i];
+        p[count] = prev[i + 1];
+        st[count++] = a[i + 1];
+        p[count] = now[i];
+        st[count++] = b[i];
+        p[count] = now[i];
+        st[count++] = b[i];
+        p[count] = prev[i + 1];
+        st[count++] = a[i + 1];
+        p[count] = now[i + 1];
+        st[count++] = b[i + 1];
       }
-    }
+    prev = now;
   }
   geo->draw_count = count;
   pos->version++;
@@ -76,7 +109,8 @@ static t3_mesh *ambientShadow(void) {
   static uint8_t clear[AO_SIZE][AO_SIZE][4];
   return projectionMesh(t3_data_texture_new(AO_SIZE, AO_SIZE, &clear[0][0][0]));
 }
-static void tyreShadow(t3_mesh *mesh, P origin, float s, float air, float lift, float slide) {
+static void tyreShadow(t3_mesh *mesh, float *previous, P origin, float s, float air, float lift,
+                       float slide) {
   if (air > .4f)
     return;
   P sunX = shadowX, sunY = shadowY;
@@ -86,26 +120,31 @@ static void tyreShadow(t3_mesh *mesh, P origin, float s, float air, float lift, 
   shadowY = add(along(heading, 1.6f * cosf(slope)), PT(0, -1.6f * sinf(slope), 0));
   t3_material *m = mesh->materials[0];
   m->opacity = .81f * (1 - air / .4f);
-  uint8_t *pixel = m->map->pixels;
-  float tyre[AO_SIZE], frame[AO_SIZE];
-  for (int i = 0; i < AO_SIZE; ++i) {
-    float x = ((i + .5f) / AO_SIZE - .5f) / (.22f * 2.9f);
-    tyre[i] = expf(-179 * x * x);
-    frame[i] = expf(-13 * x * x);
-  }
-  for (int j = 0; j < AO_SIZE; ++j) {
-    float z = ((j + .5f) / AO_SIZE - .5f) / (.22f * 1.6f);
-    float rear = z + .433f, front = z - .799f;
-    float contact =
-        .83f * expf(-35 * rear * rear) + .78f * fmaxf(0, 1 - 6 * lift) * expf(-35 * front * front);
-    float diffuse = .49f * expf(-2.1f * (z + lift * .28f) * (z + lift * .28f));
-    diffuse *= fminf(1, .125f * fminf(j, AO_SIZE - 1 - j));
-    for (int i = 0; i < AO_SIZE; ++i, pixel += 4) {
-      pixel[0] = pixel[1] = pixel[2] = 255;
-      pixel[3] = 255 * fminf(1, contact * tyre[i] + diffuse * frame[i]);
+  // The alpha texture changes only while the front wheel is raised.
+  // The geometry still follows the bike and either wheel can lift off.
+  if (lift != *previous) {
+    *previous = lift;
+    uint8_t *pixel = m->map->pixels;
+    float tyre[AO_SIZE], frame[AO_SIZE];
+    for (int i = 0; i < AO_SIZE; ++i) {
+      float x = ((i + .5f) / AO_SIZE - .5f) / (.22f * 2.9f);
+      tyre[i] = expf(-179 * x * x);
+      frame[i] = expf(-13 * x * x);
     }
+    for (int j = 0; j < AO_SIZE; ++j) {
+      float z = ((j + .5f) / AO_SIZE - .5f) / (.22f * 1.6f);
+      float rear = z + .433f, front = z - .799f;
+      float contact =
+          .83f * expf(-35 * rear * rear) + .78f * fmaxf(0, 1 - 6 * lift) * expf(-35 * front * front);
+      float diffuse = .49f * expf(-2.1f * (z + lift * .28f) * (z + lift * .28f));
+      diffuse *= fminf(1, .125f * fminf(j, AO_SIZE - 1 - j));
+      for (int i = 0; i < AO_SIZE; ++i, pixel += 4) {
+        pixel[0] = pixel[1] = pixel[2] = 255;
+        pixel[3] = 255 * fminf(1, contact * tyre[i] + diffuse * frame[i]);
+      }
+    }
+    m->map->version++;
   }
-  m->map->version++;
   projectShadow(mesh, origin, s);
   shadowX = sunX;
   shadowY = sunY;

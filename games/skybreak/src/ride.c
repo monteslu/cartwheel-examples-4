@@ -349,7 +349,10 @@ static void rearBrake(Ride *r, float steer, bool brake, bool air) {
   if (fabsf(r->drift) < .005f)
     r->drift = 0;
 }
+#include "cup.inc"
 float riderLine(const Ride *r, float t, float s) {
+  if (r->cup)
+    return r->pack[0].x;
   if (r->flow) {
     // The lead rider demonstrates the scoring line through each pair
     // of flags and returns to the tread before the next narrow ridge.
@@ -388,16 +391,28 @@ static void tuckBike(Ride *r, bool air, bool brake) {
   // have separated. A moving target here would swap lanes mid-pass.
   if (fabsf(gap) >= 5)
     r->passSide = 0;
-  else if (!r->passSide && gap > 4.25f && r->draft > .08f)
+  else if (!r->cup && !r->passSide && gap > 4.25f && r->draft > .08f)
     r->passSide = (r->x + .18f * r->slide > 0) ? -1 : 1;
   bool low = r->crouch && !brake && !air && !r->frontLift && !r->sideways && r->bankHeight < .3f;
   r->tuck += ((low ? 1.f : 0) - r->tuck) * (low ? .082f : .18f);
   if (!low && r->tuck < .001f)
     r->tuck = 0;
   float wake = 0;
-  if (low && !r->freeride && gap > 0 && gap < 12 && fabsf(rivalAir(r->route, r->rival)) >= 1) {
-    float offset = fabsf(r->x - riderLine(r, r->rival, r->s));
-    wake = (1 - ease(offset, .24f, .89f + .08f * gap)) * (1 - ease(gap, 5, 12));
+  if (low && !r->freeride) {
+    for (int i = 0; i < (r->cup ? OPPONENTS : 1); i++) {
+      float t = r->cup ? r->pack[i].s : r->rival;
+      float distance = t - r->s;
+      if (distance <= 0 || distance >= 12 || fabsf(rivalAir(r->route, t)) < 1)
+        continue;
+      float x = r->cup ? r->pack[i].x : riderLine(r, t, r->s);
+      float pocket = (1 - ease(fabsf(r->x - x), .24f, .89f + .08f * distance)) * (1 - ease(distance, 5, 12));
+      if (r->cup && pocket > .16f)
+        r->pack[i].pocket = 58;
+      if (pocket > wake) {
+        wake = pocket;
+        r->wake = i + 1;
+      }
+    }
     wake *= ease(r->speed, 6, 11);
   }
   r->draft += (wake - r->draft) * (wake > r->draft ? .052f : .023f);
@@ -474,7 +489,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     if (fabsf(r->kick) < .005f || jump)
       r->kick = 0;
   }
-  if (r->flow)
+  if (r->flow || r->cup)
     jump = flowJump(r, jump);
   if (jump && !r->spin && !r->peakKick && r->height > 0 && r->lift > 0) {
     r->spin = steer < 0 ? -1 : 1;
@@ -567,7 +582,9 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->s += r->speed / 60;
   // The rival earns momentum at the same gates. Pace is independent of
   // the player's position, so a clean landing can win a real overtake.
-  if (r->flow)
+  if (r->cup)
+    advancePack(r, s);
+  else if (r->flow)
     r->rival = r->s + 6.5f + 1.26f * sinf(r->s * .079f);
   else if (r->freeride)
     r->rival = 0;
@@ -597,12 +614,14 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
         r->rivalSpeed = 22.4f;
     }
   }
-  if (!r->freeride && behind && r->s >= r->rival && r->draft > .12f) {
+  if (!r->cup && !r->freeride && behind && r->s >= r->rival && r->draft > .12f) {
     r->passes++;
     r->passNotice = 56;
   }
-  float flight = fabsf(rivalAir(k, r->rival));
-  r->rivalCrank += .133f * ease(flight, 1, 1.55f);
+  if (!r->cup) {
+    float flight = fabsf(rivalAir(k, r->rival));
+    r->rivalCrank += .133f * ease(flight, 1, 1.55f);
+  }
   if (voidAt(k, r->s) && r->height <= 0) {
     r->missedGap = 1;
     r->phase = FALL;
@@ -713,9 +732,12 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   }
   if (uphill * r->x < -downhillEdge(k, r->s))
     r->phase = FALL;
-  else if (r->s >= length(k))
+  else if (r->cup && r->s >= length(k)) {
+    r->place = cupPlace(k, r->tick);
+    r->phase = r->place == 1 ? FIRST : SECOND;
+  } else if (r->s >= length(k))
     r->phase = r->flow || r->s > r->rival ? FIRST : SECOND;
-  else if (!r->flow && r->rival >= length(k))
+  else if (!r->cup && !r->flow && r->rival >= length(k))
     r->phase = SECOND;
 }
 

@@ -2,11 +2,23 @@
 #include <stdbool.h>
 enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, CROWNLINE, ROUTES };
 enum { RACE_MODE, FREERIDE_MODE, FLOW_MODE, MODES };
+// Race, Freeride and Flow keep their original save indices. The Cup
+// has a separate table of finish times after the v0.23 ghost records.
+enum { CUP_MODE = MODES, OPPONENTS = 3, FIELD = 1 + OPPONENTS };
+typedef struct {
+  int next, side, space, pocket;
+  float s, x, crank;
+} Competitor;
+typedef struct {
+  int rounds, points[FIELD], wins[FIELD], seconds[FIELD], order[FIELD];
+} Standings;
 enum { SELECT, RACING, FIRST, SECOND, FALL };
 enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT, OUTSIDE };
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
+  int cup, place, wake, pass;
+  Competitor pack[OPPONENTS];
   int flow, centres, streak, longest, autoJumps, queued;
   int freeride, points, combo, lastMove, award, showAward, expires;
   int pumpReady, pumped, carves, bankTicks, bankSector;
@@ -49,3 +61,8 @@ float gateTolerance(void);
 void reset(Ride *r, int route, bool racing);
 void pump(Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
+void startCup(Ride *r);
+int cupFinish(int route, int rider);
+int cupPlace(int route, int ticks);
+int cupPoints(int place);
+Standings standings(const unsigned times[ROUTES]);

@@ -16,7 +16,7 @@ static bool flexed[PATCHES];
 typedef struct {
   float lo, hi;
 } TrackWidth;
-static TrackWidth swept[2];
+static TrackWidth swept[FIELD];
 static void traceWidth(int rider) {
   float lo = 1e5f, hi = -1e5f;
   for (int age = 0; age < g.tick && age < TRAIL_TICKS; ++age) {
@@ -34,7 +34,7 @@ static void traceWidth(int rider) {
 static float tyreLoad(int rider, float at, float x) {
   if (x < swept[rider].lo || x > swept[rider].hi)
     return 0;
-  float now = rider ? g.s : g.rival;
+  float now = rider == 1 ? g.s : station(rider ? rider - 1 : 0);
   if (at > now + .33f || at < now - 11 || !g.tick)
     return 0;
   int age = 0;
@@ -57,13 +57,16 @@ static float tyreLoad(int rider, float at, float x) {
 static void flattenGrass(void) {
   traceWidth(1);
   if (!g.freeride)
-    traceWidth(0);
+    for (int i = 0; i < racers(); i++)
+      traceWidth(model(i));
   for (int slot = 0; slot < PATCHES; ++slot) {
     if (!stemCount[slot])
       continue;
     float start = patchId[slot] * METRES;
-    bool near = (start < g.s + .33f && start + METRES > g.s - 11) ||
-                (!g.freeride && start < g.rival + .33f && start + METRES > g.rival - 11);
+    bool near = start < g.s + .33f && start + METRES > g.s - 11;
+    if (!g.freeride)
+      for (int j = 0; j < racers(); j++)
+        near |= start < station(j) + .33f && start + METRES > station(j) - 11;
     if (!near && !flexed[slot])
       continue;
     int first = MAXV, past = 0;
@@ -74,7 +77,8 @@ static void flattenGrass(void) {
       GrassStem *b = &stems[slot][i];
       float pressed = tyreLoad(1, b->s, b->x);
       if (!g.freeride)
-        pressed = fmaxf(pressed, tyreLoad(0, b->s, b->x));
+        for (int j = 0; j < racers(); j++)
+          pressed = fmaxf(pressed, tyreLoad(model(j), b->s, b->x));
       if (!pressed && !dot(b->last, b->last))
         continue;
       if (pressed)

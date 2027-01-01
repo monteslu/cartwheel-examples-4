@@ -1,4 +1,4 @@
-// The two riders share bind data. Each gets a separate set of moving
+// All riders share bind data. Each gets a separate set of moving
 // joints, with the pedal, crank and leg samples driven by one phase.
 enum { PEDAL_SAMPLES = 24 };
 typedef struct {
@@ -15,9 +15,11 @@ typedef struct {
   t3_render_target *depth;
   t3_object *body;
   t3_mesh *shadow, *ambient;
+  float tyreLift;
   t3_object *front, *rear, *crank, *left, *right;
 } Rig;
-static Rig rigs[2];
+static Rig rigs[FIELD];
+static int riderCount;
 static t3_object *helmetWheel;
 static cw_res kit;
 #include "riderlight.inc"
@@ -118,8 +120,10 @@ static void closeTyre(t3_geometry *geo) {
   t3_release(tread);
   n = 0;
 }
-static t3_object *bike(bool local) {
-  Rig *rig = &rigs[local];
+static t3_object *bike(int j) {
+  static const int jerseys[FIELD] = {RIVAL_KIT, JERSEY, TIDAL, AMBER};
+  bool local = j == 1;
+  Rig *rig = &rigs[j];
   if (!cw_res_blob(kit))
     CW_FATAL("Missing Skybreak rider data");
   const uint8_t *cursor = cw_res_blob(kit)->data;
@@ -132,7 +136,7 @@ static t3_object *bike(bool local) {
   rig->depth = t3_render_target_new(RES, RES, &opts);
   parent = rig->body = body;
   partMesh(rig, &cursor, SUIT);
-  partMesh(rig, &cursor, local ? JERSEY : RIVAL_KIT);
+  partMesh(rig, &cursor, jerseys[j]);
   fittings(rig, &cursor, body);
   rig->front = mount(body, 0, .372f, -.799f);
   fittings(rig, &cursor, rig->front);
@@ -174,6 +178,7 @@ static t3_object *bike(bool local) {
     CW_FATAL("Missing trail shorts fabric coverage");
   rig->parts[0].cloth = cursor;
   rig->ambient = ambientShadow();
+  rig->tyreLift = -1;
   rig->shadow = projectionMesh(t3_retain(rig->depth->texture));
   storePoses(rig);
   for (int i = 0; i < rig->count; i++)
@@ -197,9 +202,9 @@ static void relight(Rig *rig, float phase, float s, bool visible) {
     return;
   float transmission = cloudCover(origin);
   if (visible && rig->body->visible && fabsf(s - g.s) < 28) {
-    float air = rig == rigs ? fmaxf(0, 1 - fabsf(rivalAir(route, s))) : g.height;
-    tyreShadow(rig->ambient, origin, s, air, rig == rigs ? 0 : g.frontLift,
-               rig == rigs ? 0 : g.slide + 7.625f * g.drift);
+    float air = rig != &rigs[1] ? fmaxf(0, 1 - fabsf(rivalAir(route, s))) : g.height;
+    tyreShadow(rig->ambient, &rig->tyreLift, origin, s, air, rig != &rigs[1] ? 0 : g.frontLift,
+               rig != &rigs[1] ? 0 : g.slide + 7.625f * g.drift);
   }
   float gradient = fmaxf(0, incline(s));
   float brace = .72f * gradient;
@@ -217,7 +222,7 @@ static void relight(Rig *rig, float phase, float s, bool visible) {
   // Spot the exit before the frame turns. Counterlean above the
   // handlebar plane so the hands and pedal contacts stay fixed.
   float turn = tanhf(1.45f * (bearing(s + 9) - bearing(s)));
-  float roll = rig == rigs ? -1.6f * bankAngle(s) : -.25f * g.lean - bankAngle(s);
+  float roll = rig != &rigs[1] ? -1.6f * bankAngle(s) : -.25f * g.lean - bankAngle(s);
   if (rig == &rigs[1]) {
     turn += 1.32f * g.kick - .95f * g.drift;
     roll -= .68f * g.kick * turnProgress(g.height / .51f);
@@ -237,7 +242,7 @@ static void relight(Rig *rig, float phase, float s, bool visible) {
   t3_object_update_matrix_world(rig->body, true);
   for (int i = 0; i <= rig->count; i++) {
     bool tyre = i == rig->count;
-    if (tyre && rig == rigs)
+    if (tyre && rig != &rigs[1])
       break;
     Motion *m = &rig->parts[tyre ? 4 : i];
     bool moving = m->poseCount > 1;
@@ -278,7 +283,7 @@ static void lightRiders(void) {
 }
 static void sunlightPass(void) {
   t3_renderer_set_clear_color(render, 0, 0);
-  for (unsigned i = 0; i < 2; i++) {
+  for (int i = 0; i < riderCount; i++) {
     Rig *rig = &rigs[i];
     if (!rig->shadow->base.visible)
       continue;

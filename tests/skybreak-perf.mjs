@@ -3,6 +3,7 @@ import { call, openCart } from './lib/romdev.mjs';
 import assert from 'node:assert/strict';
 
 const crown = process.argv.includes('--crown');
+const cup = process.argv.includes('--cup');
 const helmet = process.argv.includes('--helmet');
 for (const gpu of ['webgpu', 'gl']) {
   const h = await openCart('skybreak', {
@@ -20,6 +21,14 @@ for (const gpu of ['webgpu', 'gl']) {
       await call('input', { op: 'set', ports: [{}] }, h.session);
       await h.step(3);
     }
+    if (cup) {
+      for (let tap = 0; tap < 2; tap++) {
+        await call('input', { op: 'set', ports: [{ down: true }] }, h.session);
+        await h.step(3);
+        await call('input', { op: 'set', ports: [{}] }, h.session);
+        await h.step(3);
+      }
+    }
     await call('input', { op: 'set', ports: [{ r: !helmet }] }, h.session);
     await h.step(3);
     await call('input', { op: 'set', ports: [{ south: true }] }, h.session);
@@ -29,6 +38,7 @@ for (const gpu of ['webgpu', 'gl']) {
     assert.equal(state['game.phase'], 1);
     assert.equal(state['game.route'], crown ? 6 : 0);
     assert.equal(state['game.camera'], helmet ? 0 : 1);
+    assert.equal(state['game.cup'], +cup);
     assert.ok(state['game.tick'] >= 125);
     for (const [key, values] of Object.entries(result.series)) {
       const samples = values.filter(Number.isFinite).sort((a, b) => a - b);

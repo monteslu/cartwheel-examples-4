@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.24.0
+
+**Skybreak** adds a four-rider Cup across all seven mountains. Press down
+twice from Race, pick a course and pedal. The bike jumps gaps at speed.
+Tuck behind any rival for a draft. Listen for a bike passing on your left
+or right, then try to catch it at the next gate.
+
+First place earns 10 points, second 6, third 3 and fourth 1. Finish every
+descent, then retry any round to improve your standing. The cart saves
+your best time on each mountain separately from Race, Flow and Freeride.
+Previous records and ghosts carry over.
+
+Crownline has a longer river skyline, new high meadows, fractured stone
+along the rim and hikers on the trails below. Watch the sky move in the
+water caught in the tyre grooves.
+
 ## 0.23.0
 
 **Skybreak** saves a ghost of your best winning run on each of the seven

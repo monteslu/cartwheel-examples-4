@@ -93,12 +93,34 @@ static void shadeKit(Rig *rig, int part, bool tyre) {
   t3_material *mat = mesh->materials[0];
   const int8_t *normals = (const int8_t *)(m->poses + 6 * m->vertices);
   static float layer[MAXV];
-  float scale = (spokes ? .32f : part == 1 && rig == rigs ? .77f : 1) / 156.f;
+  float scale = (spokes ? .32f : part == 1 && rig != &rigs[1] ? .77f : 1) / 156.f;
   for (int i = 0; i < count; ++i) {
     unsigned v = tyre ? treadSource[i] : (unsigned)i;
     const uint8_t *c = m->base + 3 * v;
     layer[i] = tyre ? dustWear[i] : m->cloth ? m->cloth[v] : 0;
     rgb[i] = (Tint){c[0] * scale, c[1] * scale, c[2] * scale};
+    // Retain the shell's baked occlusion and change the copper
+    // inlays separately from the carbon and the mirrored goggle lens.
+    if (part == 13 || part == 14) {
+      float stripe = rgb[i].r;
+      if (rig == &rigs[2]) {
+        if (c[0] > 2 * c[1])
+          rgb[i] = (Tint){.048f * stripe, .85f * stripe, 1.03f * stripe};
+        else
+          rgb[i].b *= 1.32f;
+      } else if (rig == &rigs[3]) {
+        if (c[0] > 2 * c[1])
+          rgb[i] = (Tint){stripe, .66f * stripe, .03f * stripe};
+        else if (c[0] > 48)
+          rgb[i] = lit(rgb[i], .27f);
+      }
+    }
+    if (part == 2) {
+      if (rig == &rigs[2])
+        layer[i] = -1;
+      if (rig == &rigs[3])
+        layer[i] = -2;
+    }
     if (moving) {
       unsigned id = m->first + v;
       float head = part == 13 ? 1 : m->head ? m->head[v] / 255.f : 0;
@@ -146,7 +168,7 @@ static void shadeKit(Rig *rig, int part, bool tyre) {
 // The surface registry owns a reference to each material. Drop those
 // references before releasing the scene or switching to another route.
 static void releaseKit(void) {
-  for (int r = 0; r < 2; ++r) {
+  for (int r = 0; r < riderCount; ++r) {
     Rig *rig = &rigs[r];
     for (int i = 0; i < rig->count; ++i) {
       Motion *m = &rig->parts[i];

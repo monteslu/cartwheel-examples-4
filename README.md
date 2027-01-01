@@ -16,6 +16,14 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+**Four riders, seven mountains.** Press down twice from Race to enter the
+[Skybreak Cup](games/skybreak/README.md#cup). Tuck behind another bike, catch the draft
+and pull alongside before the trail narrows.
+
+![The opening chase in the Skybreak Cup](games/skybreak/art/cup-pack.jpg)
+
+[Watch the opening passes with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-cup.mp4)
+
 ![Looking down from the first jump above the river on Crownline](games/skybreak/art/crownline.jpg)
 
 [Watch Crownline from the handlebars at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-crownline.mp4) · [Watch the complete Crownline race at 1080p60 (v0.22.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-crownline-0.22.0.mp4)

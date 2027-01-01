@@ -2,7 +2,7 @@
 // Preserve the live state separately so even a full history keeps its
 // oldest restorable frame, and leave the rival's line untouched.
 static Ride liveBike, liveSave;
-static ContactSample liveTrack[2][TRAIL_TICKS];
+static ContactSample liveTrack[FIELD][TRAIL_TICKS];
 static int replayHUD, replayRun, replayHalf, replayHeld, replayHidden;
 static int replayEnd(void) {
   // A crash has no on-trail pose beyond the last pre-impact tick.

@@ -4,20 +4,42 @@ enum { TRAIL_TICKS = 30 };
 typedef struct {
   float s, x, force, drift, smear;
 } ContactSample;
-static ContactSample track[2][TRAIL_TICKS];
-static t3_mesh *dust[2][TRAIL_TICKS], *chips;
+static ContactSample track[FIELD][TRAIL_TICKS];
+static t3_mesh *dust[FIELD][TRAIL_TICKS], *chips;
 static float rivalLine(float t, float s) { return riderLine(&g, t, s); }
 // Retain the line actually taken while passing, including the swerve around
 // the player. Quarter-metre samples also cover strips streamed in much later.
-static float wheelLine[MAX_STATIONS * 4];
+static float wheelLine[OPPONENTS][MAX_STATIONS * 4];
+static int racers(void) { return g.cup ? OPPONENTS : 1; }
+static float station(int i) { return i ? g.pack[i].s : g.rival; }
+static float lateralLine(int i) { return i ? g.pack[i].x : rivalLine(g.rival, g.s); }
+static int model(int i) { return i ? i + 1 : 0; }
+static void seedTracks(void) {
+  memset(track, 0, sizeof track);
+  for (int i = 0; i < racers(); i++) {
+    float x = lateralLine(i), s = station(i);
+    track[model(i)][g.tick % TRAIL_TICKS] = (ContactSample){s, x, 0, 0, 0};
+    if (!g.tick && g.cup) {
+      for (int j = 0; j <= 4 * s; ++j)
+        wheelLine[i][j] = x;
+    }
+  }
+}
 static void recordTrail(bool braking, bool landed) {
   int j = g.tick % TRAIL_TICKS;
-  ContactSample last = track[0][(j + TRAIL_TICKS - 1) % TRAIL_TICKS];
-  if (g.tick == 1)
-    last = (ContactSample){6.5f, rivalLine(6.5f, 0), 0, 0, 0};
-  float line = rivalLine(g.rival, g.s);
-  for (int i = (int)(4 * last.s) + 1; i <= 4 * g.rival && i < MAX_STATIONS * 4; i++)
-    wheelLine[i] = last.x + (line - last.x) * (.25f * i - last.s) / (g.rival - last.s);
+  for (int rider = 0; rider < racers(); rider++) {
+    int id = model(rider);
+    ContactSample last = track[id][(j + TRAIL_TICKS - 1) % TRAIL_TICKS];
+    if (g.tick == 1 && !g.cup)
+      last = (ContactSample){6.5f, rivalLine(6.5f, 0), 0, 0, 0};
+    float line = lateralLine(rider), now = station(rider);
+    for (int i = (int)(4 * last.s) + 1; i <= 4 * now && i < MAX_STATIONS * 4; i++)
+      wheelLine[rider][i] = last.x + (line - last.x) * (.25f * i - last.s) / (now - last.s);
+    float flight = rivalAir(g.route, now);
+    float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
+    float amount = fabsf(flight) < 1 || now <= last.s ? 0 : .56f + 1.58f * impact;
+    track[id][j] = (ContactSample){now, line, amount, 0, 0};
+  }
   float slip = fminf(1, fabsf(g.slide) * .27f);
   float weight = .38f + slip * .56f + .63f * braking + 1.7f * landed;
   float force = g.height || g.phase == FALL ? 0 : weight * fminf(1, g.speed * .084f);
@@ -27,24 +49,20 @@ static void recordTrail(bool braking, bool landed) {
   float x = g.x - 1.232f * sinf(.61f * g.drift) - .433f * sinf(.08f * g.slide);
   track[1][j] = (ContactSample){g.s - rear / stride, x, force, -.47f * g.slide - 1.5f * g.drift,
                                 fmaxf(fabsf(g.drift), g.sideways / 42.f)};
-  float flight = rivalAir(g.route, g.rival);
-  bool flying = fabsf(flight) < 1;
-  float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
-  track[0][j] = (ContactSample){g.rival, rivalLine(g.rival, g.s), flying ? 0 : .56f + 1.58f * impact, 0, 0};
 }
 static void spray(void) {
   material(PUFF);
   opacity = .08f;
   Tint tint = t3_color_hex(
       ((unsigned[]){0xe5ba90, 0xedac79, 0xd8b895, 0xe7ccb1, 0xf4905e, 0xe2eeff, 0xd3ba85})[route]);
-  for (int i = 0; i < 2; i++)
+  for (int i = 0; i < FIELD; i++)
     for (int j = 0; j < TRAIL_TICKS; j++) {
       panel(PT(-.52f, .48f, 0), PT(.52f, .48f, 0), PT(.52f, -.48f, 0), PT(-.52f, -.48f, 0), tint);
       dust[i][j] = (t3_mesh *)flush();
     }
   opacity = 1;
   material(PLAIN);
-  for (int j = 0; j < 2 * TRAIL_TICKS * 4; j++)
+  for (int j = 0; j < FIELD * TRAIL_TICKS * 4; j++)
     tri(PT(0, 0, 0), PT(0, 0, 0), PT(0, 0, 0), WHITE);
   chips = (t3_mesh *)flush();
   chips->base.frustum_culled = false;
@@ -58,12 +76,13 @@ static void scatter(P right, P up) {
   P *v = pos->array;
   Tint *c = colors->array;
   int count = 0;
-  for (int i = 0; i < 2; i++)
+  for (int i = 0; i < FIELD; i++)
     for (int age = 0; age < TRAIL_TICKS; age++) {
       int tick = g.tick + g.fallTicks - age;
       t3_mesh *m = dust[i][age];
       m->base.visible = false;
-      if ((!i && g.freeride) || tick <= 0 || tick > g.tick || (i && cameraMode == HELMET))
+      if ((!i && g.freeride) || (i > 1 && !g.cup) || tick <= 0 || tick > g.tick ||
+          (i == 1 && cameraMode == HELMET))
         continue;
       ContactSample a = track[i][tick % TRAIL_TICKS];
       if (!a.force || fabsf(a.s - g.s) > 60)
@@ -74,7 +93,7 @@ static void scatter(P right, P up) {
       P normal = uphillNormal(a.s, slope);
       P start =
           add(ground(a.s, a.x), add(along(angle, -.46f * cosf(slope)), PT(0, .04f + .46f * sinf(slope), 0)));
-      if (i)
+      if (i == 1)
         start = add(ground(a.s, a.x), mul(normal, .035f));
       float light = cloudCover(start);
       float churn = a.smear * a.force;

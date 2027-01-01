@@ -26,7 +26,7 @@ static t3_camera *eye, *screen;
 static t3_scene *resolve;
 static t3_render_target *film;
 static t3_scene *world;
-static t3_object *parent, *racer, *player, *sky;
+static t3_object *parent, *player, *sky;
 enum {
   VISTA,
   GRASS,
@@ -43,6 +43,8 @@ enum {
   BIKE,
   JERSEY,
   RIVAL_KIT,
+  TIDAL,
+  AMBER,
   PLAIN,
   TRAIL,
   METRO,
@@ -743,7 +745,7 @@ static void patch(int id) {
   int slot = (id + PATCHES) % PATCHES;
   if (detail[slot] && patchId[slot] == id &&
       (!pressedThrough[slot] || pressedThrough[slot] <= .5f + (g.s - id * METRES) * CONTACT / METRES) &&
-      (!stamped[slot] || (showRival() && stamped[slot] <= (g.rival - id * METRES) * CONTACT / METRES))) {
+      tracksCurrent(id, slot)) {
     tyrePrint(id, slot);
     return;
   }
@@ -907,6 +909,74 @@ static void ravine(int end) {
 #include "air.inc"
 #include "exposure.inc"
 #include "sight.inc"
+static void opponent(int j) {
+  Rig *rig = &rigs[j];
+  t3_object *racer = rig->body;
+  int id = j ? j - 1 : 0;
+  float s = g.s, t = j ? g.pack[id].s : g.rival;
+  racer->visible = showRival() && (!j || g.cup) && fabsf(t - s) < 100 && (!g.cup || t < length(route) + 21);
+  if (!racer->visible) {
+    rig->shadow->base.visible = rig->ambient->base.visible = false;
+    return;
+  }
+  float line = j ? g.pack[id].x : rivalLine(t, s);
+  float phase = j ? g.pack[id].crank : g.rivalCrank;
+  P a = ground(t, line);
+  // Load the front suspension, extend through takeoff, then absorb
+  // the landing. Use one phase for the fork, legs, spin and dust.
+  float air = rivalAir(route, t);
+  float arc = fmaxf(0, 1 - air * air);
+  float rotation = turnProgress(.5f + .5f * air);
+  float preload = turnProgress(1 - fabsf(air + 1.27f) / .27f);
+  float impact = turnProgress((air - 1) * 8) * turnProgress((1.58f - air) * 2.25f);
+  float fork = .052f * preload + .09f * impact - .022f * arc;
+  float slopeR = incline(t), diveR = atanf(fork / 1.232f);
+  int jumpGate = (int)((t + 22.5f) / 45);
+  bool spinJump = route == CROWNLINE
+                      ? (jumpGate == 1 || jumpGate == 7 || jumpGate == 17 || jumpGate == 22 || jumpGate == 31)
+                      : route != CLOUDSPIRE || t < 90;
+  if (g.cup) {
+    // Independent aerial styles. Reserve a spin for a clear landing
+    // so another rider never takes a sideways wheel through the bars.
+    spinJump = g.pack[id].space && (j == 0 ? spinJump : j == 2 ? jumpGate % 5 == 2 : jumpGate % 4 == 0);
+  }
+  float rise = route == CLOUDSPIRE && spinJump ? 3.55f : 1.25f;
+  if (route == CROWNLINE)
+    rise = spinJump ? 2.57f : .84f + .55f * turnProgress((t - s - 1) / 5);
+  if (g.cup)
+    rise = spinJump ? 2.25f : .98f + .14f * j;
+  float lift = arc * rise;
+  a = add(a, mul(uphillNormal(t, slopeR), lift - .433f * sinf(diveR)));
+  t3_object_set_position(rig->front, 0, .372f + fork, -.799f);
+  // Roll the bike sideways at the apex, then unwind before contact.
+  // Rotate around the combined mass of the rider and frame.
+  float rivalBank = -1.6f * bankAngle(t);
+  float roll = arc * (.37f + .52f * sinf(3.141593f * rotation));
+  float pitchR = slopeR + diveR + arc * (.27f * air - .13f);
+  // On the fast lower jumps tuck the rear wheel to one side and
+  // straighten out on landing, keeping the rider over the pedals.
+  if (!spinJump) {
+    float side = route == CROWNLINE && (jumpGate & 1) ? -1 : 1;
+    if (j == 2)
+      side = -side;
+    rotation = -(j == 3 ? .064f : .043f) * arc * side;
+    roll = -(j == 2 ? .37f : .24f) * arc * side;
+  } else if (route == CROWNLINE && jumpGate % 3 == 1 && jumpGate > 1) {
+    rotation = -rotation;
+    roll = -roll;
+  }
+  pose(racer, pitchR, -bearing(t), rotation, rivalBank + roll);
+  if (arc > 0) {
+    P pivot = PT(0, .94f, -.14f);
+    P raised = mul(uphillNormal(t, slopeR), .94f);
+    P forward = add(along(bearing(t), .14f * cosf(slopeR)), PT(0, -.14f * sinf(slopeR), 0));
+    P bias = t3_vec3_sub(add(raised, forward), t3_vec3_apply_quat(pivot, racer->quaternion));
+    a = add(a, mul(bias, arc));
+  }
+  t3_object_set_position(racer, a.x, a.y, a.z);
+  pedal(rig, phase, wheelDistance(t));
+  relight(rig, phase, t, true);
+}
 static void view(void) {
   int w, h;
   cw_drawable_size(&w, &h);
@@ -925,9 +995,9 @@ static void view(void) {
     // Keep the far side of the river in depth order. The near
     // plane remains inside the arc of the grips at full lock.
     eye = t3_perspective_camera_new(69, 1920.f / 1080, .117f, 6000);
-    const char *names[] = {"vista.png", "meadow.png",  "soil.png",   "firs.png",   "puff.png",
-                           "dawn.png",  "ember.png",   "gneiss.png", "tide.png",   "mesa.png",
-                           "frost.png", "cyclist.png", "mtb.png",    "jersey.png", "rival.png"};
+    const char *names[] = {"vista.png", "meadow.png", "soil.png",  "firs.png",  "puff.png",  "dawn.png",
+                           "ember.png", "gneiss.png", "tide.png",  "mesa.png",  "frost.png", "cyclist.png",
+                           "mtb.png",   "jersey.png", "rival.png", "tidal.png", "amber.png"};
     kit = cw_res_load("ride.bin", CW_RES_BINARY);
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
@@ -1006,12 +1076,12 @@ static void view(void) {
     clouds(end);
     staticCourse = false;
     makeAir();
-    racer = bike(false);
-    player = bike(true);
+    riderCount = 2;
+    bike(0);
+    player = bike(1);
     fitControls();
     makeGhost();
-    cw_surface_set_texture(blades, "sbblade", "bike", rigs[1].shadow->materials[0]->map);
-    cw_surface_set_texture(blades, "sbblade", "rival", rigs[0].shadow->materials[0]->map);
+    bindSilhouettes();
     cw_surface_set(blades, "sbblade", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
     spray();
     memset(detail, 0, sizeof detail);
@@ -1019,54 +1089,20 @@ static void view(void) {
     memset(seep, 0, sizeof seep);
     memset(contact, 0, sizeof contact);
   }
+  if (g.cup && riderCount < FIELD) {
+    // The incoming meadow and the bike builder both stage vertices in
+    // xyz/rgb. Restart the unfinished strip after adding the extra bikes.
+    cancelStrip();
+    for (int j = riderCount; j < FIELD; j++)
+      bike(j);
+    riderCount = FIELD;
+    bindSilhouettes();
+  }
   for (int j = -2; j < PATCHES - 2; j++)
     patch((int)(g.s / METRES) + j);
   advanceStrip((int)(g.s / METRES) + PATCHES - 2);
-  float s = g.s, t = g.rival;
-  P p = ground(s, g.x), a = ground(t, rivalLine(t, s));
-  // Load the front suspension, extend through takeoff, then absorb
-  // the landing. Use one phase for the fork, legs, spin and dust.
-  float air = rivalAir(route, t);
-  float arc = fmaxf(0, 1 - air * air);
-  float rotation = turnProgress(.5f + .5f * air);
-  float preload = turnProgress(1 - fabsf(air + 1.27f) / .27f);
-  float impact = turnProgress((air - 1) * 8) * turnProgress((1.58f - air) * 2.25f);
-  float fork = .052f * preload + .09f * impact - .022f * arc;
-  float slopeR = incline(t), diveR = atanf(fork / 1.232f);
-  int jumpGate = (int)((t + 22.5f) / 45);
-  bool spinJump = route == CROWNLINE
-                      ? (jumpGate == 1 || jumpGate == 7 || jumpGate == 17 || jumpGate == 22 || jumpGate == 31)
-                      : route != CLOUDSPIRE || t < 90;
-  float rise = route == CLOUDSPIRE && spinJump ? 3.55f : 1.25f;
-  if (route == CROWNLINE)
-    rise = spinJump ? 2.57f : .84f + .55f * turnProgress((t - s - 1) / 5);
-  float lift = arc * rise;
-  a = add(a, mul(uphillNormal(t, slopeR), lift - .433f * sinf(diveR)));
-  t3_object_set_position(rigs[0].front, 0, .372f + fork, -.799f);
-  // Roll the bike sideways at the apex, then unwind before contact.
-  // Rotate around the combined mass of the rider and frame.
-  float rivalBank = -1.6f * bankAngle(t);
-  float roll = arc * (.37f + .52f * sinf(3.141593f * rotation));
-  float pitchR = slopeR + diveR + arc * (.27f * air - .13f);
-  // On the fast lower jumps tuck the rear wheel to one side and
-  // straighten out on landing, keeping the rider over the pedals.
-  if (!spinJump) {
-    float side = route == CROWNLINE && (jumpGate & 1) ? -1 : 1;
-    rotation = -.043f * arc * side;
-    roll = -.24f * arc * side;
-  } else if (route == CROWNLINE && jumpGate % 3 == 1 && jumpGate > 1) {
-    rotation = -rotation;
-    roll = -roll;
-  }
-  pose(racer, pitchR, -bearing(t), rotation, rivalBank + roll);
-  if (arc > 0) {
-    P pivot = PT(0, .94f, -.14f);
-    P raised = mul(uphillNormal(t, slopeR), .94f);
-    P forward = add(along(bearing(t), .14f * cosf(slopeR)), PT(0, -.14f * sinf(slopeR), 0));
-    P bias = t3_vec3_sub(add(raised, forward), t3_vec3_apply_quat(pivot, racer->quaternion));
-    a = add(a, mul(bias, arc));
-  }
-  t3_object_set_position(racer, a.x, a.y, a.z);
+  float s = g.s;
+  P p = ground(s, g.x);
   float f = g.fallTicks / 60.f;
   float look = route == VERTIGO && s < 120 ? 5 + 7 * turnProgress((s - 75) / 45)
                : route == CROWNLINE        ? 5.5f + 3 * turnProgress((s - 39) / 13)
@@ -1122,7 +1158,6 @@ static void view(void) {
   pitch += (1.34f - pitch) * dive * dive * (3 - 2 * dive);
   facing += (angle - facing) * dive;
   player->visible = cameraMode != HELMET;
-  pedal(&rigs[0], g.rivalCrank, wheelDistance(t));
   // Keep casting the bike shadow in helmet view, even with the mesh hidden.
   {
     pedal(&rigs[1], g.crank, wheelDistance(s));
@@ -1183,6 +1218,19 @@ static void view(void) {
       above -= .44f * reveal + .31f * g.tuck;
       offset -= .72f * g.drift;
       back += .33f * fabsf(g.drift);
+      // A passing helmet can reach the shoulder lens from behind.
+      // Lift in the slope plane before the pass. Measure along the
+      // tyre track so a steep pitch leaves as much room as a flat one.
+      float lift = 0;
+      if (g.cup && !g.fallTicks) {
+        for (int i = 0; i < OPPONENTS; ++i) {
+          float behind = wheelDistance(s) - wheelDistance(g.pack[i].s);
+          float passage = turnProgress((behind + 4.6f) / 6.1f) * turnProgress((12.3f - behind) / 7.1f);
+          lift = fmaxf(lift, passage * (close ? 1.22f : .47f));
+        }
+      }
+      float aim = atanf((above + lift - .99f) / back) - atanf((above - .99f) / back);
+      above += lift;
       bool intro = cw_shell_screen_now() == CW_SHELL_TITLE && !demo;
       if (intro) {
         // Slide in from the valley, leaving the menu clear of the bike.
@@ -1202,7 +1250,7 @@ static void view(void) {
       facing += mountainSide() * reveal * (close ? .28f : .105f);
       if (intro)
         facing = angle + .075f;
-      pitch = sight;
+      pitch = sight + (intro ? 0 : .84f * aim);
     }
   }
   // Follow the washout out of the mountain. The chase camera otherwise
@@ -1243,11 +1291,9 @@ static void view(void) {
     bank = 0;
   }
   t3_object_set_position(eye, x, y, z);
-  racer->visible = showRival();
-  if (!racer->visible)
-    rigs[0].shadow->base.visible = rigs[0].ambient->base.visible = false;
-  else
-    relight(&rigs[0], g.rivalCrank, t, true);
+  for (int j = 0; j < riderCount; j++)
+    if (j != 1)
+      opponent(j);
   relight(&rigs[1], g.crank, s, !g.fallTicks);
   rideGhost();
   flattenGrass();

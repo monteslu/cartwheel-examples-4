@@ -3,7 +3,7 @@
 enum { HISTORY = 361 };
 typedef struct {
   Ride bike, save;
-  ContactSample wheels[2];
+  ContactSample wheels[FIELD];
 } Moment;
 static Moment history[HISTORY];
 static int oldest, latest, reviewing;
@@ -19,7 +19,7 @@ static void remember(void) {
   Moment *m = &history[g.tick % HISTORY];
   m->bike = g;
   m->save = checkpoint;
-  for (int i = 0; i < 2; i++)
+  for (int i = 0; i < FIELD; i++)
     m->wheels[i] = track[i][g.tick % TRAIL_TICKS];
 }
 static void seekRide(int tick) {
@@ -34,7 +34,7 @@ static void seekRide(int tick) {
   reviewing = 1;
   memset(track, 0, sizeof track);
   for (int t = tick; t >= oldest && tick - t < TRAIL_TICKS; --t)
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < FIELD; ++i)
       track[i][t % TRAIL_TICKS] = history[t % HISTORY].wheels[i];
 }
 static void reviewBar(void) {

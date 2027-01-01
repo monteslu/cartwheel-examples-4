@@ -77,7 +77,14 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(HUB, .52f, 1.25f + .09f * fminf(6, g.streak), pan);
     cw_input_rumble(0, .21f, .29f, 75);
   }
-  if (!g.freeride && oldGap < 0 && g.s >= g.rival)
+  if (g.cup && g.pass) {
+    const Competitor *b = &g.pack[abs(g.pass) - 1];
+    float side = b->x < g.x ? -.74f : .74f;
+    hitSound(WHOOSH, g.passNotice == 56 ? .69f : .49f, g.pass > 0 ? .88f : 1.19f, side);
+    hitSound(HUB, .4f, .83f + .09f * abs(g.pass), side);
+    cw_input_rumble(0, side < 0 ? .22f : .09f, side > 0 ? .22f : .09f, 78);
+  }
+  if (!g.cup && !g.freeride && oldGap < 0 && g.s >= g.rival)
     hitSound(WHOOSH, g.passNotice ? .76f : .57f, .86f, rivalLine(g.rival, g.s) < g.x ? -.67f : .67f);
 }
 static void shutdownRide(void *u) {

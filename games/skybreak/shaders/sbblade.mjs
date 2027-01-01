@@ -5,6 +5,7 @@ const mask = { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: false }
 export const params = {
   sun: 'vec3', wind: 'float', axisU: 'vec3', axisV: 'vec3',
   player: 'vec4', other: 'vec4', bike: mask, rival: mask,
+  third: 'vec4', fourth: 'vec4', aqua: mask, gold: mask,
 };
 
 export function surface({ TSL, p, base, caster }) {
@@ -26,7 +27,8 @@ export function surface({ TSL, p, base, caster }) {
     return alpha.mul(origin.w).mul(smoothstep(4, 25, dot(delta, delta)).oneMinus());
   }
   const occlusion = (a) => vec3(1, 0.94, 0.63).mul(a).oneMinus();
-  const shade = occlusion(cast(p.player, p.bike)).mul(occlusion(cast(p.other, p.rival)));
+  const shade = occlusion(cast(p.player, p.bike)).mul(occlusion(cast(p.other, p.rival)))
+    .mul(occlusion(cast(p.third, p.aqua))).mul(occlusion(cast(p.fourth, p.gold)));
   const eye = normalize(cameraPosition.sub(positionWorld));
   const rim = pow(max(0, dot(eye.negate(), p.sun)), 4);
   const transmission = smoothstep(0, 0.13, blade.w).mul(rim);

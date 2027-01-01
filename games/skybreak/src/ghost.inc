@@ -1,6 +1,7 @@
 // A race leaves one sample every five metres. Each gate and the finish
 // fall exactly on a sample. Keep the original time, points and Flow
 // records at the start of the save so earlier carts can be upgraded.
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 enum { STEP_M = 5, LONGEST_LINE = 2700 / STEP_M, ALL_LINES = 12150 / STEP_M, TRICK_BYTES = 16 };
@@ -8,7 +9,9 @@ typedef struct {
   int best[ROUTES * MODES];
   uint16_t time[ROUTES], lines[ALL_LINES];
   uint8_t tricks[ROUTES][TRICK_BYTES];
+  unsigned cup[ROUTES];
 } RecordBook;
+_Static_assert(offsetof(RecordBook, cup) == 5072, "Save prefix must match v0.23");
 
 typedef struct {
   int count, last;
@@ -50,7 +53,7 @@ static float decodeLine(int bits) {
 }
 
 static void recordCrossing(Recording *r, const Ride *bike) {
-  if (bike->practice || bike->freeride || bike->flow || r->count < 0)
+  if (bike->cup || bike->practice || bike->freeride || bike->flow || r->count < 0)
     return;
   int gateNo = (int)((bike->s + 22.5f) / 45);
   if (gateNo < 64 && (bike->spin || fabsf(bike->kick) > .56f)) {
@@ -71,8 +74,18 @@ static void recordCrossing(Recording *r, const Ride *bike) {
   r->last = bike->tick;
 }
 
+static bool storeRound(RecordBook *book, const Ride *bike) {
+  if (!bike->cup || bike->practice || (bike->phase != FIRST && bike->phase != SECOND))
+    return false;
+  unsigned *time = &book->cup[bike->route];
+  if (*time && *time <= (unsigned)bike->tick)
+    return false;
+  *time = bike->tick;
+  return true;
+}
+
 static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
-  if (bike->phase != FIRST || bike->flow || bike->freeride || bike->practice)
+  if (bike->phase != FIRST || bike->cup || bike->flow || bike->freeride || bike->practice)
     return false;
   int k = bike->route, at = recordIndex(k, RACE_MODE);
   if (book->best[at] && (bike->tick > book->best[at] || (bike->tick == book->best[at] && book->time[k])))

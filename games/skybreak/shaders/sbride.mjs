@@ -75,14 +75,27 @@ export function material(ctx, moving, shade) {
   const fresnel = pow(clamp(abs(dot(eye, normal)).oneMinus(), 0, 1), 3);
   const rim = p.sky.mul(fresnel).mul(sky).mul(p.finish.z);
   const pigment = attribute('pigment', 'vec3');
-  const albedo = texture(p.colour, attribute('paintUV', 'vec2')).rgb;
+  // Select channels directly on the texel. Nested channel selections
+  // on a vec3 view can fail during Tint's SPIR-V lowering.
+  const texel = texture(p.colour, attribute('paintUV', 'vec2'));
+  const albedo = texel.rgb;
   const light = bounce.add(p.beam.mul(direct).mul(max(0, cosine)));
   const reflection = vec3(1, .94, .86).mul(shine).mul(direct).mul(p.beam.g);
   const surf = pigment.mul(light).add(rim).add(reflection);
   const coating = attribute('coating', 'float');
   // Soft kit replaces the original racing bib with the fabric panels.
   // The close tyre uses the same channel for the thickness of dirt.
-  const coverage = moving ? mix(albedo, vec3(1), coating) : albedo;
+  let coverage;
+  if (moving) {
+    coverage = mix(albedo, vec3(1), coating);
+  } else {
+    // The colour coat on two of the frames shares the base map's
+    // abrasion, grime and lettering. Leave tyres and unpainted alloy alone.
+    const enamel = smoothstep(.022, .17, texel.r.sub(max(texel.g.mul(1.3), texel.b)));
+    const ceramic = mix(vec3(.045, .74, .91), vec3(.96, .64, .016), clamp(coating.negate().sub(1), 0, 1));
+    const paint = texel.r.mul(ceramic);
+    coverage = mix(albedo, paint, enamel.mul(clamp(coating.negate(), 0, 1)));
+  }
   const dirt = surf.mul(vec3(.42, .69, 1.02)).add(vec3(.055, .104, .16)).mul(coating);
   const result = coverage.mul(mix(surf, dirt, p.finish.w));
   return { position: rig.position, output: vec4(result, 1) };

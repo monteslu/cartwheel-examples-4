@@ -170,7 +170,19 @@ static int choices(int mask, int output, int mode) {
   return mode == FREERIDE_MODE ? r.points : r.tick;
 }
 
+#include "skybreak-cup.inc"
+
 int main(int argc, char **argv) {
+  if (argc == 1)
+    checkCup(0);
+  if (argc > 1 && !strcmp(argv[1], "--cup-coast")) {
+    cupRun(CLOUDSPIRE, 0, 1);
+    return 0;
+  }
+  if (argc > 1 && !strcmp(argv[1], "--cup")) {
+    checkCup(1);
+    return 0;
+  }
   if (argc > 1 && !strcmp(argv[1], "--outside")) {
     int mask = argc > 2 ? atoi(argv[2]) : 63;
     assert(mask >= 0 && mask < 64);

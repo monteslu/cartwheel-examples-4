@@ -78,6 +78,25 @@ static void makePark(void) {
     static const Knot pond[] = {{446, 29}, {458, 42}, {459, 53}, {483, 50}, {508, 33}, {518, 22}};
     static const Knot picnic[] = {{843, 18}, {871, 28}, {896, 25}, {913, 34},
                                   {919, 58}, {902, 63}, {875, 48}, {871, 28}};
+    // Below the rail yard the walkers' path winds out of sight into
+    // a wooded ravine and returns above the last two headwalls.
+    static const Knot highfield[] = {{526, 30}, {543, 22}, {565, 26}, {578, 42}, {600, 33},
+                                     {623, 24}, {647, 38}, {673, 28}, {681, 30}, {696, 39}};
+    static const Knot orchard[] = {{600, 33}, {610, 45}, {625, 53}, {638, 45}, {647, 38}};
+    static const Knot glen[] = {{696, 39}, {731, 32}, {739, 20}, {758, 17}, {772, 25},
+                                {785, 37}, {801, 29}, {817, 34}, {822, 26}, {843, 18}};
+    static const Knot pass[] = {{913, 34},  {932, 36},  {955, 25},  {977, 20},  {985, 25},
+                                {1007, 17}, {1031, 24}, {1044, 28}, {1053, 38}, {1071, 29},
+                                {1112, 45}, {1131, 34}, {1147, 31}, {1163, 43}, {1186, 23}};
+    static const Knot copse[] = {{1044, 28}, {1038, 43}, {1047, 59}, {1064, 50}, {1071, 29}};
+    static const Knot bluff[] = {{1186, 23}, {1208, 28}, {1231, 15}, {1246, 21}, {1255, 22}, {1281, 34},
+                                 {1296, 27}, {1310, 32}, {1338, 20}, {1354, 25}, {1368, 30}, {1386, 19},
+                                 {1402, 17}, {1416, 26}, {1433, 33}, {1460, 27}};
+    static const Knot spring[] = {{1255, 22}, {1259, 33}, {1270, 46}, {1287, 51},
+                                  {1301, 59}, {1320, 54}, {1342, 42}, {1354, 25}};
+    static const Knot zigzag[] = {{1296, 27}, {1299, 40}, {1313, 39}, {1320, 54}};
+    static const Knot spurEnd[] = {{1320, 54}, {1340, 60}, {1342, 71}, {1369, 78},
+                                   {1395, 54}, {1403, 39}, {1416, 26}};
 #define WALK(p, w) footpath(p, sizeof(p) / sizeof(p[0]), w)
     WALK(lookoutWalk, .88f);
     WALK(ridgeFork, .77f);
@@ -90,6 +109,15 @@ static void makePark(void) {
     WALK(loop, 1.02f);
     WALK(pond, .83f);
     WALK(picnic, .85f);
+    WALK(highfield, .76f);
+    WALK(orchard, .59f);
+    WALK(glen, .76f);
+    WALK(pass, .71f);
+    WALK(copse, .63f);
+    WALK(bluff, .93f);
+    WALK(spring, .69f);
+    WALK(zigzag, .65f);
+    WALK(spurEnd, .72f);
 #undef WALK
     parkMaterial = landMaterial("sbcrown", ROCK, soilNoise, walkways);
     walkways->version++;

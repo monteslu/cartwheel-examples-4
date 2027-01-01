@@ -19,6 +19,8 @@ cyclist.png
 mtb.png
 jersey.png
 rival.png
+tidal.png
+amber.png
 estuary.png
 lowlands.png
 quays.png

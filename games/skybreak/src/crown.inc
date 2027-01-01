@@ -55,6 +55,20 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     float mound = (s - 43 + .16f * crest + 5 * small) / 13;
     float toe = turnProgress((crest - 5) / 24);
     lift += first * toe * (-8 / (1 + gully * gully) + 3.2f / (1 + mound * mound) + 2.4f * fold - 2);
+    // A chain of lower corries follows the ridge around the water.
+    // Keep the runoff channel below its flanking spurs. The folds are
+    // measured from the high ground, independently of the riding line.
+    float runnel = tuftField(.0127f * s + .0091f * u + .21f * fold, u * .017f);
+    float knob = tuftField(.029f * s - .014f * u, u * .026f + .28f * runnel);
+    float crease = 1 - fminf(1, fabsf(runnel - .14f * knob) * 3.8f);
+    float fringe = turnProgress((crest - 7) / 26);
+    float fall = turnProgress((s - 425) / 87);
+    float gentle = turnProgress((s - 588) / 64) * turnProgress((792 - s) / 44);
+    float valley = turnProgress((s - 1198) / 51) * turnProgress((1416 - s) / 59);
+    float trough = (crest - 45 + 9 * runnel + 6 * fold) / 24;
+    lift += (fall * .57f + valley * .37f + gentle * .18f) * fringe *
+            (6.8f * knob + 7.7f * runnel - 3.74f * crease * crease + .82f * small);
+    lift -= valley * fringe * (14.2f / (1 + trough * trough) + .146f * crest);
   }
   float height = elevation(route, s) + lift;
   float y = height;

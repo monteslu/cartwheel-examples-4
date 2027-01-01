@@ -18,7 +18,7 @@ Go left for the teal flags after the second gate to pass the red jersey.
 
 **Try Flow on your first run.** Press up once on the route screen, then hold Pedal to follow
 the red jersey. Race starts selected and leaves the jumps up to you. Press down from Race
-for a solo trick run in Freeride.
+for a solo trick run in Freeride. **Press down twice from Race to enter the Cup.**
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
 
 | Route | Course distance | Vertical drop | Gates | Required jumps |
@@ -99,6 +99,44 @@ on the other side, then cut left before the next bend.
 ![Icefall at sunrise](art/frost.jpg)
 
 Adding the three new routes preserves your times on the first three.
+
+## Cup
+
+![Four riders on Crownline in Chase view](art/cup-pack.jpg)
+
+[Watch the opening passes at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-cup.mp4)
+
+You wear **#27**. Pick any of the seven mountains, then race red **#8**,
+teal **#14** and yellow **#5**. Every rival has a different pace on each
+descent. On Crownline, watch a rival peel off onto the second trail.
+
+**Hold down behind a rider** to catch their slipstream. Follow the green bar
+to stay in the strongest part of the draft. As you draw alongside, listen
+for the freewheel on your left or right. Come out of the tuck to turn
+more sharply. The bike jumps gaps automatically at speed. You can still
+choose an earlier takeoff or spin in the air.
+
+![Rider fourteen on the bank above the city](art/cup-draft.jpg)
+![Chasing the leaders over the first lip](art/cup-air.jpg)
+
+| Finish | Points |
+| --- | ---: |
+| First | 10 |
+| Second | 6 |
+| Third | 3 |
+| Fourth | 1 |
+
+Ride all the way to the finish even if the leader has crossed. At the
+results screen, press Jump to select the next unfinished round, Pedal
+to race again or Back to choose a different mountain.
+
+The Cup keeps your fastest finish on each mountain. Improve a time to
+replace that result for all four riders. Rewinds and checkpoint starts
+count as practice. After seven rounds, the most points wins the Cup.
+Ties go to the rider with more wins, then more second places.
+A dead heat goes to you.
+
+![The final standings after the seventh round](art/cup-finish.jpg)
 
 ## Flow
 
@@ -215,7 +253,7 @@ a practice rewind.
 [Watch the overtake and first gate](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.21.0/skybreak-preview-draft.mp4)
 
 Hold down on the ground to tuck. You gain speed but have less steering
-authority. In Race, tuck behind the red jersey. The green bar shows
+authority. In Race, tuck behind the red jersey. In the Cup, any rival can pull you along. The green bar shows
 how much shelter you get from the rider ahead. The wind quiets as you
 close in. Pull alongside while you still have momentum, then straighten
 up before the bend. Braking cancels the draft.
@@ -231,8 +269,7 @@ a tuck, release down and press it again on the way down.
 
 At speed, brake and steer on dirt until the rear tyre breaks loose.
 Release Brake and steer the other way when the arrow appears.
-Catching the slide back on the trail gives a burst of speed in both
-modes, once between gates. Holding too long scrubs off speed.
+Catching the slide back on the trail gives a burst of speed once between gates. Holding too long scrubs off speed.
 The dark mark shows where your back wheel slid.
 
 ## Whip over a gap
@@ -256,7 +293,7 @@ on each jump. Both can be combined with a pump.
 
 [Watch a manual and a clean set-down](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.18.0/skybreak-preview-manual.mp4)
 
-Hold up to lift the bars in either mode. Ease off and pull again to keep
+Hold up to lift the bars. Ease off and pull again to keep
 the pin in green. When SET DOWN appears, release and straighten up over
 the dirt. A clean set-down gives you a burst of speed once per gate interval.
 Pull past orange and the front tyre slams back down, costing momentum.
@@ -267,7 +304,7 @@ wheel up, but turns take more room.
 
 ![Choose Freeride on the route screen](art/style-menu.jpg)
 
-On the route screen, press up or down to cycle through Race, Freeride and Flow.
+On the route screen, press up or down to cycle through Race, Freeride, Cup and Flow.
 Freeride gives you the mountain to yourself. Pick a line and try to finish
 with gold. A missed gate or four seconds without points breaks your combo.
 Each consecutive move increases the multiplier up to 5x.
@@ -288,7 +325,7 @@ the dirt within 1.5 seconds. Bronze, silver and gold require 250, 600 and
 900 points per 45 metres of course respectively. Only the final total matters.
 Practice does not overwrite either best.
 
-**Pump the landing in either mode.** Tap down as the bike descends and
+**Pump the landing.** Tap down as the bike descends and
 straighten out over the dirt. A clean landing loads the fork and gives the
 bike an extra burst. Combine it with a spin for 700 points before multipliers.
 
@@ -405,8 +442,21 @@ node tests/cart-art.mjs skybreak
 ```
 
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
-Run `node tests/skybreak-play.mjs` through the remote GPU pool for a romdev race replay on
+Run `node tests/skybreak-play.mjs` for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
+Use `node tests/skybreak-cup.mjs gl --crown --chase --line --clean` for the pack
+and `node tests/skybreak-cup.mjs gl --crown --clean` for the helmet view.
+Use `node tests/skybreak-cup.mjs gl --survey --clean --shoulder` for the return pass
+and the approach to the lower meadows. Time the opening with `node tests/skybreak-perf.mjs --crown --cup` on a timing lane.
+Run `node tests/skybreak-season.mjs gl` to win all seven rounds and check the saved points.
+Use `--quick` for a third, first and third on Cloudspire. For an upgrade test, put
+the v0.23.0 cart at `build/skybreak-before-cup/skybreak.wasc` and add `--upgrade`.
+The test earns a ghost on the older cart first, then checks that it still races after the Cup.
+Regenerate the two input fixtures with `tests/skybreak-rules.sh --cup` and
+`tests/skybreak-rules.sh --cup-coast`. Record the final course with
+`node tests/skybreak-cup.mjs webgpu --full`, then
+join the segments with `scripts/skybreak-full.sh webgpu cup`.
+Run `scripts/skybreak-cup.sh` to export the four stills and the 19-second preview.
 Use `node tests/skybreak-flow.mjs webgpu` for assisted jumps, three perfect gates, replay, a fall and a retry.
 Run again with `--finish` for a perfect descent and with `--video` for the opening run.
 Regenerate the steering inputs with `tests/skybreak-rules.sh --flow` and the gallery with `scripts/skybreak-flow.sh`.
@@ -425,8 +475,7 @@ Use `node tests/skybreak-ghost.mjs gl` to win a race, reload a private copy of t
 check the gap to the ghost and crash. Add `--crown` for two different lines on Crownline.
 Add `--upgrade` to set the first record with an older cart in `build/skybreak-previous/skybreak.wasc`.
 Add `--video` to the WebGPU Crownline check and run `scripts/skybreak-ghost.sh` to refresh its gallery.
-For a complete rematch use `node tests/skybreak-ghost.mjs webgpu --full` with
-`CW_GPU_FETCH_NEW_MAX_MB=965` on the remote runner, then
+For a complete rematch use `node tests/skybreak-ghost.mjs webgpu --full`, then
 `scripts/skybreak-full.sh webgpu personal`. Run `scripts/skybreak-ghost.sh --full`
 to take the clip from that race. The two inputs come from
 `tests/skybreak-rules.sh --outside 5` and `tests/skybreak-rules.sh --outside 62`.
@@ -442,11 +491,10 @@ After `node tests/skybreak-draft.mjs` on GL and WebGPU, run `node tests/skybreak
 gravel, turf and sunlight in the captures. If you edit a surface in `games/skybreak/shaders`, rebuild its
 programs with `node deps/cartwheel-sdk/linux-x64/tools/programs.mjs --table games/skybreak/programs/skybreak.txt`.
 Use `node tests/skybreak-play.mjs webgpu --clean` to test the HUD toggle and record three jumps in 15 seconds.
-Set `CW_GPU_FETCH_NEW_MAX_MB=150` on the remote runner to retrieve the full recording.
 Run `scripts/skybreak-preview.sh --helmet-only` with FFmpeg to refresh the 1080p60 recording, animation
 and helmet stills. Omit the flag to include the attract and recovery clips.
-To capture an entire race, use `node tests/skybreak-play.mjs webgpu --full` with
-`CW_GPU_FETCH_NEW_MAX_MB=550`. The run changes cameras at 15, 27.67 and 40 seconds
+To capture an entire race, use `node tests/skybreak-play.mjs webgpu --full`.
+The run changes cameras at 15, 27.67 and 40 seconds
 and checks all 23 gates, eight jumps and first place. Run `scripts/skybreak-full.sh webgpu`
 to join the four segments with audio at `out/gate/skybreak/cloudspire-webgpu.mp4`.
 Use `gl` in both commands for OpenGL. Run `scripts/skybreak-shoulder.sh` after
@@ -467,12 +515,11 @@ Use `node tests/skybreak-crown.mjs gl` for the first ridge in Helmet view.
 Add `--shoulder` or `--chase` to change cameras, `--hud` to show the display,
 `--flow` to follow the rival or `--finish` to check the result and saved record.
 Run `node tests/skybreak-crown.mjs webgpu --video` for the recording
-and `scripts/skybreak-crown.sh` to package it with the GL stills.
+and `scripts/skybreak-crown.sh` to package it with the GL stills, including `gl --soil`.
 Add `--outside` in Race to take all six alternate gates. Use
 `node tests/skybreak-crown.mjs gl --outside --chase --hud --video`
 and `scripts/skybreak-outside.sh` to package the overtake.
-With `CW_GPU_FETCH_NEW_MAX_MB=920`, run
-`node tests/skybreak-crown.mjs webgpu --outside --full` followed by
+Run `node tests/skybreak-crown.mjs webgpu --outside --full` followed by
 `scripts/skybreak-full.sh webgpu crownline` for a complete race with three cameras.
 Regenerate the Crownline input files with `tests/skybreak-rules.sh --inputs 6`,
 `tests/skybreak-rules.sh --flow 6` and `tests/skybreak-rules.sh --outside`.
@@ -504,7 +551,7 @@ Each ridge follows a winding centreline. The trail banks into turns and the helm
 looks six course metres ahead to show the exit. The camera leans into a bend
 with speed and eases upright in flight. The handlebars and front wheel move
 together as the fork compresses and the rider looks through the turn.
-Both riders turn their heads toward the exit and shift their weight above the grips.
+All riders turn their heads toward the exit and shift their weight above the grips.
 The visor, goggles and chin guard follow the head through the turn.
 Each rider blends 24 samples per crank revolution across three stances on the GPU.
 An orthographic camera looks down the line of sunlight at each rider. Its depth map
@@ -564,7 +611,7 @@ Each route has its own sunlight direction, sky colour and cloud cover. The terra
 uses the slopes on both sides of each corner to calculate direct light.
 The bank shares its light and grass cover with the mountainside. The game projects the
 ridgeline along the sun direction at load time. Its shadow softens with distance
-and crosses the hollow on Cloudspire. Both riders cast shadows
+and crosses the hollow on Cloudspire. All riders cast shadows
 onto nearby trail surfaces, including individual grass blades. The shadows use the
 current pose of the bike and rider, even in Helmet view. Distant scenery uses the
 lighting in the backdrop.

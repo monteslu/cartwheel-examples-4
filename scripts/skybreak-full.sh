@@ -9,8 +9,30 @@ case "$course" in
   cloudspire) clips=4; prefix=run ;;
   crownline) clips=7; prefix=crown-run ;;
   personal) clips=8; prefix=personal-run ;;
-  *) echo "Choose cloudspire, crownline or personal" >&2; exit 1 ;;
+  cup) clips=9; prefix=cup-run ;;
+  *) echo "Choose cloudspire, crownline, personal or cup" >&2; exit 1 ;;
 esac
+if [[ $course == cup ]]; then
+  # A bad shader can leave the race and even the HUD running over a
+  # blank view. Check every recorded frame and allow the finish hold.
+  node - "$gpu" "$clips" <<'JS'
+const assert = require('node:assert/strict');
+const [, , backend, count] = process.argv;
+let end, total = 0;
+for (let i = 0; i < Number(count); ++i) {
+  const { video, frames } = require('./cup-run-' + backend + '-' + i + '.json');
+  if (i) assert.equal(video.firstHostFrame, end, 'Gap before clip ' + i);
+  assert.deepEqual([video.width, video.height, video.fps], [1920, 1080, 60]);
+  assert.equal(video.frames, frames.length);
+  const moving = i + 1 === Number(count) ? frames.length - 116 : frames.length;
+  assert.equal(new Set(frames.slice(0, moving).map(f => f.hash)).size, moving,
+    'Duplicate frame during the race in clip ' + i);
+  total += frames.length;
+  end = video.firstHostFrame + video.frames;
+}
+assert.equal(total, 4241);
+JS
+fi
 streams=''
 for ((i=0;i<clips;i++)); do
   file="$prefix-$gpu-$i.mp4"

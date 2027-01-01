@@ -1,0 +1,118 @@
+// Enter the Cup from the same title screen as the player. The opening
+// lets us see every rival up close in a slipstream and at the first lip.
+import assert from 'node:assert/strict';
+import { checkWorld } from './lib/skybreak-frame.mjs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { ROOT, call, openCart } from './lib/romdev.mjs';
+
+const flag = key => process.argv.includes('--' + key);
+const gpu = process.argv[2] || 'gl';
+const full = flag('full');
+const survey = flag('survey');
+const line = flag('line') || survey;
+const route = flag('crown') || full || survey ? 6 : 0;
+const lens = flag('chase') ? 2 : flag('shoulder') ? 1 : 0;
+const dir = ROOT + '/out/gate/skybreak';
+mkdirSync(dir, { recursive: true });
+const file = (line ? 'field-' : 'cup-') + route + '-' + ['helmet', 'shoulder', 'chase'][lens];
+const race = '.' + readFileSync(ROOT + '/tests/skybreak-cup.inputs', 'utf8').trim().split(/\s+/)[route];
+const steps = line => Array.from(line.matchAll(/(.)\1*/g), ([run]) => ({
+  frames: run.length,
+  input: { ports: [{ south: true, left: /[Ll]/.test(run), right: /[Rr]/.test(run), down: /[lr_]/.test(run) }] },
+}));
+const h = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak-cup' });
+const play = async (n, buttons = {}) => {
+  await call('input', { op: 'set', ports: [buttons] }, h.session);
+  await h.step(n);
+};
+const tap = async input => {
+  await play(3, input);
+  await play(3);
+};
+const shot = async name => {
+  const path = dir + '/' + file + '-' + name + '-' + gpu + '.png';
+  await h.shot(path);
+  checkWorld(path);
+  const state = await h.state();
+  console.log(name, ...['phase', 'tick', 'route', 'mode', 'place', 'passes', 'wake', 'draft', 'distance', 'teal', 'gold', 'cupRounds', 'cupBest', 'cupPoints']
+    .map(key => state['game.' + key]));
+  return state;
+};
+async function recordCup() {
+  assert.equal(lens, 0);
+  const reel = race + '.'.repeat(116);
+  const cuts = [0, 358, 745, 1155, 1532, 2092, 2540, 3060, 3525, reel.length];
+  const hud = [false, true, false, false, true, true, false, false, true];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const source = reel.slice(cuts[i], cuts[i + 1]);
+    const start = steps(source.slice(0, 3));
+    if (i) for (const step of start) {
+      step.input.ports[0].r = true;
+      step.input.ports[0].l = hud[i - 1] !== hud[i];
+    }
+    await call('frame', { op: 'video', frames: source.length,
+      steps: [...start, ...steps(source.slice(3))],
+      path: dir + '/cup-run-' + gpu + '-' + i + '.mp4' }, h.session);
+    const state = await shot('stage-' + i);
+    assert.equal(state['game.cup'], 1);
+    assert.equal(state['game.camera'], i % 3);
+    assert.equal(state['game.hidden'], hud[i] ? 0 : 1);
+    if (i < cuts.length - 2) {
+      assert.equal(state['game.phase'], 1);
+      assert.equal(state['game.tick'], cuts[i + 1] - 1);
+    } else {
+      assert.equal(state['game.phase'], 2);
+      assert.equal(state['game.tick'], race.length - 1);
+      assert.equal(state['game.cupPoints'], 10);
+      assert.equal(state['game.gates'], 31);
+      assert.equal(state['game.cleared'], 14);
+    }
+  }
+}
+async function main() {
+  await play(15);
+  await tap({ south: true });
+  if (route === 6) await tap({ left: true });
+  await tap({ down: true });
+  await tap({ down: true });
+  for (let i = 0; i < lens; i++) await tap({ r: true });
+  if (flag('clean') || full) await tap({ l: true });
+  const menu = await shot('menu');
+  assert.equal(menu['game.cup'], 1);
+  assert.equal(menu['game.route'], route);
+  assert.equal(menu['game.mode'], 3);
+  assert.equal(menu['game.camera'], lens);
+  if (full) return recordCup();
+  const beats = survey ?
+    [74, 215, 518, 1165, 1620, 1973, 1990, 2000, 2004, 2010, 2016, 2020, 2045, 2430, 2800, 3370, 3524, 3569, 3745, 3990] :
+    line ?
+    [28, 45, 57, 65, 74, 84, 99, 110, 122, 129, 146, 153, 164, 174, 187, 203, 239, 294, 353, 556] :
+    [0, 15, 32, 53, 74, 91, 108, 137, 151, 165, 183, 197, 213, 234, 255];
+  let at = -1;
+  for (const tick of beats) {
+    if (line) {
+      let next = h.frame;
+      const entries = steps(race.slice(at + 1, tick + 1)).map(({ frames, input }) => {
+        const frame = next;
+        next += frames;
+        const buttons = Object.keys(input.ports[0]).filter(k => input.ports[0][k]);
+        return { frame, until: next, buttons };
+      });
+      await h.timeline(entries, next);
+    } else {
+      await play(tick - at, { south: true, down: !flag('coast') });
+    }
+    const state = await shot(tick);
+    assert.equal(state['game.tick'], tick);
+    assert.equal(state['game.phase'], 1);
+    assert.equal(state['game.cup'], 1);
+    assert.equal(state['game.ghostActive'], 0);
+    at = tick;
+  }
+}
+
+try {
+  await main();
+} finally {
+  await h.close();
+}
