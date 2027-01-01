@@ -1,12 +1,30 @@
 #!/usr/bin/env bash
+# Run after the full WebGPU race. All gameplay stills keep the original
+# resolution and framing. The portrait cover and icon use the title camera.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src=out/gate/foreshore
 art=games/foreshore/art
 font=games/foreshore/assets/fonts/Lato-BlackItalic.ttf
-for frame in title tuck slide pass cliff; do
- magick "$src/$frame-webgpu.png" -sampling-factor 4:4:4 -quality 95 "$art/$frame.jpg"
-done
-magick -background none -font "$font" -pointsize 280 -fill white label:FORESHORE -trim +repage -bordercolor none -border 16 -resize 1500x "$art/logo.png"
-magick "$src/cliff-webgpu.png" -gravity center -crop 720x1080+0+0 +repage -resize 800x1200 -gravity North -fill '#061322dd' -draw 'rectangle 0,0 800,236' \( "$art/logo.png" -resize 734x \) -geometry +0+38 -composite -font "$font" -pointsize 35 -fill '#ff7829' -annotate +0+165 'LONGBOARD   /   CORSA' -quality 96 "$art/cover.jpg"
-magick "$src/cliff-webgpu.png" -gravity center -crop 660x660+0+94 +repage -resize 512x512 "$art/icon.png"
+capture() {
+  magick "$src/$1-webgpu.png" -sampling-factor 4:4:4 -quality 96 "$art/${2:-$1}.jpg"
+}
+capture title
+capture tuck
+capture slide
+capture close pass
+capture cliff
+capture overtake
+capture harbour
+capture finish
+magick -background none -font "$font" -pointsize 280 -fill white label:FORESHORE \
+  -trim +repage -bordercolor none -border 16 -resize 1500x "$art/logo.png"
+magick "$src/title-webgpu.png" -crop 620x930+834+0 +repage -resize 800x1200 \
+  -gravity North \( -size 800x512 gradient:'#071327fa-#07132700' \) -composite \
+  \( "$art/logo.png" -resize 736x \) -geometry +0+82 -composite \
+  -font "$font" -pointsize 30 -kerning 6 -fill '#ff8d50' -annotate +0+201 'GULL POINT' \
+  -fill '#ff692b' -draw 'rectangle 346,62 420,67' \
+  -fill '#fff2df' -draw 'rectangle 424,62 442,67' \
+  -fill '#79e1ed' -draw 'rectangle 446,62 452,67' \
+  -sampling-factor 4:4:4 -quality 96 "$art/cover.jpg"
+magick "$src/title-webgpu.png" -crop 584x584+875+301 +repage -resize 512x512 "$art/icon.png"

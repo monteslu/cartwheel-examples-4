@@ -8,3 +8,18 @@ basic+map+vcol+fog+rep+trans+ds
 basic+map+vcol+fog+trans+rep+ds
 basic+map+vcol+rep+atest+ds
 basic+vcol+ds
+
+# extend: ../shaders/fscoast.mjs
+lambert+ds+l0000+xfscoast
+# extend: ../shaders/fsseal.mjs
+lambert+ds+l0000+xfsseal
+# extend: ../shaders/fsshadow.mjs
+lambert+ds+l0000+xfsshadow
+# extend: ../shaders/fsleathers.mjs
+lambert+ds+l0000+xfsleathers
+# extend: ../shaders/fsbank.mjs
+lambert+ds+l0000+xfsbank
+# extend: ../shaders/fstraffic.mjs
+lambert+ds+l0000+xfstraffic
+# extend: ../shaders/fsstock.mjs
+lambert+ds+l0000+xfsstock

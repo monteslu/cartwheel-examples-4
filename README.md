@@ -282,9 +282,16 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ## Foreshore
 
-![Racing the coastal road](games/foreshore/art/cliff.jpg)
+![Drafting on the run to the lighthouse](games/foreshore/art/harbour.jpg)
 
-Carve a longboard down a 1.12 km coastal road. Tuck to catch the blue rider and slide to make the tightest turns. Watch for oncoming cars.
+[Watch 22 seconds of the race to Gull Point at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4)
+
+Start in the blue rider’s wake. Tuck into the draft, dodge oncoming
+traffic and time the release of a hand slide to carry speed out of
+the bend. Race the 1.12 km coastal road in **Open** or **Pro**, or
+choose **Cruise** to explore the harbour without traffic.
+
+![Leaning into a bend with a glove on the pavement](games/foreshore/art/slide.jpg)
 
 [Controls, gameplay and build instructions](games/foreshore/README.md)
 

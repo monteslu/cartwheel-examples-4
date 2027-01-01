@@ -1,80 +1,133 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openCart, ROOT, call } from './lib/romdev.mjs';
+
 const dir = ROOT + '/out/gate/foreshore';
 mkdirSync(dir, { recursive: true });
 const gallery = process.argv.includes('--gallery');
+const film = process.argv.includes('--film');
+const stretch = process.argv.includes('--stretch');
 const hosts = process.argv.slice(2).filter((name) => !name.startsWith('--'));
+const race = readFileSync(ROOT + '/tests/foreshore.inputs', 'utf8').trim().split('\n').map((row) => {
+  const [direction, slide] = row.split(' ').map(Number);
+  const buttons = { south: true };
+  if (direction) buttons[direction < 0 ? 'left' : 'right'] = true;
+  if (slide) buttons.west = true;
+  return buttons;
+});
+const cameras = new Set([55, 86, 124, 180, 218, 272, 312, 348, 394]);
+const controls = (i) => cameras.has(i) ? { ...race[i], north:true } : race[i];
+const verify = (s) => {
+  assert.equal(s['game.phase'], 2, 'Open race must finish first');
+  assert.equal(s['game.ticks'], 2714);
+  assert.equal(s['game.best'], 2714);
+  assert.equal(s['game.camera'], 0);
+  assert.equal(s['game.exits'], 4, 'slide releases');
+  assert.equal(s['game.close'], 4, 'close passes');
+  assert.equal(s['game.streak'], 6, 'longest chain');
+  assert.equal(s['game.points'], 4850);
+  assert(Math.abs(s['game.distance'] - s['game.rival'] - 3.72)<.04);
+};
+
 for (const gpu of hosts.length ? hosts : ['webgpu', 'gl']) {
-  const h = await openCart('foreshore', { gpu, seed: 12, tag: 'foreshore' });
+  const h = await openCart('foreshore', { gpu, seed: 12, tag: 'foreshore-gull-point' });
   const play = async (frames, buttons = {}) => {
-    await call('input', { op: 'set', ports: [buttons] }, h.session);
+    await call('input', { op:'set', ports:[buttons] }, h.session);
     await h.step(frames);
   };
-  const shot = async (name) => {
+  const tap = async (button) => {
+    await play(2, { [button]:true });
+    await play(3);
+  };
+  const shot = async (name, expected = 1) => {
     const s = await h.state();
-    console.log(name, s['game.phase'], s['game.ticks']);
-    assert.equal(s['game.phase'], { title: 0, crash: 4, finish: 2 }[name] ?? 1);
+    console.log(gpu,name,s['game.phase'],s['game.ticks'],s['game.points'],s['game.camera']);
+    assert.equal(s['game.phase'],expected,name);
     await h.shot(dir + '/' + name + '-' + gpu + '.png');
+    return s;
   };
   try {
     await play(15);
-    await shot('title');
-    await play(38, { south: true });
-    await shot('tuck');
-    await play(35, {});
-    await shot('coast');
-    await play(15, { west: true, right: true });
-    await shot('slide');
-    await play(111, { right: true });
-    await shot('crash');
-    await play(10, { south: true });
-    await shot('retry');
-    await play(4, { east: true });
-    await play(3);
-    await play(1, { south: true });
-    const inputs = readFileSync(ROOT + '/tests/foreshore.inputs', 'utf8')
-      .trim()
-      .split('\n');
-    let i = 0;
-    for (const [name, to] of [
-      ['pass', 45],
-      ['cliff', 104],
-      ['bend', 169],
-      ['sprint', 278],
-      ['finish', inputs.length],
-    ]) {
-      if (gallery && to > 104) break;
-      let frame = h.frame + 1;
-      const entries = [];
-      while (i < to) {
-        const [direction, slide] = inputs[i++].split(' ').map(Number);
-        const buttons = ['south'];
-        if (direction) buttons.push(direction < 0 ? 'left' : 'right');
-        if (slide) buttons.push('west');
-        entries.push({ frame, until: frame + 6, buttons });
-        frame += 6;
-      }
-      await h.timeline(entries, frame - 1);
-      await shot(name);
+    if (film) {
+      const steps = [
+        { frames:90, input:{ ports:[{}] } },
+        { frames:1, input:{ ports:[{south:true}] } },
+        ...race.map((_,i)=>({ frames:6,input:{ports:[controls(i)]} })),
+        { frames:91,input:{ ports:[{}] } },
+      ];
+      const frames = steps.reduce((total,step)=>total+step.frames,0);
+      const clip = await call('frame',{
+        op:'video',frames,steps,path:dir+'/gull-point-'+gpu+'.mp4',
+        video:{crf:17,preset:'veryfast',audioKbps:224},
+      },h.session,{timeoutMs:840000});
+      const final = await h.state();
+      console.log('film',frames,clip.fileSha256,clip.audio?.peak,final['game.ticks'],final['game.points']);
+      verify(final);
+      continue;
     }
-    if (gpu === 'webgpu') {
-      await play(4, { east: true });
-      await play(3);
-      await call(
-        'frame',
-        {
-          op: 'video',
-          frames: 160,
-          steps: [
-            { frames: 82, input: { ports: [{ south: true }] } },
-            { frames: 12, input: { ports: [{ west: true, right: true }] } },
-            { frames: 66, input: { ports: [{ south: true }] } },
-          ],
-          path: dir + '/ride.mp4',
-        },
-        h.session,
-      );
+    await shot('title',0);
+    await play(38, { south:true });
+    await shot('tuck');
+    await play(35);
+    await shot('coast');
+    await play(15, { west:true,right:true });
+    await shot('slide');
+    await play(111, { right:true });
+    await shot('crash',4);
+    await play(10, { south:true });
+    const fresh = await shot('retry');
+    assert.equal(fresh['game.ticks'],9);
+    assert.equal(fresh['game.points'],0);
+    await tap('east');
+    if(!gallery){
+      // Check Pro selection, then take a direct line into the first car in Open.
+      await tap('right');
+      assert.equal((await h.state())['game.mode'],1);
+      await tap('left');
+      await play(1,{south:true});
+      await play(55,{south:true,left:true});
+      await play(290,{south:true});
+      await shot('impact',5);
+      await tap('east');
+      await tap('left');
+      await play(1,{south:true});
+      await play(184,{right:true,south:true});
+      const cruise=await shot('cruise');
+      assert.equal(cruise['game.mode'],2);
+      assert(cruise['game.x']>3.2);
+      await tap('east');
+      await tap('right');
+    }
+    await play(1, { south:true });
+    const route = [
+      ['draft',16], ['pass',45], ['close',49],
+      ['trucks',63], ['grip',80], ['exit',82], ['cliff',104],
+      ['seaside',110], ['overtake',132], ['release',137],
+      ['bend',168], ['sprint',278], ['harbour',419],
+      ['line',438], ['finish',race.length],
+    ];
+    if(stretch)route.push(['coasting',37],['push',3],['pull',112],['left',143],['road',180],
+      ['lamp',231],['islet',349],['light',395],['cross',425],['checker',449]);
+    let i=0;
+    for(const [name,to] of route.sort((a,b)=>a[1]-b[1])){
+      if(gallery && to>137)break;
+      // romdev input windows are absolute and the end is exclusive.
+      // A screenshot takes no tick. Extra gallery views cannot change the run.
+      let frame=h.frame;
+      const entries=[];
+      while(i<to){
+        entries.push({frame,until:frame+6,buttons:Object.keys(controls(i++))});
+        frame+=6;
+      }
+      await h.timeline(entries,frame);
+      const s=await shot(name,name==='finish'?2:1);
+      if(name==='finish')verify(s);
+      else assert.equal(s['game.ticks'],to*6);
+      if(name==='trucks')assert.equal(s['game.camera'],1);
+      if(name==='cliff')assert.equal(s['game.camera'],2);
+      if(name==='grip')assert.equal(s['game.sliding'],12);
+      if(name==='exit')assert.equal(s['game.exits'],1);
+      if(name==='close')assert(s['game.wake']>=0 && s['game.points']>=100);
     }
   } finally {
     await h.close();

@@ -1,29 +1,44 @@
 # Foreshore
 
-![The coastal descent](art/cliff.jpg)
+[![Cutting inside the blue rider on the cliff road](art/overtake.jpg)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4)
 
-Race the blue longboarder down a 1.12 km cliff road at sunset. Your opponent starts nine
-metres ahead. Catch them by staying low on the straights and carrying speed through the bends.
-Cross the finish stripe first to save your best time. Going off the road or hitting a car ends the run.
+[Watch the opening 22 seconds of an uncut race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4) · [Download the cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/foreshore.wasc)
+
+Nine metres down. One last run to the harbour. Stay in the blue rider’s wake, watch for oncoming headlights and carry your speed through the last bend. The first board across the stripe wins.
+
+## Choose your run
+
+Use left or right on the title screen to pick a class. Each class keeps its own best time and best score.
+
+| Class | What to expect |
+|---|---|
+| Open | Race 1.12 km along the cliff road with some steering help. |
+| Pro | Take on a quicker rival with full control of your line through the bends. |
+| Cruise | Explore without cars or a rival. The shoulders slow you down and let you ride back onto the road. |
 
 | Gamepad | Action |
 |---|---|
-| Left stick or directional pad | Carve left or right |
-| South face button | Start, retry or hold for an aerodynamic tuck |
-| West face button | Slide to slow down and tighten a turn |
+| Left stick or directional pad | Carve, or select a class on the title screen |
+| South face button | Start, retry or hold to tuck |
+| West face button | Hold to slide and tighten a turn |
+| North face button | Switch between Chase, Trucks and High |
 | East face button | Return to the title |
 | Start | Pause |
 
-A slide warning appears when the approaching bend demands a hard turn at your current speed.
-Try tapping slide as you lean into the bend, then tuck on the way out.
-The orange marker tracks your board and the blue marker tracks the rival.
-Cars can approach on either side of the centre line. The results count close passes.
+![Planting a hand beside the board on the way into a bend](art/slide.jpg)
 
-![A slide](art/slide.jpg)
+## Find the fast line
 
-## Build and test
+* **Draft.** Hold a tuck behind the blue rider. The cyan gauge shows the shelter you’re getting from the wind. Keep it up for just under a second to score.
+* **Slide.** Steer into the bend and hold Slide. When the cyan release bar appears, let go of Slide while holding Tuck. The wheels bite and you recover part of the speed you lost. Wait too long and the opportunity passes.
+* **Pass.** Check the warning at the top of the screen. A close pass is worth 225 points. A collision ends the race. The gravel at the edge costs speed, and crossing the shoulder ends an Open or Pro run.
+* **Chain.** Link passes, recoveries, overtakes and clean exits within six seconds of each other to build a multiplier up to five. The orange bar under your score shows how long you have left.
 
-Run these commands from the repository root with the pinned SDKs installed.
+![The lighthouse and moorings on the final approach](art/harbour.jpg)
+
+## Build and verify
+
+Run from the repository root with the pinned SDKs installed. The rendering checks use romdev.
 
 ```sh
 scripts/build.sh foreshore
@@ -32,18 +47,28 @@ node tests/foreshore-play.mjs
 scripts/foreshore-make-art.sh
 scripts/build.sh foreshore
 node tests/cart-art.mjs foreshore
+node tests/cart-version.mjs foreshore
 ```
 
-The standalone simulation test covers traffic, a shoulder crash, restart, defeat and victory.
-Use `tests/foreshore-rules.sh replay > tests/foreshore.inputs` after changing the physics.
-The romdev test replays the race on GL and WebGPU. Use `webgpu --gallery` to capture the early turns only.
+The simulation test rides all three classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+
+The romdev test checks the Open finish, 4 clean exits, 4 close passes and 4,850 points on GL and WebGPU. Each input lasts six ticks. Changing the screenshot list leaves the inputs on the same simulation frames.
+
+```sh
+node tests/foreshore-play.mjs webgpu --stretch
+node tests/foreshore-play.mjs webgpu --film
+```
+
+The first command adds extra camera checks. The second records one continuous run including the title and finish to `out/gate/foreshore/gull-point-webgpu.mp4`. Both use the same inputs as the full replay.
 
 ## Assets
 
-The skaters use the [CC0 cyclist by tevy](https://tevy.dev/models/cyclist).
-Run [foreshore-pose.py](../../scripts/foreshore-pose.py) with the unpacked cyclist data
-from the [rider tools](../../scripts/skybreak-rider/README.md) to rebuild the four poses.
-The scene uses Skybreak's pines, meadow and [Lato Black Italic](assets/fonts/LICENSE).
-The sunset panorama was generated with OpenAI image generation.
-Run [foreshore-road.py](../../scripts/foreshore-road.py) in the assets folder with NumPy and
-Pillow to regenerate the asphalt and the wheel sound.
+The starting mesh is the [CC0 cyclist by tevy](https://tevy.dev/models/cyclist). The [rider tools](../../scripts/skybreak-rider/README.md) describe how to unpack it. To build the eleven riding poses and equipment, run [foreshore-pose.py](../../scripts/foreshore-pose.py) with NumPy and embreex installed.
+
+```sh
+python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/skate.bin
+```
+
+The scene shares Skybreak’s pines, meadow, gneiss and [Lato Black Italic](assets/fonts/LICENSE). The sunset panorama was generated with OpenAI image generation. [foreshore-road.py](../../scripts/foreshore-road.py) builds the aggregate texture and rolling sound with NumPy and Pillow. Run it in the assets directory. The game synthesizes wind, wheel slip, surf, engines, impacts and pass sounds at startup.
+
+![Crossing the line at Gull Point](art/finish.jpg)

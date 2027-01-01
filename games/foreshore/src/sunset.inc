@@ -1,0 +1,149 @@
+// The panorama's sun is 34 degrees east of north and five degrees
+// above the horizon. Keep the shadow, rim light and sea aligned with it.
+#include "cartwheel/surface.h"
+static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint;
+static t3_render_target *depths;
+static t3_camera *solar;
+static t3_scene *casters;
+static t3_texture *grain;
+static P sun, across, below;
+typedef struct {
+  t3_mesh *mesh, *shade;
+} Projection;
+static Projection projections[768];
+static int projectionCount;
+
+static t3_material *layer(const char *name, const cw_surface_param *params, int count) {
+  if (!cw_surface_register(&(cw_surface_desc){.name = name, .params = params, .param_count = count}))
+    CW_FATAL("Cannot register Foreshore surface");
+  t3_material *m = t3_mesh_lambert_material_new(0xffffff);
+  m->side = T3_DOUBLE_SIDE;
+  m->fog = false;
+  if (!cw_surface_apply(m, name))
+    CW_FATAL("Cannot apply Foreshore surface");
+  return m;
+}
+static void direction(const char *name, const char *key, P v) {
+  cw_surface_set_global(name, key, (float[]){v.x, v.y, v.z}, 3);
+}
+static void beam(const char *name, t3_material *material) {
+  direction(name, "sun", sun);
+  direction(name, "crossU", mul(across, 1.f / 27));
+  direction(name, "crossV", mul(below, 1.f / 12));
+  cw_surface_set_texture(material, name, "depths", depths->texture);
+}
+#define BEAM_PARAMS                                                                                          \
+  {"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}, {"crossU", CW_SURFACE_VEC3},                       \
+      {"crossV", CW_SURFACE_VEC3}, {                                                                         \
+    "depths", CW_SURFACE_TEXTURE                                                                             \
+  }
+static void sunset(void) {
+  sun = unit(PT(.555f, .08f, -.83f));
+  across = unit(cross(PT(0, 1, 0), sun));
+  below = cross(across, sun);
+  casters = t3_scene_new();
+  solar = t3_orthographic_camera_new(-13.5f, 13.5f, 6, -6, .01f, 96);
+  t3_render_target_options options = t3_render_target_options_default();
+  depths = t3_render_target_new(3072, 1536, &options);
+  static const cw_surface_param shadowParams[] = {{"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}};
+  silhouette = layer("fsshadow", shadowParams, 2);
+  direction("fsshadow", "sun", sun);
+
+  static uint8_t texels[256 * 256 * 4];
+  seed = 0x8d2657a1;
+  for (unsigned i = 0; i < sizeof texels; i++)
+    texels[i] = (uint8_t)(rnd() * 256);
+  grain = t3_data_texture_new(256, 256, texels);
+  grain->generate_mipmaps = true;
+  grain->min_filter = T3_LINEAR_MIPMAP_LINEAR;
+  grain->mag_filter = T3_LINEAR;
+  grain->wrap_s = grain->wrap_t = T3_REPEAT;
+  static const cw_surface_param skyParams[] = {{"panorama", CW_SURFACE_TEXTURE},
+                                               {"grain", CW_SURFACE_TEXTURE},
+                                               {"sun", CW_SURFACE_VEC3},
+                                               {"seconds", CW_SURFACE_FLOAT}};
+  sea = layer("fscoast", skyParams, 4);
+  cw_surface_set_texture(sea, "fscoast", "panorama", cw_res_texture(surface[VISTA]));
+  cw_surface_set_texture(sea, "fscoast", "grain", grain);
+  direction("fscoast", "sun", sun);
+  static const cw_surface_param roadParams[] = {
+      {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},     BEAM_PARAMS,
+      {"vehicle", CW_SURFACE_VEC4},      {"racer", CW_SURFACE_VEC4},        {"rival", CW_SURFACE_VEC4},
+      {"axles", CW_SURFACE_VEC4},        {"contactPoint", CW_SURFACE_VEC4}, {"blueAxles", CW_SURFACE_VEC4},
+      {"blueContact", CW_SURFACE_VEC4}};
+  seal = layer("fsseal", roadParams, sizeof roadParams / sizeof *roadParams);
+  cw_res_texture(surface[ROAD])->anisotropy = 12;
+  cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));
+  cw_surface_set_texture(seal, "fsseal", "grain", grain);
+  beam("fsseal", seal);
+  static const cw_surface_param bankParams[] = {
+      {"moss", CW_SURFACE_TEXTURE}, {"rock", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE}, BEAM_PARAMS};
+  terrainPaint = layer("fsbank", bankParams, sizeof bankParams / sizeof *bankParams);
+  cw_res_texture(surface[GRASS])->anisotropy = 8;
+  cw_res_texture(surface[ROCK])->anisotropy = 12;
+  cw_surface_set_texture(terrainPaint, "fsbank", "moss", cw_res_texture(surface[GRASS]));
+  cw_surface_set_texture(terrainPaint, "fsbank", "rock", cw_res_texture(surface[ROCK]));
+  cw_surface_set_texture(terrainPaint, "fsbank", "grain", grain);
+  beam("fsbank", terrainPaint);
+  static const cw_surface_param carParams[] = {
+      BEAM_PARAMS, {"panorama", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE}};
+  carPaint = layer("fstraffic", carParams, sizeof carParams / sizeof *carParams);
+  cw_surface_set_texture(carPaint, "fstraffic", "panorama", cw_res_texture(surface[VISTA]));
+  cw_surface_set_texture(carPaint, "fstraffic", "grain", grain);
+  beam("fstraffic", carPaint);
+}
+static void cast(t3_mesh *mesh) {
+  if (projectionCount == (int)(sizeof projections / sizeof *projections))
+    CW_FATAL("Too many shadow casters");
+  t3_mesh *shade = t3_mesh_new(mesh->geometry, silhouette);
+  t3_object_add((t3_object *)casters, shade);
+  t3_release(shade);
+  projections[projectionCount++] = (Projection){mesh, shade};
+}
+static void footprint(const char *name, float x, float s, float yaw) {
+  cw_surface_set(seal, "fsseal", name, (float[]){x, s, cosf(yaw), sinf(yaw)}, 4);
+}
+static void projectSun(P origin) {
+  // Snap to texel centres to stabilise the grid as the rider crosses
+  // the whole kilometre, especially along the narrow edge of a rail.
+  float u = dot(origin, across) * 3072 / 27.f, v = dot(origin, below) * 1536 / 12.f;
+  origin =
+      add(origin, add(mul(across, (roundf(u) - u) * 27 / 3072), mul(below, (roundf(v) - v) * 12 / 1536)));
+  direction("fsseal", "lightAt", origin);
+  direction("fsbank", "lightAt", origin);
+  direction("fstraffic", "lightAt", origin);
+  direction("fsleathers", "lightAt", origin);
+  direction("fsshadow", "lightAt", origin);
+  t3_object_update_matrix_world(world, false);
+  for (int i = 0; i < projectionCount; ++i) {
+    Projection pair = projections[i];
+    pair.shade->base.visible = pair.mesh->base.visible && pair.mesh->base.parent->visible;
+    if (pair.shade->base.visible)
+      t3_object_set_matrix_world(pair.shade, &pair.mesh->base.matrix_world);
+  }
+  P source = add(origin, mul(sun, 48));
+  solar->base.up = mul(below, -1);
+  t3_object_set_position(solar, source.x, source.y, source.z);
+  t3_object_look_at(solar, origin.x, origin.y, origin.z);
+  t3_renderer_set_clear_color(render, 0, 0);
+  t3_renderer_set_render_target(render, depths);
+  t3_renderer_render(render, casters, solar);
+  t3_renderer_set_render_target(render, NULL);
+}
+static void clearSunset(void) {
+  cw_surface_remove(seal, "fsseal");
+  cw_surface_remove(sea, "fscoast");
+  cw_surface_remove(silhouette, "fsshadow");
+  cw_surface_remove(terrainPaint, "fsbank");
+  t3_release(terrainPaint);
+  cw_surface_remove(carPaint, "fstraffic");
+  t3_release(carPaint);
+  t3_release(casters);
+  t3_release(seal);
+  t3_release(sea);
+  t3_release(silhouette);
+  t3_release(grain);
+  t3_release(depths);
+  t3_release(solar);
+  projectionCount = 0;
+}

@@ -1,8 +1,8 @@
 project.cwproj
 scenes/main.cwscene
 coast.png
-cyclist.png
 meadow.png
+gneiss.png
 pine.png
 skate.bin
 road.png

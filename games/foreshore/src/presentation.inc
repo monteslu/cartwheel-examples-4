@@ -1,0 +1,186 @@
+// A warm route stripe and a separate cyan marker identify the two
+// riders. No button letters live in the artwork. All glyphs follow the
+// controller selected in the shell.
+#define CREAM C(0xfff2dfff)
+#define AQUA C(0x79e1edff)
+static const char *className[CLASSES] = {"Open", "Pro", "Cruise"};
+static const char *lensName[3] = {"Chase", "Trucks", "High"};
+static void fade(float x, float y, float w, float h, cw_color a, cw_color b, bool vertical) {
+  cw_vertex2d v[] = {{V(x, y), {0}, a},
+                     {V(x + w, y), {0}, vertical ? a : b},
+                     {V(x + w, y + h), {0}, b},
+                     {V(x, y + h), {0}, vertical ? b : a}};
+  static const uint32_t indices[] = {0, 1, 2, 0, 2, 3};
+  cw_r2d_triangles((cw_texture){0}, v, 4, indices, 6);
+}
+static void slash(float x, float y, float w, float h, cw_color color) {
+  float skew = h * .212f;
+  cw_vec2 v[] = {V(x + skew, y), V(x + w + skew, y), V(x + w, y + h), V(x, y + h)};
+  cw_r2d_polygon(v, 4, color);
+}
+static void ribbon(float x, float y, float width) {
+  slash(x, y, width * .741f, 8, ORANGE);
+  slash(x + width * .75f, y, width * .177f, 8, CREAM);
+  slash(x + width * .936f, y, width * .064f, 8, AQUA);
+}
+static void textLeft(cw_font font, const char *text, float x, float y, float size, float space,
+                     cw_color color) {
+  cw_text_style st = {.size = size,
+                      .letter_spacing = space,
+                      .color = color,
+                      .shadow_color = C(0x060911bd),
+                      .shadow_offset = {0, 2},
+                      .shadow_softness = 2};
+  cw_r2d_text(font, text, V(x, y - size * .5f), &st);
+}
+static void action(const char *text, float x, float y, float size) {
+  cw_prompt_text(sans, text, 0, V(x, y), size, CW_WHITE, CW_ALIGN_LEFT);
+}
+static void entrance(void) {
+  char text[110];
+  fade(0, 0, 1076, 1080, C(0x091021f1), C(0x09102100), false);
+  fade(0, 783, 1920, 297, C(0x080c1a00), C(0x080c1acd), true);
+  ribbon(93, 117, 286);
+  textLeft(heavy, "LONGBOARD    /    1.12 KM", 92, 173, 31, 4.5f, CREAM);
+  textLeft(heavy, "FORESHORE", 80, 286, 137, -5, CW_WHITE);
+  textLeft(sans, "Gull Point to the harbour", 94, 398, 39, 0, CREAM);
+  const char *rules[] = {"Catch the blue rider. Finish first.", "Beat the expert without steering help.",
+                         "Ride the coast without traffic."};
+  action("{left}    {right}", 91, 548, 37);
+  textLeft(heavy, className[chosen], 266, 566, 48, 1, CW_WHITE);
+  textLeft(sans, rules[chosen], 96, 632, 32, 0, CREAM);
+  slash(91, 704, 272, 83, ORANGE);
+  prompt(chosen == CRUISE ? "{tuck}    Ride" : "{tuck}    Race", 236, 722, 38);
+  if (book->best[chosen] > 0) {
+    snprintf(text, sizeof text, "Best  %.2f s", book->best[chosen] / 60.f);
+    textLeft(heavy, text, 411, 743, 33, 1, CREAM);
+  }
+  action("{left} {right}  Carve", 93, 962, 33);
+  action("{tuck}  Hold to tuck", 448, 962, 33);
+  action("{slide}  Slide", 826, 962, 33);
+  action("{camera}  Camera", 1148, 962, 33);
+  textLeft(heavy, "GULL POINT", 1595, 983, 28, 3, CREAM);
+}
+
+static void pressure(float value, float x, float y, float w, cw_color colour) {
+  value = fmaxf(0, fminf(1, value));
+  slash(x, y, w, 8, C(0xeeddcc51));
+  if (value > .001f)
+    slash(x, y, w * value, 8, colour);
+}
+static void speedo(void) {
+  char text[86];
+  fade(0, 0, 501, 215, C(0x090c18dc), C(0x090c1800), false);
+  slash(38, 41, 7, 97, ORANGE);
+  int speed = (int)(g.speed * 3.6f + .5f);
+  snprintf(text, sizeof text, "%02d", speed);
+  textLeft(heavy, text, 73, 81, 95, -3, CW_WHITE);
+  textLeft(heavy, "KM/H", speed >= 100 ? 265 : 213, 107, 28, 1, CREAM);
+  pressure(speed / 120.f, 42, 145, 249, ORANGE);
+  snprintf(text, sizeof text, "%05.2f s", g.ticks / 60.f);
+  textLeft(heavy, text, 50, 178, 29, .5f, CREAM);
+  fade(1433, 0, 487, 167, C(0x0a0c1700), C(0x0a0c17ca), false);
+  snprintf(text, sizeof text, "%d m", (int)ceilf(FINISH - g.s));
+  label(heavy, text, 1735, 66, 49, -1, CW_WHITE);
+  if (g.mode != CRUISE) {
+    snprintf(text, sizeof text, "%s %.1f m", g.s >= g.rival ? "Lead" : "Chase", fabsf(g.s - g.rival));
+    label(heavy, text, 1735, 121, 31, 0, g.s >= g.rival ? CREAM : AQUA);
+  } else
+    label(heavy, "Cruise", 1735, 121, 31, 1, AQUA);
+  float x = 695, y = 51, w = 530;
+  slash(x, y, w, 9, C(0x080e1dc7));
+  pressure(g.s / FINISH, x, y, w, ORANGE);
+  if (g.mode != CRUISE)
+    slash(x + w * g.rival / FINISH - 4, y - 6, 11, 23, AQUA);
+  slash(x + w * g.s / FINISH - 5, y - 8, 11, 26, CREAM);
+}
+static void advisory(void) {
+  float d;
+  int car = coming(&g, &d);
+  float seconds = car < 0 ? 4 : d / (g.speed + 12 + car % 3);
+  bool threat = car >= 0 && seconds < 2.07f && fabsf(g.x - lane(car)) < 2.341f;
+  float turn = curve(g.s + g.speed * .87f);
+  bool corner = fabsf(turn) * g.speed * g.speed > 9 && g.s + g.speed < FINISH;
+  if (threat) {
+    float dir = lane(car) < 0 ? 1 : -1;
+    slash(786, 91, 332, 67, C(0x922f1de8));
+    label(heavy, dir > 0 ? "PASS RIGHT" : "PASS LEFT", 960, 125, 31, 3, CW_WHITE);
+  } else if (g.penalty > .18f) {
+    slash(793, 87, 319, 62, INK);
+    label(heavy, g.x > 0 ? "CARVE LEFT" : "CARVE RIGHT", 960, 118, 29, 3, CREAM);
+  } else if (canRelease(&g)) {
+    slash(707, 90, 491, 68, INK);
+    prompt("Release {slide}    Hold {tuck}", 960, 103, 33);
+    pressure((45 - g.drift) / 33.f, 718, 162, 469, AQUA);
+  } else if (corner) {
+    slash(776, 90, 353, 61, INK);
+    label(heavy, turn > 0 ? "SLIDE RIGHT" : "SLIDE LEFT", 960, 119, 30, 2, CREAM);
+  }
+}
+static void points(void) {
+  char text[100];
+  if (lensNotice) {
+    slash(1693, 925, 173, 54, INK);
+    label(heavy, lensName[camera], 1785, 953, 26, 1, CREAM);
+  }
+  if (g.tow > .097f && g.mode != CRUISE) {
+    slash(728, 931, 450, 76, INK);
+    label(heavy, "DRAFTING", 960, 959, 30, 3, AQUA);
+    pressure(g.tow, 781, 983, 351, AQUA);
+  }
+  if (g.points > 0) {
+    fade(0, 847, 551, 233, C(0x080d1dc7), C(0x080d1d00), false);
+    if (g.combo > 0 && g.lines > 1)
+      snprintf(text, sizeof text, "%d    x%d", g.points, g.lines > 5 ? 5 : g.lines);
+    else
+      snprintf(text, sizeof text, "%d pts", g.points);
+    textLeft(heavy, text, 51, 969, 43, -1, CREAM);
+    if (g.combo > 0)
+      pressure(g.combo / 360.f, 53, 1007, 247, ORANGE);
+    if (g.notice) {
+      static const char *names[] = {"", "IN THE DRAFT", "OVERTAKE", "CLOSE PASS", "CLEAN EXIT", "RECOVERED"};
+      textLeft(heavy, names[g.event], 51, 904, 27, 2, AQUA);
+    }
+  }
+}
+static void result(void) {
+  const char *result[] = {"", "", "FIRST HOME", "OUTPACED", "OFF ROAD", "COLLISION"};
+  char text[106];
+  fade(0, 0, 1329, 1080, C(0x080c19fa), C(0x080c1900), false);
+  ribbon(86, 154, 284);
+  textLeft(heavy, g.mode == CRUISE ? "HOME SAFE" : result[g.phase], 78, 259, 103, -3, CW_WHITE);
+  const char *cause = g.phase == TRAFFIC    ? "Pass on the other side of the centre line."
+                      : g.phase == SHOULDER ? "Release the tuck and slide before the bend."
+                      : g.phase == BEATEN   ? "Stay low behind the blue rider to draft."
+                      : g.mode == CRUISE    ? "The harbour is yours."
+                                            : "You won the run to the harbour.";
+  textLeft(sans, cause, 89, 368, 34, 0, CREAM);
+  snprintf(text, sizeof text, "%.2f s    /    %d m    /    %d km/h", g.ticks / 60.f, (int)fminf(FINISH, g.s),
+           (int)(g.peak * 3.6f + .5f));
+  textLeft(heavy, text, 90, 467, 42, 0, CW_WHITE);
+  snprintf(text, sizeof text, "%d pts      %d clean exits      %d close passes", g.points, g.exits, g.passes);
+  textLeft(sans, text, 93, 544, 33, 0, CREAM);
+  if (book->best[g.mode] > 0) {
+    snprintf(text, sizeof text, "Best   %.2f s     /     %d pts", book->best[g.mode] / 60.f,
+             book->score[g.mode]);
+    textLeft(heavy, text, 91, 637, 33, 1, AQUA);
+  }
+  action("{tuck}    Retry          {back}    Title", 91, 783, 37);
+}
+static void draw(void *u, double dt) {
+  (void)u;
+  (void)dt;
+  bool demo = g.phase == TITLE;
+  view(demo ? &attract : &g, camera, demo ? titleTicks : -1);
+  cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
+  if (demo)
+    entrance();
+  else if (g.phase == RIDING) {
+    speedo();
+    advisory();
+    points();
+  } else
+    result();
+  cw_r2d_end();
+  cw_shell_draw();
+}

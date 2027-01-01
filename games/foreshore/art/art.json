@@ -5,9 +5,11 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "tuck.jpg", "label": "Tuck for speed" },
-    { "path": "slide.jpg", "label": "Slide into the turn" },
-    { "path": "pass.jpg", "label": "Dodge traffic on the descent" },
-    { "path": "cliff.jpg", "label": "Follow the clifftop road" }
+    { "path": "tuck.jpg", "label": "Tuck into the blue rider’s draft" },
+    { "path": "slide.jpg", "label": "Plant a glove and slide" },
+    { "path": "pass.jpg", "label": "Thread the gap past oncoming traffic" },
+    { "path": "cliff.jpg", "label": "Read the next bend from above" },
+    { "path": "overtake.jpg", "label": "Take the lead on the headland" },
+    { "path": "harbour.jpg", "label": "Race to the lighthouse" }
   ]
 }

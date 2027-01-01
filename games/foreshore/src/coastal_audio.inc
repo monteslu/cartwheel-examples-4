@@ -1,0 +1,129 @@
+// Road contact, the rush of the air, a passing engine and the growl
+// of a wheel moving sideways have separate speed and pan controls.
+enum { WHEELS, AIRFLOW, SLIP, MOTOR, PASSBY, SURF, KICK, HIT, SNAP, SOURCES };
+static cw_voice sound[SOURCES];
+static cw_sound sample[SOURCES];
+static float motorPitch;
+static cw_sound sampleFoley(int source) {
+  enum { RATE = 24000, JOIN = 1200 };
+  bool loop = source < KICK;
+  int n = loop ? RATE * 3 + source * 2311 : source == HIT ? 18132 : 6529;
+  float *pcm = malloc(n * sizeof *pcm);
+  if (!pcm)
+    CW_FATAL("Cannot allocate Foreshore sound");
+  float body = 0, bass = 0, air = 0, grit = 0, rush = 0, second = 0;
+  unsigned bits = 0x7612a18f ^ ((unsigned)source * 0x782fb59f);
+  for (int i = 0; i < n + (loop ? JOIN : 0); i++) {
+    bits ^= bits << 13;
+    bits ^= bits >> 17;
+    bits ^= bits << 5;
+    float r = (bits >> 8) / 8388608.f - 1;
+    float t = i / (float)RATE, phase = t * 6.283185f;
+    bass += (r - bass) * .017f;
+    body += (r - body) * .083f;
+    second += (body - second) * .042f;
+    air += (r - air) * .37f;
+    grit *= .977f;
+    if (r > .984f)
+      grit += .32f * (1 - grit);
+    rush += (bass - rush) * .004f;
+    float v = 0;
+    switch (source) {
+    case AIRFLOW:
+      v = (1.34f * bass + .537f * second + .294f * (air - body)) *
+          (.887f + .148f * sinf(2.17f * t) + .121f * sinf(4.12f * t));
+      break;
+    case SLIP:
+      v = (.271f * (air - bass) + .852f * (body - second) + .114f * r) *
+          (.71f + grit + .084f * sinf(44 * phase));
+      v += .072f * sinf(649 * phase + 1.67f * sinf(31.4f * phase) + 2.8f * body);
+      break;
+    case MOTOR: {
+      float pulse = phase * 88.7f + .95f * sinf(1.59f * phase);
+      v = .20f * sinf(pulse) + .13f * sinf(2 * pulse + .45f) + .068f * sinf(3 * pulse) + .43f * body +
+          .17f * air;
+      break;
+    }
+    case PASSBY:
+      v = 1.27f * second + .41f * (air - body) + .67f * (body - second);
+      break;
+    case SURF:
+      v = (.56f * body + 1.92f * rush + .117f * (r - air)) *
+          (.57f + .26f * sinf(1.19f * t) + .14f * sinf(4.78f * t));
+      break;
+    case HIT:
+      v = (.62f * r + .47f * sinf(phase * (91 - 147 * t))) * expf(-12 * t) + 1.47f * body * expf(-5.8f * t) +
+          grit * r * expf(-4.17f * t);
+      break;
+    case KICK:
+      v = (.39f * r + .54f * sinf(phase * (181 - 271 * t))) * expf(-28 * t) + .47f * air * expf(-12 * t);
+      break;
+    case SNAP:
+      v = (.48f * (r - body) + .57f * sinf(phase * 782)) * expf(-64 * t) +
+          .39f * sinf(phase * 247) * expf(-24 * t);
+      break;
+    }
+    if (!loop)
+      v *= ease((n - i) / 498.f);
+    if (i < n)
+      pcm[i] = v;
+    else {
+      float f = ease((i - n) / (float)JOIN);
+      pcm[i - n] = pcm[i - n] * f + v * (1 - f);
+    }
+  }
+  cw_sound s = cw_sound_from_pcm(pcm, n, 1, RATE, NULL);
+  free(pcm);
+  return s;
+}
+static void setupAudio(void) {
+  sample[WHEELS] = cw_sound_load("wheels.wav", NULL);
+  for (int k = 0; k < SOURCES; k++) {
+    if (k != WHEELS)
+      sample[k] = sampleFoley(k);
+    if (k < KICK) {
+      sound[k] = cw_audio_play(sample[k], &(cw_play_desc){.loop = true, .volume = .001f});
+      cw_voice_set_volume(sound[k], 0);
+    }
+  }
+  motorPitch = 1;
+}
+static void foley(bool active) {
+  bool riding = active && g.phase == RIDING;
+  float v = g.speed, wind = ease((v - 5) / 26);
+  cw_voice_set_volume(sound[WHEELS], riding ? .22f + .12f * wind + .174f * g.penalty : 0);
+  cw_voice_set_pitch(sound[WHEELS], .32f + .037f * v);
+  cw_voice_set_volume(sound[SLIP], riding ? (.449f * g.slide + .136f * g.penalty) : 0);
+  cw_voice_set_pitch(sound[SLIP], .66f + v * .019f);
+  cw_voice_set_pan(sound[SLIP], g.side * .311f);
+  cw_voice_set_volume(sound[AIRFLOW],
+                      riding ? (.094f + .496f * wind) * (1 - .44f * g.tow) * (1 - .187f * g.tuck) : 0);
+  cw_voice_set_pitch(sound[AIRFLOW], .756f + .48f * wind);
+  cw_voice_set_volume(sound[SURF], !active            ? 0
+                                   : g.phase == TITLE ? .201f
+                                                      : .047f + .15f * ease((g.s - 836) / 247));
+  cw_voice_set_pan(sound[SURF], .419f);
+  float nearest = 500, pan = 0, pitch = 1;
+  if (riding && g.mode != CRUISE)
+    for (int i = 0; i < CARS; i++) {
+      float along = traffic(i, g.ticks) - g.s;
+      if (fabsf(along) < fabsf(nearest)) {
+        nearest = along;
+        float across = lane(i) - g.x;
+        pan = across / hypotf(across, .262f * fabsf(along) + .84f);
+        float radial = along / hypotf(along, 2.92f);
+        pitch = (.792f + .137f * (i % 4)) * (1 + .003f * (12 + i % 3 + v) * radial);
+      }
+    }
+  motorPitch += .124f * (pitch - motorPitch);
+  float gain = ease((87 - fabsf(nearest)) / 71);
+  cw_voice_set_pitch(sound[MOTOR], motorPitch);
+  cw_voice_set_volume(sound[MOTOR], gain * (.076f + .257f * ease((32 - fabsf(nearest)) / 29)));
+  cw_voice_set_pan(sound[MOTOR], pan);
+  cw_voice_set_pan(sound[PASSBY], pan);
+  cw_voice_set_volume(sound[PASSBY], .727f * ease((12 - fabsf(nearest)) / 11));
+  cw_voice_set_pitch(sound[PASSBY], motorPitch * .81f);
+}
+static void impact(int id, float strength, float pitch) {
+  cw_audio_play(sample[id], &(cw_play_desc){.volume = strength, .pitch = pitch});
+}
