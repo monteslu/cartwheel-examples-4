@@ -47,7 +47,7 @@ static void shale(Footing foot, float t, float x, float size, float light, Tint 
 }
 static void brokenStone(Footing foot, float t, float x, float s, float r, float transmission, float shade) {
   float lane = wheelRut(s);
-  float fork = outsideLine(route, s);
+  float fork = wornLine(s);
   float gap = fabsf(x - lane);
   if (fork < -.26f)
     gap = fminf(gap, fabsf(x - fork));

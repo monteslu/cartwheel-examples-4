@@ -385,7 +385,9 @@ static int mountainSide(void) { return bankSide(route); }
 // Keep the terrain, collision, loose grit and tyre contact on the same
 // cross-section, including the extra width of an outside line.
 static float shoulder(float s, int side) {
-  return route == CROWNLINE && side < 0 ? downhillEdge(route, s) : edge(route, s);
+  if (route == CROWNLINE && side < 0)
+    return uncut ? trailEdge(route, s) : downhillEdge(route, s);
+  return edge(route, s);
 }
 static int cuts(int side) { return route == CROWNLINE && side < 0 ? 13 : 5; }
 static float shoulderX(float s, int side, int k, float track) {
@@ -395,8 +397,39 @@ static float shoulderX(float s, int side, int k, float track) {
   float u = k / (float)cuts(side);
   return side * (track + u * (rim - track));
 }
+// Repeated launches take a second line through the grass. Carry that
+// line into the void, so it breaks off at the lip instead of tracing
+// the wall of the cut. The race gates still use the original six forks.
+static float wornLine(float s) {
+  float track = outsideLine(route, s);
+  if (!uncut || route != CROWNLINE)
+    return track;
+  int i = crossingAt(s);
+  if (i < 0)
+    return track;
+  const Notch *gully = &notches[i];
+  float lip = takeoffs[gully->spot].lip;
+  float launch = turnProgress((s - lip + 9.8f) * .124f);
+  float catchLine = turnProgress((gully->end + 10.7f - s) * .098f);
+  float taken = launch * catchLine;
+  float fork = 1.97f + .18f * sinf(.47f * s) + .105f * sinf(.88f * s + .74f);
+  if (gully->spot == 26)
+    fork -= 1.29f * turnProgress((s - gully->end + 1.9f) / 4.3f);
+  if (gully->spot == 18)
+    fork -= .52f * turnProgress((gully->start + 2 - s) / 5);
+  return track - (fork + track) * taken;
+}
+static float ravineDepth(float s) {
+  if (!uncut || route != CROWNLINE)
+    return 0;
+  int i = crossingAt(s);
+  if (i < 0)
+    return 0;
+  const Notch *cut = &notches[i];
+  return turnProgress((s - cut->start + .89f) / 2.3f) * turnProgress((cut->end + .81f - s) / 2.6f);
+}
 static float branchWidth(float s) {
-  return .43f + .068f * sinf(.76f * s) + .087f * tuftField(s * .168f, 2.65f);
+  return .43f - .062f * ravineDepth(s) + .068f * sinf(.76f * s) + .087f * tuftField(s * .168f, 2.65f);
 }
 static P ground(float s, float x) {
   float d = fmaxf(0, -x * mountainSide() - .8f);
@@ -430,7 +463,7 @@ static P ground(float s, float x) {
   if (route == CROWNLINE && x < 0) {
     // The outer tread is cut into the round shoulder, with a narrow
     // raised strip of unbroken grass between the two sets of ruts.
-    float split = outsideLine(route, s);
+    float split = wornLine(s);
     float y = x - split;
     float r = d * d / (1 + .041f * d * d);
     fall = r * (.087f + .023f * sinf(.33f * s + x)) + .031f * d;
@@ -448,6 +481,16 @@ static P ground(float s, float x) {
   p.y += bankRise(s, x * mountainSide());
   return p;
 }
+// The rider travels along the flight arc when there is no ground under
+// the wheels. The cut in the hillside must never pull the camera down.
+static P riderSurface(const Ride *bike) {
+  P base = ground(bike->s, bike->x);
+  if (bike->trail && (bike->bike.airTicks || bike->phase == FALL)) {
+    float out = fmaxf(0, fabsf(bike->x) - shoulder(bike->s, bike->x < 0 ? -1 : 1));
+    base.y += 4.4f * out * out;
+  }
+  return base;
+}
 static float turnProgress(float t) {
   t = fmaxf(0, fminf(1, t));
   return t * t * (3 - 2 * t);
@@ -464,7 +507,7 @@ static void turf(float s, int i, int layer) {
   P a = ground(s, x);
   if (tex == TRAIL) {
     float lane = wheelRut(s);
-    float branch = outsideLine(route, s);
+    float branch = wornLine(s);
     float split = turnProgress(-branch * 2);
     vertex(a, WHITE, lane, branch + (1 - split) * lane);
     float border = fabsf(x) - track;
@@ -479,6 +522,10 @@ static void turf(float s, int i, int layer) {
       if (cut < border) {
         border = cut;
         fill *= .63f;
+        if (uncut && crossingAt(s) >= 0) {
+          float depth = turnProgress(-branch * .81f);
+          fill = fminf(fill, .59f - .51f * depth);
+        }
       }
     }
     trailCoord[n - 1] = (t3_vec4){x, wheelDistance(s), border, fill};
@@ -735,7 +782,7 @@ static void plant(int id, int batch) {
     if (fabsf(x) > rim)
       continue;
     if (route == CROWNLINE && side < 0) {
-      float split = outsideLine(route, s);
+      float split = wornLine(s);
       if (split < -.26f && fabsf(x - split) < branchWidth(s) - .054f)
         gravel = true;
     }
@@ -940,13 +987,13 @@ static void wash(int id) {
                           : rnd() < .5f        ? 0xa88467
                                                : 0x715749);
     int fragments = 5 + (int)(rnd() * 26);
-    bool branch = outsideLine(route, id * METRES + t0) < -.62f && rnd() < .46f;
+    bool branch = wornLine(id * METRES + t0) < -.62f && rnd() < .46f;
     for (int j = 0; j < fragments && n <= MAXV - 63; j++) {
       float t = t0 + extent * (rnd() + rnd() - 1);
       float s = id * METRES + t;
       if (t < 0 || t >= METRES || washout(s))
         continue;
-      float line = branch ? outsideLine(route, s) : 0;
+      float line = branch ? wornLine(s) : 0;
       float width = branch ? branchWidth(s) : margin(s, side);
       float x = line + side * width * fraction + .092f * (rnd() + rnd() - 1);
       if (fabsf(x) > shoulder(s, x < 0 ? -1 : 1))
@@ -1516,7 +1563,7 @@ static void view(void) {
   advanceStrip((int)(g.s / METRES) + PATCHES - 2);
   highGrass();
   float s = g.s;
-  P p = ground(s, g.x);
+  P p = riderSurface(&g);
   bool falling = g.phase == FALL;
   float look = route == VERTIGO && s < 120 ? 5 + 7 * turnProgress((s - 75) / 45)
                : route == CROWNLINE        ? 5.5f + 3 * turnProgress((s - 39) / 13)

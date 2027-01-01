@@ -19,7 +19,7 @@
 static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
-static int bestBalance, newManual, bestEdge, newEdge;
+static int bestBalance, newManual, bestEdge, newEdge, bestGap, newGap;
 static int bestSlide, newSkid, bestSweep;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
@@ -252,6 +252,7 @@ static void draw(void *u, double dt) {
     outlookStrip();
   } else if (g.phase == RACING && !hideDisplay && g.jump.id) {
     jumpHud();
+    cliffHud();
   } else if (g.phase == RACING && !hideDisplay && g.trail) {
     if (canLookOut()) {
       box(960, 985, 610, 72, INK);
@@ -262,6 +263,7 @@ static void draw(void *u, double dt) {
       directMap();
     breakawayHud();
     sweepHud();
+    cliffHud();
     box(1685, 99, 370, 104, INK);
     snprintf(str, sizeof str, "%02d", (int)roundf(roadSpeed() * 3.6f));
     label(heavy, str, 1568, 86, roadSpeed() >= 27.65f ? 56 : 67, -1, CW_WHITE);
@@ -645,7 +647,7 @@ static void fixed(void *u, double dt) {
       lateLight ^= 1;
       guide = 0;
       hitSound(PAWL, .44f, lateLight ? .79f : 1.32f, .08f);
-    } else if (tap[6] && g.trail && bestSweep >= 3) {
+    } else if (tap[6] && g.trail && (bestSweep >= 3 || hasSolar())) {
       changeFrame();
       hitSound(PAWL, .42f, .83f + g.paint * .094f, 0);
     }
@@ -742,7 +744,7 @@ static void fixed(void *u, double dt) {
       g.copycat = g.flow && copySelected;
       if (g.copycat)
         g.rival = 8.47f;
-      newBest = newStreak = newManual = newEdge = 0;
+      newBest = newStreak = newManual = newEdge = newGap = 0;
       oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
       currentLine = (Recording){0};
       readLap(&personal, records, g.route);
@@ -880,12 +882,15 @@ static void fixed(void *u, double dt) {
         newSkid = storeSlide(records, &g);
         bestSlide = slideRecord(records, &g);
       }
+      if (g.gap.notice == CLIFF_REPORT)
+        awardNotch();
       if (g.rim.notice == EDGE_REPORT) {
         newEdge = storeEdge(records, &g);
         bestEdge = edgeRecord(records, &g);
       }
-      if (newBest || newStreak || jersey || sweep || (newEdge && g.rim.notice == EDGE_REPORT) ||
-          (newManual && g.setDown == MANUAL_NOTICE) || (newSkid && g.driftBoost == SLIDE_REPORT))
+      if (newBest || newStreak || jersey || sweep || (newGap && g.gap.notice == CLIFF_REPORT) ||
+          (newEdge && g.rim.notice == EDGE_REPORT) || (newManual && g.setDown == MANUAL_NOTICE) ||
+          (newSkid && g.driftBoost == SLIDE_REPORT))
         cw_shell_save_commit();
     } else if (storeCopy(records, &g)) {
       newBest = 1;
@@ -1102,6 +1107,15 @@ static void init(void *u) {
   cw_debug_i32("game.jumpBest", &jumpBest);
   cw_debug_i32("game.jumpResult", &liveBike.jump.rank);
   cw_debug_i32("game.jumpNew", &jumpNew);
+  cw_debug_i32("game.bestGap", &bestGap);
+  cw_debug_i32("game.newGap", &newGap);
+  cw_debug_i32("game.gapRuns", &g.gap.runs);
+  cw_debug_i32("game.gapPending", &g.gap.pending);
+  cw_debug_i32("game.gapRoll", &g.gap.rollout);
+  cw_debug_i32("game.gapSite", &g.gap.site);
+  cw_debug_f32("game.gapAir", &g.gap.metres);
+  cw_debug_f32("game.gapOutside", &g.gap.width);
+  cw_debug_f32("game.gapLast", &g.gap.last);
   cw_debug_i32("game.bestEdge", &bestEdge);
   cw_debug_i32("game.edgeReady", &g.rim.ready);
   cw_debug_i32("game.edgeRuns", &g.rim.runs);

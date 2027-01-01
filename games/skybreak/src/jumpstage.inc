@@ -3,6 +3,7 @@
 static int jumpChoice, jumpFilm, jumpFilmStart, jumpBest, jumpMedal, jumpNew;
 static void jumpStats(void) {
   int saved = jumpRecord(records, directSelected, jumpChoice);
+  bestGap = notchRecord(records, directSelected, notchFor(jumpChoice));
   jumpBest = saved & HEIGHT_MASK;
   jumpMedal = saved >> 14;
 }
@@ -10,7 +11,7 @@ static void prepareJump(int choice, bool start) {
   jumpChoice = (choice + TAKEOFFS) % TAKEOFFS;
   jumpStats();
   stopBeds();
-  jumpFilm = jumpNew = reviewing = waitingToRide = retryApproach = 0;
+  jumpFilm = jumpNew = newGap = reviewing = waitingToRide = retryApproach = 0;
   replay = replayRun = replayShot = replayHeld = 0;
   podiumTime = finishHidden = finishShot = 0;
   checkpoint = (Ride){0};
@@ -56,7 +57,8 @@ static void jumpPicker(const bool *tap) {
 // Moving the replay playhead through a touchdown cannot score it again.
 static void screenJump(void) {
   jumpNew = storeJump(records, &g);
-  if (jumpNew)
+  awardNotch();
+  if (jumpNew || newGap)
     cw_shell_save_commit();
   jumpStats();
   liveBike = g;
@@ -152,6 +154,20 @@ static void jumpMenu(void) {
   box(x + 131, 966, 262, 86, ORANGE);
   keyLine("{pedal}   Ride", x + 49, 966, 37, C(0x06121cff));
   keyLine("{back}   Routes", x + 348, 966, 30, CW_WHITE);
+  if (notchFor(jumpChoice) >= 0) {
+    int count = gapCount(records, directSelected);
+    box(419, 802, 708, 166, INK);
+    snprintf(title, sizeof title, "CLIFF GAPS    %d / %d", count, NOTCHES);
+    railTitle(heavy, title, 98, 758, 29, .8f, APRICOT);
+    if (bestGap) {
+      snprintf(title, sizeof title, "BEST  %.1f m", bestGap * .1f);
+      railTitle(heavy, title, 485, 758, 29, .8f, AQUA);
+    }
+    keyLine("Lean {left} before the lip. Hop over the cut.", 98, 807, 26, CW_WHITE);
+    keyLine(count == NOTCHES ? "Solar frame unlocked. Pick a finish in the guide."
+                             : "Clear 2.5 m each. All seven unlock the Solar frame.",
+            98, 851, 25, count == NOTCHES ? APRICOT : CW_WHITE);
+  }
   box(330, 962, 530, 76, INK);
   const char *cam[] = {"{camera}  Helmet", "{camera}  Shoulder", "{camera}  Chase"};
   prompt(cam[cameraMode], 193, 945, 29);
@@ -174,6 +190,59 @@ static void flipTiming(int x, int y, int width) {
   box(x + width * .15f, y + 27, width * .5f, 8, AQUA);
   float u = (g.tick - g.flipStart) / (float)g.flip;
   box(x + width * (u - .5f), y + 27, 7, 21, CW_WHITE);
+}
+// The metre counter moves only above open air. Leave the centre of
+// the screen clear for the line back to the landing.
+static void cliffHud(void) {
+  if (g.route != CROWNLINE)
+    return;
+  const CliffGap *cut = &g.gap;
+  int i = cut->pending  ? cut->pending - 1
+          : cut->notice ? cut->site - 1
+          : cut->flight ? cut->flight - 1
+                        : crossingAt(g.s);
+  if (i < 0 || (g.jump.id && g.jump.id != notches[i].spot + 1))
+    return;
+  char text[72];
+  float room = trailEdge(g.route, g.s) + g.x;
+  float t = (notches[i].start - g.s) / fmaxf(1, g.speed);
+  int x = 305, y = 790;
+  if (cut->pending) {
+    box(x, y, 470, 94, INK);
+    snprintf(text, sizeof text, "ROLL OUT    %.1f m", cut->metres);
+    label(heavy, text, x, y - 11, 29, 0, CW_WHITE);
+    box(x, y + 23, 404, 6, C(0x455867ff));
+    float fill = 404.f * (ROLLOUT - cut->rollout) / ROLLOUT;
+    if (fill > 0)
+      box(x - 202 + fill * .5f, y + 23, fill, 6, AQUA);
+    return;
+  }
+  if (cut->notice) {
+    snprintf(text, sizeof text, "%s   %.1f m", newGap ? "BEST GAP" : "CLIFF GAP", cut->last);
+    box(x, y, 470, 77, INK);
+    if (!g.practice && g.gap.runs == NOTCHES)
+      snprintf(text, sizeof text, "ALL SEVEN   /   SOLAR");
+    label(heavy, text, x, y, 34, 0, AQUA);
+    return;
+  }
+  if (cut->flight && (room < 0 || cut->metres)) {
+    box(x, y, 470, 102, INK);
+    snprintf(text, sizeof text, "OVER THE EDGE    %.1f m", cut->metres);
+    label(heavy, text, x, y - 18, 27, 0, cut->metres >= CLIFF_MIN ? AQUA : CW_WHITE);
+    if (room < 0)
+      prompt("Steer back  {right}", x, y + 7, 26);
+    else
+      label(heavy, "OVER LAND", x, y + 21, 22, 1, AQUA);
+  } else if (!g.bike.airTicks && t > 0 && t < 1.28f && g.bike.speed > 9 && !g.rear) {
+    box(x, y, 470, 102, INK);
+    label(heavy, "CLIFF GAP", x, y - 18, 27, 1, APRICOT);
+    if (g.x > -.98f)
+      prompt("{left}   Outside line", x, y + 7, 26);
+    else if (t < .47f)
+      prompt("Hop   {jump}", x, y + 7, 26);
+    else
+      label(heavy, "HOLD YOUR LINE", x, y + 22, 22, 1, AQUA);
+  }
 }
 static void jumpHud(void) {
   const Takeoff *spot = &takeoffs[g.jump.id - 1];
@@ -265,6 +334,11 @@ static void jumpCard(void) {
            : j.whip        ? "Whip + pump"
                            : "Clean pump");
   railTitle(sans, text, 101, 230, 25, 0, AQUA);
+  if (liveBike.gap.runs && j.rank) {
+    box(335, 324, 536, 82, INK);
+    snprintf(text, sizeof text, "%s    %.1f m", newGap ? "NEW BEST GAP" : "CLIFF GAP", liveBike.gap.last);
+    railTitle(heavy, text, 101, 324, 32, .7f, APRICOT);
+  }
   box(960, 965, 1630, 114, INK);
   prompt("{pedal}  Retry     {brake}  Replay     {jump}  Jumps     {camera}  Lens     {display}  HUD     "
          "{back}  Routes",

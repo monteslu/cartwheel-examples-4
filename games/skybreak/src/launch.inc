@@ -378,12 +378,15 @@ static void ridingGuide(void) {
   }
   cw_r2d_line(V(211, 843), V(1707, 843), 2, C(0x72919e88));
   keyLine("{back}   Return", 211, 901, 31, CW_WHITE);
-  if (g.trail && bestSweep >= 3) {
+  if (g.trail && (bestSweep >= 3 || hasSolar())) {
     char switcher[48];
     snprintf(switcher, sizeof switcher, "{camera}   Frame   %s", frameName(g.paint));
     keyLine(switcher, 451, 901, 31, CW_WHITE);
-    unsigned tint[] = {0xf89149ff, 0, 0, 0xd6dddfff, 0x3dbeffff, 0x31df9aff, 0xeb4d97ff};
-    skyBand(778, 838, 888, 915, C(tint[g.paint]), C(g.paint == 6 ? 0x4dfbffff : tint[g.paint]));
+    unsigned tint[] = {0xf89149ff, 0, 0, 0xd6dddfff, 0x3dbeffff, 0x31df9aff, 0xeb4d97ff, 0xff7739ff};
+    skyBand(778, 838, 888, 915, C(tint[g.paint]),
+            C(g.paint == SOLAR ? 0xffec91ff
+              : g.paint == 6   ? 0x4dfbffff
+                               : tint[g.paint]));
   }
   if (g.trail)
     keyLine("{brake}    Big Air     /     28 jump challenges", 889, 901, 31, AQUA);

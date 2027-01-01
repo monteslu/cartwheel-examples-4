@@ -183,6 +183,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-sweep.inc"
 #include "skybreak-berm.inc"
 #include "skybreak-edge.inc"
+#include "skybreak-notches.inc"
 #include "skybreak-bigair.inc"
 
 int main(int argc, char **argv) {
@@ -203,6 +204,7 @@ int main(int argc, char **argv) {
     checkSweep();
     checkBerm();
     checkEdge();
+    checkNotches();
     checkBigAir();
     flipLine(false);
   }

@@ -16,6 +16,25 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Taking the outer rut towards the broken edge of Low Water](games/skybreak/art/gap-approach.jpg)
+
+**Ride the cliff gaps.** Pick **Crownline → Trail**. On seven crests
+the left rut ends in midair. The right side stays open. For a quick
+run at one gap, tap Jump in the route picker, then Brake for
+**Big Air**. Choose **Low Water** and hold Pedal.
+
+| Lean left and hop as the rut ends | Steer right to catch the trail |
+| --- | --- |
+| ![Counting metres of open air](games/skybreak/art/gap-meters.jpg) | ![Lining up for touchdown](games/skybreak/art/gap-pump.jpg) |
+
+The counter only runs while your tyres are beyond the cliff.
+Clear at least 2.5 m, land cleanly and stay up through the rollout.
+Clear all seven to earn **Solar**, a red and gold frame. You can
+collect them across several rides. Assisted and Direct have
+separate records.
+
+![Turning into the sun over Lower Bowl](games/skybreak/art/gap-bowl.jpg)
+
 ![Above the first bend in Shoulder view](games/skybreak/art/port-621.jpg)
 
 [Ride the riverfront in Shoulder view, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/skybreak-preview-riverfront.mp4)

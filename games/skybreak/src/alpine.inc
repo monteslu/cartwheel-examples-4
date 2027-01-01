@@ -113,7 +113,7 @@ static void wildflowers(int id) {
       if (t < 0 || t >= METRES || washout(at) || offset < margin(at, side) ||
           offset > fminf(edge(route, at), shoulder(at, side)))
         continue;
-      float fork = outsideLine(route, at);
+      float fork = wornLine(at);
       if (fork < -.12f && fabsf(side * offset - fork) < branchWidth(at) + .045f)
         continue;
       Footing p = footing(t, offset * side);

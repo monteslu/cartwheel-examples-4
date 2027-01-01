@@ -143,7 +143,7 @@ static void undergrowth(int id, bool draw) {
     if (x >= rim || washout(s))
       continue;
     x *= side;
-    float branch = outsideLine(route, s);
+    float branch = wornLine(s);
     if (fabsf(x - branch) < branchWidth(s) + .21f)
       continue;
     float damp = tuftField(.141f * s, .49f * x + .31f) + .37f * tuftField(.71f * s, 1.66f * x);

@@ -195,6 +195,40 @@ static bool storeEdge(RecordBook *book, const Ride *r) {
   *word = (*word & 3) | (decimetres << 2);
   return true;
 }
+// The remaining fourteen Crownline words hold a distance at each cut
+// for assisted and direct steering. Preserve the two medal flags.
+enum { NOTCH_FIRST = BIG_AIR_FIRST + 2 * ROUTES };
+_Static_assert(NOTCH_FIRST + 2 * NOTCHES <= FLIP_STAMPS, "Keep gap records inside the unused ghost tail");
+static int notchRecord(const RecordBook *book, bool direct, int i) {
+  if (i < 0 || i >= NOTCHES)
+    return 0;
+  return book->flips[CROWNLINE][NOTCH_FIRST + 2 * i + direct] >> 2;
+}
+static int gapCount(const RecordBook *book, bool direct) {
+  int total = 0;
+  for (int i = 0; i < NOTCHES; ++i)
+    total += notchRecord(book, direct, i) > 0;
+  return total;
+}
+static bool storeNotch(RecordBook *book, const Ride *r) {
+  const CliffGap *cut = &r->gap;
+  int i = cut->site - 1;
+  if (!r->trail || r->route != CROWNLINE || i < 0 || i >= NOTCHES || r->phase != RACING || !cut->runs ||
+      !(cut->last >= CLIFF_MIN))
+    return false;
+  if (r->jump.id) {
+    // Big Air only commits after a successful rollout at this crest.
+    if (r->jump.id != notches[i].spot + 1 || !r->jump.rank || r->jump.rolled < ROLLOUT)
+      return false;
+  } else if (r->practice || cut->notice != CLIFF_REPORT)
+    return false;
+  int d = (int)fminf(0x3fff, roundf(cut->last * 10));
+  if (d <= notchRecord(book, r->direct, i))
+    return false;
+  uint16_t *word = &book->flips[CROWNLINE][NOTCH_FIRST + 2 * i + !!r->direct];
+  *word = (*word & 3) | (d << 2);
+  return true;
+}
 static int manualRecord(const RecordBook *book, const Ride *r) {
   return book->flips[r->route][MANUAL_SLOT + !!r->direct];
 }

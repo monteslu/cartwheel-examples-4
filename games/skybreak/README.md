@@ -1,5 +1,24 @@
 # Skybreak
 
+![Taking the outer rut towards the broken edge of Low Water](art/gap-approach.jpg)
+
+**Ride the cliff gaps.** Pick **Crownline → Trail**. On seven crests
+the left rut ends in midair. The right side stays open. For a quick
+run at one gap, tap Jump in the route picker, then Brake for
+**Big Air**. Choose **Low Water** and hold Pedal.
+
+| Lean left and hop as the rut ends | Steer right to catch the trail |
+| --- | --- |
+| ![Counting metres of open air](art/gap-meters.jpg) | ![Lining up for touchdown](art/gap-pump.jpg) |
+
+The counter only runs while your tyres are beyond the cliff.
+Clear at least 2.5 m, land cleanly and stay up through the rollout.
+Clear all seven to earn **Solar**, a red and gold frame. You can
+collect them across several rides. Assisted and Direct have
+separate records.
+
+![Turning into the sun over Lower Bowl](art/gap-bowl.jpg)
+
 ![Above the first bend in Shoulder view](art/port-621.jpg)
 
 [Ride the riverfront in Shoulder view, 15 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.52.0/skybreak-preview-riverfront.mp4)
@@ -439,6 +458,25 @@ switch mountains. Brake changes the steering assist. Pick a camera
 and hold Pedal to roll in at 14 metres per second.
 
 ![Choosing The Plunge on Crownline](art/diamond-board.jpg)
+
+![The last stretch of dirt before the gap](art/gap-lip.jpg)
+
+On jumps marked **Cliff Gaps**, swing left just before the hop.
+Try this without a flip first. Watch for **Over the edge** and
+steer back before both wheels reach the dirt. A line that just
+skims the edge will miss. Go at least 26 cm outside and reach
+the far half of the cut. Stay upright for 0.7 seconds after
+touchdown to save the distance.
+
+![Catching the trail with 23.1 metres of open air](art/gap-roll.jpg)
+
+Check the jump picker for each saved distance and the number
+of different cuts cleared. Ride any of them at speed in Trail
+to improve the same records. After seven, use Camera inside
+Crownline's riding guide to switch between the Solar frame,
+Copper and any finishes earned in Clean Sweep.
+
+![A flip above the river district](art/gap-invert.jpg)
 
 Watch the moving pin. The high click comes just before the crest.
 Tap Jump as the pin crosses the green strip. The height is the
@@ -1435,6 +1473,13 @@ node tests/skybreak-berm.mjs webgpu --flip --clean --helmet --full
 node tests/skybreak-berm.mjs gl --flip --switch --rewind
 bash scripts/skybreak-diamond.sh
 ```
+
+Run `node tests/skybreak-notches.mjs webgpu --all` for seven
+individual launches, landings and saved records. With
+`node tests/skybreak-seven.mjs gl --tour --midday` the rider
+takes all seven cuts on one continuous descent. Add
+`--clean --video` for a full recording. The old-cart save test
+accepts `--cliff` to include all the earlier record formats.
 
 The Big Air rules test checks every green tick on a full-pedal run
 in both steering modes. These controller runs reproduce the gallery,

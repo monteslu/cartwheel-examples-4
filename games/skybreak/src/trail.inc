@@ -296,7 +296,7 @@ bool startTrailFlip(Ride *r, float steer) {
 
 static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   int k = r->route, uphill = bankSide(k);
-  float s = r->s;
+  float s = r->s, approachX = r->x;
   Gradient slope = trailSlope(k, s);
   Wheels *w = &r->bike;
   if (r->pumped)
@@ -399,6 +399,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   } else if (brake && r->driftTicks && !air) {
     r->skidRun += distance * ease(fabsf(r->drift), .065f, .62f);
   }
+  bool cleanTouch = false;
   int entry = MANUAL;
   r->height = w->height;
   r->lift = 0;
@@ -415,6 +416,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->landing = 44;
       bool flip = r->flip != 0;
       bool caught = fabsf(r->kick) < .21f && (!flip || r->spot == 1);
+      cleanTouch = caught;
       if (flip) {
         r->flipNotice = 54;
         if (caught)
@@ -479,11 +481,12 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->bankRoll += .14f * (roll - r->bankRoll);
   r->marker = 1 + (int)(r->s / 45);
   guideTrail(r, 60 * distance);
-  float clearance = downhillEdge(k, r->s) + uphill * r->x;
-  if (clearance < 0)
+  float clearance = trailEdge(k, r->s) + uphill * r->x;
+  if (clearance < 0 && !w->airTicks)
     r->phase = FALL;
   else if (r->s >= length(k))
     r->phase = FIRST;
+  crossNotch(r, s, approachX, air, cleanTouch);
   runEdge(r, distance, uphill * steer, clearance,
           air || w->airTicks || brake || jump || r->rear || r->washout || lock > .08f);
   r->fastest = fmaxf(r->fastest, w->speed);

@@ -9,5 +9,10 @@ export function enamel(TSL, earned, cosine, lift) {
   const polar = mix(vec3(0.879, 0.053, 0.293), vec3(0.302, 0.062, 0.97), smoothstep(0.08, 0.55, hue));
   const film = mix(polar, vec3(0.057, 0.904, 0.979), smoothstep(0.42, 0.93, hue));
   const base = mix(silver, glacier, smoothstep(3, 4, earned));
-  return mix(mix(base, jade, smoothstep(4, 5, earned)), film, smoothstep(5, 6, earned));
+  const pearl = mix(mix(base, jade, smoothstep(4, 5, earned)), film, smoothstep(5, 6, earned));
+  // A yellow interference layer over deep red metallic enamel. The
+  // near-grazing band is brightest along the top of the down tube.
+  const fire = mix(vec3(1.21, 0.069, 0.009), vec3(1.55, 0.81, 0.039), smoothstep(0.24, 0.93, hue));
+  const solar = mix(fire, vec3(1.68, 1.37, 0.65), smoothstep(0.73, 1, hue).mul(0.74));
+  return mix(pearl, solar, smoothstep(6, 7, earned));
 }

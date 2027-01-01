@@ -25,6 +25,8 @@ static void resultHeader(const char *outcome, cw_color ink) {
   char subtitle[72];
   if (g.sprint)
     snprintf(subtitle, sizeof subtitle, "%s    /    %s", name[g.route], sprintName[g.route][g.sprint - 1]);
+  else if (g.trail && g.gap.runs)
+    snprintf(subtitle, sizeof subtitle, "%s    /    %d of %d cliff gaps", name[g.route], g.gap.runs, NOTCHES);
   else
     snprintf(subtitle, sizeof subtitle, "%s    /    %d m", name[g.route],
              (int)roundf(wheelDistance(length(g.route))));
@@ -140,6 +142,10 @@ static void trailResult(void) {
   resultHeader(g.direct ? "DIRECT FINISH" : "TRAIL COMPLETE", CW_WHITE);
   snprintf(s, sizeof s, "SWEEP    %d / %d", g.sweep.best, SWEEP_MOVES);
   railTitle(heavy, s, 1193, 791, 23, .18f, g.sweep.best == SWEEP_MOVES ? C(0xffcf6aff) : AQUA);
+  if (g.gap.runs && !g.practice && !g.duel.attempts && !g.manuals) {
+    snprintf(s, sizeof s, hasSolar() ? "SOLAR FRAME    /    %d FLIPS" : "%d   FLIPS", g.flips);
+    railTitle(heavy, s, 1403, 791, 23, .18f, APRICOT);
+  }
   if (g.duel.attempts) {
     snprintf(s, sizeof s, "WINS    %d / %d", g.duel.wins, g.duel.attempts);
     railTitle(heavy, s, 1403, 791, 23, .18f, CW_WHITE);

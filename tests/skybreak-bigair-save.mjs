@@ -10,7 +10,9 @@ import { call, cartPath, openCart, ROOT } from './lib/romdev.mjs';
 const gpu = process.argv[2] || 'webgpu';
 // --edge installs the actual .50 build over the new records and reopens
 // the same private save in both directions. Run after fetching 047, 048 and 050.
-const edge = process.argv.includes('--edge');
+const cliff = process.argv.includes('--cliff');
+const edge = cliff || process.argv.includes('--edge');
+const brink = join(ROOT, 'build/skybreak-051/skybreak.wasc');
 const diamond = edge || process.argv.includes('--diamond');
 const medals = join(ROOT, 'build/skybreak-050/skybreak.wasc');
 const old = join(ROOT, 'build/skybreak-048/skybreak.wasc');
@@ -117,7 +119,7 @@ try {
       assert.equal(await read('jumpNew'), 1);
     });
     if (edge) {
-      copyFileSync(source, path);
+      copyFileSync(cliff ? brink : source, path);
       await run(async () => {
         assert.equal(await read('bestEdge'), 0);
         assert.equal(await read('bestBalance'), 471);
@@ -130,10 +132,43 @@ try {
         assert.equal(await read('bestEdge'), 35);
       });
     }
-    for (const [version, medal] of [[source, 4], ...(edge ? [[medals, 4]] : []), [old, 3], [source, 4]]) {
+    if (cliff) {
+      copyFileSync(source, path);
+      await run(async () => {
+        assert.equal(await read('bestEdge'), 35);
+        await board();
+        assert.equal(await read('bestGap'), 0);
+        assert.equal(await read('jumpMedal'), 4);
+        const left = { ...pedal, left: true };
+        // Hold out at The Plunge and return to the rut before touchdown.
+        await play(185, pedal);
+        await play(47, left);
+        await play(4, { ...left, west: true });
+        await play(36, left);
+        await play(10, { ...pedal, right: true });
+        await play(64, pedal);
+        await play(17, { ...pedal, down: true });
+        assert.equal(await read('gapPending'), 1);
+        assert.equal(await read('bestGap'), 0);
+        await play(41, pedal);
+        assert.equal(await read('jumpFilm'), 1);
+        assert.equal(await read('jumpResult'), 3);
+        assert.equal(await read('jumpMedal'), 4);
+        assert.equal(await read('jumpNew'), 0);
+        assert.equal(await read('newGap'), 1);
+        assert.equal(await read('bestGap'), 124);
+      });
+    }
+    for (const [version, medal] of [
+      [source, 4],
+      ...(cliff ? [[brink, 4]] : []),
+      ...(edge ? [[medals, 4]] : []),
+      [old, 3],
+      [source, 4],
+    ]) {
       copyFileSync(version, path);
       await run(async () => {
-        if (edge && version === source) {
+        if (edge && (version === source || version === brink)) {
           assert.equal(await read('bestEdge'), 35);
           await tap('north');
           assert.equal(await read('bestEdge'), 0);
@@ -142,8 +177,10 @@ try {
         }
         await board();
         assert.equal(await read('jumpMedal'), medal);
+        if (cliff && version === source) assert.equal(await read('bestGap'), 124);
         assert.equal(await read('jumpBest'), 615);
         await tap('north');
+        if (cliff && version === source) assert.equal(await read('bestGap'), 0);
         assert.equal(await read('direct'), 1);
         assert.equal(await read('jumpMedal'), 0);
         await tap('north');
@@ -154,6 +191,7 @@ try {
         assert.equal(await read('jumpMedal'), medal);
       });
     }
+    if (cliff) console.log('12.4 m cliff gap intact after 0.51, 0.50, 0.48 and current cart.');
     if (edge) console.log('3.5 m edge record, 47.1 m manual and Diamond all survived 0.50 and 0.48 reloads.');
     console.log('6.15 m Diamond survives reload, reads as gold on 0.48, still Diamond after rollback.');
   }

@@ -11,17 +11,35 @@ static cw_color silk(int rider) {
 // Zero fits the best finish. A rider can choose Copper (1) or an
 // unlocked finish in the guide until a better one is earned.
 static int chosenPaint[ROUTES][2];
+enum { SOLAR = 7 };
+static bool hasSolar(void) { return g.route == CROWNLINE && gapCount(records, g.direct) == NOTCHES; }
 static int fittedPaint(void) {
   int best = sweepRecord(records, &g);
   int id = chosenPaint[g.route][g.direct];
-  if (best < 3 || id == 1)
+  if (id == 1)
     return 0;
-  return id >= 3 && id <= best ? id : best;
+  if (id >= 3 && id <= best)
+    return id;
+  if (hasSolar())
+    return SOLAR;
+  return best >= 3 ? best : 0;
 }
 static void changeFrame(void) {
   int next = g.paint < 3 ? 3 : g.paint + 1;
-  chosenPaint[g.route][g.direct] = next > bestSweep ? 1 : next;
+  if (next > bestSweep)
+    next = g.paint != SOLAR && hasSolar() ? SOLAR : 1;
+  chosenPaint[g.route][g.direct] = next;
   g.paint = fittedPaint();
+}
+static bool awardNotch(void) {
+  bool locked = !hasSolar();
+  newGap = storeNotch(records, &g);
+  if (newGap) {
+    bestGap = notchRecord(records, g.direct, g.gap.site - 1);
+    if (locked && hasSolar())
+      chosenPaint[g.route][g.direct] = 0;
+  }
+  return newGap;
 }
 static void selectRoute(int k) {
   reset(&g, k, false);

@@ -4,7 +4,7 @@
 // by similar triangles. The columns include the shoulder and the folds
 // below the dirt, since the wide turn can put both in front of the rider.
 static P sightBike(const Ride *r) {
-  P at = ground(r->s, r->x);
+  P at = riderSurface(r);
   float jump = r->trail ? 0 : r->height * 1.65f;
   float slope = incline(r->s);
   at.y += (r->trail ? r->height : 0) + jump * cosf(slope);

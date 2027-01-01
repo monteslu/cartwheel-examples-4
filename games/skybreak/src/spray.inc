@@ -82,7 +82,7 @@ static float sodAt(float s, float x) {
   int side = x < 0 ? -1 : 1;
   float edge = fabsf(x) - margin(s, side);
   if (route == CROWNLINE && x < 0) {
-    float split = outsideLine(route, s);
+    float split = wornLine(s);
     edge = fminf(edge, fabsf(x - split) - branchWidth(s) * turnProgress(-2 * split));
   }
   return turnProgress(.38f + 2.95f * edge + .28f * regrowth(s, side));

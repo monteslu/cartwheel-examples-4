@@ -15,12 +15,18 @@ static float crownWidth(float s, int side) {
     return inner + south * (reach - inner);
   }
   float crest = .5f + .5f * cosf(.058f * s + .86f * sinf(.093f * s));
-  float lip = downhillEdge(route, s) + .21f + .18f * crest;
+  float lip = shoulder(s, side) + .21f + .18f * crest;
   float bench = fmaxf(lip, 3.14f + 2.54f * spur + 3.4f * crest + 10 * basin + 2.6f * high);
   // Once a second line opens, show the actual edge of the bluff just
   // outside it. A gentle apron widens the hill below each merge.
   float exposed = turnProgress(-outsideLine(route, s) * .57f);
   float breakaway = turnProgress((s - 43) / 9) * turnProgress((81 - s) / 10);
+  int i = uncut ? crossingAt(s) : -1;
+  if (i >= 0) {
+    const Notch *cut = &notches[i];
+    float bank = turnProgress((s - cut->start + 7) / 6) * turnProgress((cut->end + 7 - s) / 6);
+    breakaway = fmaxf(breakaway, bank);
+  }
   return bench + (lip - bench) * fmaxf(exposed, breakaway);
 }
 static float crownSod(float s, int side, float d) {

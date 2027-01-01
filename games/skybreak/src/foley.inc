@@ -358,6 +358,10 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     } else
       hitSound(WHOOSH, .48f, rate, pan);
   }
+  if (g.trail && g.gap.notice == CLIFF_REPORT) {
+    hitSound(PAWL, .46f, 1.62f, -pan);
+    hitSound(GRIT, .44f, .85f, pan);
+  }
   if (g.trail && g.rim.notice == EDGE_REPORT) {
     hitSound(GRIT, .33f, 1.21f, -.39f * bankSide(g.route));
     hitSound(WHOOSH, .19f + .13f * g.rim.gain, .89f + .11f * g.rim.gain, pan);

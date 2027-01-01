@@ -531,6 +531,7 @@ static void copyLanding(Ride *r, int move) {
   }
 }
 
+#include "notches.inc"
 #include "trail.inc"
 #include "bigair.inc"
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {

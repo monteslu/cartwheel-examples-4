@@ -54,6 +54,12 @@ typedef struct {
   int ready, turn, released, notice, cooldown, runs;
   float metres, last, nearest, gain, best;
 } EdgeRun;
+enum { CLIFF_REPORT = 104 };
+#define CLIFF_MIN 2.5f
+typedef struct {
+  int flight, site, runs, notice, pending, rollout;
+  float width, metres, last;
+} CliffGap;
 enum { TAKEOFFS = 28, ROLLOUT = 42 };
 typedef struct {
   int route;
@@ -77,6 +83,7 @@ typedef struct {
   Sweep sweep;
   Berm berm;
   EdgeRun rim;
+  CliffGap gap;
   BigAir jump;
   int paint, eagleTick;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
@@ -128,6 +135,15 @@ float edge(int route, float s);
 float outsideGate(int route, int index);
 float outsideLine(int route, float s);
 float downhillEdge(int route, float s);
+enum { NOTCHES = 7 };
+typedef struct {
+  int spot;
+  float start, end, width;
+} Notch;
+extern const Notch notches[NOTCHES];
+float trailEdge(int k, float s);
+int crossingAt(float s);
+int notchFor(int spot);
 float riderLine(const Ride *r, float t, float s);
 float rivalAir(int route, float s);
 float gap(int route, int index);

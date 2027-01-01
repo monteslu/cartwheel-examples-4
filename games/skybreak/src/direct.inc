@@ -2,7 +2,7 @@
 // displacement of each station is measured against the current heading.
 // The orange side is the actual edge, even when a second line opens up.
 static float stripX(float metres) { return 205 + 132 * tanhf(metres / 9.4f); }
-static float marginAtWheel(void) { return downhillEdge(g.route, g.s) + bankSide(g.route) * g.x; }
+static float marginAtWheel(void) { return trailEdge(g.route, g.s) + bankSide(g.route) * g.x; }
 static void directMap(void) {
   enum { N = 26 };
   cw_vertex2d v[2 * (N + 1)];
@@ -24,7 +24,7 @@ static void directMap(void) {
     float x = dot(difference(centerline(at), pivot), right), y = 239 - t * 137;
     float scale = .72f + .28f * cosf(bearing(at) - bearing(g.s));
     centre[j] = V(stripX(x), y);
-    drop[j] = V(stripX(x - side * downhillEdge(k, at) * scale), y);
+    drop[j] = V(stripX(x - side * trailEdge(k, at) * scale), y);
     fork[j] = V(stripX(x + outsideLine(k, at) * scale), y);
     cw_vec2 bank = V(stripX(x + side * edge(k, at) * scale), y);
     v[2 * j] = (cw_vertex2d){drop[j], V(0, 0), C(0xd67a502c)};

@@ -293,7 +293,15 @@ static P flank(float s, int side, int row) {
     if (side < 0) {
       float until = turnProgress((p.y - outer.y - 2.8f) / 6);
       float depth = 1 - (.33f + .4f * until) * (1 - v);
-      q.y = p.y + (outer.y - p.y) * v * depth + arch * ((.18f + .46f * until) * chip + .57f * fissure);
+      float hollow = ravineDepth(s);
+      // A vertical face of pale limestone immediately below the tyre
+      // line. The next ledge is several metres below the takeoff.
+      float face = v * (1 + (.89f + .48f * (1 - v)) * (1 - v));
+      float fall = v * depth + (face - v * depth) * hollow;
+      q.y = p.y + (outer.y - p.y) * fall + arch * ((.18f + .46f * until) * chip + .57f * fissure);
+      P toe = add(p, mul(t3_vec3_sub(outer, p), v * v));
+      q.x += (toe.x - q.x) * hollow * .83f;
+      q.z += (toe.z - q.z) * hollow * .83f;
     }
     q = add(q, lateral(crownAxis(s), arch * (.088f * chip + .31f * fissure)));
   } else
