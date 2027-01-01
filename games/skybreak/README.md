@@ -3,7 +3,7 @@
 ![A first-person ride through the hollow and past rider eight at the second jump](art/cloudspire.webp)
 
 [Watch 15 seconds of helmet gameplay with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.17.0/skybreak-preview-cloudspire-92f721038a.mp4)
-[Watch the complete v0.15.0 race in all three views](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.15.0/skybreak-cloudspire-0.15.0.mp4)
+[Watch the complete Cloudspire race across all three cameras (0.20.0, 1080p60)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.20.0/skybreak-cloudspire-0.20.0.mp4)
 
 Choose Freeride for a solo trick run, or race the rider in red to the checkered banner. The fastest winning time on each route is saved.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
