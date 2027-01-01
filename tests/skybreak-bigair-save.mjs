@@ -8,7 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { call, cartPath, openCart, ROOT } from './lib/romdev.mjs';
 const gpu = process.argv[2] || 'webgpu';
-const diamond = process.argv.includes('--diamond');
+// --edge installs the actual .50 build over the new records and reopens
+// the same private save in both directions. Run after fetching 047, 048 and 050.
+const edge = process.argv.includes('--edge');
+const diamond = edge || process.argv.includes('--diamond');
+const medals = join(ROOT, 'build/skybreak-050/skybreak.wasc');
 const old = join(ROOT, 'build/skybreak-048/skybreak.wasc');
 const source = cartPath('skybreak');
 const work = mkdtempSync(join(tmpdir(), 'skybreak-bigair-'));
@@ -97,7 +101,7 @@ try {
     console.log('Saved Big Air gold, old manual and both steering tables survived reload.');
   });
   if (diamond) {
-    copyFileSync(source, path);
+    copyFileSync(edge ? medals : source, path);
     await run(async () => {
       await board();
       assert.equal(await read('jumpMedal'), 3);
@@ -112,13 +116,30 @@ try {
       assert.equal(await read('jumpBest'), 615);
       assert.equal(await read('jumpNew'), 1);
     });
-    for (const [version, medal] of [
-      [source, 4],
-      [old, 3],
-      [source, 4],
-    ]) {
+    if (edge) {
+      copyFileSync(source, path);
+      await run(async () => {
+        assert.equal(await read('bestEdge'), 0);
+        assert.equal(await read('bestBalance'), 471);
+        const tuck = { ...pedal, axes: { rt: 0.9 } };
+        await play(56, { ...tuck, left: true });
+        await play(21, { ...tuck, right: true });
+        await play(2, { ...pedal, right: true });
+        await play(46, pedal);
+        assert.equal(await read('edgeRuns'), 1);
+        assert.equal(await read('bestEdge'), 35);
+      });
+    }
+    for (const [version, medal] of [[source, 4], ...(edge ? [[medals, 4]] : []), [old, 3], [source, 4]]) {
       copyFileSync(version, path);
       await run(async () => {
+        if (edge && version === source) {
+          assert.equal(await read('bestEdge'), 35);
+          await tap('north');
+          assert.equal(await read('bestEdge'), 0);
+          await tap('north');
+          assert.equal(await read('bestEdge'), 35);
+        }
         await board();
         assert.equal(await read('jumpMedal'), medal);
         assert.equal(await read('jumpBest'), 615);
@@ -133,6 +154,7 @@ try {
         assert.equal(await read('jumpMedal'), medal);
       });
     }
+    if (edge) console.log('3.5 m edge record, 47.1 m manual and Diamond all survived 0.50 and 0.48 reloads.');
     console.log('6.15 m Diamond survives reload, reads as gold on 0.48, still Diamond after rollback.');
   }
 } finally {

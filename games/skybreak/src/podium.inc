@@ -34,6 +34,7 @@ static void selectRoute(int k) {
   }
   bestBalance = manualRecord(records, &g);
   bestSlide = slideRecord(records, &g);
+  bestEdge = edgeRecord(records, &g);
   bestSweep = sweepRecord(records, &g);
   trailBest = trailRecord(records, &g);
   trailFastest = trailTime(records, &g);

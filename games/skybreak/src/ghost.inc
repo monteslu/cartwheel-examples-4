@@ -177,6 +177,24 @@ static bool storeSlide(RecordBook *book, const Ride *r) {
   book->flips[r->route][slideSlot(r)] = decimetres;
   return true;
 }
+// Each Crownline word has two Diamond flags at the bottom. Keep the
+// longest edge run per route and steering setting in the upper 14 bits.
+// Older carts OR in a flag and leave those bits alone.
+_Static_assert(2 * ROUTES <= TAKEOFFS, "Leave both Diamond flags in every word");
+static int edgeSlot(const Ride *r) { return BIG_AIR_FIRST + 2 * r->route + !!r->direct; }
+static int edgeRecord(const RecordBook *book, const Ride *r) {
+  return book->flips[CROWNLINE][edgeSlot(r)] >> 2;
+}
+static bool storeEdge(RecordBook *book, const Ride *r) {
+  if (!r->trail || r->practice || r->jump.id || r->phase != RACING || r->rim.notice != EDGE_REPORT)
+    return false;
+  int decimetres = (int)fminf(0x3fff, roundf(10 * r->rim.last));
+  if (decimetres <= edgeRecord(book, r))
+    return false;
+  uint16_t *word = &book->flips[CROWNLINE][edgeSlot(r)];
+  *word = (*word & 3) | (decimetres << 2);
+  return true;
+}
 static int manualRecord(const RecordBook *book, const Ride *r) {
   return book->flips[r->route][MANUAL_SLOT + !!r->direct];
 }

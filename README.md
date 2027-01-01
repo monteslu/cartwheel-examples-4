@@ -16,6 +16,46 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Tucking through the grass beside the drop on Crownline](games/skybreak/art/edge-brink.jpg)
+
+[Watch the 15-second Helmet run with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.51.0/skybreak-preview-edge.mp4)
+
+**Try an edge run.** On Crownline, pick **Trail** and pedal.
+Hold the right trigger or Down and ease left until the distance
+to the drop appears. Keep both wheels on the ground for three
+metres. When the controller pulses, steer back to the right to
+turn the run into speed.
+
+![Returning to the rut with the river far below](games/skybreak/art/edge-carve.jpg)
+
+<details>
+<summary>How to ride the 36.9 m line in the video</summary>
+
+The first turn happens almost immediately. Start turning back
+while the bike is still sliding out. Stay tucked and watch the
+bar fill as your tyres turn back towards the trail.
+
+![The fill bar and the distance to the edge](games/skybreak/art/edge-tuck.jpg)
+![The pulse and the cue to steer right](games/skybreak/art/edge-turn.jpg)
+
+Chase the red jersey up the next lip. Jump, hold Up as the bike
+rises and release on the click. Squeeze the right trigger on
+the way down to pump the landing.
+
+![Approaching the first jump above the city](games/skybreak/art/edge-approach.jpg)
+![Upside down with the city in the distance](games/skybreak/art/edge-over.jpg)
+
+Let go of the trigger, then tuck again on the narrow spur.
+Make short corrections to the left and straighten up between
+them. The last stretch is the fastest. Steer right before
+the trail opens out.
+
+![Looking along the grass at the edge of the chalk](games/skybreak/art/edge-chalk.jpg)
+![The ledge narrows with more than 28 metres on the clock](games/skybreak/art/edge-line.jpg)
+![The completed 36.9 metre run adds 5.9 kilometres per hour](games/skybreak/art/edge-payout.jpg)
+
+</details>
+
 ![Chasing the red jersey onto the sunlit clay above The Plunge](games/skybreak/art/earth-clay.jpg)
 
 **Over the lip at The Plunge.** Take the middle of the wheel track

@@ -42,6 +42,8 @@ static void recordTrail(bool braking, bool landed) {
   }
   float slip = fminf(1, fabsf(g.slide) * .27f);
   float weight = .38f + slip * .56f + .63f * braking + 1.7f * landed;
+  float edge = g.rim.metres ? .23f + .56f * (1 - g.rim.nearest / EDGE_WIDTH) : 0;
+  weight += edge;
   float speed = g.trail ? g.bike.speed : g.speed;
   float force = g.height || g.phase == FALL ? 0 : weight * fminf(1, speed * .084f);
   // Rear contact moves out under the frame as it pivots about the fork.
@@ -49,8 +51,9 @@ static void recordTrail(bool braking, bool landed) {
   float rear = 1.232f * cosf(yaw + .61f * g.drift) - .799f * cosf(yaw);
   float stride = fmaxf(1, wheelDistance(g.s + .5f) - wheelDistance(g.s - .5f));
   float x = g.x - 1.232f * sinf(yaw + .61f * g.drift) + .799f * sinf(yaw);
-  track[1][j] = (ContactSample){g.s - rear / stride, x, force, -.47f * g.slide - 1.5f * g.drift,
-                                fmaxf(fabsf(g.drift), g.sideways / 42.f)};
+  track[1][j] = (ContactSample){g.s - rear / stride, x, force,
+                                -.47f * g.slide - 1.5f * g.drift - 1.84f * edge * bankSide(route),
+                                fmaxf(edge, fmaxf(fabsf(g.drift), g.sideways / 42.f))};
 }
 static void spray(void) {
   material(PUFF);
@@ -113,6 +116,7 @@ static void scatter(P right, P up) {
       float light = cloudCover(start);
       float grass = sodAt(a.s, a.x);
       float churn = a.smear * a.force;
+      float room = downhillEdge(route, a.s) + bankSide(route) * a.x;
       // The wheel shreds turf on the shoulder. Loose dry silt stays
       // aloft longer and broadens into a thin wake in the air.
       float soil = 1.f - .72f * grass;
@@ -145,7 +149,10 @@ static void scatter(P right, P up) {
         // keeps its own colour, spin and path for its entire flight.
         float travel = leaf ? (1 - expf(-3.4f * time)) / 3.4f : time;
         float gravity = leaf ? (time - travel) * 9.81f / 3.4f : 4.905f * time * time;
-        if (gravity * normal.y > .03f + travel * upSpeed)
+        // Over the drop there is no continuation of the trail plane.
+        // Keep following loose stones as they arc below the lip.
+        bool over = room + bankSide(route) * sideSpeed * travel < 0;
+        if (!over && gravity * normal.y > .03f + travel * upSpeed)
           continue;
         P downhill = add(along(angle, cosf(slope)), PT(0, -sinf(slope), 0));
         P launch = add(lateral(angle, sideSpeed), add(mul(normal, upSpeed), mul(downhill, trailSpeed)));

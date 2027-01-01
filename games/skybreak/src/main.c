@@ -19,7 +19,7 @@
 static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
-static int bestBalance, newManual;
+static int bestBalance, newManual, bestEdge, newEdge;
 static int bestSlide, newSkid, bestSweep;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
@@ -78,7 +78,7 @@ static float roadSpeed(void) {
 }
 #include "foley.inc"
 static cw_font heavy, sans;
-static cw_action button[10];
+static cw_action button[10], tuckTrigger;
 static int *best;
 static const char *name[] = {"Cloudspire",    "The Narrows", "Saint Vertigo", "Tidefall",
                              "Red Cathedral", "Icefall",     "Crownline"};
@@ -279,6 +279,8 @@ static void draw(void *u, double dt) {
       slideHud();
     else if (g.rear || (!g.bike.airTicks && (g.washout || g.setDown)))
       manualHud();
+    else if (ridingEdge() && !g.berm.load)
+      edgeHud();
     else if (ridingBerm())
       bermHud();
     else if (g.bike.airTicks && g.bike.span >= TRICK_FLIGHT) {
@@ -740,7 +742,7 @@ static void fixed(void *u, double dt) {
       g.copycat = g.flow && copySelected;
       if (g.copycat)
         g.rival = 8.47f;
-      newBest = newStreak = newManual = 0;
+      newBest = newStreak = newManual = newEdge = 0;
       oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
       currentLine = (Recording){0};
       readLap(&personal, records, g.route);
@@ -772,14 +774,17 @@ static void fixed(void *u, double dt) {
       hitSound(PAWL, .42f, 1.55f, 0);
       cw_input_rumble(0, .08f, .26f, 65);
     }
-    if (tap[8] && !g.scope)
+    // Keep the stick free for fine lateral corrections while tucking.
+    // This binding never scrolls a route menu or a replay camera.
+    bool trigger = g.trail && cw_action_pressed(0, tuckTrigger);
+    if (!g.scope && (tap[8] || (trigger && cw_action_just_pressed(0, tuckTrigger))))
       pump(&g);
     g.holdJump = g.trail && held[4] && !g.scope;
     g.pulling = held[9] && !g.scope;
-    g.crouch = held[8] && !g.scope;
+    g.crouch = (held[8] || trigger) && !g.scope;
     float oldMargin = g.direct ? marginAtWheel() : 0;
     float oldS = g.s;
-    bool bermReady = g.berm.ready;
+    bool bermReady = g.berm.ready, edgeReady = g.rim.ready;
     // The click precedes the sweet spot by one typical reaction time.
     bool approaching = g.jump.id && !g.jump.launch && !g.jump.landing && ticksToLip(&g) > 13;
     bool descending = pumpWindow(&g);
@@ -792,6 +797,10 @@ static void fixed(void *u, double dt) {
         hitSound(PAWL, .38f, .83f, 0);
         cw_input_rumble(0, .25f, .09f, 82);
       }
+    }
+    if (!edgeReady && g.rim.ready) {
+      hitSound(PAWL, .37f, 1.41f, -.45f * bankSide(g.route));
+      cw_input_rumble(0, .07f, .37f, 57);
     }
     if (!bermReady && g.berm.ready)
       cw_input_rumble(0, .052f, .31f, 56);
@@ -871,8 +880,12 @@ static void fixed(void *u, double dt) {
         newSkid = storeSlide(records, &g);
         bestSlide = slideRecord(records, &g);
       }
-      if (newBest || newStreak || jersey || sweep || (newManual && g.setDown == MANUAL_NOTICE) ||
-          (newSkid && g.driftBoost == SLIDE_REPORT))
+      if (g.rim.notice == EDGE_REPORT) {
+        newEdge = storeEdge(records, &g);
+        bestEdge = edgeRecord(records, &g);
+      }
+      if (newBest || newStreak || jersey || sweep || (newEdge && g.rim.notice == EDGE_REPORT) ||
+          (newManual && g.setDown == MANUAL_NOTICE) || (newSkid && g.driftBoost == SLIDE_REPORT))
         cw_shell_save_commit();
     } else if (storeCopy(records, &g)) {
       newBest = 1;
@@ -905,6 +918,7 @@ static void init(void *u) {
   const char *keys[] = {"left", "right", "pedal", "brake", "jump", "back", "camera", "display", "down", "up"};
   for (int i = 0; i < 10; i++)
     button[i] = cw_action_find(keys[i]);
+  tuckTrigger = cw_action_find("tuck");
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
   cw_prompt_set_font(sans);
@@ -1088,6 +1102,12 @@ static void init(void *u) {
   cw_debug_i32("game.jumpBest", &jumpBest);
   cw_debug_i32("game.jumpResult", &liveBike.jump.rank);
   cw_debug_i32("game.jumpNew", &jumpNew);
+  cw_debug_i32("game.bestEdge", &bestEdge);
+  cw_debug_i32("game.edgeReady", &g.rim.ready);
+  cw_debug_i32("game.edgeRuns", &g.rim.runs);
+  cw_debug_f32("game.edgeMetres", &g.rim.metres);
+  cw_debug_f32("game.edgeLast", &g.rim.last);
+  cw_debug_f32("game.edgeGain", &g.rim.gain);
   cw_debug_i32("game.bermLoad", &g.berm.load);
   cw_debug_i32("game.bermReady", &g.berm.ready);
   cw_debug_i32("game.bermPumps", &g.berm.pumps);

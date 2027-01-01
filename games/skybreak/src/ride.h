@@ -48,6 +48,12 @@ typedef struct {
   int load, ready, exit, cooldown, notice, pumps;
   float peak, gain;
 } Berm;
+enum { EDGE_LENGTH = 3, EDGE_REPORT = 81 };
+#define EDGE_WIDTH .91f
+typedef struct {
+  int ready, turn, released, notice, cooldown, runs;
+  float metres, last, nearest, gain, best;
+} EdgeRun;
 enum { TAKEOFFS = 28, ROLLOUT = 42 };
 typedef struct {
   int route;
@@ -70,6 +76,7 @@ typedef struct {
   Duel duel;
   Sweep sweep;
   Berm berm;
+  EdgeRun rim;
   BigAir jump;
   int paint, eagleTick;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;

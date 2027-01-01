@@ -101,3 +101,39 @@ static void bermHud(void) {
   if (fill > 0)
     box(1520 + 165 * fill, 225, 330 * fill, 6, g.berm.ready ? AQUA : APRICOT);
 }
+
+// Show the amount of dirt left between the contact patch and the
+// drop. The direction to turn back depends on the side of the mountain.
+static bool ridingEdge(void) {
+  if (!g.trail || g.jump.id || g.bike.airTicks || g.sideways)
+    return false;
+  float towards = bankSide(g.route) * g.x;
+  return g.rim.metres || g.rim.notice ||
+         (!g.rim.cooldown && g.bike.speed >= 5 && g.brakePull < .12f && towards < -.47f &&
+          downhillEdge(g.route, g.s) + towards < EDGE_WIDTH + .45f);
+}
+static void edgeHud(void) {
+  const EdgeRun *e = &g.rim;
+  char text[64];
+  box(1685, 217, 370, 106, INK);
+  if (e->notice) {
+    snprintf(text, sizeof text, "%s   %.1f m", newEdge ? "BEST EDGE" : "EDGE", e->last);
+    label(heavy, text, 1685, 196, 30, .5f, AQUA);
+    snprintf(text, sizeof text, "+%.1f km/h", 3.6f * e->gain);
+    label(heavy, text, 1685, 236, 28, .5f, CW_WHITE);
+    return;
+  }
+  float room = downhillEdge(g.route, g.s) + bankSide(g.route) * g.x;
+  float fill = fminf(1, e->metres / EDGE_LENGTH);
+  if (e->ready)
+    prompt(bankSide(g.route) > 0 ? "Carve right  {right}" : "Carve left  {left}", 1685, 179, 29);
+  else
+    prompt("Hold  {down}  or  {tuck}    3 m", 1685, 179, 29);
+  snprintf(text, sizeof text, "%.1f m", floorf(e->metres * 10) * .1f);
+  label(heavy, text, 1579, 228, 25, .6f, e->ready ? AQUA : CW_WHITE);
+  snprintf(text, sizeof text, "%d cm  TO DROP", (int)(room * 100));
+  label(heavy, text, 1744, 228, 22, .15f, room < .34f ? APRICOT : CW_WHITE);
+  box(1685, 253, 330, 6, C(0x48627aff));
+  if (fill > 0)
+    box(1520 + 165 * fill, 253, 330 * fill, 6, e->ready ? AQUA : APRICOT);
+}

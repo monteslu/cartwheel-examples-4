@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.51.0
+
+**Skybreak** adds edge runs to Trail. Tuck within 91 cm of the
+drop for at least three metres, then steer back in. The longer
+and closer you dare ride, the bigger the burst of speed. Each
+mountain saves your longest run for both steering settings.
+
+Use the right trigger to tuck and pump while keeping the left
+stick free for small corrections. Down still works. Try the
+narrow spur just after the first backflip on Crownline.
+
+The trail wears into broad clay on braking turns. Broken shale
+collects on the lip of the rut and grass grows back in sheltered
+hollows. Stands of spruce cast shade across the mountainside.
+The flip camera now has a second way around tight cliff faces.
+
+**Foreshore** lets you race a cyan ghost of your fastest Slalom.
+Press Up to show or hide it. The clock compares both runs at the
+same point on the road and includes missed-gate penalties. Match
+or beat a time saved in 0.50 to record the first ghost.
+
+Switch to Trucks for a close look at the rider’s leathers, laced
+shoes, sliding glove and maple deck. Follow the road through
+the new rock ledges and patches of shade under the pines.
+
 ## 0.50.0
 
 **Skybreak** adds a Diamond medal at all 28 Big Air jumps.

@@ -97,7 +97,15 @@ export function surface(ctx) {
   const exposed = smoothstep(.16, .48, speck.add(scuffs.w.mul(.21))
     .sub(silt.mul(.077))).toVar();
   const cleft = smoothstep(.19,.51,granules.w.sub(powder.x.mul(.43)).sub(sand.x.mul(.38)));
-  const crust = speck.mul(.52).add(exposed.mul(.57)).sub(cleft.mul(.32)).add(1).add(grain.mul(.49));
+  // Under a stopped rider's long lens the small chips become visible
+  // as separate crystals. Use an oblique, finer projection at that
+  // footprint, displacing it with the worn sides of the rut.
+  const macro = smoothstep(.00028,.0016,sampleSize).oneMinus().toVar();
+  const facets = texture(p.earth,vec2(q.x.mul(2.17).sub(q.y.mul(1.43)),
+    q.y.mul(2.47).add(q.x.mul(1.25))).add(sand.zw.mul(.026)).add(scuffs.xy.mul(.061))).rgb.toVar();
+  const crystal = clamp(facets.r.sub(.23).mul(1.62),-.34,.74).mul(macro);
+  const crust = speck.mul(.44).add(exposed.mul(.53)).sub(cleft.mul(.32)).add(1)
+    .add(grain.mul(.39)).add(crystal);
   const compact = mix(earth,earth.mul(.62).add(vec3(.071,.039,.023)),press.mul(.71));
   const bed = compact.mul(crust).mul(mix(vec3(1,1,1),vec3(.62,1.03,.53),veil)).mul(damp)
     .mul(dust.add(1.023)).mul(furrow.mul(.49).add(ridges.mul(.57))
@@ -181,8 +189,15 @@ export function surface(ctx) {
     .add(shale.height.mul(.83)).add(aggregate.x.mul(.0021)).sub(crack.mul(.0057)).add(grain.mul(.00056))
     .add(gouge.w.mul(loose).mul(.0073))
     .add(exposed.mul(.0009)).add(granules.z.mul(.0018)).add(powder.w.mul(.00083)).sub(cleft.mul(.0011));
-  const specular = mix(silt.mul(press.mul(.065).add(.039)).add(.018), .033, grass);
+  // Once the optical footprint is smaller than one grain, screen
+  // derivatives of the sampled height would expose individual quads.
+  // Switch the smallest scale to albedo and mineral glints instead.
+  const microRelief = mix(reliefClay, coarse.height.add(fines.height).mul(.72)
+    .add(shale.height.mul(.49)).sub(press.mul(.012)).add(furrow.mul(.0068)),macro);
+  const specular = mix(silt.mul(press.mul(.065).add(.039)).add(.018)
+    .add(smoothstep(.16,.54,crystal).mul(.12)), .033, grass);
   const basin = smoothstep(.095,.61,silt.add(press.mul(.27)).sub(lip.mul(.18)));
   const moisture = grass.oneMinus().mul(basin).mul(packed.mul(.57).add(.36));
-  return relief(ctx, albedo, mix(reliefClay, stems.g.mul(.051), grass), specular, null, moisture);
+  return relief(ctx, albedo, mix(microRelief, stems.g.mul(.051).mul(macro.mul(-.81).add(1)), grass),
+    specular, null, moisture);
 }

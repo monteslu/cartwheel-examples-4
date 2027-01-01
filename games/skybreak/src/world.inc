@@ -344,7 +344,7 @@ static void traceCourse(void) {
       float spur = turnProgress((s - 47) / 6) * turnProgress((81 - s) / 12);
       float shelf = turnProgress((s - 409) / 9) * turnProgress((467 - s) / 18);
       float patch = tuftField(s * .19f, 5.15f + .44f * grain);
-      float moss = fmaxf(hollow + spur + shelf, .72f * turnProgress(1.32f * wheelGrass(s) - .37f));
+      float moss = fmaxf(hollow + spur + shelf, .66f * turnProgress(1.32f * wheelGrass(s) - .37f));
       float recovery =
           fminf(1, moss * (.86f + .39f * patch + .19f * rain)) * (1 - .72f * fabsf(turn) - .22f * load);
       polished[i] = (Wear){fmaxf(.013f, line + skid), fmaxf(.013f, line - skid), load, recovery};
@@ -471,7 +471,8 @@ static void turf(float s, int i, int layer) {
     float fill = regrowth(s, side);
     if (route == CROWNLINE) {
       Wear wear = trailWear(s);
-      fill = fill * (1 - .61f * wear.load) + .67f * wheelGrass(s) - .42f * wear.load + 2.86f * wear.recovery;
+      fill = fill * (1 - .61f * wear.load) + .67f * wheelGrass(s) - .42f * wear.load +
+             (1.96f + 3.48f * wear.recovery) * wear.recovery;
     }
     if (route == CROWNLINE && x < 0) {
       float cut = fabsf(x - branch) - branchWidth(s) * split;

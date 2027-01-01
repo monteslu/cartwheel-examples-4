@@ -288,7 +288,18 @@ static void routePanel(void) {
               98, 737, 30, 1, rank == 2 ? C(0xffcb55ff) : CW_WHITE);
     railTitle(heavy, text, 473, 737, 29, 1, AQUA);
     keyLine("{up}   Race the red jersey", 98, 782, 28, CW_WHITE);
-    if (bestSlide) {
+    if (bestEdge) {
+      snprintf(text, sizeof text, "EDGE  %.1f m", .1f * bestEdge);
+      railTitle(heavy, text, 98, 842, 22, .2f, AQUA);
+      if (bestBalance) {
+        snprintf(text, sizeof text, "MANUAL  %.1f m", .1f * bestBalance);
+        railTitle(heavy, text, 243, 842, 22, .2f, AQUA);
+      }
+      if (bestSlide) {
+        snprintf(text, sizeof text, "SLIDES  %.1f m", .1f * bestSlide);
+        railTitle(heavy, text, 416, 842, 22, .2f, AQUA);
+      }
+    } else if (bestSlide) {
       if (bestBalance)
         snprintf(text, sizeof text, "BEST    MANUAL  %.1f m     SLIDES  %.1f m", .1f * bestBalance,
                  .1f * bestSlide);
@@ -299,7 +310,7 @@ static void routePanel(void) {
       snprintf(text, sizeof text, "BEST MANUAL    %.1f m", .1f * bestBalance);
       railTitle(heavy, text, 98, 842, 28, .61f, AQUA);
     } else
-      keyLine("Hold {jump} through landing for a manual", 98, 842, 24, MIST);
+      keyLine("Tuck {down} at the edge for 3 m. Turn in.", 98, 842, 24, MIST);
   }
   if (mode == FLOW_MODE) {
     if (g.copycat) {
@@ -353,7 +364,7 @@ static void ridingGuide(void) {
     if (g.direct)
       descent[1] = "Lean into bends. Orange marks the drop.";
     left[3] = "{jump}   Tap to hop. Hold for a manual.";
-    left[4] = "{down}   Tuck. Release off the bank.";
+    left[4] = "{down}  or  {tuck}   Tuck. Release off the bank.";
     descent[5] = "{brake} + {jump}   Zoom in when stopped";
     descent[2] = "{up}   Start Breakaway on dirt";
     descent[3] = "{brake} + {left|right}   Slide on dirt. Whip in air.";

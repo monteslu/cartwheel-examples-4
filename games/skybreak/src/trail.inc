@@ -273,6 +273,7 @@ static float cornerLoad(const Ride *r, Gradient slope) {
 #include "manual.inc"
 #include "sweep.inc"
 #include "berm.inc"
+#include "edge.inc"
 // Use the time to actual wheel contact from rollTrail. A short ripple
 // under the tyres or the last few feet of a long fall cannot start a flip.
 // The same Up tap calls for a duel when the tyres are on the ground.
@@ -463,7 +464,6 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   trailManual(r, slope, brake, impact > 0, distance);
   if (impact > 0 && r->rear)
     r->manualEntry = entry;
-  r->fastest = fmaxf(r->fastest, w->speed);
   float load = !w->airTicks ? r->brakePull * .056f * grip : 0;
   if (r->berm.load)
     load += .035f * r->berm.load / BERM_PRESS;
@@ -479,10 +479,14 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->bankRoll += .14f * (roll - r->bankRoll);
   r->marker = 1 + (int)(r->s / 45);
   guideTrail(r, 60 * distance);
-  if (uphill * r->x < -downhillEdge(k, r->s))
+  float clearance = downhillEdge(k, r->s) + uphill * r->x;
+  if (clearance < 0)
     r->phase = FALL;
   else if (r->s >= length(k))
     r->phase = FIRST;
+  runEdge(r, distance, uphill * steer, clearance,
+          air || w->airTicks || brake || jump || r->rear || r->washout || lock > .08f);
+  r->fastest = fmaxf(r->fastest, w->speed);
   chaseLine(r);
   sweepTrail(r, moves);
 }
