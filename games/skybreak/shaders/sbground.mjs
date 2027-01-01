@@ -11,7 +11,7 @@ export const params = {
 // Convert a displacement in metres into a gradient on the actual
 // triangle. The derivative footprint softens the relief at a distance.
 // Orient towards the lens on both backends regardless of screen origin.
-export function relief({ TSL, p, base }, albedo, height, specular) {
+export function relief({ TSL, p, base }, albedo, height, specular, ledges = null) {
   const { attribute, cameraPosition, positionWorld, dot, cross, normalize, length, dFdx, dFdy,
     vec4, mix, abs, smoothstep, clamp, max, pow, select } = TSL;
   const light = attribute('sunfall', 'vec3');
@@ -30,13 +30,24 @@ export function relief({ TSL, p, base }, albedo, height, specular) {
   const footprint = max(dot(dx, dx), dot(dy, dy));
   const detail = smoothstep(0.065, 0.31, dot(view, N))
     .mul(smoothstep(0.0016, 0.024, footprint).oneMinus());
-  const normal = normalize(N.sub(gradient.mul(detail.mul(0.66)))).toVar();
+  let relief = gradient.mul(detail.mul(.66));
+  if (ledges) {
+    // The fractures in a cliff are metres deep. Keep them lit after
+    // grains and chips have disappeared into the texture footprint.
+    const face = s.mul(dFdx(ledges.height)).add(t.mul(dFdy(ledges.height)))
+      .mul(det.div(bound.mul(bound)));
+    const weight = smoothstep(.11, .47, dot(view, N))
+      .mul(smoothstep(2.2, 43, footprint).oneMinus()).mul(ledges.amount);
+    relief = relief.add(face.mul(weight).mul(.79));
+  }
+  const normal = normalize(N.sub(relief)).toVar();
   const diffuse = dot(normal, p.sun).sub(dot(N, p.sun));
   const half = normalize(view.add(p.sun));
   const glint = pow(max(0, dot(normal, half)), 32).mul(specular);
   const sunlit = smoothstep(0.19, 0.92, light.r);
   const direct = clamp(diffuse.mul(0.92), -0.51, 0.62).mul(sunlit).add(1);
-  const color = albedo.mul(light).mul(direct).add(glint.mul(sunlit));
+  const sky = ledges ? clamp(normal.y.sub(N.y).mul(.34).mul(ledges.amount).add(1), .71, 1.35) : 1;
+  const color = albedo.mul(light).mul(direct).mul(sky).add(glint.mul(sunlit));
   // Slight aerial perspective on the far wall, before the cloud banks.
   const depth = distance.mul(p.haze.w);
   const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));

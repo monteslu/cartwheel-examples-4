@@ -40,7 +40,7 @@ static void neighbourhoods(void) {
     }
     float u = (e[0] + e[1] * 256) / 65535.f - .5f, v = (e[2] + e[3] * 256) / 65535.f - .5f;
     P root = PT(TOWN_X + u * TOWN_SPAN, TOWN_Y, TOWN_Z + v * TOWN_SPAN);
-    if (inPlaza(root))
+    if (inPlaza(root) || underCliff(root, 16))
       continue;
     float a = e[4] / 255.f * 3.14159265f;
     seed = 0x75d019ad ^ (unsigned)(i + e[11]) * 0xc7101u;

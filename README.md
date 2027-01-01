@@ -16,7 +16,18 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Riding over the river with the red jersey on Crownline](games/skybreak/art/waterfront-takeoff.jpg)
+![Looking past the front wheel into the station district](games/skybreak/art/plunge-station.jpg)
+
+[Ride the station drop at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.37.0/skybreak-preview-plunge.mp4)
+
+On **Crownline**, choose **Trail**. Watch for the railway on the left
+after the moon comes into view. Follow the red jersey over the crest.
+Whip the first jump, straighten out and tap Down as the bike comes in.
+Hop twice more on the steep slope. Pump all three landings to build
+a streak before the next turn.
+
+![First jump into the station drop](games/skybreak/art/plunge-takeoff.jpg)
+
 
 [Look over the cliff at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.35.0/skybreak-preview-waterfront.mp4) · [Link three landings](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4)
 

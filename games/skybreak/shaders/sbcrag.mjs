@@ -1,5 +1,6 @@
 // Project stone along all three world axes. The local blend follows the
 // rock face as it turns around a buttress, including overhangs and gullies.
+import { districtLight } from './sbvalley.mjs';
 import { meadow, relief } from './sbground.mjs';
 export { params } from './sbground.mjs';
 export const name = 'sbcrag';
@@ -27,42 +28,71 @@ export function paintCrag(ctx, park) {
     .add(raw.y.sub(0.67).mul(0.24)).sub(dot(stone, vec3(0.13, 0.23, 0.07)));
   const living = smoothstep(0.27, 0.56, growth).mul(smoothstep(0, 0.16, cover.x)).toVar();
   let albedo = mix(gneiss, grass, living).toVar();
+  let ledges;
   if (park) {
     // A branching network of footpaths across the high meadows. Clip
     // the margins with the same erosion field that cuts the turf.
     const mark = texture(p.paths, cover.zw).toVar();
-    const tread = mark.r.mul(chips.z.mul(0.6).add(block.w.mul(0.36)).add(0.98));
-    const chalk = vec3(0.41, 0.283, 0.14).mul(chips.y.mul(0.61).add(slope.z.mul(0.38)).add(1));
-    const tawny = mix(grass.mul(vec3(1.22, 1.04, 0.89)), chalk, smoothstep(0.06, 0.8, tread));
+    const worn = smoothstep(-.23, .41, block.x.add(slope.x.mul(.85)).add(chips.w.mul(.55)));
+    const tread = mark.r.mul(chips.z.mul(.81).add(block.w.mul(.54)).add(worn.mul(.42)).add(.64));
+    const chalk = vec3(.35, .233, .12).mul(chips.y.mul(.83).add(slope.z.mul(.48)).add(worn.mul(.42)).add(.82));
+    const tawny = mix(grass.mul(vec3(1.22, 1.04, 0.89)), chalk, smoothstep(.14, .92, tread));
     const field = mix(grass, tawny, smoothstep(0, 0.18, mark.r)).mul(mark.g.mul(-0.61).add(1));
-    // At hundreds of metres a single sample spans an entire boulder.
-    // Keep bedding, seepage and fractures in metres so the shaded side
-    // of a bluff still shows the scale of the escarpment.
-    const band = dot(point, vec3(.18, 1, -.095));
-    const course = dot(point, vec3(.809, 0, .528));
-    // On the far side of the valley entire cliff bands share the same
-    // tide line. Fold them across the smaller joints and let evergreens
-    // colonise broken ledges where there is enough soil to take root.
-    const mass = noise(vec2(course.mul(.0034), band.mul(.0041)));
-    const beds = noise(vec2(course.mul(.0069), band.mul(.028)).add(mass.wz.mul(1.65)));
-    const fold = noise(vec2(course.mul(.016), band.mul(.021)).add(mass.xy.mul(.42)));
-    const planes = noise(vec2(course.mul(.041), band.mul(.185)).add(fold.xz.mul(1.38)).add(slope.xz.mul(.46)));
-    const seam = noise(vec2(course.mul(.172), band.mul(.92)).add(planes.xw.mul(1.04)).add(block.yz.mul(.31)));
-    const fractures = noise(vec2(course.mul(.192).add(fold.w), band.mul(.027)).add(planes.xy.mul(.43)));
-    const split = smoothstep(.12, .38, fractures.y.add(seam.z.mul(.47)));
-    const warm = smoothstep(-.22, .22, fold.z.add(planes.y.mul(.71)));
-    const minerals = mix(vec3(.84, .93, 1.13), vec3(1.21, 1.13, .93), warm);
-    const vein = seam.w.mul(.49).add(planes.x.mul(.84)).add(fold.w.mul(.48))
-      .sub(split.mul(.39)).add(1.08).max(.22);
-    const wash = beds.w.mul(.91).add(mass.x.mul(.54)).add(fold.y.mul(.51)).add(1);
-    const pale = smoothstep(.65, 1.24, wash);
-    const chalkFace = mix(vec3(.64, .73, .83), vec3(1.45, 1.36, 1.29), pale);
-    const soil = beds.z.add(fold.x.mul(.72)).add(planes.x.mul(.68)).add(chips.y.mul(.21));
-    const bushes = smoothstep(.22, .51, soil).mul(smoothstep(.18, .72, raw.y));
+    // Each set of beds has two oblique projections. A single horizontal
+    // coordinate collapses into long streaks where a wall turns across it.
+    const band = dot(point, vec3(.137, 1, -.083));
+    const a = dot(point, vec3(.871, -.029, .491));
+    const b = dot(point, vec3(-.491, .093, .871));
+    const strata = (width, dip, warp) => {
+      const west = noise(vec2(a.mul(width), band.mul(dip)).add(warp));
+      const east = noise(vec2(b.mul(width * 1.18), band.mul(dip * .846)).add(warp.yx).add(93.76));
+      return west.add(east).mul(.709).toVar();
+    };
+    const mass = strata(.0032, .0046, vec2(0));
+    const beds = strata(.0069, .029, mass.wz.mul(1.44));
+    const fold = strata(.016, .022, mass.xy.mul(.72).add(beds.wy.mul(.29)));
+    const twist = fold.xz.mul(.94).add(slope.xz.mul(.23));
+    const planes = strata(.038, .157, twist);
+    const seam = strata(.179, .74, planes.xw.mul(.85).add(block.yz.mul(.38)));
+    const pillars = strata(.063, .014, mass.xw.mul(1.9).add(fold.zy.mul(.51)));
+    const fractures = strata(.225, .057, twist.add(pillars.wy.mul(.76)));
+    // Angular blocks break along weaker joints. Stain the lower surface
+    // of each lip and bleach exposed stone above the shadow.
+    const joint = pillars.x.add(fractures.z.mul(.43)).add(planes.y.mul(.22)).toVar();
+    const split = smoothstep(.12, .4, joint);
+    const dark = smoothstep(.006, .084, TSL.abs(joint.sub(.195))).oneMinus()
+      .mul(smoothstep(-.16, .18, pillars.w.add(seam.w.mul(.34))));
+    const soft = planes.y.add(planes.z.mul(.42)).add(seam.y.mul(.31));
+    const hollow = smoothstep(.13, .37, soft);
+    const warm = smoothstep(-.27, .27, fold.z.add(planes.y.mul(.65)));
+    const minerals = mix(vec3(.81, .91, 1.05), vec3(1.14, 1.106, .963), warm);
+    const vein = seam.w.mul(.64).add(planes.x.mul(.69)).add(fold.w.mul(.31))
+      .sub(split.mul(.27)).sub(hollow.mul(.31)).sub(dark.mul(.43)).add(1.14).max(.15);
+    const wash = beds.w.mul(.89).add(mass.x.mul(.44)).add(fold.y.mul(.68));
+    const pale = smoothstep(-.26, .31, wash);
+    const chalkFace = mix(vec3(.56, .67, .74), vec3(1.45, 1.33, 1.21), pale);
+    const soil = beds.z.add(fold.x.mul(.62)).add(planes.x.mul(.72)).add(fractures.y.mul(.32));
+    const ledge = raw.y.mul(.43).add(planes.w.mul(.47)).add(block.z.mul(.31))
+      .add(seam.y.mul(.22)).add(pillars.x.mul(.26)).add(.06);
+    const bushes = smoothstep(.11, .49, soil).mul(smoothstep(.15, .62, ledge));
     const limestone = mix(gneiss.mul(vein).mul(minerals).mul(chalkFace),
-      grass.mul(vec3(.5, .71, .75)), bushes);
-    albedo = mix(limestone, field, living).toVar();
+      grass.mul(vec3(.39, .62, .59)).mul(fractures.y.mul(.62).add(1)), bushes);
+    const face = beds.x.mul(1.59).add(pillars.z.mul(3.92)).sub(hollow.mul(.46))
+      .add(planes.w.mul(1.74)).add(fractures.x.mul(.69)).add(seam.z.mul(.127))
+      .sub(split.mul(.86)).sub(dark.mul(.23)).toVar();
+    ledges = { height: face, amount: living.oneMinus() };
+    // Use the same projected height field as the buildings below.
+    // A lip can shadow the opposing cliff hundreds of metres away.
+    // Keep indirect skylight under the overhang and let the bias grow
+    // beyond the high-resolution central survey.
+    const h = point.y.sub(p.mapBox.z);
+    const ground = point.xz.sub(p.mapBox.xy).sub(p.sun.xz.mul(h.div(p.sun.y))).div(p.mapBox.w);
+    const { ceiling } = districtLight(TSL, p.shade, ground);
+    const eaves = smoothstep(6, 28, ceiling.sub(h));
+    const bright = smoothstep(.21, 1.04, attribute('sunfall', 'vec3').r);
+    const occlusion = eaves.mul(bright).mul(vec3(.79, .72, .53)).oneMinus();
+    albedo = mix(limestone.mul(occlusion), field, living).toVar();
   }
   const height = mix(stone.g.mul(0.38).div(cover.y).add(chips.w.mul(0.041)), stems.g.mul(0.051), living);
-  return relief(ctx, albedo, height, 0.023);
+  return relief(ctx, albedo, height, 0.023, ledges);
 }

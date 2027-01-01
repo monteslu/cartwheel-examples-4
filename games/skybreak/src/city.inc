@@ -3,6 +3,23 @@
 // Keep the shadow extents in sync with the district surveys in sbsky and sbmetro.
 enum { TERRACE = 1536, DISTRICT = 2048, SHADOW_SPAN = TOWN_SPAN * 376 / 100 };
 static uint8_t silhouettes[DISTRICT][DISTRICT][4];
+// Reserve a strip of undevelopable ground under the rock before
+// placing the terraces. Rasterise the actual valley walls straight down,
+// independent of the direction or length of the afternoon shadows.
+enum { FOOTPRINT = 960, VALLEY_SPAN = TOWN_SPAN * 2, BEDROCK = 4 };
+static uint8_t escarpment[FOOTPRINT][FOOTPRINT];
+static bool underCliff(P p, float radius) {
+  const float k = FOOTPRINT / (float)VALLEY_SPAN;
+  float x = (p.x - TOWN_X) * k + .5f * FOOTPRINT;
+  float z = (p.z - TOWN_Z) * k + .5f * FOOTPRINT;
+  int x0 = (int)fmaxf(0, x - radius * k), x1 = (int)fminf(FOOTPRINT - 1, x + radius * k);
+  int z0 = (int)fmaxf(0, z - radius * k), z1 = (int)fminf(FOOTPRINT - 1, z + radius * k);
+  for (int row = z0; row <= z1; row++)
+    for (int col = x0; col <= x1; col++)
+      if (escarpment[row][col])
+        return true;
+  return false;
+}
 static t3_material *citySky;
 static t3_texture *cityShade, *rooftops;
 static cw_res addresses, outerPlan, streets, villagePlan;
@@ -115,9 +132,10 @@ static t3_vec2 mapPoint(P p, float span, int size, bool overhead) {
                    size * (.5f + (p.z - day.direction.z * h - TOWN_Z) / span)};
 }
 static void townLayer(P a, P b, P c, int alpha, int layer, float span, const Tint *colour) {
-  int size = colour ? TERRACE : DISTRICT;
-  t3_vec2 p[3] = {mapPoint(a, span, size, colour != NULL), mapPoint(b, span, size, colour != NULL),
-                  mapPoint(c, span, size, colour != NULL)};
+  bool plan = colour || layer == BEDROCK;
+  int size = layer == BEDROCK ? FOOTPRINT : colour ? TERRACE : DISTRICT;
+  t3_vec2 p[3] = {mapPoint(a, span, size, plan), mapPoint(b, span, size, plan),
+                  mapPoint(c, span, size, plan)};
   if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].x >= size && p[1].x >= size && p[2].x >= size))
     return;
   float x1 = p[1].x - p[0].x, x2 = p[2].x - p[0].x, y1 = p[1].y - p[0].y, y2 = p[2].y - p[0].y;
@@ -140,6 +158,11 @@ static void townLayer(P a, P b, P c, int alpha, int layer, float span, const Tin
     float level = a.y - TOWN_Y + dy * (row + .5f - p[0].y);
     for (int col = (int)fmaxf(0, start + .5f); col < size && col + .5f < stop; ++col) {
       float h = level + dx * (col + .5f - p[0].x);
+      if (layer == BEDROCK) {
+        if (h > .4f)
+          escarpment[row][col] = 1;
+        continue;
+      }
       int height = (int)fminf(255, sqrtf(fmaxf(0, h) * 32.f) + .5f);
       if (colour) {
         uint8_t *pixel = (uint8_t *)rooftops->pixels + 4 * (row * TERRACE + col);
@@ -163,6 +186,8 @@ static void townShade(P a, P b, P c, int alpha) {
   townLayer(a, b, c, alpha, 0, SHADOW_SPAN, NULL);
   townLayer(a, b, c, alpha, 2, TOWN_SPAN, NULL);
   if (alpha < 200) {
+    if (alpha <= 155)
+      townLayer(a, b, c, 0, BEDROCK, VALLEY_SPAN, NULL);
     Tint colour = alpha <= 155 ? (Tint){.123f, .146f, .104f} : (Tint){.04f, .088f, .021f};
     townLayer(a, b, c, 0, 0, TOWN_SPAN, &colour);
   }
@@ -268,6 +293,8 @@ static bool skylineTower(P base, P u, P v, float h, Tint stone, float bay, float
   return true;
 }
 static void tower(P base, float size, float height, float angle, Tint hue) {
+  if (underCliff(base, 9 + 1.62f * size))
+    return;
   P u = lateral(angle, size), v = along(angle, size * (.58f + .73f * rnd()));
   float bay = 1.7f + 2 * rnd(), floor = 3.1f + 1.5f * rnd();
   if (height < 43 && size > 3.1f) {
@@ -314,9 +341,9 @@ static void tower(P base, float size, float height, float angle, Tint hue) {
 }
 // Addresses on the west bank, the station road and the east
 // embankment. Keep the plaza around each building clear of other roofs.
-static const P landmarks[] = {{-392, TOWN_Y, -1650},  {371, TOWN_Y, -1771},  {1652, TOWN_Y, -989},
+static const P landmarks[] = {{-392, TOWN_Y, -1650},  {1126, TOWN_Y, -1638}, {1652, TOWN_Y, -989},
                               {-1692, TOWN_Y, -2832}, {-1670, TOWN_Y, -850}, {-742, TOWN_Y, -1240},
-                              {-612, TOWN_Y, -796},   {728, TOWN_Y, -2628}};
+                              {-612, TOWN_Y, -796},   {985, TOWN_Y, -1882}};
 enum { SPIRES = sizeof landmarks / sizeof landmarks[0] };
 static bool inPlaza(P p) {
   for (int i = 0; i < SPIRES; i++)
@@ -340,6 +367,8 @@ static void lantern(P foot, P u, P v, float rise, float trim, Tint stone) {
 }
 static void landmark(int index) {
   P base = landmarks[index];
+  if (underCliff(base, 64))
+    return;
   const float angle[] = {-.34f, .36f, -.41f, .17f, -.12f, -.58f, .27f, -.326f};
   P x = lateral(angle[index], 1), z = along(angle[index], 1);
   Tint limestone = t3_color_hex(0xdeb992), copper = t3_color_hex(0xb68045), slate = t3_color_hex(0x455267);
@@ -576,6 +605,8 @@ static void riverTowns(void) {
     float x = (a * .44792f - b * .00065f) / det;
     float z = (b * .45074f - a * .00084f) / det;
     P base = PT(TOWN_X + x * TOWN_SPAN, TOWN_Y, TOWN_Z + z * TOWN_SPAN);
+    if (underCliff(base, 21))
+      continue;
     float reach = turnProgress((.408f - hypotf(u, v)) / .083f);
     seed = 0x42bccd47u ^ 0x917bf095u * (unsigned)(i + 41);
     float axis = 3.14159265f * (lot[7] / 255.f - .5f);
@@ -605,6 +636,7 @@ static void northRidge(void);
 static void crossings(void);
 static void metropolis(int end) {
   memset(silhouettes, 0, sizeof silhouettes);
+  memset(escarpment, 0, sizeof escarpment);
   memset(rooftops->pixels, 0, TERRACE * TERRACE * 4);
   northRidge();
   crossings();

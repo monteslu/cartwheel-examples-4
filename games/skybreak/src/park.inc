@@ -129,6 +129,8 @@ static void makePark(void) {
 #undef WALK
     walkways->anisotropy = 8;
     parkMaterial = landMaterial("sbcrown", ROCK, soilNoise, walkways);
+    cw_surface_set_texture(parkMaterial, "sbcrown", "shade", cityShade);
+    cw_surface_set(parkMaterial, "sbcrown", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
     walkways->version++;
   }
   lightLand("sbcrown");

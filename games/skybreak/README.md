@@ -1,6 +1,17 @@
 # Skybreak
 
-![Riding over the river with the red jersey on Crownline](art/waterfront-takeoff.jpg)
+![Looking past the front wheel into the station district](art/plunge-station.jpg)
+
+[Ride the station drop at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.37.0/skybreak-preview-plunge.mp4)
+
+On **Crownline**, choose **Trail**. Watch for the railway on the left
+after the moon comes into view. Follow the red jersey over the crest.
+Whip the first jump, straighten out and tap Down as the bike comes in.
+Hop twice more on the steep slope. Pump all three landings to build
+a streak before the next turn.
+
+![First jump into the station drop](art/plunge-takeoff.jpg)
+
 
 [Look over the cliff at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.35.0/skybreak-preview-waterfront.mp4) · [Link three landings](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.34.0/skybreak-preview-links.mp4)
 
@@ -127,6 +138,16 @@ The bar under the speedometer shows how much flight time you have left.
 As you descend, release the whip, then tap Down. **Loaded** means the
 bike is set to pump when the wheels touch. Coming down sideways
 scrubs speed and costs you the pump. Use Display for a clear view.
+
+#### Station drop
+
+At a normal pedalling pace you reach the railway about 80 seconds
+into Crownline. The rider ahead leaves the ground three times.
+Wait until **your front wheel** reaches the same spot to tap Jump.
+Tuck between landings. Release Down before each jump so you can
+press it again to pump the next landing.
+
+![The guide shows the line down the face of the ridge](art/plunge-face.jpg)
 
 #### Direct steering
 
@@ -824,6 +845,23 @@ and colour at each point. The river traces reflections across this map.
 Windows sample nearby roofs for reflected light and sky visibility.
 The alpha channel of the cloud map stores a small lunar surface. Its
 phase changes with the direction of the sun.
+
+Ride the station drop with one whip and three linked pumps. Check
+the guide takes off first. Capture the valley on both backends before
+comparing rock relief, grass detail and texture repetition.
+
+```sh
+node tests/skybreak-trail.mjs gl --walls --clean
+node tests/skybreak-trail.mjs webgpu --walls --clean
+node tests/skybreak-walls.mjs
+node tests/skybreak-trail.mjs gl --plunge --clean
+node tests/skybreak-trail.mjs webgpu --plunge --clean
+node tests/skybreak-trail.mjs webgpu --plunge --video
+node tests/skybreak-trail.mjs webgpu --plunge --shoulder --video
+node tests/skybreak-trail.mjs webgpu --station --clean
+node tests/skybreak-trail.mjs webgpu --station --video
+bash scripts/skybreak-plunge.sh
+```
 
 Check Direct steering, recovery, the finish and the saved records.
 The long test plays the same steering taps as the native run and loads

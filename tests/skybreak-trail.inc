@@ -10,6 +10,7 @@ static void checkTrail(void) {
       reset(&r, k, true);
       startTrail(&r);
       Recording line = {0};
+      int lips = 0;
       while (r.phase == RACING && r.tick < 45000) {
         float old = r.s;
         int air = r.bike.airTicks, span = r.bike.span;
@@ -20,12 +21,22 @@ static void checkTrail(void) {
           assert(r.bike.airTicks == (air + 1 == span ? 0 : air + 1));
         if (guide)
           assert(r.guide.airTicks == (guide + 1 == flight ? 0 : guide + 1));
+        if (k == CROWNLINE && r.rival > 520 && r.rival < 565) {
+          if (r.guide.airTicks == 1) {
+            const float crests[] = {tuck ? 523.5f : 526.2f, 534.8f, 554.9f};
+            assert(lips < 3 && fabsf(r.rival - crests[lips]) < .26f);
+            assert(r.guide.span > 40 && r.guide.span < 106);
+            ++lips;
+          }
+          assert(courseRun(k, r.rival) - courseRun(k, r.s) > 3);
+        }
         assert(isfinite(r.bike.pitch) && isfinite(r.guide.height));
         assert(r.s > old && r.bike.speed > 0 && r.bike.speed < 35);
         assert(r.rival > r.s && r.guide.height >= 0 && r.height >= 0);
         assert(r.bike.airTicks < 211 && r.height < 8);
         recordCrossing(&line, &r);
       }
+      assert(lips == (k == CROWNLINE ? 3 : 0));
       assert(r.phase == FIRST && !r.missedGap && r.trail && r.s >= length(k));
       assert(!r.gates && !r.cleared && !line.count && r.fastest > 16);
       r.practice = 1;

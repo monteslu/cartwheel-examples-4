@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.37.0
+
+**Skybreak** adds three jumps to the guide’s line above the railway
+on Crownline. Follow the red jersey and pump the landings for a streak.
+A folded limestone ridge now casts shadows across the valley.
+Wooded slopes meet the streets below the cliffs.
+
 ## 0.36.0
 
 **Skybreak** adds Direct steering to Trail on all seven mountains.

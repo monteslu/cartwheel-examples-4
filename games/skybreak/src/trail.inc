@@ -127,6 +127,8 @@ static void guideTrail(Ride *r, float travel) {
   // accelerating down the far slope while the player is still climbing.
   if (k == CROWNLINE)
     target -= 1.86f * ease(s, 8, 28) * (1 - ease(s, 47, 64));
+  if (k == CROWNLINE)
+    target += 4.4f * ease(s, 524, 534) * (1 - ease(s, 550, 562));
   // Leave space to brake on the high-gradient routes.
   if (k == NARROWS || k == VERTIGO || k == CATHEDRAL || k == ICEFALL)
     target += 2.25f + .093f * r->bike.speed;
@@ -135,11 +137,18 @@ static void guideTrail(Ride *r, float travel) {
   float desired = fminf(travel, r->bike.speed) + 1.16f * (target - lead);
   float wanted = fminf(approach(k, s, g), fmaxf(0, desired));
   float change = fminf(6.5f, fmaxf(-9.8f, 3.5f * (wanted - r->guide.speed)));
-  // The guide hops the first crest at low speed. From the meadow
-  // onward both bikes lift naturally on the same sequence of shelves.
+  // Hop the first crest at low speed. Further down, show the line
+  // from the last shoulder above the platforms into the chute. Let a
+  // natural takeoff from the preceding shelf carry over the first lip.
   float hop = 0;
   if (k == CROWNLINE && r->guide.speed > 7.2f && s >= 42.5f && s - r->rivalSpeed / 60 < 42.5f)
     hop = 4.4f * g.forward * (1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
+  if (k == CROWNLINE && !r->guide.airTicks && s > 526 && s < 556) {
+    static const float lip[] = {526.12f, 534.74f, 554.84f};
+    for (int i = 0; i < 3; ++i)
+      if (s >= lip[i] && s - r->rivalSpeed / 60 < lip[i])
+        hop = (i ? 3.84f : 3.27f) * g.forward * ease(r->guide.speed, 2.5f, 6.2f);
+  }
   rollTrail(&r->guide, k, &r->rival, g, change - 9.81f * g.down, hop);
   r->rivalSpeed = 60 * (r->rival - s);
   float pedal = 1 - ease(g.down, .024f, .43f);

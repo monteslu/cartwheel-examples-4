@@ -10,7 +10,18 @@ const flag = k => process.argv.includes('--' + k);
 const camera = flag('chase') ? 2 : flag('shoulder') ? 1 : 0;
 const root = ROOT + '/out/gate/skybreak/';
 mkdirSync(root, { recursive: true });
-const section = ['chain', 'meadow', 'crossing', 'double', 'headwall', 'river', 'shelves'].find(flag);
+const section = [
+  'chain',
+  'meadow',
+  'crossing',
+  'double',
+  'headwall',
+  'river',
+  'shelves',
+  'walls',
+  'station',
+  'plunge',
+].find(flag);
 const rideName = section || ['whip', 'skid', 'tour', 'hop', 'quays'].find(flag);
 const key = 'trail-' + (rideName ? rideName + '-' : '') + ['helmet', 'shoulder', 'chase'][camera] + '-';
 const upgrade = flag('upgrade');
@@ -108,6 +119,7 @@ async function main() {
   }
   const windows = {
     chain: [945],
+    plunge: [4700],
     crossing: [
       2190, 2275, 2315, 2359, 2382, 2399, 2407, 2414, 2419, 2426, 2431, 2439, 2445, 2450, 2456, 2461, 2471,
       2482, 2491, 2504, 2518, 2550, 2588, 2651, 2716, 2748, 2763, 2780, 2794, 2810, 2852, 2910, 2980,
@@ -115,6 +127,14 @@ async function main() {
     meadow: [
       910, 977, 1070, 1105, 1126, 1148, 1161, 1173, 1185, 1196, 1208, 1220, 1233, 1246, 1260, 1301, 1348,
       1365, 1383, 1396, 1436, 1490, 1550, 1580, 1605, 1629, 1641, 1655, 1668, 1681, 1689, 1720, 1770, 1810,
+    ],
+    walls: [
+      0, 173, 395, 481, 757, 878, 899, 973, 1126, 1196, 1259, 1424, 1642, 2132, 2450, 2780, 3264, 3510, 4050,
+      4193, 4444, 4632, 4803, 5052, 5103, 5200, 5412, 5805, 6186, 6252, 6269, 6288,
+    ],
+    station: [
+      3780, 3820, 3900, 3990, 4010, 4027, 4038, 4046, 4055, 4062, 4069, 4076, 4084, 4096, 4120, 4150, 4193,
+      4250, 4290, 4340, 4400, 4444, 4495, 4540, 4570, 4612, 4650, 4680,
     ],
     double: [
       5620, 5750, 5808, 5836, 5910, 6032, 6090, 6156, 6175, 6196, 6210, 6224, 6239, 6252, 6266, 6279, 6290,
@@ -236,7 +256,48 @@ async function main() {
     assert.equal(resumed.trail, 1);
     return;
   }
-  if (section && section !== 'chain') {
+  if (section === 'plunge') {
+    // Jump on the lip above the station, whip, catch and pump.
+    // A second hop on the steepening face and a third above the
+    // railway link the whole descent into a single streak.
+    const load = { south: true, down: true };
+    const pop = { south: true, west: true };
+    const swing = { south: true, north: true, left: true };
+    await stateAt(4750);
+    await stateAt(4790, load);
+    const guide = [await stateAt(4810, load)];
+    await stateAt(4836, load);
+    await stateAt(4840, pop);
+    await stateAt(4857, swing);
+    await stateAt(4877);
+    const first = await stateAt(4902, load);
+    await stateAt(4940, load);
+    guide.push(await stateAt(4967, load));
+    await stateAt(4970, pop);
+    await stateAt(4987);
+    await stateAt(5004);
+    const second = await stateAt(5026, load);
+    const glance = camera === 0 ? { ...load, axes: { rx: -0.19, ry: 0.19 } } : load;
+    for (const t of [5045, 5062, 5082, 5100, 5127]) await stateAt(t, glance);
+    for (const t of [5150, 5180, 5204]) await stateAt(t, load);
+    guide.push(await stateAt(5221, load));
+    await stateAt(5224, pop);
+    await stateAt(5235);
+    await stateAt(5247);
+    const third = await stateAt(5263, load);
+    for (const t of [5286, 5325, 5360, 5395, 5428, 5470, 5515, 5564, 5600]) await stateAt(t, load);
+    if (first) {
+      for (const cue of guide) {
+        assert.ok(cue.rival > cue.distance + 1 && cue.guideHeight > 0.56);
+        assert.equal(cue.trailAir, 0);
+      }
+      assert.equal(first.whips, 1);
+      assert.equal(first.streak, 1);
+      assert.equal(second.streak, 2);
+      assert.equal(third.streak, 3);
+      assert.ok(third.velocity > 25);
+    }
+  } else if (section && section !== 'chain') {
     let jumps = 0;
     for (const t of windows[section].slice(1)) {
       const pose = await stateAt(t);
@@ -356,7 +417,8 @@ async function main() {
     const ride = await shot('ride');
     assert.equal(ride.tick, at);
     assert.equal(ride.hidden, +!flag('hud'));
-    if (section === 'chain') assert.equal(ride.longest, 3);
+    if (section === 'chain' || section === 'plunge') assert.equal(ride.longest, 3);
+    if (section === 'plunge') assert.equal(ride.trailPumps, 3);
     if (flag('tour')) assert.equal(ride.camera, 2);
     if (flag('hop') || flag('whip') || flag('quays')) assert.equal(ride.trailPumps, 1);
     if (flag('whip')) assert.equal(ride.whips, 1);
