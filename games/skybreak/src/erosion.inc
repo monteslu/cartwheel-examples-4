@@ -27,11 +27,15 @@ static void weatherTread(int id, int first, int past) {
       if (route != CATHEDRAL && !(j & 1) && i >= 96 && i < 288) {
         // Saturated fines collect in shallow, broken ribbons. Gravel
         // pokes through and breaks the reflection at the scale of a lug.
-        float pool = turnProgress(1.6f * wet + .74f * bed + .31f * grain - .71f);
-        float film = pool * turnProgress(3.7f * strength + .48f * bed + .22f * grain - .12f);
+        float gaps = tuftField(x * 11.7f + 1.8f, s * 5.4f);
+        float pool = turnProgress(1.24f * wet - .39f * bed + .48f * grain + .72f * gaps - .52f);
+        float channel = turnProgress(3.68f * strength - .17f * bed - .1f * grain - .24f);
+        float breakUp = turnProgress(.63f + .86f * gaps + .91f * grain - .57f * bed);
+        float water = pool * channel * (.27f + .73f * breakUp);
         uint8_t *pixel = damp[j / 2][i - 96];
-        pixel[0] = pixel[1] = pixel[2] = 255;
-        pixel[3] = (uint8_t)(217 * film);
+        pixel[0] = pixel[1] = 128;
+        pixel[2] = (uint8_t)(255 * turnProgress(.68f + .46f * gaps - .21f * bed));
+        pixel[3] = (uint8_t)(255 * water);
       }
       strength += .067f + .16f * edge + .09f * bed + .074f * grain;
       contactMap[j][i][3] = (uint8_t)(255 * fminf(.72f, fmaxf(0, strength)));
@@ -59,6 +63,13 @@ static void weatherTread(int id, int first, int past) {
     for (int i = begin; i < end; ++i) {
       float dx = (relief[j][i + 1] - relief[j][i - 1]) * (CONTACT / 14.f);
       float ds = (relief[j + 1][i] - relief[j - 1][i]) * (CONTACT / (2.f * METRES * stride));
+      // Reuse the measured slopes of the channel floor. At its
+      // fringes the thin film clings to the underlying pebbles.
+      if (route != CATHEDRAL && !(j & 1) && i >= 96 && i < 288) {
+        uint8_t *pixel = damp[j / 2][i - 96];
+        pixel[0] = (uint8_t)fminf(255, fmaxf(0, 128 + 196 * dx));
+        pixel[1] = (uint8_t)fminf(255, fmaxf(0, 128 + 196 * ds));
+      }
       float shade = light * (.94f * (side * dx + forward * ds) + .32f * (dx * dx + ds * ds));
       uint8_t *alpha = &contactMap[j][i][3];
       *alpha = (uint8_t)fminf(211, fmaxf(0, *alpha + 255 * shade));

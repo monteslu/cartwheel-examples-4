@@ -61,6 +61,9 @@ static void makePark(void) {
     memset(walkways->pixels, 0, WALK_W * WALK_H * 4);
     // Start at a saddle beside the first gap. One path leads up to
     // the headland, the other skirts the brow past two overlooks.
+    static const Knot lookoutWalk[] = {{-12, 37}, {-3, 26}, {11, 18}, {18, 23}, {23, 28}, {31, 22},
+                                       {36, 25},  {38, 36}, {46, 38}, {55, 28}, {65, 21}};
+    static const Knot ridgeFork[] = {{23, 28}, {31, 37}, {34, 48}, {45, 51}, {48, 46}, {46, 38}};
     static const Knot rim[] = {{65, 21},  {89, 38},  {102, 33}, {113, 26}, {128, 32}, {141, 25}, {152, 28},
                                {174, 18}, {189, 23}, {205, 29}, {213, 24}, {226, 23}, {248, 16}, {255, 19},
                                {262, 31}, {279, 33}, {298, 21}, {338, 19}, {359, 31}, {367, 24}, {393, 19},
@@ -76,6 +79,8 @@ static void makePark(void) {
     static const Knot picnic[] = {{843, 18}, {871, 28}, {896, 25}, {913, 34},
                                   {919, 58}, {902, 63}, {875, 48}, {871, 28}};
 #define WALK(p, w) footpath(p, sizeof(p) / sizeof(p[0]), w)
+    WALK(lookoutWalk, .88f);
+    WALK(ridgeFork, .77f);
     WALK(rim, 1.12f);
     WALK(summit, .88f);
     WALK(stairs, .87f);

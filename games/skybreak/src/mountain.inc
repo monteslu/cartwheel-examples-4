@@ -210,7 +210,9 @@ static void traceMountain(int end) {
     for (int side = -1; side <= 1; side += 2) {
       Section local = {centre, height, side * tilt, pasture(s, side), meadowCover(s, side)};
       P *row = section(side, s);
-      int count = s >= -20 && s <= end ? RANGE_COLS : 1;
+      // The normal at the last corner uses the next station's
+      // tangent, including the meadow cell outside the bank.
+      int count = s >= -20 && s <= end ? RANGE_COLS : route == CROWNLINE && side > 0 && s == end + 1 ? 2 : 1;
       for (int j = 0; j < count; ++j)
         row[j] = route == CROWNLINE ? crownFace(centre, tanf(incline(s)), s, side, rangeSpan[j])
                                     : outcrop(local, s, side, rangeSpan[j]);
@@ -242,6 +244,18 @@ static P flank(float s, int side, int row) {
   P q = add(mul(p, 1 - v), mul(outer, v));
   q.y = p.y + (outer.y - p.y) * v * (1 - .85f * cut * (1 - u)) +
         4 * v * (1 - v) * ((1 - .62f * cut) * grain + .52f * slope * cosf(.41f * s + u));
+  if (route == CROWNLINE && side > 0) {
+    // Fit a cubic around the playable edge. Its upper tangent
+    // continues into the next cell on the open meadow.
+    P third = add(mul(section(side, i)[1], 1 - f), mul(section(side, i + 1)[1], f));
+    float rise = outer.y - p.y;
+    float slope = (third.y - outer.y) * (9 - rim) / (rangeSpan[1] - 9);
+    float end = rise + 3.1f * tanhf((slope - rise) / 3.1f);
+    float roll = bankRise(s, rim) - bankRise(s, rim - .2f);
+    float start = rise + 2.9f * tanhf((5 * roll * (9 - rim) - rise) / 2.9f);
+    float mound = .39f * tuftField(.14f * s, .69f * u) + .23f * grain;
+    q.y = p.y + rise * turnProgress(v) + v * (1 - v) * ((1 - v) * start - v * end + 4 * mound);
+  }
   q.x += side * v * (1 - v) * grain;
   return q;
 }

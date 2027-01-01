@@ -7,7 +7,7 @@ Climb the far wall of the bowl and jump just before the crest. The city comes
 into view while you are airborne. Look for the long bend past the line of trees.
 Go left for the teal flags after the second gate to pass the red jersey.
 
-[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-crownline-a887d92f37.mp4) · [Watch the complete Crownline race at 1080p60 (v0.22.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-crownline-0.22.0.mp4)
+[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-crownline-85944c8b4f.mp4) · [Watch the complete Crownline race at 1080p60 (v0.22.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-crownline-0.22.0.mp4)
 
 ![Looking over the front wheel at the city below Crownline](art/crownline.jpg)
 
@@ -429,6 +429,9 @@ Each bit chooses the faster side of one fork in order from the start.
 Use `node tests/skybreak-play.mjs webgpu --practice` to restore twice, win the race and check that the saved best stays unchanged.
 Use `node tests/skybreak-play.mjs webgpu --helmet` to record the opening dive, climb and landing.
 Use `node tests/skybreak-play.mjs webgpu --scenery` for twelve HUD-free trail views at fixed positions.
+Run `node tests/skybreak-crown.mjs gl --soil` and repeat with `webgpu`.
+Use `node tests/skybreak-wet.mjs` to check that the shallow water breaks
+around gravel at gate four and the two renderers agree.
 After `node tests/skybreak-draft.mjs` on GL and WebGPU, run `node tests/skybreak-terrain.mjs` to compare
 gravel, turf and sunlight in the captures. If you edit a surface in `games/skybreak/shaders`, rebuild its
 programs with `node deps/cartwheel-sdk/linux-x64/tools/programs.mjs --table games/skybreak/programs/skybreak.txt`.
@@ -519,6 +522,9 @@ The riding line cuts across a continuous mountainside. Gravel and worn soil foll
 the actual distance along the trail. The shader blends them into the verge with
 irregular patches of moss. On the cliffs, three projections of gneiss meet at the
 angle of the face. Both surfaces use small variations in height to catch the sun.
+A shallow film of water collects in the wheel grooves. At a grazing angle
+it reflects the sky or the bank. Stones break the surface and scatter the
+light at the margins. The gravel and water use the same height samples.
 Pines have tapered trunks and individually placed branches. The angle of the
 sun determines how their shadows fall on the trail, grass and bikes.
 The uphill bank rises into rock and the downhill verge falls away into the valley.
@@ -547,7 +553,8 @@ edge follows a continuous contour along the downhill bank. A local shadow map
 darkens the soil beneath them and extends their shadows away from the sun.
 
 Each route has its own sunlight direction, sky colour and cloud cover. The terrain
-uses the slope of its triangles to calculate direct light. The game projects the
+uses the slopes on both sides of each corner to calculate direct light.
+The bank shares its light and grass cover with the mountainside. The game projects the
 ridgeline along the sun direction at load time. Its shadow softens with distance
 and crosses the hollow on Cloudspire. Both riders cast shadows
 onto nearby trail surfaces, including individual grass blades. The shadows use the

@@ -35,8 +35,30 @@ static void castRidge(int end) {
   if (route == CROWNLINE)
     castFace(-side, end);
 }
-// The same pasture value is used for both meshes on the seam at 9 m.
-static void rangeVertex(P p, float field, float d, int side, int s) {
+// Both meshes sample the same folded surface. Use the tangents across
+// adjacent cells so the normal belongs to the corner, not a triangle.
+// Preserve the steeper shoulders where a buttress breaks out of the sod.
+typedef struct {
+  P p;
+  Tint light;
+  float cover;
+} Hillside;
+static Hillside shoulderSeam[2][MAX_STATIONS];
+
+static P bankNormal(P left, P right, P high, P low, P smooth, float shape) {
+  P across = t3_vec3_sub(right, left), down = t3_vec3_sub(low, high);
+  P face = t3_vec3_normalize(cross(across, down));
+  return t3_vec3_normalize(add(mul(face, shape), mul(smooth, 1 - shape)));
+}
+static Tint blendSun(Tint a, Tint b, float t) {
+  return (Tint){a.r + t * (b.r - a.r), a.g + t * (b.g - a.g), a.b + t * (b.b - a.b)};
+}
+static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) {
+  P *row = section(side, s);
+  P p = row[j];
+  float d = rangeSpan[j];
+  P inner = j > 0 ? row[j - 1] : flank(s, side, 5), outer = row[j + (j + 1 < RANGE_COLS)];
+  P high = section(side, s - (s > -20))[j], low = section(side, s + (s < end))[j];
   float roll = .51f + .26f * sinf(.084f * p.y - .035f * p.z + .068f * p.x) +
                .17f * cosf(.26f * p.z + .12f * p.x) + .09f * sinf(.93f * p.y + .35f * p.z);
   float width = (side > 0 ? 31 : 10) * field;
@@ -46,9 +68,15 @@ static void rangeVertex(P p, float field, float d, int side, int s) {
   Tint c = route == CATHEDRAL ? (Tint){1.28f, .38f, .16f}
            : route == ICEFALL ? (Tint){.85f, 1.43f, 1.98f}
                               : (Tint){.74f, .81f, .85f};
-  vertex(p, lit(c, .55f + .78f * roll + .23f * sod), sod, 1);
+  P nrm = bankNormal(side > 0 ? inner : outer, side > 0 ? outer : inner, high, low, smooth,
+                     route == CROWNLINE ? .937f : .8f);
+  Tint color = lit(c, .55f + .78f * roll + .23f * sod);
+  return (Hillside){p, daylight(color, nrm, cloudCover(p)), sod};
+}
+static void ridgeCorner(Hillside a, int side, int s, int j) {
+  vertex(a.p, a.light, a.cover, 1);
   if (route == CROWNLINE)
-    trailCoord[n - 1] = (t3_vec4){sod, 1, (s + 24) / 1536.f, .5f + side * d / 320.f};
+    trailCoord[n - 1] = (t3_vec4){a.cover, 1, (s + 24) / 1536.f, .5f + side * rangeSpan[j] / 320.f};
 }
 static void treeLine(int end) {
   // On the wooded routes, let small stands take root on the less
@@ -85,23 +113,84 @@ static void treeLine(int end) {
 }
 static void mountainRange(int end) {
   material(route == CROWNLINE ? PARK : ROCK);
+  Hillside stripe[2][RANGE_COLS];
   for (int side = -1; side <= 1; side += 2) {
-    for (int s = -19; s <= end; s++) {
-      P *a = section(side, s - 1), *b = section(side, s);
-      float prev = pasture(s - 1, side), field = pasture(s, side);
+    for (int s = -20; s <= end; s++) {
+      Hillside *a = stripe[(s + 19) & 1], *b = stripe[(s + 20) & 1];
+      P broad = route == CROWNLINE ? unit(add(PT(0, 1, 0), lateral(crownAxis(s), -.26f * side)))
+                                   : PT(-mountainSide() * .68f, .54f, -.48f);
+      float field = pasture(s, side);
+      for (int j = 0; j < RANGE_COLS; j++)
+        b[j] = stoneAt(side, s, j, end, field, broad);
+      shoulderSeam[side > 0][s + LEAD_IN] = b[0];
+      if (s == -20)
+        continue;
       for (int j = 0; j < RANGE_COLS - 1; j++) {
         int l = j + (side < 0), r = j + (side > 0);
-        rangeVertex(a[l], prev, rangeSpan[l], side, s - 1);
-        rangeVertex(a[r], prev, rangeSpan[r], side, s - 1);
-        rangeVertex(b[l], field, rangeSpan[l], side, s);
-        rangeVertex(b[l], field, rangeSpan[l], side, s);
-        rangeVertex(a[r], prev, rangeSpan[r], side, s - 1);
-        rangeVertex(b[r], field, rangeSpan[r], side, s);
-        if (route == CROWNLINE) {
-          P smooth = unit(add(PT(0, 1, 0), lateral(crownAxis(s), .33f * side)));
-          shadePatch(smooth, .85f);
-        } else
-          shadePatch(PT(-mountainSide() * .68f, .54f, -.48f), .77f);
+        ridgeCorner(a[l], side, s - 1, l);
+        ridgeCorner(a[r], side, s - 1, r);
+        ridgeCorner(b[l], side, s, l);
+        ridgeCorner(b[l], side, s, l);
+        ridgeCorner(a[r], side, s - 1, r);
+        ridgeCorner(b[r], side, s, r);
+      }
+    }
+  }
+}
+// The bank has four rows per coarse station. Interpolate light and
+// coverage on its outer edge exactly as the big triangles do. Three
+// rows of geometry suffice for centred differences on the other rings.
+static void bankVertex(Hillside h) { vertex(h.p, h.light, h.cover, 1); }
+static void bankStrip(int end) {
+  material(ROCK);
+  for (int side = -1; side <= 1; side += 2) {
+    P rows[3][7];
+    Hillside strip[2][7];
+    for (int f = -21; f <= end * 4 + 1; f++) {
+      float s = .25f * f;
+      P *next = rows[(f + 21) % 3];
+      for (int k = 0; k < 7; k++)
+        next[k] = flank(s, side, k);
+      if (f < -19)
+        continue;
+      s -= .25f;
+      P *here = rows[(f + 20) % 3], *before = rows[(f + 19) % 3];
+      Hillside *a = strip[(f + 20) & 1], *b = strip[(f + 21) & 1];
+      int i = floorf(s);
+      Hillside *edge = shoulderSeam[side > 0] + i + LEAD_IN;
+      float t = s - i;
+      b[6] = edge[0];
+      if (t > 0) {
+        b[6].p = here[6];
+        b[6].cover += (edge[1].cover - edge[0].cover) * t;
+        b[6].light = blendSun(edge[0].light, edge[1].light, t);
+      }
+      P smooth = unit(add(uphillNormal(s, incline(s)), lateral(bearing(s), bankAngle(s))));
+      float grass = 6 * turfLimit(s, side);
+      for (int k = 0; k < 6; k++) {
+        P p = here[k], outer = here[k + 1], inner = here[k - (k > 0)];
+        float sod = bareRock() ? 0 : fminf(1, fmaxf(0, .45f + .41f * (grass - k)));
+        if (k > 3)
+          sod += (b[6].cover - sod) * turnProgress((k - 3) / 3.f);
+        P normal = bankNormal(side > 0 ? inner : outer, side > 0 ? outer : inner, before[k], next[k], smooth,
+                              k ? .89f : .64f);
+        float wear = .92f + .12f * sinf(.82f * s + p.y * .067f) + .08f * cosf(1.18f * p.x - p.z * .38f);
+        Tint base = route == CATHEDRAL ? (Tint){1.52f, .49f, .24f}
+                    : route == ICEFALL ? (Tint){1.12f, 1.98f, 3.1f}
+                                       : (Tint){.81f, .88f, .92f};
+        Tint color = daylight(lit(base, wear + .21f * sod), normal, cloudCover(p));
+        b[k] = (Hillside){p, color, sod};
+      }
+      if (f == -19 || voidAt(route, s - .125f))
+        continue;
+      for (int k = 0; k < 6; k++) {
+        int l = k + (side < 0), r = k + (side > 0);
+        bankVertex(a[l]);
+        bankVertex(a[r]);
+        bankVertex(b[l]);
+        bankVertex(b[l]);
+        bankVertex(a[r]);
+        bankVertex(b[r]);
       }
     }
   }

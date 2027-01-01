@@ -84,7 +84,10 @@ float paceScale(int route, float s) {
 float elevation(int route, float s) {
   float y = profile(route, s);
   if (route == CROWNLINE) {
-    float lip = -5 * ease(s, 9, 32) + 14 * ease(s, 32, 45) - 9 * ease(s, 46, 61);
+    // Roll across two changing gradients into the first takeoff.
+    // This leaves the gate stations, timing and cut lips fixed.
+    float lip =
+        -2.9f * ease(s, 7, 29) + 3.4f * ease(s, 29, 38) + 4.6f * ease(s, 36, 45) - 5.1f * ease(s, 46, 61);
     float roll =
         4.9f * sinf(.064f * s + .45f * sinf(.017f * s)) + 1.66f * sinf(.154f * s) + .93f * cosf(.237f * s);
     return y + lip + roll * ease(s, 53, 78) * (1 - ease(s, 1370, 1440));

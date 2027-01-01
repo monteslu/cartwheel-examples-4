@@ -31,9 +31,12 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
   float small = tuftField(.13f * s - .044f * u, .17f * u + .052f * s);
   float bank = side > 0 ? .13f : -.225f;
   if (side > 0) {
-    float wall = turnProgress((s - 3) / 12) * turnProgress((48 - s) / 17);
+    // The skyline should cross the running line rather than wrap
+    // each undulation in the tread into another concentric band.
+    float wall = turnProgress((s + 7) / 23) * turnProgress((48 - s + .18f * crest + 5 * fold) / 29);
     float lee = tuftField(s * .0092f, 5.17f);
-    bank += .65f * wall + .3f * lee + .096f * cosf(.046f * s + .024f * u);
+    bank += .61f * wall * (1 - .79f * turnProgress((crest - 10) / 53)) + .3f * lee +
+            .096f * cosf(.046f * s + .024f * u);
   }
   float slope = grade * sinf(bearing(s) - axis);
   float lift =
@@ -44,6 +47,14 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     // turn mustn't come up through the bike when the slope reverses.
     float highPoint = -.22f * crest - .075f * crest * crest;
     lift = fminf(lift, highPoint + .95f * fold);
+  }
+  if (side > 0) {
+    // Below the saddle the meadow spreads over an old landslip.
+    float first = turnProgress((s + 34) / 35) * turnProgress((83 - s) / 37);
+    float gully = (s - 30 - .22f * crest - 4 * fold) / 10;
+    float mound = (s - 43 + .16f * crest + 5 * small) / 13;
+    float toe = turnProgress((crest - 5) / 24);
+    lift += first * toe * (-8 / (1 + gully * gully) + 3.2f / (1 + mound * mound) + 2.4f * fold - 2);
   }
   float height = elevation(route, s) + lift;
   float y = height;

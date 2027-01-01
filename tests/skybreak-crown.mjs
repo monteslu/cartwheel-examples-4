@@ -99,7 +99,10 @@ try {
     assert.ok(s['game.cleared'] >= 2);
     if (outside) assert.equal(s['game.outsideGates'], 2);
   } else {
-    const sample = outside
+    // Follow the sun along two wet channels at ground level and
+    // across the landing. Step over the bright stretch in the lower bowl.
+    const sample = flag('soil') ? [161, 327, 371, 385, 415, 448, 479, 576, 612, 620, 626, 634, 648, 659, 785,
+      1773, 1786, 1792, 1798, 1804, 1810, 1821] : outside
       ? (flag('finish') ? [478, 857, 1257, 2010, 2741, 3604, 3670, tape.length]
         : [367, 388, 410, 430, 450, 468, 481, 501, 528, 555, 740, 795, 824, 866, 901])
       : flag('finish') ? [920, 1295, 1570, 1875, 2230, 2498, 2840, 3169, 3604, tape.length]

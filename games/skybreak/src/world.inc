@@ -306,7 +306,7 @@ static void turf(float s, int i, int layer) {
   float x = i * track * .25f;
   if (layer == 1)
     x = shoulderX(s, side, abs(i) - 1, track);
-  P a = layer >= 2 ? flank(s, side, abs(i) - 6) : ground(s, x);
+  P a = ground(s, x);
   if (tex == TRAIL) {
     vertex(a, WHITE, 0, 0);
     float border = fabsf(x) - track;
@@ -331,20 +331,11 @@ static void turf(float s, int i, int layer) {
            wheelDistance(s) * .314f + .06f * cosf(2.07f * s + x));
     return;
   }
-  // Pass a continuous depth of topsoil to the fragment shader. The last
-  // row on the bank shares the distant mountain's pasture boundary.
-  int row = abs(i) - 6;
-  float topsoil = 0;
-  if (!bareRock()) {
-    topsoil = fminf(1, fmaxf(0, .45f + .41f * (6 * turfLimit(s, side) - row)));
-    if (row == 6)
-      topsoil = pasture(s, side);
-  }
   float wear = .92f + .12f * sinf(.82f * s + a.y * .067f) + .08f * cosf(1.18f * a.x - a.z * .38f);
   Tint rock = route == CATHEDRAL ? (Tint){1.52f, .49f, .24f}
               : route == ICEFALL ? (Tint){1.12f, 1.98f, 3.1f}
                                  : (Tint){.81f, .88f, .92f};
-  vertex(a, lit(rock, wear + .21f * topsoil), topsoil, 1);
+  vertex(a, lit(rock, wear), 0, 1);
 }
 #include "pine.inc"
 #include "talus.inc"
@@ -379,19 +370,17 @@ static void forest(int end) {
 #include "range.inc"
 #include "course.inc"
 static void ridge(int length) {
-  for (int j = 0; j < 3; j++) {
-    material(j < 2 && !bareRock() ? TRAIL : j == 0 ? SOIL : ROCK);
+  for (int j = 0; j < 2; j++) {
+    material(!bareRock() ? TRAIL : j == 0 ? SOIL : ROCK);
     for (int f = -20; f < length * 4; f++) {
       float a = f / 4.f, b = (f + 1) / 4.f;
       if (voidAt(route, (a + b) * .5f))
         continue;
       P smooth = unit(add(uphillNormal(a, incline(a)), lateral(bearing(a), bankAngle(a))));
-      int limit = j == 0 ? 4 : j == 1 ? 6 : 12;
+      int limit = j == 0 ? 4 : 6;
       int left = j == 1 ? cuts(-1) + 1 : limit;
       for (int i = -left; i < limit; i++) {
         if (j == 1 && (i == -1 || i == 0))
-          continue;
-        if (j == 2 && i >= -6 && i < 6)
           continue;
         turf(a, i, j);
         turf(a, i + 1, j);
@@ -399,11 +388,12 @@ static void ridge(int length) {
         turf(b, i, j);
         turf(a, i + 1, j);
         turf(b, i + 1, j);
-        shadePatch(smooth, j == 2 ? .84f : j == 1 ? .53f : .38f);
+        shadePatch(smooth, j == 1 ? .53f : .38f);
       }
     }
   }
   mountainRange(length);
+  bankStrip(length);
   gullies(length);
   material(PLAIN);
   // Keep the painted jump cues and flags in their own batches.
@@ -946,10 +936,12 @@ static void view(void) {
     registerKit();
     makeControls();
     prepareGhost();
+    prepareSeep();
     registerCity();
   }
   if (route != g.route) {
     if (world) {
+      releaseSeep();
       releaseKit();
       t3_release(world);
     }
@@ -1259,7 +1251,7 @@ static void view(void) {
   flattenGrass();
   shadeMeadow();
   for (int i = 0; i < PATCHES; ++i)
-    skyReflection(i, fabsf(s - (patchId[i] + .5f) * METRES), PT(x, y, z));
+    skyReflection(i, fabsf(s - (patchId[i] + .5f) * METRES));
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];
     band->mesh->visible = !(hideDisplay && i >= signsBegin && i < signsEnd) && band->highest > y - 2450 &&
@@ -1301,6 +1293,7 @@ static void view(void) {
 static void shutdownGame(void *u) {
   (void)u;
   if (world) {
+    releaseSeep();
     releaseKit();
     t3_release(world);
   }
