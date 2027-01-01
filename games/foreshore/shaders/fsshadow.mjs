@@ -15,20 +15,47 @@ export function surface({ TSL, p, caster }) {
   return { output: vec4(floor(z).div(255), fract(z), 0, 1) };
 }
 
-export function sunlight({ TSL, p }, bias) {
-  const { positionWorld, dot, texture, abs, vec2, max, smoothstep } = TSL;
+export function sunlight({ TSL, p }, bias, penumbra = false) {
+  const { positionWorld, clamp, dot, texture, abs, vec2, max, smoothstep } = TSL;
   const w = positionWorld.sub(p.lightAt).toVar();
   const depth = dot(w,p.sun).div(96).add(.5);
   const x = dot(w,p.crossU);
   const y = dot(w,p.crossV);
   const uv = vec2(x,y).add(.5).toVar();
-  const shade = (u,v) => {
-    const light = texture(p.depths,uv.add(vec2(u/3072,v/1536)));
-    const delta = light.r.add(light.g.div(255)).sub(depth).mul(96);
-    return smoothstep(bias,bias+.056,delta).mul(light.a);
+  const shade = (u,v,radius=1) => {
+    const light = texture(p.depths,uv.add(vec2(u/3072,v/1536).mul(radius))).toVar();
+    // Outside a silhouette the clear texels carry neither depth nor
+    // coverage. Undo the filtering by coverage before the depth test.
+    const z = light.r.add(light.g.div(255)).div(max(.001,light.a));
+    const distance = z.sub(depth).mul(96).toVar();
+    const amount = smoothstep(bias,bias+.042,distance).mul(light.a).toVar();
+    return {amount, distance};
   };
-  const blocked = shade(-.47,-.31).add(shade(.47,.31))
-    .add(shade(.31,-.47)).add(shade(-.31,.47)).mul(.25);
+  let blocked;
+  if(penumbra) {
+    // The sun subtends half a degree. In the road receiver, sample a
+    // neighbourhood for blocker distance before filtering the edge.
+    // A wheel touching the seal stays sharp and a long rail shadow
+    // falls out of focus a little further down the slope.
+    const middle=shade(0,0);
+    let weight=middle.amount;
+    let stretch=middle.amount.mul(clamp(middle.distance,0,9));
+    for (const [x,y] of [[-1.72,-1],[1,-1.72],[1.72,1],[-1,1.72]]) {
+      const tap=shade(x,y);
+      weight=weight.add(tap.amount);
+      stretch=stretch.add(tap.amount.mul(clamp(tap.distance,0,9)));
+    }
+    const span=stretch.div(weight.add(.32)).mul(.509).add(.943).toVar();
+    let sum=middle.amount.mul(1.5);
+    for(let i=0;i<14;i++){
+      const a=i*2.39996323, r=Math.sqrt((i+.45)/14);
+      sum=sum.add(shade(Math.cos(a)*r,Math.sin(a)*r,span).amount);
+    }
+    blocked=sum.div(15.5);
+  } else {
+    blocked=shade(-.47,-.31).amount.add(shade(.47,.31).amount)
+      .add(shade(.31,-.47).amount).add(shade(-.31,.47).amount).mul(.25);
+  }
   const fade = smoothstep(.383,.498,max(abs(x),abs(y))).oneMinus();
   return blocked.mul(fade).oneMinus();
 }

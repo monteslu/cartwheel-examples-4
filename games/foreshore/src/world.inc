@@ -29,6 +29,12 @@ static cw_res surface[PLAIN];
 static float opacity = 1;
 static int n, tex, coating;
 static void trafficGeometry(t3_geometry *geo);
+// Solid amber pairs through blind bends, single dashed lines where
+// there is a clear view along the next stretch of open road.
+static bool doubleLine(float s) {
+  return (s >= 37 && s < 178) || (s >= 206 && s < 288) || (s >= 336 && s < 409) || (s >= 472 && s < 624) ||
+         (s >= 683 && s < 797) || (s >= 849 && s < 972) || (s >= 1004 && s < 1081);
+}
 static P xyz[MAXV];
 static Tint rgb[MAXV];
 static t3_vec2 uv[MAXV];
@@ -61,10 +67,11 @@ static t3_object *flush(void) {
     } else if (tex == ROAD) {
       t3_geometry_set_named_attribute(geo, "seal", a);
       t3_release(a);
-      static P normals[MAXV];
+      static t3_vec4 normals[MAXV];
+      // All six corners of one ground strip carry the same line type.
       for (int k = 0; k < n; k++)
-        normals[k] = PT(uv[k].x, 1, uv[k].y);
-      a = t3_attribute_new(T3_FLOAT32, normals, n, 3);
+        normals[k] = (t3_vec4){uv[k].x, 1, uv[k].y, doubleLine(rgb[k - k % 6].g)};
+      a = t3_attribute_new(T3_FLOAT32, normals, n, 4);
       t3_geometry_set_named_attribute(geo, "radial", a);
     } else
       t3_geometry_set_attribute(geo, T3_ATTR_COLOR, a);
@@ -230,7 +237,7 @@ static void place(t3_object *o, float s, float x, float angle) {
 // Each view keeps the road tangent centred ahead of the board. The
 // truck camera looks past the rear axle while the high view opens
 // an extra two seconds of the following bend.
-static void view(const Race *run, int mode, int title) {
+static void view(const Race *run, int title) {
   int w, h;
   cw_drawable_size(&w, &h);
   if (!render) {
@@ -288,6 +295,8 @@ static void view(const Race *run, int mode, int title) {
     float steer = j ? run->lean : fmaxf(-1, fminf(1, curve(run->rival + 3) * 52));
     float slide = j ? run->slide : 0, tuck = j ? run->tuck : .65f;
     float x = j ? run->x : run->rivalX;
+    if (j && run->phase == WON)
+      steer = slide = tuck = 0;
     slide = ease(slide / .891f);
     steer += (run->side - steer) * slide;
     float angle = steer * (.917f * slide - .092f);
@@ -298,34 +307,42 @@ static void view(const Race *run, int mode, int title) {
   if (run->mode == CRUISE)
     footprint("rival", 0, -1000, 0);
   float yaw = heading(s + 2.55f) + .032f * run->lean;
-  bool truck = mode == 1, high = mode == 2;
-  float side = truck ? .574f : 0;
-  float back = truck ? 2.79f : high ? 5.78f : 3.606f + .23f * run->tuck;
-  float rise = truck ? .816f : high ? 3.876f : 1.946f - .416f * run->tuck;
-  float pitch = (truck ? .045f : high ? .244f : .122f) + .5f * (grade(s - 1) - grade(s + 1));
-  float span = (truck ? 69 : high ? 58 : 58) + .274f * (run->speed - 13);
-  float pan = truck ? -.084f : 0;
-  if (title < 0 && run->phase == RIDING && run->mode != CRUISE && !high) {
+  float chase = lensWeight[0], truck = lensWeight[1], high = lensWeight[2];
+  float side = .574f * truck;
+  float back = 2.79f * truck + 5.78f * high + (3.606f + .23f * run->tuck) * chase;
+  float rise = .816f * truck + 3.876f * high + (1.946f - .416f * run->tuck) * chase;
+  float pitch = .045f * truck + .244f * high + .122f * chase + .5f * (grade(s - 1) - grade(s + 1));
+  float span = 58 + 11 * truck + .274f * (run->speed - 13);
+  float pan = -.084f * truck;
+  if (title < 0 && run->phase == RIDING && run->mode != CRUISE && high < 1) {
     // The rider we just passed can still be between the lens and
     // our back wheel. Follow through the whole overtake from above
     // their helmet, including the very low trucks camera.
     float lead = s - run->rival;
     float clearance = ease((lead - .81f) / 1.89f) * ease((8.2f - lead) / 3.78f);
-    float lift = (truck ? 1.36f : .62f) * clearance;
+    float lift = (truck * 1.36f + chase * .62f) * clearance;
     rise += lift;
     pitch += .82f * lift / back;
     // A legal pass can put the camera's normal shoulder position
     // inside a mirror. Move it to the safe side before the car arrives.
-    if (truck) {
+    if (truck > .0001f) {
       float first = side;
       for (int i = 0; i < CARS; i++) {
         float gap = traffic(i, run->ticks) - s;
         float approach = ease((32 - fabsf(gap + 3)) / 23.f);
         float offset = .534f * tanhf((run->x - lane(i)) * 1.48f);
-        side += (offset - side) * approach;
+        side += (offset * truck - side) * approach;
       }
       pan += atan2f(first - side, back);
     }
+  }
+  if (title < 0 && practice.lesson && run->phase == RIDING) {
+    // Keep the blue rider and oncoming headlights above the learner's
+    // helmet and the contact hand clear of the controller cue.
+    float lift = (practice.lesson == LESSON_SLIDE ? .491f : 1.581f) * chase;
+    rise += lift;
+    back += lift * .43f;
+    pitch += lift * .121f;
   }
   if (title >= 0) {
     // Start on a hand-down slide, then pull back to watch a clean
@@ -364,7 +381,10 @@ static void view(const Race *run, int mode, int title) {
   groundWheels(leadCar, run->mode != CRUISE);
   reflectTraffic(run, leadCar);
   cw_render3d_window_target(render);
-  expose(w, h, (heading(s) - yaw) * .5f, .108f, run->phase == RIDING && title < 0 ? run->speed : 0, 1.077f);
+  float speed = run->phase == RIDING && title < 0 ? run->speed : 0;
+  if (practice.lesson)
+    speed = practice.state == TRYING ? speed / (practice.lesson == LESSON_SLIDE ? 3 : 2) : 0;
+  expose(w, h, (heading(s) - yaw) * .5f, .108f, speed, 1.077f);
 }
 static void shutdownGame(void *u) {
   (void)u;

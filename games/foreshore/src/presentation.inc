@@ -55,6 +55,7 @@ static void entrance(void) {
     snprintf(text, sizeof text, "Best  %.2f s", book->best[chosen] / 60.f);
     textLeft(heavy, text, 411, 743, 33, 1, CREAM);
   }
+  action("{slide}    Learn to ride", 96, 831, 36);
   action("{left} {right}  Carve", 93, 962, 33);
   action("{tuck}  Hold to tuck", 448, 962, 33);
   action("{slide}  Slide", 826, 962, 33);
@@ -167,14 +168,17 @@ static void result(void) {
   }
   action("{tuck}    Retry          {back}    Title", 91, 783, 37);
 }
+#include "lesson.inc"
 static void draw(void *u, double dt) {
   (void)u;
   (void)dt;
   bool demo = g.phase == TITLE;
-  view(demo ? &attract : &g, camera, demo ? titleTicks : -1);
+  view(demo ? &attract : &g, demo ? titleTicks : -1);
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
   if (demo)
     entrance();
+  else if (practice.lesson)
+    lessonCard();
   else if (g.phase == RIDING) {
     speedo();
     advisory();

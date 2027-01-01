@@ -17,6 +17,10 @@
 #define V cw_v2
 #include <stdlib.h>
 static Race g, attract;
+static Practice practice;
+static float lensWeight[3] = {1, 0, 0}, lensOrigin[3];
+static int lensTicks, menuAxis;
+static float stick;
 static int chosen, camera, titleTicks, lensNotice;
 typedef struct {
   // A version 1 save already stores the Open record in the first int.
@@ -53,6 +57,11 @@ static void resetDemo(void) {
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
+  practice = (Practice){0};
+  menuAxis = 0;
+  lensTicks = 0;
+  for (int i = 0; i < 3; i++)
+    lensWeight[i] = i == camera;
   raceClass(&g, chosen);
   g.phase = TITLE;
   lensNotice = 0;
@@ -63,46 +72,107 @@ static void menu(cw_shell_screen s, void *u) {
   if (s == CW_SHELL_TITLE)
     cw_shell_start(1);
 }
+static void cameraInput(void) {
+  if (lensNotice)
+    lensNotice--;
+  if (cw_action_just_pressed(0, buttons[5])) {
+    memcpy(lensOrigin, lensWeight, sizeof lensOrigin);
+    camera = (camera + 1) % 3;
+    lensTicks = 17;
+    lensNotice = 72;
+    cw_input_rumble(0, .062f, .142f, 37);
+  }
+  if (lensTicks) {
+    float t = ease((18 - lensTicks) / 17.f);
+    for (int i = 0; i < 3; i++)
+      lensWeight[i] = lensOrigin[i] + ((i == camera) - lensOrigin[i]) * t;
+    lensTicks--;
+  }
+}
+static void startRun(void) {
+  practice = (Practice){0};
+  lensNotice = 0;
+  raceClass(&g, chosen);
+}
 static void fixed(void *u, double dt) {
   (void)u;
   (void)dt;
   bool active = cw_shell_update();
-  foley(active);
+  foley(active && (!practice.lesson || practice.state == TRYING));
   if (!active)
     return;
   if (cw_action_just_pressed(0, buttons[4])) {
+    cw_input_rumble_stop(0);
     begin(1, NULL);
     return;
   }
+  float raw = cw_input_axis(0, buttons[0], buttons[1]);
+  // Give analogue steering more travel near centre. The pad's digital
+  // directions retain their full throw, and title selection needs a
+  // deliberate nudge followed by a return to centre.
+  stick = raw * (.75f + .25f * fabsf(raw));
+  bool startPressed = cw_action_just_pressed(0, buttons[2]);
+  bool lessonPressed = cw_action_just_pressed(0, buttons[3]);
   if (g.phase == TITLE) {
-    int dir = cw_action_just_pressed(0, buttons[1]) - cw_action_just_pressed(0, buttons[0]);
-    chosen = (chosen + dir + CLASSES) % CLASSES;
+    int dir = (raw > .564f) - (raw < -.564f);
+    if (!menuAxis && dir) {
+      chosen = (chosen + dir + CLASSES) % CLASSES;
+      menuAxis = dir;
+      cw_input_rumble(0, .049f, .11f, 34);
+    }
+    if (fabsf(raw) < .288f)
+      menuAxis = 0;
     if ((++titleTicks & 1) == 0)
       exhibition(&attract);
     if (attract.phase != RIDING)
       resetDemo();
+    if (lessonPressed) {
+      practiceStart(&practice, &g);
+      return;
+    }
   }
-  if (g.phase != RIDING) {
-    if (cw_action_just_pressed(0, buttons[2])) {
-      lensNotice = 0;
-      raceClass(&g, chosen);
+  if (practice.state == READY_TO_RACE) {
+    if (lessonPressed)
+      practiceStart(&practice, &g);
+    else if (startPressed) {
+      chosen = OPEN;
+      startRun();
     }
     return;
   }
-  if (lensNotice)
-    lensNotice--;
-  if (cw_action_just_pressed(0, buttons[5])) {
-    camera = (camera + 1) % 3;
-    lensNotice = 64;
+  if (!practice.lesson && g.phase != RIDING) {
+    if (startPressed)
+      startRun();
+    return;
   }
-  ride(&g, cw_input_axis(0, buttons[0], buttons[1]), cw_action_pressed(0, buttons[2]),
-       cw_action_pressed(0, buttons[3]));
+  cameraInput();
+  bool tuck = cw_action_pressed(0, buttons[2]), slide = cw_action_pressed(0, buttons[3]);
+  float previousStation = g.s;
+  if (practice.lesson) {
+    if (!practiceStep(&practice, &g, stick, tuck, slide))
+      return;
+  } else
+    ride(&g, stick, tuck, slide);
   if (g.ticks == 13 || g.ticks == 29)
     impact(KICK, .42f, g.ticks == 13 ? 1.03f : .88f);
-  if (g.notice == 75 && g.event == EXIT)
+  if (!practice.lesson && g.notice == 75 && g.event == EXIT)
     impact(SNAP, .329f, 1.07f);
   if (g.phase == SHOULDER || g.phase == TRAFFIC)
     impact(HIT, .581f, .94f);
+  if (practice.lesson) {
+    if (practice.state == PASSED) {
+      impact(SNAP, .328f, 1.08f);
+      cw_input_rumble(0, .153f, .373f, 106);
+    } else if (practice.state == RESETTING)
+      cw_input_rumble(0, .412f, .21f, 144);
+    else if (g.drift == 12)
+      cw_input_rumble(0, .154f, .284f, 71);
+    return;
+  }
+  int station = (int)g.s;
+  bool tapped = previousStation < station && fabsf(g.x) < .191f && hasStud(station);
+  if (tapped)
+    impact(SNAP, .167f, .754f);
   if (g.phase == WON) {
     int k = g.mode;
     if (!book->best[k] || g.ticks < book->best[k])
@@ -120,6 +190,12 @@ static void fixed(void *u, double dt) {
     cw_input_rumble(0, .154f, .284f, 71);
   else if (g.penalty > .34f && g.ticks % 9 == 0)
     cw_input_rumble(0, .396f, .11f, 92);
+  else if (tapped)
+    cw_input_rumble(0, .112f, .18f, 38);
+  else if (g.ticks == 13 || g.ticks == 29)
+    cw_input_rumble(0, .134f, .081f, 52);
+  else if (g.slide > .71f && g.ticks % 9 == 0 && (g.drift < 8 || g.drift > 19))
+    cw_input_rumble(0, .055f, .14f, 43);
 }
 static void init(void *u) {
   (void)u;
@@ -144,6 +220,15 @@ static void init(void *u) {
   book = cw_shell_game_save();
   setupAudio();
   cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.lesson", &practice.lesson);
+  cw_debug_i32("game.instruction", &practice.state);
+  cw_debug_i32("game.retry", &practice.retries);
+  cw_debug_i32("game.reason", &practice.fault);
+  cw_debug_i32("game.transition", &lensTicks);
+  cw_debug_f32("game.stick", &stick);
+  cw_debug_f32("game.lowView", &lensWeight[1]);
+  cw_debug_f32("game.highView", &lensWeight[2]);
+  cw_debug_i32("game.wins", &book->wins[0]);
   cw_debug_i32("game.ticks", &g.ticks);
   cw_debug_i32("game.camera", &camera);
   cw_debug_i32("game.mode", &chosen);

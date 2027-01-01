@@ -1,0 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { ROOT, call } from './lib/romdev.mjs';
+
+export const race = readFileSync(ROOT + '/tests/foreshore.inputs', 'utf8').trim().split('\n').map((row) => {
+  const [direction, slide] = row.split(' ').map(Number);
+  const buttons = { south: true };
+  if (direction) buttons[direction < 0 ? 'left' : 'right'] = true;
+  if (slide) buttons.west = true;
+  return buttons;
+});
+const cameras = new Set([55, 86, 124, 180, 218, 272, 312, 348, 394]);
+export const controls = (i) => cameras.has(i) ? { ...race[i], north:true } : race[i];
+
+// One romdev video capture for the entire input trace. Leave pause,
+// application state and all camera changes under controller input.
+export async function runMovie(h,path,opening,windows,tail=0) {
+  const steps=opening.map(({frames,...buttons})=>({frames,input:{ports:[buttons]}}));
+  for(let i=0;i<windows;i++) steps.push({frames:6,input:{ports:[controls(i)]}});
+  if(tail) steps.push({frames:tail,input:{ports:[{}]}});
+  const frames=steps.reduce((sum,step)=>sum+step.frames,0);
+  const clip=await call('frame',{
+    op:'video',frames,steps,path,video:{crf:17,preset:'veryfast',audioKbps:224},
+  },h.session,{timeoutMs:840000});
+  console.log('film',frames,clip.fileSha256,clip.audio?.peak);
+}

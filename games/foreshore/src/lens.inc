@@ -33,7 +33,7 @@ static void expose(int w, int h, float dx, float dy, float speed, float gain) {
   t3_renderer_set_render_target(render, NULL);
   t3_renderer_reset_bindings(render);
   cw_render3d_window_target(render);
-  float shutter = .00121f * fmaxf(0, speed - 7.1f);
+  float shutter = .001016f * fmaxf(0, speed - 7.1f);
   cw_surface_set(stock, "fsstock", "shutter", (float[]){.5f + dx, .5f - dy, shutter, gain}, 4);
   t3_renderer_render(render, resolve, screen);
 }

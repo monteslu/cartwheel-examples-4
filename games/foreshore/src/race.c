@@ -208,3 +208,93 @@ void exhibition(Race *r) {
     brake = true;
   ride(r, steer, true, brake);
 }
+
+// Put the rider on the same road and in the same traffic as the race.
+// The second checkpoint starts in the path of car 3. The third is at
+// the entrance to a sustained right turn with no traffic to distract.
+static void checkpoint(Practice *p, Race *r, int lesson) {
+  *p = (Practice){.lesson = lesson, .state = WAITING, .retries = p->retries};
+  start(r);
+  if (lesson == LESSON_DRAFT)
+    return;
+  bool pass = lesson == LESSON_CAR;
+  r->s = pass ? 350 : 142;
+  r->x = pass ? 1.725f : -.754f;
+  r->ticks = pass ? 896 : 431;
+  r->speed = r->peak = r->rivalSpeed = pass ? 16.5f : 21.3f;
+  r->rival = r->s + 11;
+  r->rivalX = pass ? -1.22f : 1.14f;
+}
+void practiceStart(Practice *p, Race *r) {
+  *p = (Practice){0};
+  checkpoint(p, r, LESSON_DRAFT);
+}
+static void retryLesson(Practice *p, int reason) {
+  p->state = RESETTING;
+  p->delay = 81;
+  p->fault = reason;
+  p->retries++;
+}
+static void lessonPassed(Practice *p) {
+  p->state = PASSED;
+  p->delay = 60;
+}
+bool practiceStep(Practice *p, Race *r, float steer, bool tuck, bool slide) {
+  // Return true only for an actual simulation tick. Audio and rumble
+  // cues must not repeat during a slow-motion interval or a retry.
+  if (!p->lesson || p->state == READY_TO_RACE)
+    return false;
+  if (p->delay) {
+    if (--p->delay)
+      return false;
+    if (p->state == PASSED && p->lesson == LESSON_SLIDE) {
+      p->state = READY_TO_RACE;
+      r->phase = WON;
+    } else {
+      checkpoint(p, r, p->lesson + (p->state == PASSED));
+      p->neutral = p->lesson == LESSON_DRAFT ? tuck : fabsf(steer) > .181f || slide;
+    }
+    return false;
+  }
+  if (p->state == WAITING) {
+    if (p->neutral) {
+      if (!slide && !tuck && fabsf(steer) < .16f)
+        p->neutral = false;
+      return false;
+    }
+    bool begin = p->lesson == LESSON_DRAFT ? tuck && !slide
+                 : p->lesson == LESSON_CAR ? steer < -.231f
+                                           : steer > .241f && slide;
+    if (!begin)
+      return false;
+    p->state = TRYING;
+  }
+  // Let the rider read the traffic and feel the narrow window for
+  // straightening the trucks. The underlying board still runs at 60 Hz.
+  int cadence = p->lesson == LESSON_SLIDE ? 3 : 2;
+  if (p->elapsed++ % cadence && !(r->wasSliding && !slide))
+    return false;
+  bool releasing = r->wasSliding && !slide;
+  ride(r, steer, tuck, slide);
+  if (r->phase == SHOULDER)
+    retryLesson(p, OUTSIDE);
+  else if (r->phase == TRAFFIC)
+    retryLesson(p, HIT_CAR);
+  else if (p->lesson == LESSON_DRAFT) {
+    if (r->credited)
+      lessonPassed(p);
+    else if (r->ticks >= 139)
+      retryLesson(p, LOST_WAKE);
+  } else if (p->lesson == LESSON_CAR) {
+    if (traffic(2, r->ticks) < r->s - 2.39f)
+      lessonPassed(p);
+  } else {
+    if (r->exits)
+      lessonPassed(p);
+    else if (releasing)
+      retryLesson(p, tuck ? TOO_SOON : MISSED_TUCK);
+    else if (r->drift > 45 || r->s > 177)
+      retryLesson(p, TOO_LATE);
+  }
+  return true;
+}

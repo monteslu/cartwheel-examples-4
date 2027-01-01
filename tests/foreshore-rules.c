@@ -75,7 +75,56 @@ static void encounter(int car, float gap, bool collision, bool close) {
   assert(r.points == (close ? 225 : 0));
 }
 
+static void training(Practice *p, Race *r, int n, float steer, bool tuck, bool slide) {
+  for (int k = 0; k < n; k++)
+    practiceStep(p, r, steer, tuck, slide);
+}
+static void coach(void) {
+  Race r;
+  Practice p;
+  practiceStart(&p, &r);
+  training(&p, &r, 300, 0, false, false);
+  assert(r.ticks == 0 && p.state == WAITING);
+  training(&p, &r, 4, 0, true, false);
+  training(&p, &r, 280, 0, false, false);
+  assert(p.state == RESETTING && p.fault == LOST_WAKE);
+  training(&p, &r, 91, 0, false, false);
+  training(&p, &r, 108, 0, true, false);
+  assert(p.state == PASSED && r.credited);
+  training(&p, &r, 69, 0, false, false);
+  assert(p.lesson == LESSON_CAR && p.state == WAITING);
+  training(&p, &r, 12, -1, false, false);
+  training(&p, &r, 202, 0, false, false);
+  assert(p.state == RESETTING && p.fault == HIT_CAR);
+  training(&p, &r, 85, 0, false, false);
+  assert(p.lesson == LESSON_CAR && r.ticks == 896);
+  training(&p, &r, 68, -1, false, false);
+  training(&p, &r, 167, 0, false, false);
+  assert(p.state == PASSED);
+  training(&p, &r, 60, 0, false, false);
+  assert(p.lesson == LESSON_SLIDE && p.state == WAITING);
+  training(&p, &r, 16, 1, true, true);
+  training(&p, &r, 1, 1, true, false);
+  assert(p.fault == TOO_SOON);
+  training(&p, &r, 91, 0, false, false);
+  training(&p, &r, 46, 1, true, true);
+  training(&p, &r, 1, 1, false, false);
+  assert(p.fault == MISSED_TUCK);
+  training(&p, &r, 91, 0, false, false);
+  training(&p, &r, 144, 1, true, true);
+  assert(p.fault == TOO_LATE);
+  training(&p, &r, 90, 1, true, true);
+  assert(p.neutral && p.state == WAITING);
+  training(&p, &r, 2, 0, false, false);
+  training(&p, &r, 38, 1, true, true);
+  assert(canRelease(&r));
+  training(&p, &r, 1, 0, true, false);
+  assert(p.state == PASSED && r.exits == 1);
+  training(&p, &r, 60, 0, false, false);
+  assert(p.state == READY_TO_RACE && r.phase == WON && p.retries == 5);
+}
 int main(int argc, char **argv) {
+  coach();
   for (int i = 0; i < CARS; i++) {
     encounter(i, 1.28f, true, false);
     encounter(i, 1.37f, false, true);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run after the full WebGPU race. All gameplay stills keep the original
+# Run after WebGPU practice and the full race. All gameplay stills keep the original
 # resolution and framing. The portrait cover and icon use the title camera.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,6 +14,7 @@ capture tuck
 capture slide
 capture close pass
 capture hatch
+capture window lesson
 capture cliff
 capture overtake
 capture harbour
@@ -29,3 +30,10 @@ magick "$src/title-webgpu.png" -crop 620x930+834+0 +repage -resize 800x1200 \
   -fill '#79e1ed' -draw 'rectangle 446,62 452,67' \
   -sampling-factor 4:4:4 -quality 96 "$art/cover.jpg"
 magick "$src/title-webgpu.png" -crop 584x584+875+301 +repage -resize 512x512 "$art/icon.png"
+
+if [[ -f "$src/learn-to-ride-webgpu.mp4" ]]; then
+  mkdir -p games/foreshore/preview
+  ffmpeg -nostdin -loglevel error -y -threads 5 -i "$src/learn-to-ride-webgpu.mp4" \
+    -c:v libx264 -crf 18 -maxrate 10800k -bufsize 16700k -preset medium -threads 7 \
+    -pix_fmt yuv420p -c:a copy -movflags +faststart games/foreshore/preview/learn-to-ride.mp4
+fi

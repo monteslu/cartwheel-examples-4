@@ -4,7 +4,17 @@
 
 [Watch the first 22 seconds of the earlier v0.48.0 race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4) · [Download the cart](https://github.com/monteslu/cartwheel-examples-4/releases/latest/download/foreshore.wasc)
 
-Nine metres down. One last run to the harbour. Stay in the blue rider’s wake, watch for oncoming headlights and carry your speed through the last bend. The first board across the stripe wins.
+One last run to the harbour. Stay in the blue rider’s wake, watch for oncoming headlights and carry your speed through the last bend. The first board across the stripe wins.
+
+## Learn to ride
+
+[Watch all three lessons, a missed pass and the start of Open, 32 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.49.0/foreshore-preview-learn-to-ride.mp4)
+
+Press **West** on the title screen to practise three short sections of the race. Follow the blue rider, steer past an oncoming car and time your slide through a bend. Each section waits for your first move and plays in slow motion. A missed cue brings you back to the start of that section with a tip for the next try.
+
+Finish all three and press **South** to race Open at full speed. Practice leaves your records untouched.
+
+![The release cue in the last section of practice](art/lesson.jpg)
 
 ## Choose your run
 
@@ -20,10 +30,12 @@ Use left or right on the title screen to pick a class. Each class keeps its own 
 |---|---|
 | Left stick or directional pad | Carve, or select a class on the title screen |
 | South face button | Start, retry or hold to tuck |
-| West face button | Hold to slide and tighten a turn |
+| West face button | Learn to ride from the title or hold to slide in a bend |
 | North face button | Switch between Chase, Trucks and High |
 | East face button | Return to the title |
 | Start | Pause |
+
+Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
 
@@ -47,6 +59,7 @@ Run from the repository root with the pinned SDKs installed. The rendering check
 ```sh
 scripts/build.sh foreshore
 tests/foreshore-rules.sh
+node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
 scripts/foreshore-make-art.sh
 scripts/build.sh foreshore
@@ -56,7 +69,9 @@ node tests/cart-version.mjs foreshore
 
 The simulation test rides all three classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
-The romdev test checks the Open finish, 4 clean exits, 4 close passes and 4,850 points on GL and WebGPU. Each input lasts six ticks. Changing the screenshot list leaves the inputs on the same simulation frames.
+The lesson test checks analogue steering, interrupted camera moves, rumble, retries and the transition into Open. Run `node tests/foreshore-coach.mjs webgpu --film` to record a first lesson and the opening of a race in `out/gate/foreshore/learn-to-ride-webgpu.mp4`.
+
+The race test checks the Open finish, 4 clean exits, 4 close passes and 4,850 points on GL and WebGPU. Each input lasts six ticks. Changing the screenshot list leaves the inputs on the same simulation frames.
 
 ```sh
 node tests/foreshore-play.mjs webgpu --stretch

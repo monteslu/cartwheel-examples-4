@@ -286,7 +286,13 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ![Drafting on the run to the lighthouse](games/foreshore/art/harbour.jpg)
 
-[Watch the first 22 seconds of the v0.48.0 race at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4)
+[Watch all three lessons, a missed pass and the start of Open, 32 seconds at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.49.0/foreshore-preview-learn-to-ride.mp4)
+
+Press **West** on the title screen for **Learn to ride**. Find the draft,
+pass the oncoming car and release a slide. Miss a move and you can
+retry that section right away. Press **South** to take the start in Open.
+
+![The slide and release lesson on the cliff road](games/foreshore/art/lesson.jpg)
 
 Start in the blue rider’s wake. Tuck into the draft, dodge oncoming
 traffic and time the release of a hand slide to carry speed out of
@@ -296,6 +302,8 @@ choose **Cruise** to explore the harbour without traffic.
 ![Passing a hatchback on the outside of the bend](games/foreshore/art/hatch.jpg)
 
 ![Leaning into a bend with a glove on the pavement](games/foreshore/art/slide.jpg)
+
+[Watch the first 22 seconds of the v0.48.0 race at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.48.0/foreshore-preview-gull-point.mp4)
 
 [Controls, gameplay and build instructions](games/foreshore/README.md)
 

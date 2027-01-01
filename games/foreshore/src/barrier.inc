@@ -44,7 +44,29 @@ static bool fenced(int step) {
   // Open the barrier at turnouts where the pull-off has solid ground.
   return (step < 208 || step >= 256) && (step < 512 || step >= 576) && step < 924;
 }
+static bool hasStud(int station) {
+  return station % 12 == 0 && doubleLine(station) && terrain(station * .71f, .287f) > -.731f;
+}
+static void amberStud(float s) {
+  // Chipped amber lenses sit low between the two stripes.
+  P p[4], q[4];
+  for (int j = 0; j < 4; j++) {
+    int l = j == 0 || j == 3 ? -1 : 1, t = j < 2 ? -1 : 1;
+    p[j] = at(s + t * .053f, l * .053f, .002f);
+    q[j] = at(s + t * .026f, l * .039f, .016f);
+  }
+  for (int k = 0; k < 4; k++) {
+    int j = (k + 1) % 4;
+    panel(p[k], p[j], q[j], q[k], t3_color_hex(k % 2 ? 0x392d28 : 0x9f4f18));
+  }
+  panel(q[0], q[1], q[2], q[3], t3_color_hex(0x674831));
+  float sun = .64f + .514f * terrain(.45f, s * .571f);
+  panel(at(s - .049f, -.036f, .006f), at(s - .049f, .036f, .006f), at(s - .031f, .033f, .0155f),
+        at(s - .031f, -.033f, .0155f), lit(t3_color_hex(0xffb726), sun));
+}
 static void verge(int step) {
+  if (hasStud(step))
+    amberStud(step);
   if (fenced(step))
     crashBeam(step);
   else if (step % 9 == 0)

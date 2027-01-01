@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openCart, ROOT, call } from './lib/romdev.mjs';
+import { race, controls, runMovie } from './foreshore-trace.mjs';
 
 const dir = ROOT + '/out/gate/foreshore';
 mkdirSync(dir, { recursive: true });
@@ -9,15 +10,6 @@ const traffic = process.argv.includes('--traffic');
 const film = process.argv.includes('--film');
 const stretch = process.argv.includes('--stretch');
 const hosts = process.argv.slice(2).filter((name) => !name.startsWith('--'));
-const race = readFileSync(ROOT + '/tests/foreshore.inputs', 'utf8').trim().split('\n').map((row) => {
-  const [direction, slide] = row.split(' ').map(Number);
-  const buttons = { south: true };
-  if (direction) buttons[direction < 0 ? 'left' : 'right'] = true;
-  if (slide) buttons.west = true;
-  return buttons;
-});
-const cameras = new Set([55, 86, 124, 180, 218, 272, 312, 348, 394]);
-const controls = (i) => cameras.has(i) ? { ...race[i], north:true } : race[i];
 const verify = (s) => {
   assert.equal(s['game.phase'], 2, 'Open race must finish first');
   assert.equal(s['game.ticks'], 2714);
@@ -50,19 +42,9 @@ for (const gpu of hosts.length ? hosts : ['webgpu', 'gl']) {
   try {
     await play(15);
     if (film) {
-      const steps = [
-        { frames:90, input:{ ports:[{}] } },
-        { frames:1, input:{ ports:[{south:true}] } },
-        ...race.map((_,i)=>({ frames:6,input:{ports:[controls(i)]} })),
-        { frames:91,input:{ ports:[{}] } },
-      ];
-      const frames = steps.reduce((total,step)=>total+step.frames,0);
-      const clip = await call('frame',{
-        op:'video',frames,steps,path:dir+'/gull-point-'+gpu+'.mp4',
-        video:{crf:17,preset:'veryfast',audioKbps:224},
-      },h.session,{timeoutMs:840000});
+      const opening=[{frames:90},{frames:1,south:true}];
+      await runMovie(h,dir + '/gull-point-' + gpu + '.mp4',opening,race.length,91);
       const final = await h.state();
-      console.log('film',frames,clip.fileSha256,clip.audio?.peak,final['game.ticks'],final['game.points']);
       verify(final);
       continue;
     }

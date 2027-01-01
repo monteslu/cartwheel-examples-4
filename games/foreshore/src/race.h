@@ -24,3 +24,15 @@ void ride(Race *race, float steer, bool tuck, bool slide);
 int coming(const Race *race, float *metres);
 bool canRelease(const Race *race);
 void exhibition(Race *race);
+
+// Practice runs use a fresh Open state at each checkpoint. They never
+// generate a finish time or write to the player's records.
+enum { FREE_RIDE, LESSON_DRAFT, LESSON_CAR, LESSON_SLIDE };
+enum { WAITING, TRYING, PASSED, RESETTING, READY_TO_RACE };
+enum { NO_FAULT, OUTSIDE, TOO_SOON, TOO_LATE, MISSED_TUCK, HIT_CAR, LOST_WAKE };
+typedef struct {
+  int lesson, state, elapsed, delay, fault, retries;
+  bool neutral;
+} Practice;
+void practiceStart(Practice *p, Race *r);
+bool practiceStep(Practice *p, Race *r, float steer, bool tuck, bool slide);
