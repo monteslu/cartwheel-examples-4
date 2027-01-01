@@ -1,3 +1,4 @@
+import { crossHill } from './sbwind.mjs';
 // Flexible grass and rigid debris share each patch. The root has zero
 // travel, the knee bends less than the tip, and stones stay anchored.
 export const name = 'sbblade';
@@ -10,20 +11,11 @@ export const params = {
 
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
-  const { attribute, positionWorld, cameraPosition, dot, normalize, sin, vec2, vec3, vec4,
+  const { attribute, positionWorld, cameraPosition, dot, normalize, vec2, vec3, vec4,
     texture, smoothstep, max, clamp, pow, length } = TSL;
   const blade = attribute('plume', 'vec4');
   const at = base.position;
-  // Long gusts cross the hill obliquely. Smaller eddies travel along
-  // the troughs and lift the downwind tips, with no shared loop length.
-  const across = dot(at, vec3(.778, .113, .61)).sub(p.wind.mul(3.81)).toVar();
-  const along = dot(at, vec3(-.617, .237, .786)).add(p.wind.mul(.758)).toVar();
-  const eddy = sin(across.mul(.473).add(sin(along.mul(.384)).mul(1.55)));
-  const front = sin(across.mul(.219).sub(along.mul(.123)).add(eddy.mul(.73)));
-  const flutter = sin(across.mul(2.77).add(eddy.mul(1.33)).add(sin(along.mul(1.25))));
-  const strength = smoothstep(-.698, .953, front.add(eddy.mul(.71)));
-  const gust = strength.mul(.271).add(eddy.mul(.093)).add(flutter.mul(.052)).add(.041).toVar();
-  const crosswind = gust.mul(.51).sub(eddy.mul(.139)).add(flutter.mul(.021));
+  const { gust, crosswind } = crossHill(TSL, at, p.wind);
   // Sink the tips into the distant sward before new strips enter view.
   // The fixed terrain mesh supplies the colour behind those tufts.
   const far = smoothstep(37, 62, length(cameraPosition.sub(at)));

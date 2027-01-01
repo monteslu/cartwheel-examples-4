@@ -53,6 +53,10 @@ try {
   assert.equal((await shot('telephoto'))['game.lens'], 1);
   await play(2);
   await play(2, { r: true });
+  assert.equal((await shot('review-trackside'))['game.lens'], 2);
+  await play(2);
+  await play(2, { r: true });
+  assert.equal((await h.state())['game.lens'], 0);
   await play(58, { left: true });
   await shot('review-cliff');
   await play(19, { right: true, up: true });

@@ -5,9 +5,9 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
-    { "path": "sweep-aurora.jpg", "label": "Drop into Crownline on the Aurora bike" },
-    { "path": "sweep-bars.jpg", "label": "Whip over the fork in Helmet view" },
-    { "path": "sweep-pass.jpg", "label": "Chase the last move of a Clean Sweep" },
+    { "path": "heath-flight.jpg", "label": "Clear the fork on Crownline" },
+    { "path": "heath-helmet.jpg", "label": "Look over the bars at the next turn" },
+    { "path": "heath-pan.jpg", "label": "Catch a jump in Trackside replay" },
     { "path": "sprint-gold.jpg", "label": "Beat the gold time on First dive" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "flip-release.jpg", "label": "Time the landing over Cloudspire" }

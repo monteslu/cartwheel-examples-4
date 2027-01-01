@@ -29,6 +29,7 @@ static void parkShade(float s, float d, float h, float radius) {
   parkMark(a, b, radius, 1, .95f);
   parkMark(.5f * (s + a), .5f * (d + b), radius * .92f, 1, .65f);
 }
+#include "heath.inc"
 // Individually angled sprays of broad leaves from the top row of
 // the same atlas as the firs. No billboards turn to follow the lens.
 static void deciduousSpray(P p, P axis, P up, float u, Tint lower, Tint upper) {
@@ -122,6 +123,8 @@ static void hardwood(Broadleaf tree, bool bark) {
     }
   }
 }
+#include "scrub.inc"
+#include "hikers.inc"
 // People on the far paths supply a scale cue even on a HUD-free run.
 // Each stance samples both feet, so a steep face tilts the knees and hips.
 static void walkers(void) {
@@ -137,26 +140,72 @@ static void walkers(void) {
   const unsigned skin[] = {0xa15c45, 0xe1aa83, 0xbd7843, 0x693f2e};
   material(PLAIN);
   seed = 0x2d143839;
+  hikerCount = 0;
   for (unsigned i = 0; i < sizeof groups / sizeof groups[0]; i++) {
+    int firstCoat = (int)(9 * rnd()), stride = rnd() < .5f ? 4 : 5;
     for (int k = 0; k < groups[i][2]; k++) {
       float s = groups[i][0] + .92f * k + .32f * rnd(), d = groups[i][1] + 7 * (rnd() - .5f);
       if (d + 2 > crownWidth(s, 1))
         continue;
-      float scale = .87f + .24f * rnd(), yaw = crownAxis(s) - 1.6f + (rnd() - .5f) * 2.3f;
+      if (n > SEAMS - 800)
+        finishSewing();
+      float scale = .87f + .24f * rnd(), yaw = crownAxis(s) - 1.6f + (rnd() - .5f) * 1.27f;
       P up = PT(0, scale, 0), f = along(yaw, scale), right = lateral(yaw, scale);
       P pt = parkPoint(s, d), hip = add(pt, mul(up, .894f)),
         shoulder = add(add(hip, mul(up, .55f)), mul(f, .044f));
-      P head = add(shoulder, mul(up, .167f));
-      int coat = jackets[(int)(rnd() * 9)], boots = 0x362c28, denim = rnd() < .64f ? 0x282839 : 0x5d5348;
+      P head = add(shoulder, add(mul(up, .202f), mul(f, .031f)));
+      int coat = jackets[(firstCoat + k * stride) % 9], boots = 0x362c28,
+          denim = rnd() < .64f ? 0x282839 : 0x5d5348;
       int face = skin[(int)(rnd() * 4)];
-      rod(hip, shoulder, .166f * scale, .208f * scale, coat, 6);
-      rod(add(shoulder, mul(up, .054f)), head, .088f * scale, .111f * scale, face, 6);
-      rod(head, add(head, mul(up, .13f)), .113f * scale, .087f * scale, rnd() < .73f ? 0x3b251d : 0xd1aa72,
-          6);
-      if (rnd() < .54f)
-        rod(add(hip, add(mul(up, .151f), mul(f, -.2f))), add(shoulder, mul(f, -.17f)), .143f * scale,
-            .128f * scale, denim, 5);
-      int pose = (int)(rnd() * 4);
+      float build = .78f + .33f * rnd();
+      P waist = add(hip, mul(up, .144f)), chest = add(shoulder, mul(up, -.137f));
+      float gusset = build * .177f;
+      SEW(right, f, 11, coat, {add(hip, mul(up, -.062f)), 0, 0, .26f},
+          {add(hip, mul(up, -.042f)), gusset, .115f, .69f},
+          {add(hip, mul(up, -.018f)), gusset * 1.05f, .123f, .96f},
+          {add(hip, mul(up, .015f)), gusset * 1.034f, .119f, .68f},
+          {add(hip, mul(up, .054f)), gusset * 1.093f, .128f, 1.16f}, {waist, gusset * .95f, .116f, .81f},
+          {betweenPoints(waist, chest, .72f), gusset * 1.06f, .129f, 1.04f},
+          {chest, gusset * 1.078f, .137f, .92f}, {add(shoulder, mul(up, -.036f)), .205f, .115f, .99f},
+          {shoulder, .191f, .097f, 1.14f}, {add(shoulder, mul(up, .044f)), .103f, .084f, .76f},
+          {add(shoulder, mul(up, .049f)), 0, 0, .51f});
+      P collar = add(shoulder, mul(up, .045f));
+      SEW(right, f, 9, coat, {add(collar, mul(up, -.034f)), .107f, .095f, .53f},
+          {add(collar, mul(up, .017f)), .115f, .112f, 1.39f},
+          {add(collar, mul(up, .046f)), .087f, .088f, .82f}, {add(collar, mul(up, .047f)), 0, 0, .47f});
+      SEW(right, f, 4, 0x25242a, {add(hip, mul(f, .123f)), .004f, .004f, .74f},
+          {add(waist, mul(f, .118f)), .004f, .004f, .81f}, {add(chest, mul(f, .137f)), .004f, .004f, .89f},
+          {add(collar, mul(f, .111f)), .004f, .004f, .87f});
+      if (rnd() < .57f) {
+        int pack = rnd() < .5f ? 0x3a4748 : 0x854a28;
+        P low = add(waist, mul(f, -.169f)), high = add(shoulder, mul(f, -.172f));
+        SEW(right, f, 9, pack, {add(low, mul(up, -.079f)), 0, 0, .56f}, {low, .153f, .094f, .87f},
+            {betweenPoints(low, high, .32f), .171f, .118f, .87f},
+            {betweenPoints(low, high, .74f), .152f, .108f, 1.09f}, {high, .142f, .083f, 1.2f},
+            {add(high, mul(up, .072f)), 0, 0, .81f});
+        for (int side = -1; side <= 1; side += 2) {
+          P strap = mul(right, .117f * side);
+          SEW(right, f, 5, denim, {add(waist, strap), .018f, .016f, .65f},
+              {add(add(waist, strap), mul(f, .091f)), .024f, .016f, 1.06f},
+              {add(add(chest, strap), mul(f, .112f)), .025f, .016f, 1.19f},
+              {add(add(shoulder, strap), mul(f, .09f)), .027f, .018f, .96f},
+              {add(add(shoulder, strap), mul(up, .051f)), .027f, .018f, .94f},
+              {add(high, strap), .024f, .017f, .54f});
+        }
+      }
+      if (hikerCount >= (int)(sizeof hiker / sizeof hiker[0]))
+        CW_FATAL("Skybreak hillside crowd overflow");
+      hiker[hikerCount++] = (Hiker){.s = s,
+                                    .scale = scale,
+                                    .offset = 6.28f * rnd(),
+                                    .rate = 4.41f + 3.17f * rnd(),
+                                    .head = head,
+                                    .look = along(yaw, 1),
+                                    .across = lateral(yaw, 1),
+                                    .face = face,
+                                    .jacket = coat,
+                                    .pose = (int)(rnd() * 5),
+                                    .active = true};
       float step = .36f * (rnd() - .5f);
       for (int side = -1; side <= 1; side += 2) {
         P offset = add(mul(right, .162f * side), mul(f, step * side));
@@ -164,30 +213,26 @@ static void walkers(void) {
                            d + dot(offset, lateral(crownAxis(s), 1)));
         P ankle = add(foot, mul(up, .068f)), socket = add(hip, mul(right, side * .089f));
         P knee = add(mul(add(socket, ankle), .5f), mul(f, .08f + step * side * .31f));
-        rod(socket, knee, .095f * scale, .076f * scale, denim, 5);
-        rod(knee, ankle, .078f * scale, .044f * scale, denim, 5);
-        rod(ankle, add(ankle, mul(f, .174f)), .078f * scale, .061f * scale, boots, 4);
-        bool high = pose == 1 || (pose == 2 && side == 1), photo = pose == 0;
-        P joint = add(shoulder, mul(right, .16f * side));
-        P elbow =
-            add(joint, add(mul(right, side * (high ? .22f : .09f)), add(mul(up, high    ? .168f
-                                                                                : photo ? -.161f
-                                                                                        : -.288f),
-                                                                        mul(f, photo ? .252f : .061f))));
-        P hand =
-            add(elbow, add(mul(up, high    ? .262f
-                                   : photo ? .269f
-                                           : -.211f),
-                           add(mul(right, side * (photo ? -.215f : .026f)), mul(f, photo ? .044f : .141f))));
-        rod(joint, elbow, .074f * scale, .056f * scale, coat, 5);
-        rod(elbow, hand, .06f * scale, .047f * scale, face, 4);
-        if (photo && side == 1)
-          rod(hand, add(hand, mul(right, -.141f)), .058f * scale, .062f * scale, 0x212124, 4);
+        SEW(right, f, 8, denim, {socket, .105f, .103f, .37f},
+            {betweenPoints(socket, knee, .16f), .104f, .102f, .86f},
+            {betweenPoints(socket, knee, .78f), .076f, .07f, .91f},
+            {betweenPoints(socket, knee, .94f), .077f, .081f, 1.24f}, {knee, .071f, .078f, .79f},
+            {betweenPoints(knee, ankle, .13f), .064f, .064f, .67f},
+            {betweenPoints(knee, ankle, .34f), .072f, .074f, 1.04f},
+            {betweenPoints(knee, ankle, .82f), .047f, .049f, .76f},
+            {betweenPoints(knee, ankle, .91f), .058f, .057f, 1.06f}, {ankle, .051f, .054f, .63f});
+        P sole = add(foot, mul(f, .057f));
+        SEW(right, f, 8, boots, {add(sole, mul(up, -.021f)), 0, 0, .39f}, {sole, .066f, .141f, .81f},
+            {add(sole, mul(up, .03f)), .069f, .149f, 1.32f}, {add(sole, mul(up, .062f)), .065f, .143f, .94f},
+            {add(ankle, mul(up, .036f)), .057f, .068f, 1.1f}, {add(ankle, mul(up, .067f)), 0, 0, .69f});
       }
       parkShade(s, d, 1.75f * scale, .91f);
     }
   }
+  finishSewing();
+  crowdMesh();
 }
+#undef SEW
 static void parkGrove(void) {
   static const float patches[][4] = {
       {17, 35, 8, 9},     {39, 67, 16, 11},  {64, 78, 7, 6},     {81, 57, 9, 7},    {89, 103, 13, 8},
@@ -225,6 +270,8 @@ static void parkGrove(void) {
     for (int i = 0; i < count; i++)
       hardwood(trees[i], k == 0);
   }
+  heathStone(length(route));
+  scrubLine(length(route));
   walkers();
   walkways->version++;
 }

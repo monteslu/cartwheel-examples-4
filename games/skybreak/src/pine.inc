@@ -15,6 +15,7 @@ static void sprayFace(P a, P b, P ra, P rb, float u, Tint root, Tint tip) {
 static P stemAt(P root, P bend, float height, float t) {
   return add(add(root, PT(0, height * t, 0)), mul(bend, t * (.38f + t * .62f)));
 }
+#include "spruce.inc"
 static void pine(P base, float size) {
   // Keep the stand placement independent of the number of branches.
   float chance = rnd(), angle = rnd() * 6.283185f;
@@ -22,6 +23,11 @@ static void pine(P base, float size) {
   float light = .87f + .49f * rnd();
   float bare = .093f + .18f * rnd(), lean = rnd() - .5f;
   unsigned next = seed;
+  if (route == CROWNLINE) {
+    mountainSpruce(base, size, spread, angle, bare, lean, light, chance);
+    seed = next;
+    return;
+  }
   intercept(base, spread, size);
   float transmission = cloudCover(add(base, PT(0, .68f * size, 0)));
   bool old = chance < .23f;

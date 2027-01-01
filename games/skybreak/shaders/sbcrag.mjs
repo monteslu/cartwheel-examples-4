@@ -29,15 +29,35 @@ export function paintCrag(ctx, park) {
   let living = smoothstep(0.27, 0.56, growth).mul(smoothstep(0, 0.16, cover.x)).toVar();
   let albedo = mix(gneiss, grass, living).toVar();
   let ledges;
+  let turfRelief = stems.g.mul(.051);
   if (park) {
     // A branching network of footpaths across the high meadows. Clip
     // the margins with the same erosion field that cuts the turf.
     const mark = texture(p.paths, cover.zw).toVar();
     const worn = smoothstep(-.23, .41, block.x.add(slope.x.mul(.85)).add(chips.w.mul(.55)));
-    const tread = mark.r.mul(chips.z.mul(.81).add(block.w.mul(.54)).add(worn.mul(.42)).add(.64));
-    const chalk = vec3(.35, .233, .12).mul(chips.y.mul(.83).add(slope.z.mul(.48)).add(worn.mul(.42)).add(.82));
-    const tawny = mix(grass.mul(vec3(1.22, 1.04, 0.89)), chalk, smoothstep(.14, .92, tread));
-    const field = mix(grass, tawny, smoothstep(0, 0.18, mark.r)).mul(mark.g.mul(-0.61).add(1));
+    // Foot traffic cuts through the turf to pale chips in compacted
+    // soil. Resolve both the broken lip and centimetre grains in the
+    // binoculars. Keep the gravel irregular on oblique surfaces too.
+    const clinker = noise(point.xz.mul(vec2(21.6,-18.7)).add(point.y.mul(8.4)).add(chips.xy));
+    const sand = noise(vec2(point.y.add(point.x.mul(.62)), point.z.sub(point.x.mul(.41)))
+      .mul(vec2(85.3, 111.9)).add(lichen.yw));
+    const scored = mark.r.add(chips.z.mul(.31)).add(block.w.mul(.27))
+      .add(slope.y.mul(.18)).add(lichen.x.mul(.29)).sub(stems.g.mul(.68)).add(clinker.y.mul(.32)).add(sand.w.mul(.24));
+    const tread = smoothstep(.263,.59,scored).mul(smoothstep(.025,.29,mark.r));
+    const kaolin = smoothstep(.15,.71,block.z.add(worn.mul(.482)).add(chips.y.mul(.47)));
+    const clay = mix(vec3(.167,.112,.067),vec3(.347,.242,.148),kaolin)
+      .mul(chips.y.mul(.87).add(slope.z.mul(.33)).add(lichen.w.mul(.46)).add(worn.mul(.42)).add(.78));
+    const pebble = smoothstep(.166,.349,clinker.x.add(sand.y.mul(.38)).add(lichen.y.mul(.23)));
+    const grit = mix(clay,vec3(.397,.358,.306),pebble.mul(.81))
+      .mul(sand.x.mul(.89).add(clinker.z.mul(.68)).add(lichen.x.mul(.47)).add(1));
+    const depth = pebble.mul(.013).add(clinker.z.mul(.0081)).add(sand.x.mul(.0035));
+    turfRelief = mix(turfRelief,depth.sub(.023),tread);
+    const debris = smoothstep(.079,.56,mark.b.add(chips.w.mul(.23)).add(block.x.mul(.24))
+      .add(lichen.z.mul(.16))).mul(smoothstep(.04,.28,mark.b));
+    const bits = mix(grit,stone.mul(vec3(1.28,1.253,1.16)),smoothstep(-.13,.23,block.y.add(chips.x)));
+    const margin = mix(grass,grass.mul(vec3(1.19,.97,.81)),smoothstep(.024,.24,mark.r));
+    const tawny = mix(margin, bits, debris);
+    const field = mix(tawny,grit,tread).mul(mark.g.mul(-0.67).add(1));
     // Each set of beds has two oblique projections. A single horizontal
     // coordinate collapses into long streaks where a wall turns across it.
     const band = dot(point, vec3(.137, 1, -.083));
@@ -109,6 +129,6 @@ export function paintCrag(ctx, park) {
     const blocks = limestone.mul(bounce).mul(occlusion).mul(streaks).mul(cleft.mul(.63).oneMinus());
     albedo = mix(blocks, field, living).toVar();
   }
-  const height = mix(stone.g.mul(0.38).div(cover.y).add(chips.w.mul(0.041)), stems.g.mul(0.051), living);
+  const height = mix(stone.g.mul(0.38).div(cover.y).add(chips.w.mul(0.041)), turfRelief, living);
   return relief(ctx, albedo, height, 0.023, ledges);
 }

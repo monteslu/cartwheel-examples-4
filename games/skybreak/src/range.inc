@@ -99,9 +99,6 @@ static P bankNormal(P left, P right, P high, P low, P smooth, float shape) {
   P face = t3_vec3_normalize(cross(across, down));
   return t3_vec3_normalize(add(mul(face, shape), mul(smooth, 1 - shape)));
 }
-static Tint blendSun(Tint a, Tint b, float t) {
-  return (Tint){a.r + t * (b.r - a.r), a.g + t * (b.g - a.g), a.b + t * (b.b - a.b)};
-}
 // Measure the visible sky around a fold from the real terrain samples.
 // Each spoke keeps its highest obstruction above the tangent plane.
 // The finite radius leaves broad valleys open while darkening a rock
@@ -203,8 +200,11 @@ static void treeLine(int end) {
           if (t3_vec3_normalize(cross(across, down)).y < .48f)
             continue;
           float t = rnd();
-          P root = add(a, add(mul(across, t), mul(down, (1 - t) * rnd())));
+          float v = (1 - t) * rnd();
+          P root = add(a, add(mul(across, t), mul(down, v)));
           float h = (2.6f + 5.8f * rnd()) * (.8f + .57f * stand);
+          if (route == CROWNLINE)
+            parkShade(s + v, side * (rangeSpan[l] + (rangeSpan[r] - rangeSpan[l]) * t), h, h * .247f);
           pine(add(root, PT(0, -.14f * h, 0)), h);
         }
       }

@@ -9,7 +9,8 @@ static cw_sound sounds[FOLEY_COUNT];
 static cw_sound rolling, airNoise, ratchet, fans, scrub, straw;
 static cw_voice trail, headwind, freewheel, spectators, stones, grass;
 static float rushGain, hubGain, soilGain, sodGain;
-static int cheering;
+static int cheering, shoutTicks, callDelay;
+static cw_voice mountainside;
 static cw_voice loopAtRest(cw_sound source) {
   cw_voice v = cw_audio_play(source, &(cw_play_desc){.loop = true, .volume = .001f});
   cw_voice_set_volume(v, 0);
@@ -73,6 +74,9 @@ static void stopBeds(void) {
   cw_voice_set_volume(trail, 0);
   cw_voice_set_volume(headwind, 0);
   cw_voice_set_volume(freewheel, 0);
+  if (shoutTicks)
+    cw_voice_stop(mountainside, .117f);
+  shoutTicks = callDelay = 0;
   if (cheering)
     cw_voice_stop(spectators, .16f);
   cw_voice_set_volume(stones, 0);
@@ -130,6 +134,67 @@ static void mountainSound(float speed, float gain, bool coast) {
   cw_voice_set_pitch(trail, .64f + .77f * fminf(1, speed / 43) + .31f * slip);
   cw_voice_set_volume(trail, gain * rollingGain * (.18f + wind * .59f + .23f * slip) * (1 - .97f * lift) *
                                  (1 - .36f * g.frontLift));
+}
+// Locate the cheering group in the same world as the listener. The
+// sound travels across the open slope, then drops behind the bike.
+// Keep the end-of-course crowd separate from these shorter responses.
+static void respondToTrick(float oldHeight) {
+  if (g.route != CROWNLINE || g.phase != RACING || !g.trail || !hikerCount || demo)
+    return;
+  if (callDelay > 0)
+    --callDelay;
+  if (shoutTicks && !--shoutTicks)
+    cw_voice_stop(mountainside, .31f);
+  float slope = incline(g.s), yaw = bearing(g.s);
+  P position = ground(g.s, g.x);
+  position.y += 1.61f + g.height;
+  float facing = yaw + (g.scope ? g.pan : g.lookX * 1.38f);
+  float tilt = g.scope ? g.tilt : slope;
+  P aim = add(along(facing, cosf(tilt)), PT(0, -sinf(tilt), 0));
+  P velocity = add(along(yaw, g.bike.speed * cosf(slope)), PT(0, -g.bike.speed * sinf(slope), 0));
+  if (g.bike.airTicks)
+    velocity.y = g.bike.vertical;
+  cw_audio_set_listener(position, velocity, aim, cross(lateral(facing, 1), aim));
+  bool aloft = oldHeight < .84f && g.height >= .84f;
+  bool cheer = g.driftBoost == SLIDE_REPORT || (g.duel.notice == CHASE_NOTICE && g.duel.won) ||
+               (g.setDown == MANUAL_NOTICE && !g.overBalance);
+  if (callDelay || (!aloft && !cheer) || length(route) - g.s < 31)
+    return;
+  float nearest = 49 * 49;
+  Hiker *group = NULL;
+  for (int i = 0; i < hikerCount; i++) {
+    Hiker *person = &hiker[i];
+    if (fabsf(person->s - g.s) > 31)
+      continue;
+    P gap = t3_vec3_sub(person->head, position);
+    float r = dot(gap, gap);
+    if (r < nearest) {
+      nearest = r;
+      group = person;
+    }
+  }
+  if (!group)
+    return;
+  float noise = tuftField(.61f * g.s, group->offset);
+  int style = cheer ? 0 : noise < -.14f ? 1 : noise > .17f ? 2 : 3;
+  const float start[] = {1.57f, .19f, 3.37f, 4.58f};
+  const int hold[] = {78, 64, 79, 62};
+  float offset = start[style] + .142f * noise;
+  cw_voice_3d place = {.position = group->head,
+                       .model = CW_ATTEN_INVERSE,
+                       .ref_distance = 13,
+                       .max_distance = 100,
+                       .rolloff = 1.21f,
+                       .doppler = 1,
+                       .air_absorption = .036f};
+  mountainside = cw_audio_play(fans, &(cw_play_desc){.volume = cheer ? .64f : .524f,
+                                                     .pitch = .86f + .049f * group->offset + .092f * noise,
+                                                     .offset = (int)(offset * cw_sound_source_rate(fans)),
+                                                     .fade_in = .101f,
+                                                     .spatial = true,
+                                                     .space = place});
+  shoutTicks = hold[style];
+  callDelay = 239;
 }
 static void finishCrowd(void) {
   int end = g.sprint ? sprintStart(g.route, g.sprint) + SPRINT_LENGTH : length(g.route);
@@ -335,5 +400,7 @@ static void shutdownRide(void *u) {
   cw_sound_free(airNoise);
   cw_sound_free(ratchet);
   cw_sound_free(fans);
+  cw_sound_free(straw);
+  cw_sound_free(scrub);
   shutdownGame(u);
 }

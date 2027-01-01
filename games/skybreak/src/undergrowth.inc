@@ -58,36 +58,77 @@ static void fern(Footing at, float length, float beam, Tint tips) {
     }
   }
 }
+// Young leaves rise nearly upright from the crown. Older ones bend
+// over the tussock under their own weight. The margins curl at a
+// different rate on each side of the midrib.
+enum { DOCK_LEAVES = 11, DOCK_ROWS = 7 };
 static void dock(Footing at, float size, float beam, Tint tips) {
-  int count = 6 + (int)(rnd() * 9);
+  float soil = tuftField(.67f * at.base.x, .39f * at.base.z);
+  float stress = turnProgress(.34f + .63f * soil + .49f * (rnd() - .5f));
+  float age = turnProgress(.86f * rnd() + .12f);
+  float kind = rnd();
+  int count = 4 + (int)((DOCK_LEAVES - 4) * (.38f * age + .62f * rnd()));
   float start = rnd() * 6.28f;
-  Tint root = lit(tips, .085f);
-  for (int j = 0; j < count && n < MAXV - 16; j++) {
-    float angle = start + j * 2.4f + .71f * (rnd() - .5f);
-    P axis = add(mul(at.across, cosf(angle)), mul(at.uphill, sinf(angle)));
-    P side = unit(cross(axis, at.normal));
-    float l = size * (.42f + .48f * rnd());
-    float w = l * (.097f + .127f * rnd());
-    float tipHeight = l * (.14f + .69f * rnd());
-    float lean = l * (.69f + .31f * rnd());
-    P tip = add(at.base, add(mul(at.normal, tipHeight), mul(axis, lean)));
-    P mid = add(add(mul(at.base, .43f), mul(tip, .57f)), mul(at.normal, l * .31f));
-    P fold = add(mid, mul(at.normal, .21f * w));
-    Tint green = leafLight(lit(tips, .4f + .52f * rnd()), unit(add(at.normal, mul(axis, .49f))), beam);
-    for (int k = -1; k <= 1; k += 2) {
-      P edge = add(mid, mul(side, w * k * (.77f + .42f * rnd())));
-      Tint tone = lit(green, k < 0 ? .61f : 1.22f);
-      leaf(at.base, root, 0);
-      leaf(fold, green, l * .26f);
-      leaf(edge, tone, l * .26f);
-      leaf(edge, tone, l * .26f);
-      leaf(fold, green, l * .26f);
-      leaf(tip, lit(green, 1.35f), l * .31f);
+  float width = .053f + .082f * kind;
+  float lean = .15f + .51f * soil;
+  P up = unit(add(at.normal, PT(0, .52f, 0)));
+  P push = add(mul(at.across, lean), mul(at.uphill, .41f * (rnd() - .52f)));
+  Tint hue = blendSun(tips, t3_color_hex(0x446e38), .36f + .57f * kind);
+  for (int j = 0; j < count && n < MAXV - DOCK_ROWS * 12; j++) {
+    float t = (j + rnd()) / count;
+    float yaw = start + 2.39f * j + (rnd() - .5f) * 1.53f;
+    P axis = add(mul(at.across, cosf(yaw)), mul(at.uphill, sinf(yaw)));
+    P side = unit(cross(axis, up));
+    P out = add(mul(axis, .13f + .72f * t + .23f * rnd()), mul(push, .22f + .42f * rnd()));
+    float reach = size * (.51f + .49f * rnd()) * (.79f + .53f * age) * (.62f + .57f * t);
+    float rise = 1.23f - .65f * t + .33f * (rnd() - .5f);
+    float droop = .34f + .42f * t + .38f * rnd();
+    float w = reach * width * (.63f + .77f * rnd());
+    float bend = reach * (rnd() - .5f) * .59f;
+    float twist = (rnd() - .5f) * 2.73f;
+    float ripple = rnd() * 6.28f;
+    float lobes = rnd() * (2.14f + 4 * kind);
+    float dry = turnProgress((t + .72f * stress + .32f * rnd() - 1.16f) * 2.91f);
+    Tint blade = blendSun(hue, t3_color_hex(0x9d692b), dry);
+    Tint colour = lit(blade, .33f + .42f * rnd());
+    P last = add(at.base, mul(up, -.022f));
+    P margin[2] = {last, last};
+    Tint rib = lit(colour, .091f), rim[2] = {rib, rib};
+    float flex = 0;
+    for (int k = 1; k <= DOCK_ROWS; k++) {
+      float u = (float)k / DOCK_ROWS;
+      float shape = sinf(3.14159f * u);
+      P spine = add(add(at.base, mul(out, reach * u)), mul(up, reach * (rise * u - droop * u * u)));
+      spine = add(spine, mul(side, bend * u * u));
+      P normal = unit(add(up, mul(axis, u * droop * 2 - rise)));
+      float broad = w * sqrtf(fmaxf(0, shape)) * (.67f + .52f * u);
+      float nextFlex = reach * u * .41f;
+      Tint litLeaf = leafLight(lit(colour, .34f + .72f * u), normal, beam);
+      Tint vein = lit(litLeaf, 1.18f + .22f * (1 - dry));
+      for (int l = 0; l < 2; l++) {
+        float sign = l ? 1 : -1;
+        float wave = sinf(ripple + lobes * u * 4.1f + sign * .54f);
+        float roll = twist * u + wave * .154f;
+        float spread = sign * broad * (1 + .21f * wave) * (.81f + .29f * rnd());
+        P edge =
+            add(spine, add(mul(side, spread * cosf(roll)), mul(normal, spread * sinf(roll) - .19f * broad)));
+        Tint surface = lit(litLeaf, .71f + .18f * wave - .19f * sign * sinf(roll) + .17f * rnd());
+        leaf(last, rib, flex);
+        leaf(margin[l], rim[l], flex);
+        leaf(spine, vein, nextFlex);
+        leaf(spine, vein, nextFlex);
+        leaf(margin[l], rim[l], flex);
+        leaf(edge, surface, nextFlex);
+        margin[l] = edge;
+        rim[l] = surface;
+      }
+      rib = vein;
+      last = spine;
+      flex = nextFlex;
     }
   }
 }
-// Use separate streams for the sites and plants. The first pass darkens
-// the contact map, before the second pass fills the outer grass buffer.
+// The impression and grass passes repeat the same list of sites.
 static void undergrowth(int id, bool draw) {
   if (route != CROWNLINE)
     return;
@@ -114,8 +155,9 @@ static void undergrowth(int id, bool draw) {
       continue;
     bool shade = damp + habitat * .47f > .32f && fabsf(x) > bank + .38f && rnd() < .37f;
     float size = shade ? .38f + .43f * rnd() : .17f + .28f * rnd();
-    // At most 12 pairs, two pinnae and a strip of stem per pair.
-    budget += shade ? 7 * 12 * 18 : 14 * 12;
+    // Reserve the same worst case for the soil impression and the
+    // leaf mesh so we never cast a shadow for a plant we cannot draw.
+    budget += shade ? 7 * 12 * 18 : DOCK_LEAVES * DOCK_ROWS * 12;
     if (budget > 16384)
       break;
     float beam = cloudCover(at.base);

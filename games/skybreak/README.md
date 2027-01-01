@@ -1,5 +1,26 @@
 # Skybreak
 
+![Both bikes over the fork on Crownline](art/heath-flight.jpg)
+
+**High Pasture** takes you over the switchbacks above the city.
+Follow the red jersey past the spruce, then look down at the two
+dirt tracks as the ground falls away.
+
+Choose **Play** during the first demo to ride Crownline in **Trail**.
+Follow the red jersey over the first lip. Tap Camera for Helmet,
+Shoulder or Chase.
+
+![The next turn from the bars](art/heath-helmet.jpg)
+
+Hold Display after a jump to watch it again. Tap Camera twice
+for **Trackside**. Hold Brake to rewind and tap Jump to play
+at half speed. The camera stays on the hillside as the bikes go by.
+
+[Trail](#trail) · [Trackside](#trackside) · [Clean Sweep](#clean-sweep) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
+
+<details>
+<summary>More rides, camera views and trick videos</summary>
+
 ![Taking the first drop in the red jersey on an Aurora frame](art/sweep-aurora.jpg)
 
 [Watch all six moves in 30 seconds, with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.45.0/skybreak-preview-sweep.mp4)
@@ -9,16 +30,7 @@ and pump the same landing, balance on the back wheel, ride up the
 bank, catch a slide and pass the red jersey. Earn your first
 new frame at three moves.
 
-Choose **Play** during the first demo to ride Crownline in **Trail**.
-Follow the red jersey over the first lip. Tap Camera for Helmet,
-Shoulder or Chase.
-
 ![Whipping over the fork with the Aurora bars](art/sweep-bars.jpg)
-
-[Trail](#trail) · [Clean Sweep](#clean-sweep) · [Over the divide](#over-the-divide) · [Linked slides](#linked-slides) · [Outside line](#outside-line) · [Manuals](#manuals) · [Breakaway](#breakaway) · [Direct steering](#direct-steering) · [Controls](#riding) · [Build and test](#build-and-test)
-
-<details>
-<summary>More rides, camera views and trick videos</summary>
 
 ![First crest above the river, with the divide behind it](art/divide-drop.jpg)
 
@@ -309,6 +321,24 @@ Each route has separate best distances for assisted and direct
 steering. Practice runs leave those records alone.
 
 ![Riding up the inside bank after setting the front wheel down](art/balance-bank.jpg)
+
+#### High Pasture
+
+Follow the red jersey through the first fork on Crownline. The
+trail climbs into a narrow green saddle. The city is on the left.
+Look across the dip to the right for a walking path under the trees.
+
+![On the exposed edge of the saddle](art/heath-ridge.jpg)
+
+Stop here with Brake held and tap Jump. Turn right and tap Pedal
+to zoom in. A photographer follows the bikes and the walkers wave
+as you pass. Release Brake to leave Lookout.
+
+![The path below the spruce](art/heath-spruce.jpg)
+
+Carry speed over the next rise. You can see the route split again
+below the front wheel. Listen for people cheering from the bank if
+you catch air near them. The sound follows their position as you turn.
 
 #### Clean Sweep
 
@@ -810,9 +840,9 @@ Display on the result screen to watch the approach at half speed.
 
 | Action | In replay |
 | --- | --- |
-| Steer left or right | Move around the rider |
-| Up or down | Move closer or farther away |
-| Camera | Switch between the wide and long lenses |
+| Steer left or right | Orbit the rider or move the Trackside camera along the course |
+| Up or down | Move closer or farther away, or zoom in Trackside |
+| Camera | Cycle through Orbit, Telephoto and Trackside |
 | Brake | Tap to step back a frame or hold to skim backwards |
 | Jump | Play at half speed or pause |
 | Display | Show or hide the replay controls |
@@ -821,6 +851,21 @@ Display on the result screen to watch the approach at half speed.
 Watching a replay preserves the clock, points and record eligibility.
 To change a missed jump, return to the crash screen and hold Brake for
 a practice rewind.
+
+### Trackside
+
+![Replay controls at the jump](art/heath-guide.jpg)
+
+1. Hold Display just after a landing. Hold Brake to find the takeoff.
+2. Tap Camera twice. The lens looks across the trail from the valley
+   side. Steer to move the camera uphill or downhill. Up zooms in.
+3. Rewind a little farther. Tap Display to hide the controls and
+   Jump to watch the pass. Both wheels, the dust and the shadows
+   follow the recorded ride.
+4. Tap Pedal to return. You keep your place, the view you were riding
+   in and your chance at a record.
+
+![The bike crossing the frame at the top of the arc](art/heath-pan.jpg)
 
 ## Pass in the slipstream
 
@@ -1071,6 +1116,22 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+The high pasture ride checks five crests. The lookout test stops
+between the first two forks and tracks a raised hand at 7×. The
+replay checks that the lens stays fixed in world space, then moves
+it along the route, changes the zoom and returns to the live bike.
+
+```sh
+node tests/skybreak-heath.mjs gl --look
+node tests/skybreak-heath.mjs webgpu --switch
+node tests/skybreak-ridgewalk.mjs gl
+node tests/skybreak-ridgewalk.mjs webgpu
+node tests/skybreak-trackside.mjs gl
+node tests/skybreak-trackside.mjs gl --mountains
+node tests/skybreak-trackside.mjs webgpu --jump=6270
+bash scripts/skybreak-heath.sh
+```
 
 The Clean Sweep test follows the same inputs in the native rules
 and the cart. It includes the landing that lights two moves, a

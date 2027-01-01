@@ -23,7 +23,9 @@ static int bestBalance, newManual;
 static int bestSlide, newSkid, bestSweep;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
-static int titleTicks, demo, showcase = -1, replay, longLens;
+enum { ORBIT, TELEPHOTO, TRACKSIDE, SHOTS };
+static int titleTicks, demo, showcase = -1, replay, replayShot;
+static float tracksideStation, tracksideFrame;
 static float orbitYaw, orbitRange;
 static int podiumTime, finishShot, finishHidden;
 static bool atLine(void) { return g.phase == FIRST || g.phase == SECOND; }
@@ -765,6 +767,7 @@ static void fixed(void *u, double dt) {
       cw_input_rumble(0, g.overBalance ? .43f : .22f, .13f, 72);
     }
     rideSound(height, oldBank, oldGap, held[3]);
+    respondToTrick(height);
     // One pulse on entering the exposed strip. Check the live run
     // only, so seeking a replay cannot fire the controller.
     if (g.direct && g.phase == RACING && !g.height && oldMargin >= .61f && marginAtWheel() < .61f)
@@ -950,6 +953,7 @@ static void init(void *u) {
   cw_debug_i32("game.skidCount", &g.skidCount);
   cw_debug_i32("game.skidTime", &g.skidTime);
   cw_debug_i32("game.bestSlide", &bestSlide);
+  cw_debug_i32("game.applause", &shoutTicks);
   cw_debug_i32("game.sweep", &g.sweep.count);
   cw_debug_i32("game.sweepMoves", &g.sweep.active);
   cw_debug_i32("game.sweepPeak", &g.sweep.best);
@@ -999,7 +1003,12 @@ static void init(void *u) {
   cw_debug_i32("game.finishShot", &finishShot);
   cw_debug_i32("game.finishHidden", &finishHidden);
   cw_debug_i32("game.replay", &replay);
-  cw_debug_i32("game.lens", &longLens);
+  cw_debug_i32("game.lens", &replayShot);
+  cw_debug_f32("game.trackside", &tracksideStation);
+  cw_debug_f32("game.framing", &tracksideFrame);
+  cw_debug_f32("game.lensX", &tracksideEye.x);
+  cw_debug_f32("game.lensY", &tracksideEye.y);
+  cw_debug_f32("game.lensZ", &tracksideEye.z);
   cw_debug_i32("game.replayRun", &replayRun);
   cw_debug_i32("game.replayHUD", &replayHUD);
   cw_debug_i32("game.reviewing", &reviewing);

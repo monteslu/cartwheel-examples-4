@@ -195,3 +195,7 @@ static void shadePatch(P smooth, float blend) {
     *c = daylight(*c, normal, cloudCover(v[i]));
   }
 }
+
+static Tint blendSun(Tint a, Tint b, float t) {
+  return (Tint){a.r + t * (b.r - a.r), a.g + t * (b.g - a.g), a.b + t * (b.b - a.b)};
+}

@@ -71,6 +71,7 @@ static int n, tex, route = -1;
 static int uncut;
 static bool washout(float s) { return !uncut && voidAt(route, s); }
 static bool bareRock(void) { return route == CATHEDRAL || route == ICEFALL; }
+static P tracksideEye;
 static P xyz[MAXV];
 static Tint rgb[MAXV];
 static t3_vec2 uv[MAXV];
@@ -1551,16 +1552,12 @@ static void view(void) {
       pitch = sight + (intro ? 0 : .84f * aim);
     }
   }
-  float zoom = observing            ? viewPower(g.scope)
-               : falling            ? fallZoom()
-               : resultView         ? finishZoom()
-               : replay && longLens ? 1.58f
-               : flipView()         ? 1.43f
-                                    : 1;
-  if (eye->zoom != zoom) {
-    eye->zoom = zoom;
-    t3_camera_update_projection_matrix(eye);
-  }
+  float zoom = observing                           ? viewPower(g.scope)
+               : falling                           ? fallZoom()
+               : resultView                        ? finishZoom()
+               : replay && replayShot == TELEPHOTO ? 1.58f
+               : flipView()                        ? 1.43f
+                                                   : 1;
   if (falling) {
     P lens = fallCamera(&facing, &pitch);
     x = lens.x;
@@ -1589,6 +1586,21 @@ static void view(void) {
     P arm = add(mul(back, cosf(orbitYaw)), lateral(angle, sinf(orbitYaw)));
     float uphill = fmaxf(0, mountainSide() * sinf(orbitYaw));
     P lens = add(target, mul(add(arm, mul(normal, .16f + .55f * uphill * uphill)), orbitRange));
+    if (replayShot == TRACKSIDE) {
+      // The lens stays on the valley side even as the hillside bends.
+      // Ease out into an establishing shot outside the selected jump,
+      // then follow the waist through the pass with a level horizon.
+      lens = tracksideEye;
+      float reach = 10.7f;
+      P delta = difference(target, lens);
+      float distance = sqrtf(dot(delta, delta));
+      float far = fmaxf(0, distance - reach);
+      float height = tracksideFrame + .095f * far;
+      zoom = fminf(16, fmaxf(.84f, 1.37456f * distance / height));
+      float lead = fminf(1.02f, .121f * height);
+      target = add(target, along(angle, lead * cosf(inclineAngle)));
+      target.y -= lead * sinf(inclineAngle);
+    }
     x = lens.x;
     y = lens.y;
     z = lens.z;
@@ -1596,6 +1608,10 @@ static void view(void) {
     facing = atan2f(ray.x, -ray.z);
     pitch = atan2f(-ray.y, hypotf(ray.x, ray.z));
     bank = 0;
+  }
+  if (eye->zoom != zoom) {
+    eye->zoom = zoom;
+    t3_camera_update_projection_matrix(eye);
   }
   if (observing) {
     facing = angle + g.pan;
@@ -1703,8 +1719,10 @@ static void view(void) {
     cockpit(angle, facing, pitch, incline(s));
   P right = t3_vec3_apply_quat(PT(1, 0, 0), eye->base.quaternion);
   P up = cross(right, forward);
-  if (route == CROWNLINE)
+  if (route == CROWNLINE) {
+    moveCrowd(s);
     moveDivide(PT(x, y, z), forward, right, up);
+  }
   scatter(right, up);
   lightAir(PT(x, y, z), forward, right, up);
   t3_renderer_reset_bindings(render);

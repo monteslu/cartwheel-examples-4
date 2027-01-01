@@ -31,6 +31,10 @@ static void shadeMeadow(void) {
   if (route == CROWNLINE)
     cw_surface_set_float(citySky, "sbsky", "wind", seconds);
   cw_surface_set_float(blades, "sbblade", "wind", seconds);
+  cw_surface_set_float(trailMaterial, "sbtread", "wind", seconds);
+  cw_surface_set_float(cragMaterial, "sbcrag", "wind", seconds);
+  if (parkMaterial)
+    cw_surface_set_float(parkMaterial, "sbcrown", "wind", seconds);
   cw_surface_set(blades, "sbblade", "axisU", (float[]){shadowX.x, shadowX.y, shadowX.z}, 3);
   cw_surface_set(blades, "sbblade", "axisV", (float[]){shadowY.x, shadowY.y, shadowY.z}, 3);
   const char *origins[FIELD] = {"other", "player", "third", "fourth"};
