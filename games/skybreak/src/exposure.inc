@@ -1,6 +1,6 @@
 // Sample the resolved HDR frame along the projected motion of the ground.
 // The ground plane approaches the camera fastest at the foot of the view.
-// Leave the horizon, rider and front wheel sharp. Bars and HUD draw later.
+// Leave the horizon, rider and front wheel sharp. The lens uses coverage to protect the bars.
 enum { GRID_X = 48, GRID_Y = 30 };
 static t3_mesh *lens;
 static void setupExposure(void) {

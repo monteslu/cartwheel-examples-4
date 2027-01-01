@@ -1,0 +1,328 @@
+"""Build both sides of the long-travel bike in rider coordinates.
+
+Millimetres, +X rider's right, +Y up, -Z ahead. Each cross section
+carries its finish and occlusion. Brake travel is a second pose.
+"""
+import struct
+import sys
+from pathlib import Path
+import numpy as np
+from occlusion import visibility
+
+# sRGB, smoothness, metal, cloth
+carbon = (0x242528, .49, .21, 0)
+alloy = (0x252528, .74, .41, 0)
+rubber = (0x24252a, .18, .01, .19)
+hose = (0x191b21, .39, 0, .10)
+silver = (0x989999, .87, .65, 0)
+dark = (0x16171d, .30, .07, 0)
+gun = (0x444440, .68, .52, 0)
+blue = (0x1467a0, .8, .45, 0)
+leather = (0x202126, .16, .02, .78)
+mesh = (0x2c2b2e, .08, .0, 1)
+suede = (0x1c1f24, .08, 0, 1)
+reflector = (0xeee4d8, .16, 0, .75)
+thread = (0x88837c, .10, 0, .92)
+orange = (0xec681e, .13, 0, 1)
+red = (0x9c310e, .1, 0, .95)
+brass = (0x996533, .77, .53, 0)
+
+verts, normals, indices, finish, travel = [], [], [], [], []
+side = 1
+count = 0
+
+
+def unit(x):
+    return x / np.maximum(1e-8, np.linalg.norm(x, axis=-1, keepdims=True))
+
+
+def loft(p, mat, motion=None, closed=True):
+    global count
+    u, v, _ = p.shape
+    a = np.gradient(p, axis=0)
+    b = np.roll(p, -1, axis=1) - np.roll(p, 1, axis=1)
+    if not closed:
+        b[:, (0, -1)] = np.gradient(p, axis=1)[:, (0, -1)]
+    n = unit(np.cross(a, b))
+    centre = p.mean(axis=1, keepdims=True)
+    flip = np.sum(n * (p - centre)) < 0
+    if not closed:
+        flip = np.sum(n[..., 1]) < 0
+    if flip:
+        n = -n
+    mir = [side, 1, 1]
+    verts.append((p * mir).reshape(-1, 3))
+    normals.append((n * mir).reshape(-1, 3))
+    faces = np.arange((u - 1) * v).reshape(u - 1, v)
+    wrap = np.roll(faces, -1, axis=1)
+    if not closed:
+        faces, wrap = faces[:, :-1], wrap[:, :-1]
+    f = np.stack((faces, faces + v, wrap, wrap, faces + v, wrap + v), axis=-1).reshape(-1, 3)
+    indices.append(count + (f[:, ::-1] if flip != (side < 0) else f))
+    if motion:
+        q = motion(p)
+        if q.shape[-1] == 3:
+            q = np.concatenate((q, np.zeros_like(q[..., :1])), axis=-1)
+        travel.append((q * [side, 1, 1, 1]).reshape(-1, 4))
+    else:
+        travel.append(np.zeros((u * v, 4)))
+    c, g, m, soft = mat
+    finish.append(np.tile([c >> 16, c >> 8 & 255, c & 255, g * 255, m * 255, soft * 255], (u * v, 1)))
+    count += u * v
+
+
+def curve(keys, steps):
+    """Centrally differenced cubic spline through the section centres."""
+    p = np.array(keys, float)
+    if steps == 1:
+        return p
+    tangents = np.gradient(p, axis=0)
+    t = np.arange(steps)[:, None] / steps
+    return np.vstack([p[i] + (p[i + 1] - p[i]) * t * t * (3 - 2 * t)
+                      + (tangents[i] * (1 - t) - tangents[i + 1] * t) * t * (1 - t)
+                      for i in range(len(p) - 1)] + [p[-1:]])
+
+
+def superellipse(angle, power):
+    x = np.cos(angle)
+    return np.sign(x) * np.abs(x) ** power
+
+
+def tube(keys, mat, sides=16, steps=1, ref=(0, 1, 0), power=1, motion=None, adjust=None):
+    sections = curve(keys, steps)
+    c = sections[:, None, :3]
+    tangent = unit(np.gradient(c, axis=0))
+    u = unit(np.cross(tangent, ref))
+    v = np.cross(u, tangent)
+    a = np.arange(sides)[None, :, None] * (2 * np.pi / sides)
+    r = np.maximum(.06, sections[:, None, 3:4])
+    h = np.maximum(.06, sections[:, None, -1:])
+    p = c + u * superellipse(a, power) * r + v * superellipse(a - np.pi / 2, power) * h
+    if adjust:
+        p = adjust(p, c)
+    loft(p, mat, motion)
+
+
+def stud(x, y, z, profile, mat, sides=16, motion=None):
+    tube([(x, y + h, z, r) for h, r in profile], mat, sides, ref=(1, 0, 0), motion=motion)
+
+
+def bolt(x, y, z, size=1):
+    # Lower flared washer and the bevel and socket of the bolt itself.
+    def lathe(rings, mat, sides=14):
+        stud(x, y, z, np.array(rings) * size, mat, sides)
+    lathe([(-4, 4.5), (-.7, 4.55), (-.4, 4.2), (-.33, 3.3)], dark)
+    lathe([(-1, 3.86), (.55, 3.87), (.92, 3.43), (1.02, 2.1)], silver)
+    lathe([(1.03, 2.25), (.73, 1.94), (-.6, 1.89), (-.69, .1)], dark, 6)
+
+
+def sleeve(x, w, y, z, r, mat, slope=.0, sides=24):
+    profile = [(0, r - 3), (.06, r - .6), (.16, r), (.85, r), (.96, r - .52), (1, r - 3)]
+    tube([(x + d * w, y, z + d * w * slope, h) for d, h in profile], mat, sides)
+
+
+def stem():
+    tube([(0, -4, -14, 19, 16), (0, -3, -5, 21, 18), (0, -3, 18, 21, 15),
+          (0, -5, 32, 18, 14), (0, -10, 47, 23, 11), (0, -10, 57, 19, 9)], alloy, 28, 3, power=.6)
+    stud(0, -3, 48, [(-57, 19), (-26, 20), (-23, 18), (9, 18), (12, 17),
+                     (13, 15), (14, 13), (14.22, 7), (13, 6), (10, 4)], gun, 32)
+    stud(0, 12, 48, [(-1, 15), (.62, 14), (1.24, 11), (1.32, 7), (.85, 6)], alloy, 32)
+    bolt(0, 13.77, 48, 1.39)
+
+
+def bar():
+    tube([(-1, 0, 0, 17.44), (62, 0, 0, 17.42), (99, 2, 1, 16.5), (145, 12, 4, 14.4),
+          (178, 17, 8, 12.4), (222, 20, 13, 11.11), (272, 21, 20, 11.1),
+          (390, 23, 37, 11.1)], carbon, 32, 6)
+    sleeve(14, 15, 0, 0, 20, alloy, sides=32)
+    # Reinforced bridge, machined slots and paired clamping screws.
+    for z in (-17, 17):
+        tube([(21, 3, z, 7, 7), (21, 12, z, 7, 7), (21, 14, z, 6.9, 6.8),
+              (21, 15, z, 6, 6), (21, 15.2, z, .3, .3)], alloy, 16, ref=(1, 0, 0), power=.69)
+        bolt(21, 16, z, 1.09)
+    for t, y in ((34, 0), (40, -.12)):
+        sleeve(t, 1.6, y, 0, 17.55, gun)
+    tube([(0, -33, 49, 17, 10), (29, -34, 46, 10, 9), (54, -34, 45, 22, 11),
+          (71, -34, 45, 12, 11)], alloy, 24, 3, power=.68)
+    stud(55, -32, 45, [(-122, 15), (-32, 15), (-28, 16), (-12, 16)], brass)
+    stud(55, -32, 45, [(-11, 19), (10, 19), (14, 16), (16, 15), (17, 11)], dark, 24)
+    stud(55, -32, 45, [(12, 14), (17, 14), (19, 13), (20, 12), (21, 9)], blue, 24)
+    bolt(55, -8, 45, 1.3)
+    # Knurled grip, lock rings and end plug.
+    tube([(251, 21, 17, 12), (254, 21, 17.4, 14.7), (267, 21, 19.5, 15),
+          (374, 23, 34.9, 15.9), (387, 23, 36.7, 16), (390, 23, 37, 14)], rubber, 28)
+    for pos, w, r, mat in [(242, 8, 13, dark), (251, 9, 15.9, gun), (260, 2, 15.5, dark),
+                           (378, 11, 17, alloy), (389, 4, 16, dark)]:
+        sleeve(pos, w, 21 + (pos - 250) * .016, 17 + (pos - 250) * .144, r, mat, .144)
+    bolt(255, 38.9, 17.72, .69)
+    for i in range(10):
+        sleeve(263 + i * 2.6, 1.28, 21.2, 19 + i * .38, 15.28, rubber, .144, 16)
+
+
+def squeeze(p):
+    # Rotate 15 degrees about the vertical hinge.
+    x, z = p[..., 0] - 223, p[..., 2] + 30
+    return np.stack((-.034 * x - .259 * z, x * -.027, .259 * x - .034 * z), -1)
+
+
+def trigger(p):
+    follow = np.clip((24 - p[..., 2]) * .021, 0, 1)
+    return squeeze(p) * follow[..., None]
+
+
+def hydraulic():
+    # Split clamp and the forged body of the master cylinder.
+    sleeve(215, 18, 20, 13.4, 15.37, alloy, .14)
+    for z in (-1, 26):
+        stud(224, 21, z, [(-11, 8), (8, 8), (10, 7), (10.1, .3)], alloy)
+        bolt(224, 34.6, z, .96)
+    tube([(224, 20, 10, 9, 8), (222, 20, -4, 9, 8), (216, 18, -15, 14, 9),
+          (210, 17, -26, 24, 10), (208, 17, -33, 25, 9), (207, 17, -41, 19, 8),
+          (207, 17, -43, 14, 6), (207, 17, -44, .2, .2)], alloy, 20, 2, power=.6)
+    tube([(183, 19, -32, 1, 1), (185, 19, -32, 9, 7), (190, 19, -32, 11, 8),
+          (215, 19, -32, 11, 8), (226, 19, -32, 9, 8)], gun, 18, power=.52)
+    tube([(185, 27, -32, 6, 1.5), (189, 27, -32, 9, 1.8), (213, 27, -32, 9, 1.8),
+          (222, 27, -32, 5, 1.5)], alloy, power=.55)
+    bolt(192, 29, -32, .76)
+    bolt(209, 29, -34, .62)
+    stud(223, 20, -30, [(-10, 8), (9, 9), (10, 8), (10.2, 3)], dark)
+    bolt(223, 31, -30, 1.13)
+    stud(232, 20, -16, [(-6, 4), (7, 5), (8, 4), (8.1, .2)], red)
+    bolt(232, 28, -16, .65)
+    tube([(222, 20, -30, 7, 6), (237, 19, -31, 7, 5), (251, 18, -35, 6, 4.6),
+          (271, 16, -41, 5, 4.9), (297, 14, -42, 4.6, 5.2), (308, 14, -44, 5, 5.5),
+          (313, 14, -46, 4, 4), (315, 14, -46, .2, .2)], gun, 16, 3, power=.8, motion=squeeze)
+    # Hose crimp and bleed ferrule on each line.
+    for x, w, r, mat in ((177, 9, 5, gun), (170, 7, 5.4, alloy), (168, 3, 4.5, silver)):
+        sleeve(x, w, 18, -32 + .21 * (x - 177), r, mat, .21, 12)
+    for line in (0, 1):
+        q = 1.5 + 3.4 * side
+        begin = [(174, 18, -32, 2.72), (150, 17, -37, 2.63)] if not line else [
+            (229, 11, -4, 2.26), (175, 9, -16, 2.19)]
+        d = line * 27
+        end = [(112, 25 + q - .37*d, -68 + d, 2.49), (66, 26 + q - .37*d, -99 + d, 2.58),
+               (28 + q, 8 - .48*d, -109 + d, 2.44), (8 + 2*q, -23 - .67*d, -96 + d, 2.48),
+               (1 + q, -64, -84 + d, 2.46), (-9, -124, -23, 2.48), (-50, -156, 34, 2.46)]
+        def bend(p):
+            arch = np.clip((-p[..., 2] - 37 + d) / (61 if line else 59), 0, 1)
+            return np.concatenate((np.zeros_like(p), (arch * (7 + q * .56))[..., None]), axis=-1)
+        tube(begin + end, hose, 12, 5, ref=(.34, 1, -.1), motion=bend)
+
+
+def glove():
+    # Rounded palm and the back of the hand, running forward to the
+    # individual knuckles. Constrict the wrist underneath the cuff.
+    def wrinkle(p, c):
+        x, y, z = np.moveaxis(p, -1, 0)
+        rear = np.clip((z - 5) / 45, 0, 1)
+        p[..., 1] += rear * (.82 * np.sin(z * .43 - x * .082 + side) + .38 * np.sin(z * .77 + x * .15))
+        return p
+    tube([(334, 8, 108, 26, 16), (334, 8, 95, 29, 18), (332, 11, 85, 35, 23),
+          (330, 16, 64, 44, 24), (326, 21, 40, 46, 21), (324, 32, 24, 45, 15),
+          (323, 38, 12, 43, 11), (324, 39, 6, 37, 8), (324, 39, 2, 23, 1)],
+         leather, 32, 4, power=.82, adjust=wrinkle)
+    # Soft thumb folds around the inboard end of the grip.
+    tube([(318, 14, 66, 17), (297, 12, 56, 15), (285, 6, 37, 15),
+          (281, 1, 22, 13), (285, 0, 12, 12), (292, 1, 6, 10), (298, 2, 4, .1)],
+         suede, 18, 3, ref=(0, 1, .35))
+    # The three shorter fingers each wrap under the grip at a slightly
+    # different angle. Thin piping follows the protective outer panels.
+    for i in range(3):
+        x = 314 + i * 22 - i * i * .85
+        y, z = 22.5, 25 + i * 3
+        r = 11.83 - .48 * i
+        def section(a, radius):
+            t = np.deg2rad(a)
+            reach = 24.6 + .4 * i
+            return (x - .017*a, y + reach*np.cos(t), z - reach*np.sin(t), radius, radius*.92)
+        finger = [section(a, r*s) for a, s in [(-14,.87),(13,1.08),(35,1),(47,.9),(62,1.01),
+                                                (89,1),(105,.88),(124,.97),(150,.86),(167,.52),(171,.09)]]
+        tube(finger, mesh, 16, 3, ref=(1, 0, 0), power=.83)
+        tube([(x, 44, z+16, 4, 2), (x-.6, 51, z+7, 9, 5), (x-.6, 54, z-4, 10, 6), (x-1, 53, z-14, 9, 5),
+              (x-2, 46, z-22, 8, 4.5), (x-2, 39, z-23, 5, 3), (x-2, 34, z-23, 2, .45)], leather, 16, 3,
+             ref=(0, .83, -.57), power=.98)
+        tube([(x+4, 55, z+4, .32), (x+6, 59, z-8, .55), (x+5, 56.4, z-14, .48),
+              (x+4, 48, z-23, .17)], thread, 7, 3)
+    # Index fingertip folds over the brake. Its base stays anchored at
+    # the first knuckle while the upper joints follow the lever.
+    tube([(296, 30, 46, 12), (293, 40, 28, 13), (291, 47, 12, 13.1), (289, 45, -7, 11.8),
+          (287, 40, -26, 11), (286, 34, -43, 11.9), (286, 24, -53, 11.1),
+          (287, 12, -54, 10.2), (287, 7, -52, 8.1), (287, 3, -49, .3)],
+         leather, 20, 4, ref=(1, 0, 0), power=.84, motion=trigger)
+    tube([(290, 52, 17, 4, 2), (290, 56.4, 7, 10, 5.5), (289, 53.8, -8, 10, 4.9),
+          (287, 48.6, -26, 10, 4.2), (286, 44, -39, 9, 4.5), (286, 38, -48, 9, 3.5), (286, 33, -51, 6, 2)],
+         orange, 16, 3, ref=(0, 1, -.25), power=.77, motion=trigger)
+    for offset in (-7, 7):
+        tube([(290+offset,58,11,.3), (290+offset,59,1,.66), (288+offset,54.8,-16,.48),
+              (287+offset,48.6,-31,.29)], red, 7, 3, motion=trigger)
+    # The stretch mesh runs under the knuckle pads between two seams.
+    tube([(335, 31, 90, 23, 3), (332, 36.3, 75, 28, 4), (328, 40, 54, 33, 5),
+          (325, 43, 35, 34, 6), (325, 47, 19, 32, 6), (327, 48, 12, 20, 4)],
+         mesh, 30, 4, power=.74, adjust=wrinkle)
+    tube([(372, 23, 51, .25), (366, 38, 47, 2), (360, 43, 39, 3.4),
+          (354, 48, 29, 3.3), (344, 52, 17, 3.5), (340, 51, 10, 1)], orange, 12, 4)
+    for offset in (-1, 1):
+        tube([(321 + 21*offset, 48, 12, .24), (324+17*offset, 50.7, 26, .63),
+              (324+24*offset, 47, 37, .67), (327+26*offset, 43, 52, .59),
+              (331+25*offset, 36, 78, .39)], suede, 7, 4)
+    tube([(290, 25, 39, .5, .5), (295, 39, 43, 3, 1), (305, 45.5, 46, 5.8, 1.8),
+          (322, 46, 57, 7.1, 1.6), (339, 43, 59, 5.3, 1.35), (351, 41, 56, 4, 1.25),
+          (365, 34, 48, .62, .28)], reflector, 12, 4, power=.45)
+    # Lace the reflective strip to its dark backing. Each stitch
+    # sinks back into the fabric at the ends.
+    tube([(295, 37, 43, 2, 1), (305, 44, 46, 7.2, 1.7),
+          (322, 44.7, 57, 9, 1.7), (339, 41.7, 59, 6.6, 1.7),
+          (351, 39.5, 56, 5.4, 1.5), (365, 33, 48, .83, .35)], suede, 12, 4, power=.5)
+    seam = curve([(300, 43, 45), (306, 46.8, 51), (321, 47, 62),
+                  (335, 44.5, 64), (347, 42.8, 62), (360, 36, 54)], 7)
+    for start, stop in zip(seam[::2], seam[1::2]):
+        mid = .52 * start + .48 * stop + [0, .31, 0]
+        tube([(*start, .25), (*mid, .36), (*stop, .24)], thread, 6)
+    tube([(331, 8, 73, 39, 26), (332, 10, 77, 40, 29), (333, 9, 85, 39, 27),
+          (335, 8, 99, 37, 27), (335, 7, 103, 33, 21)], suede, 32, 3, power=.83)
+    tube([(332, 9, 83, 40, 28), (334, 9, 86, 40, 29), (334, 9, 97, 41, 30),
+          (335, 8, 101, 41, 30), (335, 8, 103, 40, 28), (335, 8, 104, 36, 26)], leather, 32, 2, power=.81)
+    for z in (86, 100):
+        tube([(333, 9, z, 40, 29), (333, 9, z+.58, 41.3, 30.5),
+              (333, 9, z+1, 39, 28)], thread, 32, power=.84)
+    # Velcro tab and the grip point on the wrist.
+    tube([(313, 24, 89, 3, 1), (324, 36, 91, 6, 2.2), (340, 39, 92, 6.6, 2.8),
+          (352, 36.2, 93, 6.3, 2.6), (363, 28, 94, 5, 1.9), (367, 22, 93, 1, 1)],
+         rubber, 10, 3, power=.55)
+    tube([(352, 38.5, 87, .65), (353, 38.9, 91, 1.35), (353, 38.4, 96, .68)],
+         orange, 8, 3)
+    # Loose sleeve bunched up over the wrist.
+    def folds(p, c):
+        x, y, z = np.moveaxis(p, -1, 0)
+        amplitude = 2.24 * np.sin(.16*z + .044*y - .06*x + side)
+        warp = np.sin(.20*z - .026*y + .087*x - side) + .56 * np.sin(.38*z - .071*x)
+        return p + unit(p - c) * (np.clip((z-107)/12, 0, 1) * (amplitude + 1.36*warp))[..., None]
+    tube([(333, 8, 92, 33, 23), (334, 8, 99, 36, 23), (335, 6, 105, 40, 28),
+          (335, 6, 116, 39, 29), (337, 4, 124, 44, 35), (345, 0, 148, 47, 38),
+          (356, -4, 175, 50, 42), (377, -17, 216, 56, 48)], orange, 32, 6, adjust=folds)
+    tube([(335, 6, 111, 39, 30), (335, 6, 112, 40, 31),
+          (335, 6, 114, 39, 30)], red, 32, adjust=folds)
+
+
+def save(path):
+    points, n, faces = np.vstack(verts), np.vstack(normals), np.vstack(indices)
+    assert count < 65536 and np.isfinite(points).all()
+    occ = visibility((points * .003).astype('f'), n, faces.astype('i'), 96)
+    color = np.column_stack((np.vstack(finish), (occ * .91 + .09) * 255))
+    with Path(path).open('wb') as out:
+        out.write(struct.pack('<II', count, faces.size))
+        faces.astype('<u2').tofile(out)
+        np.rint(points * 64).astype('<i2').tofile(out)
+        np.rint(n * 127).astype('i1').tofile(out)
+        np.clip(np.rint(color), 0, 255).astype('u1').tofile(out)
+        np.clip(np.rint(np.vstack(travel) * 4), -127, 127).astype('i1').tofile(out)
+    print(count, 'vertices,', len(faces), 'triangles,', Path(path).stat().st_size, 'bytes')
+
+
+if __name__ == '__main__':
+    stem()
+    for side in (-1, 1):
+        bar()
+        hydraulic()
+        glove()
+    save(sys.argv[1])

@@ -3,6 +3,7 @@ import { call, openCart } from './lib/romdev.mjs';
 import assert from 'node:assert/strict';
 
 const crown = process.argv.includes('--crown');
+const helmet = process.argv.includes('--helmet');
 for (const gpu of ['webgpu', 'gl']) {
   const h = await openCart('skybreak', {
     gpu, tag: 'skybreak', load: gpu === 'webgpu' ? { gpuTiming: true } : {},
@@ -19,7 +20,7 @@ for (const gpu of ['webgpu', 'gl']) {
       await call('input', { op: 'set', ports: [{}] }, h.session);
       await h.step(3);
     }
-    await call('input', { op: 'set', ports: [{ r: true }] }, h.session);
+    await call('input', { op: 'set', ports: [{ r: !helmet }] }, h.session);
     await h.step(3);
     await call('input', { op: 'set', ports: [{ south: true }] }, h.session);
     await h.step(16);
@@ -27,7 +28,7 @@ for (const gpu of ['webgpu', 'gl']) {
     const state = await h.state();
     assert.equal(state['game.phase'], 1);
     assert.equal(state['game.route'], crown ? 6 : 0);
-    assert.equal(state['game.camera'], 1);
+    assert.equal(state['game.camera'], helmet ? 0 : 1);
     assert.ok(state['game.tick'] >= 125);
     for (const [key, values] of Object.entries(result.series)) {
       const samples = values.filter(Number.isFinite).sort((a, b) => a - b);

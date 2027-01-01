@@ -13,9 +13,11 @@ export function surface({ TSL, p, base, caster }) {
   const ray = attribute('sensor', 'vec4');
   const uv = ray.xy;
   const sample = (at) => texture(p.film, at).rgb;
-  let sum = sample(uv);
+  // Camera-mounted gear stays sharp while the passing ground blurs.
+  const center = texture(p.film, uv).toVar();
+  let sum = center.rgb;
   for (let tap = 1; tap <= 6; tap++) {
-    const shift = ray.zw.mul(tap / 6);
+    const shift = ray.zw.mul(center.a).mul(tap / 6);
     sum = sum.add(sample(uv.add(shift))).add(sample(uv.sub(shift)));
   }
   const exposed = sum.div(13).mul(p.exposure).toVar();

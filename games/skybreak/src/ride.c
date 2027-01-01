@@ -430,6 +430,9 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
   r->tick++;
+  r->brakePull += ((brake ? 1.f : 0) - r->brakePull) * (brake ? .35f : .26f);
+  if (r->brakePull < .0001f)
+    r->brakePull = 0;
   if (r->showAward)
     --r->showAward;
   if (r->expires && !--r->expires)

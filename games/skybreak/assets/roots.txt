@@ -1,6 +1,6 @@
 project.cwproj
 scenes/main.cwscene
-bars.png
+cockpit.bin
 meadow.png
 soil.png
 vista.png

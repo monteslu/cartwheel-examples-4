@@ -18,7 +18,7 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Looking down from the first jump above the river on Crownline](games/skybreak/art/crownline.jpg)
 
-[Watch Crownline from the handlebars at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-crownline-618baaffcd.mp4)
+[Watch Crownline from the handlebars at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-crownline-a887d92f37.mp4)
 
 Race a mountain bike down narrow trails cut into mountainsides above valleys, coral reefs and glaciers. Steer into the
 bends, jump the washouts at red flags and chain orange gates for speed. Beat the rider

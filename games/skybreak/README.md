@@ -7,7 +7,7 @@ Climb the far wall of the bowl and jump just before the crest. The city comes
 into view while you are airborne. Look for the long bend past the line of trees.
 Go left for the teal flags after the second gate to pass the red jersey.
 
-[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-preview-crownline-618baaffcd.mp4)
+[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-crownline-a887d92f37.mp4)
 
 ![Looking over the front wheel at the city below Crownline](art/crownline.jpg)
 
@@ -410,6 +410,10 @@ to join the four segments with audio at `out/gate/skybreak/cloudspire-webgpu.mp4
 Use `gl` in both commands for OpenGL. Run `scripts/skybreak-shoulder.sh` after
 the WebGPU capture to refresh the Shoulder loop and lower mountain stills.
 Use `node tests/skybreak-play.mjs --views` to check stick response, fork travel, camera changes, spins and landing boosts.
+Use `tests/skybreak-brakes.mjs` on GL and WebGPU to check the brake pull,
+release and front wheel lift. It measures finger travel in the rendered frames.
+Add `--video` for the same sequence in motion.
+
 Run `node tests/skybreak-rider.mjs` after the two views runs to compare the helmet,
 number, shorts and hub on the actual rendered bikes.
 Use `node tests/skybreak-play.mjs --lower` for the lower Cloudspire turns on both backends.
@@ -469,7 +473,9 @@ takes thirteen samples along the projected motion of the grass in one pass.
 The effect fades toward the centre of the trail and beyond the downhill edge.
 Exposure follows the light on the next stretch of dirt. Highlights roll off
 gradually to keep the snow line visible from the shade of the hollow.
-The bars and brake cables frame the rotating 3D front wheel in Helmet view.
+In Helmet view, pull the brake to see the gloved fingers curl around the levers.
+The brake hoses flex under load and the metal catches the sun as the bars turn.
+The camera uses the coverage of the 3D cockpit to keep it sharp at speed.
 Dirt clings to the recesses between tread blocks as the fork compresses and rebounds.
 Each valley uses its own aerial backdrop beneath banks of clouds placed in 3D.
 On Cloudspire the panorama wraps a 3D mesh. The river, foothills and snow line
@@ -518,7 +524,8 @@ lighting in the backdrop.
 The rider and bike use the [Cyclist](https://tevy.dev/models/cyclist) and
 [Mountain bicycle](https://tevy.dev/models/mountain-bicycle) models from tevy (CC0 1.0).
 [The rider tools](../../scripts/skybreak-rider/README.md) fit the cyclist to the bike
-and bake the pedal animation. The cockpit, valley views, jerseys and ground textures
+and bake the pedal animation. The [helmet camera model](../../scripts/skybreak-rider/cockpit.py)
+has its own articulated hands and hardware. The valley views, jerseys and ground textures
 were generated with OpenAI image generation.
 The fir boughs and bark use the [Groundswell leaf atlas](../groundswell/assets-src/foliage.py),
 made from [Poly Haven's CC0 scans](../groundswell/assets-src/CREDITS.md).

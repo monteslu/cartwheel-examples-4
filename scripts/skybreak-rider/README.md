@@ -59,3 +59,19 @@ A final byte per suit vertex selects the trail shorts fabric. A value of one
 uses the panel colour and the baked occlusion. Zero keeps the original texture.
 The shorts add room on the outside of the thigh and preserve clearance
 inside the saddle. Each pose checks the leg radius inside the ribbed socks.
+
+## Helmet camera
+
+Rebuild the 3D handlebar, gloves and fork with the same Python environment.
+
+```sh
+python3 scripts/skybreak-rider/cockpit.py games/skybreak/assets/cockpit.bin
+```
+
+The model is in millimetres. Cross sections define the shaped carbon bar,
+grips, levers, bent fingers, seams and sleeves. The bake sends 96 rays from
+each vertex for contact shadows. The drawing code keeps the bar and hardware
+in the same material with individual values for roughness, metal and fabric.
+The second pose moves the finger and lever together. A separate weight
+controls flex along each hose. The old [image reference](bars-reference.png)
+was made with OpenAI image generation and stays out of the cart.

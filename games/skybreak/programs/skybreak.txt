@@ -44,3 +44,6 @@ lambert+ds+l0000+xsbmetro
 
 # extend: ../shaders/sbcrown.mjs
 lambert+ds+l0000+xsbcrown
+
+# extend: ../shaders/sbpilot.mjs
+lambert+ds+l0000+xsbpilot

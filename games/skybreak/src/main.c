@@ -26,7 +26,6 @@ static float orbitYaw, orbitRange;
 #include "world.inc"
 #include "foley.inc"
 static cw_voice trail;
-static cw_texture bars;
 static cw_font heavy, sans;
 static cw_action button[10];
 static int *best;
@@ -34,10 +33,6 @@ static const char *name[] = {"Cloudspire",    "The Narrows", "Saint Vertigo", "T
                              "Red Cathedral", "Icefall",     "Crownline"};
 #define ORANGE C(0xff570aff)
 #define INK C(0x081523db)
-static void sprite(cw_texture tex, float x, float y, float w, float h, float rot, cw_color c) {
-  cw_r2d_sprite(&(cw_sprite){
-      .texture = tex, .pos = {x, y}, .size = {w, h}, .rotation = rot, .pivot = {.5f, .5f}, .color = c});
-}
 static void label(cw_font f, const char *str, float x, float y, float size, float space, cw_color c) {
   cw_text_style st = {.size = size,
                       .color = c,
@@ -135,11 +130,6 @@ static void draw(void *u, double dt) {
   }
   view();
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
-  if (cameraMode == HELMET) {
-    float beam = cloudCover(player->position);
-    cw_color tint = cw_rgba(.48f + .52f * beam, .57f + .43f * beam, .73f + .27f * beam, 1);
-    sprite(bars, 960 + 390 * barTurn, 925 - barLift + g.fallTicks * 6, 2130, 1030, barRoll, tint);
-  }
   char str[96];
   int k = g.route;
   if (title && demo) {
@@ -577,7 +567,6 @@ static void init(void *u) {
   makeFoley();
   trail = cw_audio_play(cw_sound_load("trail.wav", NULL), &(cw_play_desc){.loop = true, .volume = .001f});
   best = cw_shell_game_save();
-  bars = cw_texture_load("bars.png", NULL);
   cw_debug_i32("game.mode", &mode);
   cw_debug_i32("game.flow", &g.flow);
   cw_debug_i32("game.flowBest", &best[recordIndex(CLOUDSPIRE, FLOW_MODE)]);
@@ -620,6 +609,7 @@ static void init(void *u) {
   cw_debug_i32("game.waiting", &waitingToRide);
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
+  cw_debug_f32("game.brakePull", &g.brakePull);
   cw_debug_f32("game.bankHeight", &g.bankHeight);
   cw_debug_f32("game.bankRoll", &g.bankRoll);
   cw_debug_i32("game.hidden", &hideDisplay);

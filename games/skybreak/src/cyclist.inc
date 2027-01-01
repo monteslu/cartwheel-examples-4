@@ -137,7 +137,7 @@ static t3_object *bike(bool local) {
   rig->front = mount(body, 0, .372f, -.799f);
   fittings(rig, &cursor, rig->front);
   // Both views share the actual front tyre, rotor and spokes. Keep a second
-  // transform for the wide-angle helmet lens and its foreground artwork.
+  // transform for the wide-angle helmet lens.
   if (local) {
     helmetWheel = mount((t3_object *)world, 0, 0, 0);
     parent = helmetWheel;
@@ -146,7 +146,7 @@ static t3_object *bike(bool local) {
     t3_mesh *copy = t3_mesh_new(m->geometry, m->materials[0]);
     t3_object_add(helmetWheel, copy);
     t3_release(copy);
-    t3_object_set_scale(helmetWheel, .77f, .59f, .59f);
+    t3_object_set_scale(helmetWheel, 1.155f, .885f, .885f);
   }
   rig->rear = mount(body, 0, .372f, .433f);
   fittings(rig, &cursor, rig->rear);

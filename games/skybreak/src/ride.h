@@ -16,6 +16,7 @@ typedef struct {
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
   int crouch, passes, passNotice, passSide;
   float tuck, draft;
+  float brakePull;
   float lockedDistance, drift, kick, peakKick;
   float frontLift, manualDistance;
   float bankHeight, bankRoll, compression, forkVelocity;

@@ -469,6 +469,7 @@ static void ridge(int length) {
 #include "spray.inc"
 #include "shadows.inc"
 #include "cyclist.inc"
+#include "controls.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean) {
   t3_quat q = t3_quat_from_axis_angle(PT(0, 1, 0), heading);
   q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(1, 0, 0), -slope));
@@ -920,7 +921,7 @@ static void view(void) {
   if (!render) {
     render = cw_render3d_window_renderer(w, h);
     // Average subpixel blade and spoke coverage in linear colour before
-    // conversion to the display. The cockpit and HUD draw at native resolution.
+    // conversion to the display. Only the HUD draws after exposure.
     t3_render_target_options options = t3_render_target_options_default();
     options.samples = 4;
     options.type = T3_HALF_FLOAT_TYPE;
@@ -941,6 +942,7 @@ static void view(void) {
     makeLand();
     makeBlades();
     registerKit();
+    makeControls();
     registerCity();
   }
   if (route != g.route) {
@@ -1009,6 +1011,7 @@ static void view(void) {
     makeAir();
     racer = bike(false);
     player = bike(true);
+    fitControls();
     cw_surface_set_texture(blades, "sbblade", "bike", rigs[1].shadow->materials[0]->map);
     cw_surface_set_texture(blades, "sbblade", "rival", rigs[0].shadow->materials[0]->map);
     cw_surface_set(blades, "sbblade", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
@@ -1270,7 +1273,7 @@ static void view(void) {
   }
   t3_object_set_quaternion(
       eye, t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), bank)));
-  helmetWheel->visible = cameraMode == HELMET;
+  controls->visible = helmetWheel->visible = cameraMode == HELMET;
   if (helmetWheel->visible)
     cockpit(angle, facing, pitch, incline(s));
   P right = t3_vec3_apply_quat(PT(1, 0, 0), eye->base.quaternion);
@@ -1311,6 +1314,9 @@ static void shutdownGame(void *u) {
       t3_release(parkMaterial);
       t3_release(walkways);
     }
+    cw_surface_remove(controlsMaterial, "sbpilot");
+    t3_release(controlsMaterial);
+    t3_release(controlsGeometry);
     t3_release(soilNoise);
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
