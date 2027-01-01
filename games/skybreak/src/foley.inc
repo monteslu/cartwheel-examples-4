@@ -155,7 +155,13 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
   if ((g.flipNotice == 54 && g.spot == 1) || g.whipNotice == 45 || g.pumped == 48 ||
       (g.notice == 52 && g.result))
     hitSound(WHOOSH, .47f, rate, pan);
-  if (g.flow && g.notice == 52 && g.streak) {
+  if (g.copycat && g.responseTicks == 56) {
+    if (g.response)
+      hitSound(HUB, .64f, 1.14f + .095f * fminf(6, g.run) + .28f * (g.response == 2), pan);
+    else
+      hitSound(PAWL, .63f, .68f, pan);
+  }
+  if (g.flow && !g.copycat && g.notice == 52 && g.streak) {
     hitSound(HUB, .52f, 1.25f + .09f * fminf(6, g.streak), pan);
     cw_input_rumble(0, .21f, .29f, 75);
   }

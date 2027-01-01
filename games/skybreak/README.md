@@ -8,6 +8,11 @@ Choose Crownline and Cup. Leave the red jersey room at the first
 lip to see a backflip against the sky. Close the gap before takeoff
 and the rider keeps both wheels in line.
 
+**Try [Copycat](#copycat).** Press up once from Race to select Flow.
+Press Brake, then Pedal. Watch #8 and repeat each trick after takeoff.
+
+[Watch a spin, whip and backflip with three pump bonuses at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.29.0/skybreak-preview-copycat.mp4)
+
 ![Number eight upside down over the first gap](art/river-flight.jpg)
 
 ![Following the red jersey across Crownline’s fourth gate](art/flip-city.jpg)
@@ -233,6 +238,43 @@ Each route remembers your highest number of perfect gates in a completed descent
 your fastest winning Race time and your best Freeride score separately.
 
 ![Finishing with 23 perfect gates and eight jumps](art/flow-finish.jpg)
+
+### Copycat
+
+![Copycat controls on the route screen](art/copy-menu.jpg)
+
+Select Flow and press **Brake** to switch between gates and Copycat.
+Hold **Pedal** to ride. You can let go of the stick to follow the trail.
+Leave the display on to see the next trick and its controls.
+
+![The red rider demonstrates the first spin](art/copy-leader.jpg)
+
+The first three jumps teach the same moves on every mountain. After those,
+the order depends on the route. Watch #8, wait for **Your turn** at
+takeoff, then try the move.
+
+| Trick | In the air |
+| --- | --- |
+| Spin | Tap Jump on the way up. |
+| Whip | Hold Brake and steer either way. Let go at 74% or higher so the wheels can straighten. |
+| Backflip | Hold up and tap Jump while rising. Release up in the green. |
+
+![Straightening out on a whip](art/copy-whip.jpg)
+
+![Spotting the landing from above the city](art/copy-flip.jpg)
+
+A clean match earns a turquoise mark. Tap down as you descend to
+[pump the landing](#riding) for a gold mark. The white marker moves
+along the strip one jump at a time. Red means a missed trick or a skid.
+
+![A matched spin with a pump bonus](art/copy-match.jpg)
+
+A miss breaks your streak. You can still complete the run. Your
+record counts matches first and pump bonuses second. Each mountain
+saves its own result. A checkpoint start or rewind counts as practice.
+Holding Display to watch a replay keeps the run eligible.
+
+![Five spins, five whips and four backflips for a perfect run](art/copy-finish.jpg)
 
 ## Beat your best time
 
@@ -611,6 +653,11 @@ race. Run `scripts/skybreak-full.sh webgpu valley` to check all 1,291 frames and
 join the clips, then `scripts/skybreak-cup.sh valley` to update the gallery.
 Use `node tests/skybreak-flow.mjs webgpu` for assisted jumps, three perfect gates, replay, a fall and a retry.
 Run again with `--finish` for a perfect descent and with `--video` for the opening run.
+Run `node tests/skybreak-copycat.mjs webgpu` for a perfect run, retry, reload and missed
+trick on Crownline. Add `--clip` for the opening three jumps. Use `scripts/skybreak-copycat.sh`
+after both runs. To check save compatibility, put v0.27.0 in
+`build/skybreak-before-copycat/skybreak.wasc` and add `--upgrade` to the full run.
+Regenerate all seven Copycat rides with `tests/skybreak-rules.sh --copycat`.
 Regenerate the steering inputs with `tests/skybreak-rules.sh --flow` and the gallery with `scripts/skybreak-flow.sh`.
 Use `node tests/skybreak-style.mjs webgpu --video --finish` to check scoring, record the trick and verify separate records.
 Use `node tests/skybreak-play.mjs --banks` to check both sides and `scripts/skybreak-banks.sh` to join the two rides.

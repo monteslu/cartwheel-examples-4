@@ -988,6 +988,8 @@ static void opponent(int j) {
                       ? (jumpGate == 1 || jumpGate == 7 || jumpGate == 17 || jumpGate == 22 || jumpGate == 31)
                       : route != CLOUDSPIRE || t < 90;
   int move = g.cup ? cupMove(&g, id) : spinJump ? SPIN : WHIP;
+  if (g.copycat)
+    move = copyMove(route, g.attempts);
   bool upside = move == FLIP;
   spinJump = upside || move == SPIN;
   float inversion = 0;
@@ -996,6 +998,8 @@ static void opponent(int j) {
     rise = spinJump ? 2.57f : .84f + .55f * turnProgress((t - s - 1) / 5);
   if (g.cup)
     rise = upside ? 2.81f : spinJump ? 2.25f : .98f + .14f * j;
+  if (g.copycat)
+    rise = upside ? 2.82f : spinJump ? 2.42f : 1.87f;
   float lift = arc * rise;
   a = add(a, mul(uphillNormal(t, slopeR), lift - .433f * sinf(diveR)));
   t3_object_set_position(rig->front, 0, .372f + fork, -.799f);
@@ -1023,6 +1027,11 @@ static void opponent(int j) {
       side = -side;
     rotation = -(j == 3 ? .064f : .043f) * arc * side;
     roll = -(j == 2 ? .37f : .24f) * arc * side;
+    if (g.copycat) {
+      float sweep = turnProgress(arc);
+      rotation = -.168f * sweep * side;
+      roll = -.72f * sweep * side;
+    }
   } else if (route == CROWNLINE && jumpGate % 3 == 1 && jumpGate > 1) {
     rotation = -rotation;
     roll = -roll;

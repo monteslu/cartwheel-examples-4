@@ -462,6 +462,46 @@ static bool flowJump(Ride *r, bool jump) {
   ++r->autoJumps;
   return true;
 }
+int copyTotal(int route) {
+  int total = 0;
+  for (int i = 1; i * 45 < length(route); ++i)
+    total += gap(route, i) > 0;
+  return total;
+}
+// Teach the three moves one at a time, then use a different line on
+// each mountain. The next cue stays fixed until the wheels meet dirt.
+int copyMove(int route, int attempt) {
+  static const int first[] = {SPIN, WHIP, FLIP};
+  if (attempt < 3)
+    return first[attempt];
+  unsigned block = (unsigned)(attempt / 3) * 0x85ebca6bu ^ (unsigned)(route + 1) * 0xbb67ae85u;
+  block ^= block >> 16;
+  int direction = (block & 1) ? 1 : 2;
+  return first[((block >> 1) % 3 + direction * (attempt % 3)) % 3];
+}
+static void copyLanding(Ride *r, int move) {
+  int wanted = copyMove(r->route, r->attempts++);
+  int extra = wanted == FLIP ? FLIP_PUMP : wanted == WHIP ? WHIP_PUMP : SPIN_PUMP;
+  r->responseTicks = 56;
+  r->response = 0;
+  if (move != wanted && move != extra) {
+    r->run = 0;
+    return;
+  }
+  unsigned bit = 1u << (r->attempts - 1);
+  r->copiedMoves |= bit;
+  ++r->matches;
+  ++r->run;
+  if (r->run > r->bestRun)
+    r->bestRun = r->run;
+  r->response = 1;
+  if (move == extra) {
+    r->pumpedMoves |= bit;
+    ++r->doubles;
+    r->response = 2;
+  }
+}
+
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->phase != RACING)
     return;
@@ -469,6 +509,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->brakePull += ((brake ? 1.f : 0) - r->brakePull) * (brake ? .35f : .26f);
   if (r->brakePull < .0001f)
     r->brakePull = 0;
+  if (r->responseTicks)
+    --r->responseTicks;
   if (r->showAward)
     --r->showAward;
   if (r->expires && !--r->expires)
@@ -615,7 +657,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->cup)
     advancePack(r, s);
   else if (r->flow)
-    r->rival = r->s + 6.5f + 1.26f * sinf(r->s * .079f);
+    r->rival = r->s + (r->copycat ? 8.47f : 6.5f) + 1.26f * sinf(r->s * .079f);
   else if (r->freeride || r->sprint)
     r->rival = 0;
   else if ((k == CLOUDSPIRE || k == CROWNLINE) && r->rivalSpeed > 0) {
@@ -729,6 +771,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       r->combo = r->expires = r->showAward = 0;
     }
     r->peakKick = 0;
+    if (across && skid && r->copycat)
+      copyLanding(r, AIR);
     if (across && !skid) {
       if (flip) {
         r->flips++;
@@ -749,6 +793,8 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
                  : whip ? (clean ? WHIP_PUMP : WHIP)
                  : spin ? (clean ? SPIN_PUMP : SPIN)
                         : (clean ? PUMP : AIR);
+      if (r->copycat)
+        copyLanding(r, move);
       score(r, move, 150 + (flip ? 650 : whip ? 450 : spin ? 350 : 0) + (clean ? 200 : 0));
     }
     r->pumpReady = 0;

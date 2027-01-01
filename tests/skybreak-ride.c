@@ -174,13 +174,20 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-sprints.inc"
 
 #include "skybreak-flips.inc"
+#include "skybreak-copycat.inc"
 
 int main(int argc, char **argv) {
   if (argc == 1) {
     checkCup(0);
     checkSprints(0);
     checkFlips();
+    checkCopycat();
     flipLine(false);
+  }
+  if (argc > 1 && !strcmp(argv[1], "--copycat")) {
+    for (int k = 0; k < ROUTES; k++)
+      copyLine(k, DOUBLE, true);
+    return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "--flips")) {
     flipLine(true);

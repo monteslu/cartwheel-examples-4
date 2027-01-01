@@ -9,6 +9,6 @@ export.windows-x64.platform = "windows-x64"
 export.macos-arm64.platform = "macos"
 export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
-description = "Race three riders for the Cup across seven mountain trails. Draft, jump and carve above a river city, reefs and glaciers. Learn in Flow, chase 28 gold times in Sprint or link backflips and whips in Freeride."
+description = "Race three riders for the Cup across seven mountain trails. Draft, jump and carve above a river city, reefs and glaciers. Match tricks in Copycat, chase 28 gold times in Sprint or link backflips and whips in Freeride."
 art = art
 players = 1

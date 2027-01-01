@@ -10,6 +10,7 @@ static cw_color silk(int rider) {
 }
 static void selectRoute(int k) {
   reset(&g, k, false);
+  g.copycat = mode == FLOW_MODE && copySelected;
   if (mode == CUP_MODE)
     startCup(&g);
   if (mode == SPRINT_MODE)

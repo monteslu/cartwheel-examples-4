@@ -24,6 +24,11 @@ Go left once from Cloudspire and down twice from Race for Crownline Cup.
 Pass the first two riders on the ridge. Give the red jersey room at the
 first lip to see a backflip against the sky.
 
+**Try [Copycat](games/skybreak/README.md#copycat).** Press up once from Race to select Flow.
+Press Brake, then Pedal. Watch #8 and repeat each trick after takeoff.
+
+[Watch a spin, whip and backflip with three pump bonuses at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.29.0/skybreak-preview-copycat.mp4)
+
 ![Number eight upside down over the first gap](games/skybreak/art/river-flight.jpg)
 
 ![Backflip above Crownline with the red jersey just ahead](games/skybreak/art/flip-city.jpg)

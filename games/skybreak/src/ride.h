@@ -22,6 +22,8 @@ typedef struct {
   int sprint; // 1 to SPRINTS, zero on the full route
   Competitor pack[OPPONENTS];
   int flow, centres, streak, longest, autoJumps, queued;
+  unsigned copiedMoves, pumpedMoves;
+  int copycat, attempts, matches, doubles, run, bestRun, response, responseTicks;
   int freeride, points, combo, lastMove, award, showAward, expires;
   int pumpReady, pumped, carves, bankTicks, bankSector;
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
@@ -76,4 +78,6 @@ int cupFinish(int route, int rider);
 int cupPlace(int route, int ticks);
 int cupPoints(int place);
 int cupMove(const Ride *r, int id);
+int copyTotal(int route);
+int copyMove(int route, int attempt);
 Standings standings(const unsigned times[ROUTES]);

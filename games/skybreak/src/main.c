@@ -18,6 +18,7 @@
 #include <stdlib.h>
 static Ride g, checkpoint;
 static int waitingToRide, mode;
+static int copySelected, copyBest, copyBonus;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay;
 static int titleTicks, demo, showcase, replay, longLens;
@@ -41,6 +42,8 @@ static GhostPose ghost;
 static int ghostEnabled = 1, ghostActive, ghostVisible, ghostAvailable, newBest, oldBest;
 static float deltaSeconds;
 static void ghostClock(void) {
+  copyBest = records->copy[g.route] >> 8;
+  copyBonus = records->copy[g.route] & 255;
   ghostAvailable = hasGhost(records, g.route);
   sprintBest = sprintRank = sprintClock = 0;
   if (g.sprint) {
@@ -238,6 +241,8 @@ static void draw(void *u, double dt) {
       sprintHud();
     else if (g.cup)
       cupHud();
+    else if (g.copycat)
+      copyHud();
     else if (g.flow) {
       flowLine();
     } else if (g.freeride) {
@@ -293,14 +298,20 @@ static void draw(void *u, double dt) {
         box(715 + 490 * ghost.s / length(k), 75, 7, 14, C(0x74eaffff));
       }
     }
-    if (cw_shell_prompts_shown())
-      jumpGuide(k);
-    if ((!g.sprint || g.marker * 45 < start + span) && outsideGate(k, g.marker) && g.marker * 45 - g.s < 39 &&
-        !g.height) {
+    if (cw_shell_prompts_shown()) {
+      if (g.copycat && !g.flip)
+        copyGuide();
+      else
+        jumpGuide(k);
+    }
+    if (!g.copycat && (!g.sprint || g.marker * 45 < start + span) && outsideGate(k, g.marker) &&
+        g.marker * 45 - g.s < 39 && !g.height) {
       box(244, 210, 386, 78, INK);
       label(heavy, g.x < -1.5f ? "AIM FOR TEAL" : "LEFT FOR BOOST", 244, 209, 30, 1, C(0x52ffebff));
     }
-    if (g.flip) {
+    if (g.copycat && g.responseTicks && !g.height) {
+      copyResult();
+    } else if (g.flip) {
       box(960, 157, 384, 74, INK);
       label(heavy, "BACKFLIP", 960, 157, 37, 2, g.spot == 1 ? AQUA : CW_WHITE);
     } else if (g.flipNotice && g.spot < 0) {
@@ -363,7 +374,7 @@ static void draw(void *u, double dt) {
       box(960, 158, 514, 76, INK);
       snprintf(str, sizeof str, "OUTSIDE   %d / 6   + BOOST", g.outsideGates);
       label(heavy, str, 960, 158, 33, 1, C(0x52ffebff));
-    } else if (g.notice && g.flow) {
+    } else if (g.notice && g.flow && !g.copycat) {
       if (g.streak) {
         box(960, 158, 438, 76, INK);
         snprintf(str, sizeof str, "PERFECT   /   %d", g.streak);
@@ -371,7 +382,7 @@ static void draw(void *u, double dt) {
       } else {
         label(heavy, g.result ? "GATE" : "WIDE", 960, 157, 36, 1, CW_WHITE);
       }
-    } else if (g.notice && (!g.freeride || !g.result)) {
+    } else if (g.notice && !g.copycat && (!g.freeride || !g.result)) {
       if (g.result)
         snprintf(str, sizeof str, "%s    x%d", g.result == 2 ? "AIR BOOST" : "BOOST", g.chain);
       else
@@ -384,7 +395,9 @@ static void draw(void *u, double dt) {
     bool resume = checkpoint.tick;
     box(960, 471, resume ? 1000 : 780, 302, INK);
     label(heavy, g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE", 960, 395, 78, -2, CW_WHITE);
-    if (g.flow)
+    if (g.copycat)
+      snprintf(str, sizeof str, "%s    /    %d OF %d MATCHED", name[k], g.matches, g.attempts);
+    else if (g.flow)
       snprintf(str, sizeof str, "%s    /    %d OF %d PERFECT", name[k], g.centres, length(k) / 45 - 1);
     else if (g.freeride)
       snprintf(str, sizeof str, "%d PTS    /    %d GATES", g.points, g.gates);
@@ -428,6 +441,7 @@ static void begin(int players, void *u) {
   guide = titleTicks = demo = waitingToRide = 0;
   stopBeds();
   selectedSprint = 1;
+  copySelected = 0;
   mode = showcase % 2 ? CUP_MODE : RACE_MODE;
   selectRoute(preview[showcase]);
   showcase = 0;
@@ -519,7 +533,8 @@ static void fixed(void *u, double dt) {
     if (tap[0] != tap[1])
       hitSound(PAWL, .45f, tap[0] ? .93f : 1.08f, tap[0] ? -.31f : .31f);
     else if (tap[8] != tap[9] || tap[7] || tap[6] ||
-             (tap[3] && (mode == SPRINT_MODE || (mode == RACE_MODE && hasGhost(records, g.route)))))
+             (tap[3] && (mode == SPRINT_MODE || mode == FLOW_MODE ||
+                         (mode == RACE_MODE && hasGhost(records, g.route)))))
       hitSound(PAWL, .41f, tap[8] ? 1.22f : 1.43f, 0);
   }
   if (g.phase == SELECT && guide) {
@@ -573,6 +588,10 @@ static void fixed(void *u, double dt) {
       nextMode(tap[8] - tap[9]);
     if (g.phase == SELECT && mode == RACE_MODE && tap[3] && hasGhost(records, g.route))
       ghostEnabled = !ghostEnabled;
+    if (g.phase == SELECT && mode == FLOW_MODE && tap[3] && !tap[2]) {
+      copySelected = !copySelected;
+      selectRoute(g.route);
+    }
     if (g.phase == SELECT && mode == SPRINT_MODE && tap[3] && !tap[2]) {
       selectedSprint = selectedSprint % SPRINTS + 1;
       selectRoute(g.route);
@@ -594,6 +613,9 @@ static void fixed(void *u, double dt) {
         startSprint(&g, selectedSprint);
       g.freeride = mode == FREERIDE_MODE;
       g.flow = mode == FLOW_MODE;
+      g.copycat = g.flow && copySelected;
+      if (g.copycat)
+        g.rival = 8.47f;
       newBest = 0;
       oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
       currentLine = (Recording){0};
@@ -632,7 +654,11 @@ static void fixed(void *u, double dt) {
                       : g.landing    ? .48f
                                      : .25f,
                       g.pumped ? .32f : .18f, 95);
-    if (g.phase == FIRST && !g.practice && g.flow && g.centres > best[recordIndex(g.route, FLOW_MODE)]) {
+    if (storeCopy(records, &g)) {
+      newBest = 1;
+      cw_shell_save_commit();
+    } else if (g.phase == FIRST && !g.practice && g.flow && !g.copycat &&
+               g.centres > best[recordIndex(g.route, FLOW_MODE)]) {
       best[recordIndex(g.route, FLOW_MODE)] = g.centres;
       cw_shell_save_commit();
     } else if (g.phase == FIRST && !g.practice && g.freeride &&
@@ -708,6 +734,14 @@ static void init(void *u) {
   cw_debug_i32("game.mode", &mode);
   cw_debug_i32("game.guide", &guide);
   cw_debug_i32("game.flow", &g.flow);
+  cw_debug_i32("game.copycat", &g.copycat);
+  cw_debug_i32("game.attempts", &g.attempts);
+  cw_debug_i32("game.matches", &g.matches);
+  cw_debug_i32("game.doubles", &g.doubles);
+  cw_debug_i32("game.copyStreak", &g.run);
+  cw_debug_i32("game.response", &g.response);
+  cw_debug_i32("game.copyBest", &copyBest);
+  cw_debug_i32("game.copyBonus", &copyBonus);
   cw_debug_i32("game.flowBest", &best[recordIndex(CLOUDSPIRE, FLOW_MODE)]);
   cw_debug_i32("game.centres", &g.centres);
   cw_debug_i32("game.streak", &g.streak);

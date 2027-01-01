@@ -20,7 +20,7 @@ static void resultHeader(const char *outcome, cw_color ink) {
   skyBand(1190, 1920, 0, 1080, C(0x071726ef), C(0x05111efe));
   wordmark(1196, 98);
   static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT"};
-  label(heavy, events[mode], 1722, 99, 32, 3, APRICOT);
+  label(heavy, g.copycat ? "COPYCAT" : events[mode], 1722, 99, 32, 3, APRICOT);
   resultLine(157);
   char subtitle[72];
   if (g.sprint)
@@ -119,6 +119,22 @@ static void cupResult(void) {
   snprintf(text, sizeof text, "NEXT    /    %s", name[nextRound()]);
   railTitle(heavy, text, 1193, 759, 34, .7f, AQUA);
 }
+static void copyFinish(void) {
+  int goal = copyTotal(g.route);
+  const char *title = g.doubles == goal ? "PERFECT RUN" : g.matches == goal ? "ALL MATCHED" : "RUN COMPLETE";
+  resultHeader(title, g.doubles == goal ? awardInk(3) : CW_WHITE);
+  char s[96];
+  snprintf(s, sizeof s, "%d / %d", g.matches, goal);
+  resultValue("MATCHES", s, 1194, 420, AQUA);
+  resultNumber("STREAK", g.bestRun, 1420, 420);
+  resultNumber("BONUS", g.doubles, 1645, 420);
+  resultLine(532);
+  resultNumber("SPINS", g.tricks, 1194, 586);
+  resultNumber("WHIPS", g.whips, 1420, 586);
+  resultNumber("FLIPS", g.flips, 1645, 586);
+  snprintf(s, sizeof s, "%s   /   %d MATCHES    +%d", newBest ? "NEW BEST" : "BEST", copyBest, copyBonus);
+  railTitle(heavy, g.practice ? "PRACTICE    /    NO RECORD" : s, 1193, 749, 32, .6f, AQUA);
+}
 static void rideResult(void) {
   int k = g.route;
   char text[96];
@@ -180,7 +196,9 @@ static void rideResult(void) {
 static void resultPanel(void) {
   if (finishHidden)
     return;
-  if (g.sprint)
+  if (g.copycat)
+    copyFinish();
+  else if (g.sprint)
     sprintResult();
   else if (g.cup)
     cupResult();

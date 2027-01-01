@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.29.0
+
+**Skybreak** adds Copycat. Select Flow, press Brake and chase the
+red jersey. Let the bike jump, then copy the spin, whip or backflip.
+Pump the landing for a gold mark. Try all 120 jumps over seven routes.
+
+A clean match keeps the streak alive. Bonuses break ties. Each
+mountain saves your best run separately from its Flow gate record.
+Replay the last six seconds to see where the bikes moved apart.
+
 ## 0.28.0
 
 **Skybreak** takes Crownline around a new limestone headland. Follow

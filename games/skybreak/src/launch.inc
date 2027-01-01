@@ -178,7 +178,7 @@ static void modeList(int k) {
   }
   int value = mode == CUP_MODE ? roundBest : best[recordIndex(k, mode)];
   const char *tag[] = {"Head to head", "Trick run", "Follow the leader", "Four riders"};
-  railTitle(heavy, tag[mode], 347, 630, 37, -.6f, CW_WHITE);
+  railTitle(heavy, g.copycat ? "Copycat" : tag[mode], 347, 630, 37, -.6f, CW_WHITE);
   if (mode == CUP_MODE) {
     keyLine("Hold  {down}  to draft.", 347, 688, 29, MIST);
     railTitle(sans, "Auto jump at speed.", 347, 730, 29, 0, MIST);
@@ -186,6 +186,14 @@ static void modeList(int k) {
       snprintf(text, sizeof text, "%s    %.2f s", places[cupPlace(k, value) - 1], value / 60.f);
     else
       snprintf(text, sizeof text, "10   6   3   1    PTS");
+  } else if (g.copycat) {
+    railTitle(sans, "Copy the red rider.", 347, 688, 29, 0, MIST);
+    railTitle(sans, "Auto jump at speed.", 347, 730, 29, 0, MIST);
+    int count = records->copy[k] >> 8;
+    if (count)
+      snprintf(text, sizeof text, "BEST   %d / %d    +%d", count, copyTotal(k), records->copy[k] & 255);
+    else
+      snprintf(text, sizeof text, "%d   TRICKS", copyTotal(k));
   } else if (mode == FLOW_MODE) {
     railTitle(sans, "Auto jump at speed.", 347, 688, 29, 0, MIST);
     railTitle(sans, "Centre each gate.", 347, 730, 29, 0, MIST);
@@ -240,6 +248,19 @@ static void routePanel(void) {
   prompt(cam[cameraMode], 211, 937, 30);
   prompt(hideDisplay ? "{display}  HUD off" : "{display}  HUD on", 485, 937, 30);
   prompt("{back}  Title", 724, 937, 30);
+  if (mode == FLOW_MODE) {
+    if (g.copycat) {
+      box(358, 274, 578, 398, C(0x051421ea));
+      railTitle(heavy, "COPYCAT", 109, 127, 37, 2, CW_WHITE);
+      railTitle(sans, "Wait for takeoff, then match the trick.", 109, 181, 26, 0, MIST);
+      keyLine("{jump}   Spin", 109, 250, 32, CW_WHITE);
+      keyLine("{brake} + {left|right}   Whip", 109, 304, 32, CW_WHITE);
+      keyLine("{up} + {jump}   Backflip", 109, 358, 32, CW_WHITE);
+      keyLine("Tap {down} as you drop for a bonus.", 109, 422, 27, AQUA);
+    }
+    box(252, 863, 368, 73, C(0x061522e4));
+    prompt(g.copycat ? "{brake}  Gate run" : "{brake}  Try Copycat", 252, 846, 29);
+  }
   if (mode == RACE_MODE && ghostAvailable) {
     box(217, 863, 298, 73, C(0x061522e4));
     prompt(ghostEnabled ? "{brake}  Ghost on" : "{brake}  Ghost off", 217, 846, 29);

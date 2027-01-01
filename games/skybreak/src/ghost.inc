@@ -13,7 +13,10 @@ typedef struct {
   uint16_t sprints[ROUTES][SPRINTS];
   // One start offset from the gate and one duration per jump.
   uint16_t flips[ROUTES][64];
+  // High byte counts matches, low byte breaks ties with pumps.
+  uint16_t copy[ROUTES];
 } RecordBook;
+_Static_assert(offsetof(RecordBook, copy) == 6052, "Keep v0.27 flip timings");
 _Static_assert(offsetof(RecordBook, flips) == 5156, "Keep v0.25 sprint times");
 _Static_assert(offsetof(RecordBook, sprints) == 5100, "Preserve earlier races and Cup rounds");
 _Static_assert(offsetof(RecordBook, cup) == 5072, "Save prefix must match v0.23");
@@ -87,6 +90,15 @@ static void recordCrossing(Recording *r, const Ride *bike) {
   r->last = bike->tick;
 }
 
+static bool storeCopy(RecordBook *book, const Ride *bike) {
+  if (!bike->copycat || bike->practice || bike->phase != FIRST)
+    return false;
+  uint16_t score = 256 * bike->matches + bike->doubles;
+  if (score <= book->copy[bike->route])
+    return false;
+  book->copy[bike->route] = score;
+  return true;
+}
 static bool storeSprint(RecordBook *book, const Ride *bike) {
   if (!bike->sprint || bike->practice || bike->phase != FIRST)
     return false;
