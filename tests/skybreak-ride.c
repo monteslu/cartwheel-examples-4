@@ -23,7 +23,7 @@ static void savePoint(const Ride *bike) {
 }
 
 static void checkGhost(Ride end, RecordBook *book) {
-  assert(sizeof(RecordBook) <= 5120);
+  assert(offsetof(RecordBook, sprints) == 5100 && sizeof(RecordBook) <= 6144);
   assert(current.count == length(end.route) / STEP_M);
   int k = end.route;
   GhostLap lap = {0};
@@ -171,10 +171,17 @@ static int choices(int mask, int output, int mode) {
 }
 
 #include "skybreak-cup.inc"
+#include "skybreak-sprints.inc"
 
 int main(int argc, char **argv) {
-  if (argc == 1)
+  if (argc == 1) {
     checkCup(0);
+    checkSprints(0);
+  }
+  if (argc > 1 && !strcmp(argv[1], "--sprints")) {
+    checkSprints(1);
+    return 0;
+  }
   if (argc > 1 && !strcmp(argv[1], "--cup-coast")) {
     cupRun(CLOUDSPIRE, 0, 1);
     return 0;

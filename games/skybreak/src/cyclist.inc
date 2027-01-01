@@ -16,6 +16,7 @@ typedef struct {
   t3_object *body;
   t3_mesh *shadow, *ambient;
   float tyreLift;
+  bool depthReady;
   t3_object *front, *rear, *crank, *left, *right;
 } Rig;
 static Rig rigs[FIELD];
@@ -285,8 +286,18 @@ static void sunlightPass(void) {
   t3_renderer_set_clear_color(render, 0, 0);
   for (int i = 0; i < riderCount; i++) {
     Rig *rig = &rigs[i];
-    if (!rig->shadow->base.visible)
+    if (!rig->shadow->base.visible) {
+      // A solo start in shade may have no caster for several seconds.
+      // The rider and the grass still sample the texture. Back it with
+      // an empty target until direct sunlight returns, even for an
+      // opponent that never appears in this mode.
+      if (!rig->depthReady) {
+        t3_renderer_set_render_target(render, rig->depth);
+        t3_renderer_clear(render, true, true, false);
+        rig->depthReady = true;
+      }
       continue;
+    }
     P p = rig->body->position;
     P source = add(p, mul(day.direction, 4.5f));
     sunLens->base.up = mul(shadowY, -1);
@@ -294,5 +305,6 @@ static void sunlightPass(void) {
     t3_object_look_at(sunLens, p.x, p.y, p.z);
     t3_renderer_set_render_target(render, rig->depth);
     t3_renderer_render(render, rig->sunScene, sunLens);
+    rig->depthReady = true;
   }
 }

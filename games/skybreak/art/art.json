@@ -5,9 +5,9 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
-    { "path": "crownline.jpg", "label": "Clear the first summit above the city on Crownline" },
+    { "path": "valley-dive.jpg", "label": "Dive off the first crest above the city on Crownline" },
     { "path": "whip-air.jpg", "label": "Whip the bike over Cloudspire" },
-    { "path": "cup-pack.jpg", "label": "Catch the three leaders in the Skybreak Cup" },
+    { "path": "sprint-line.jpg", "label": "Beat the gold time on First dive" },
     { "path": "ridge-195.jpg", "label": "Drop onto the spine of Saint Vertigo" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
     { "path": "frost.jpg", "label": "Race the glacier at Icefall" }

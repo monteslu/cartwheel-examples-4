@@ -16,6 +16,14 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+**Beat 12.27 seconds on First dive.** Press up twice from Race and left once
+for Crownline. Catch all five gates on the way down. Tap down just before
+landing to push ahead of the gold rider.
+
+[Watch the 11.83-second run with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-sprint.mp4) · [All 28 sprints](games/skybreak/README.md#sprint)
+
+![Clearing the first gap in Sprint on Crownline](games/skybreak/art/sprint-lip.jpg)
+
 **Four riders, seven mountains.** Press down twice from Race to enter the
 [Skybreak Cup](games/skybreak/README.md#cup). Tuck behind another bike, catch the draft
 and pull alongside before the trail narrows.

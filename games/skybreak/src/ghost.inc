@@ -10,7 +10,9 @@ typedef struct {
   uint16_t time[ROUTES], lines[ALL_LINES];
   uint8_t tricks[ROUTES][TRICK_BYTES];
   unsigned cup[ROUTES];
+  uint16_t sprints[ROUTES][SPRINTS];
 } RecordBook;
+_Static_assert(offsetof(RecordBook, sprints) == 5100, "Preserve earlier races and Cup rounds");
 _Static_assert(offsetof(RecordBook, cup) == 5072, "Save prefix must match v0.23");
 
 typedef struct {
@@ -53,7 +55,7 @@ static float decodeLine(int bits) {
 }
 
 static void recordCrossing(Recording *r, const Ride *bike) {
-  if (bike->cup || bike->practice || bike->freeride || bike->flow || r->count < 0)
+  if (bike->sprint || bike->cup || bike->practice || bike->freeride || bike->flow || r->count < 0)
     return;
   int gateNo = (int)((bike->s + 22.5f) / 45);
   if (gateNo < 64 && (bike->spin || fabsf(bike->kick) > .56f)) {
@@ -74,6 +76,16 @@ static void recordCrossing(Recording *r, const Ride *bike) {
   r->last = bike->tick;
 }
 
+static bool storeSprint(RecordBook *book, const Ride *bike) {
+  if (!bike->sprint || bike->practice || bike->phase != FIRST)
+    return false;
+  int time = sprintTime(bike);
+  uint16_t *best = &book->sprints[bike->route][bike->sprint - 1];
+  if (time < 1 || time > 65535 || (*best && time >= *best))
+    return false;
+  *best = (uint16_t)time;
+  return true;
+}
 static bool storeRound(RecordBook *book, const Ride *bike) {
   if (!bike->cup || bike->practice || (bike->phase != FIRST && bike->phase != SECOND))
     return false;
@@ -85,7 +97,7 @@ static bool storeRound(RecordBook *book, const Ride *bike) {
 }
 
 static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
-  if (bike->phase != FIRST || bike->cup || bike->flow || bike->freeride || bike->practice)
+  if (bike->phase != FIRST || bike->sprint || bike->cup || bike->flow || bike->freeride || bike->practice)
     return false;
   int k = bike->route, at = recordIndex(k, RACE_MODE);
   if (book->best[at] && (bike->tick > book->best[at] || (bike->tick == book->best[at] && book->time[k])))

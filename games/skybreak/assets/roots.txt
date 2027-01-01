@@ -7,6 +7,9 @@ vista.png
 fonts/Lato-BlackItalic.ttf
 firs.png
 trail.wav
+headwind.wav
+freehub.wav
+finish.wav
 puff.png
 dawn.png
 gneiss.png

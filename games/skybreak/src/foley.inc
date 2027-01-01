@@ -3,6 +3,65 @@
 // from the contact velocity. There is no asset IO in the physics loop.
 enum { TYRES, HUB, GRIT, WHOOSH, PAWL, FOLEY_COUNT };
 static cw_sound sounds[FOLEY_COUNT];
+// Keep the rush of air, freewheel and contact noise on independent
+// loops. Backing off the pedals uncovers the ratchet. Dropping into
+// the wake of another rider shields the helmet from the headwind.
+static cw_sound rolling, airNoise, ratchet, fans;
+static cw_voice trail, headwind, freewheel, spectators;
+static float rushGain, hubGain;
+static int cheering;
+static cw_voice loopAtRest(cw_sound source) {
+  cw_voice v = cw_audio_play(source, &(cw_play_desc){.loop = true, .volume = .001f});
+  cw_voice_set_volume(v, 0);
+  return v;
+}
+static void startBeds(void) {
+  rolling = cw_sound_load("trail.wav", NULL);
+  airNoise = cw_sound_load("headwind.wav", NULL);
+  ratchet = cw_sound_load("freehub.wav", NULL);
+  fans = cw_sound_load("finish.wav", NULL);
+  trail = loopAtRest(rolling);
+  headwind = loopAtRest(airNoise);
+  freewheel = loopAtRest(ratchet);
+}
+static void stopBeds(void) {
+  cw_voice_set_volume(trail, 0);
+  cw_voice_set_volume(headwind, 0);
+  cw_voice_set_volume(freewheel, 0);
+  if (cheering)
+    cw_voice_stop(spectators, .16f);
+  rushGain = hubGain = 0;
+  cheering = 0;
+}
+static void mountainSound(float speed, float gain, bool coast) {
+  float wind = fminf(1, speed / 55);
+  float lift = turnProgress(g.height * 3.3f);
+  float close = cameraMode == HELMET ? 1 : cameraMode == SHOULDER ? .88f : .77f;
+  float wake = 1 - .61f * g.draft - .17f * g.tuck;
+  float rush = (.065f + .48f * wind * wind + .14f * lift) * wake * close;
+  float hub = (.018f + .14f * (coast || lift > .4f)) * (.51f + .49f * wind) * (1 - .72f * g.brakePull);
+  rushGain += .121f * (gain * rush - rushGain);
+  hubGain += .24f * (gain * hub - hubGain);
+  cw_voice_set_pitch(headwind, .73f + .46f * wind - .15f * g.draft);
+  cw_voice_set_volume(headwind, rushGain);
+  cw_voice_set_pan(headwind, -.15f * g.lean);
+  cw_voice_set_pitch(freewheel, .61f + .79f * wind);
+  cw_voice_set_volume(freewheel, hubGain);
+  cw_voice_set_pan(freewheel, .15f * g.lean);
+  cw_voice_set_pitch(trail, .64f + .77f * fminf(1, speed / 43));
+  cw_voice_set_volume(trail, gain * (.18f + wind * .59f) * (1 - .97f * lift));
+}
+static void finishCrowd(void) {
+  int end = g.sprint ? sprintStart(g.route, g.sprint) + SPRINT_LENGTH : length(g.route);
+  float remaining = (end - g.s) / fmaxf(8, g.speed);
+  if (cheering || remaining > 1.82f || g.practice || g.phase != RACING)
+    return;
+  cheering = 1;
+  spectators = cw_audio_play(
+      fans, &(cw_play_desc){.volume = .42f,
+                            .pan = .28f * mountainSide(),
+                            .pitch = .93f + .114f * tuftField(g.route + .38f, g.sprint + g.tick * .0048f)});
+}
 static void makeFoley(void) {
   enum { RATE = 24000, SAMPLES = RATE / 2 };
   static float pcm[SAMPLES];
@@ -58,8 +117,16 @@ static void hitSound(int effect, float gain, float pitch, float pan) {
   cw_audio_play(sounds[effect], &(cw_play_desc){.volume = gain, .pitch = pitch, .pan = pan});
 }
 static void rideSound(float height, float oldBank, float oldGap, bool brake) {
-  if (g.phase != RACING)
+  if (g.phase != RACING) {
+    if (g.phase == FALL) {
+      hitSound(GRIT, .5f, .69f, 0);
+      hitSound(WHOOSH, .43f, .67f, 0);
+    } else {
+      cw_input_rumble(0, .22f, .31f, 110);
+      hitSound(PAWL, .47f, .82f, 0);
+    }
     return;
+  }
   float pan = .18f * tanhf(g.slide);
   float rate = .86f + .015f * g.speed;
   if (!height && g.height)
@@ -91,11 +158,16 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(HUB, .4f, .83f + .09f * abs(g.pass), side);
     cw_input_rumble(0, side < 0 ? .22f : .09f, side > 0 ? .22f : .09f, 78);
   }
-  if (!g.cup && !g.freeride && oldGap < 0 && g.s >= g.rival)
+  if (!g.cup && !g.sprint && !g.freeride && oldGap < 0 && g.s >= g.rival)
     hitSound(WHOOSH, g.passNotice ? .76f : .57f, .86f, rivalLine(g.rival, g.s) < g.x ? -.67f : .67f);
 }
 static void shutdownRide(void *u) {
   for (int i = 0; i < FOLEY_COUNT; ++i)
     cw_sound_free(sounds[i]);
+  stopBeds();
+  cw_sound_free(rolling);
+  cw_sound_free(airNoise);
+  cw_sound_free(ratchet);
+  cw_sound_free(fans);
   shutdownGame(u);
 }

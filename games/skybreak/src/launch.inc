@@ -60,6 +60,38 @@ static void startButton(void) {
   cw_prompt_action(button[2], 0, V(left, 933), 47, CW_WHITE);
   cw_r2d_text(heavy, title, V(left + icon + 19, 929), &type);
 }
+static const char *awardName[] = {"", "BRONZE", "SILVER", "GOLD"};
+static const char *sprintName[ROUTES][SPRINTS] = {
+    {"Sky gate", "Fir traverse", "Twin lips", "Valley floor"},
+    {"Lake run", "Narrows", "Copper chute", "Last light"},
+    {"Sheer face", "The needle", "Cloud bank", "River bend"},
+    {"High tide", "Coral bend", "Bay crossing", "Sandbar"},
+    {"Red arch", "Mesa line", "Canyon run", "Dust chute"},
+    {"Blue ice", "The saddle", "Cold front", "Crevasses"},
+    {"First dive", "Upper park", "Long chute", "Lower bowl"},
+};
+static void sprintCard(int k) {
+  box(332, 232, 524, 316, C(0x061421e9));
+  char s[68];
+  snprintf(s, sizeof s, "SPRINTS    %02d  /  %02d", sprintTotal, ROUTES * SPRINTS);
+  railTitle(heavy, s, 103, 117, 34, 1, CW_WHITE);
+  for (int j = 0; j < SPRINTS; ++j) {
+    int y = 185 + j * 52;
+    bool current = (j == g.sprint - 1);
+    if (current) {
+      box(332, y, 480, 49, C(0x24555fd6));
+      box(95, y, 5, 48, AQUA);
+    }
+    int score = records->sprints[k][j];
+    snprintf(s, sizeof s, "%02d   %s", j + 1, sprintName[k][j]);
+    railTitle(heavy, s, 112, y, 31, 0, current ? CW_WHITE : MIST);
+    if (score)
+      snprintf(s, sizeof s, "%.2f s", score / 60.f);
+    else
+      snprintf(s, sizeof s, "Open");
+    railTitle(sans, s, 434, y, 29, 0, score ? AQUA : MIST);
+  }
+}
 static void profileMap(int routeId, float x, float y, float w, float h) {
   enum { N = 176 };
   cw_vertex2d v[(N + 1) * 2];
@@ -81,6 +113,12 @@ static void profileMap(int routeId, float x, float y, float w, float h) {
   }
   cw_r2d_triangles((cw_texture){0}, v, (N + 1) * 2, indices, 6 * N);
   cw_r2d_polyline(ray, N + 1, 3.4f, false, AQUA);
+  if (g.sprint) {
+    float start = sprintStart(routeId, g.sprint), stop = start + SPRINT_LENGTH;
+    int i = (int)(N * start / end), j = (int)(N * stop / end);
+    skyBand(ray[i].x, ray[j].x, y - 9, y + h + 9, C(0xffb95042), C(0xffdd7863));
+    cw_r2d_polyline(ray + i, j - i + 1, 6, false, C(0xffd16cff));
+  }
   for (int i = 1; i * 45 < end; i++) {
     if (!gap(routeId, i))
       continue;
@@ -96,12 +134,14 @@ static void profileMap(int routeId, float x, float y, float w, float h) {
 static void trailStats(int k) {
   char text[40];
   int count = 0;
-  for (int i = 1; i * 45 < length(k); i++)
+  int start = g.sprint ? sprintStart(k, g.sprint) : 0;
+  int end = g.sprint ? start + SPRINT_LENGTH : length(k);
+  for (int i = start / 45 + 1; i * 45 < end; ++i)
     count += gap(k, i) > 0;
-  const char *title[] = {"COURSE", "DROP", "JUMPS"};
+  const char *title[] = {g.sprint ? "SPRINT" : "COURSE", "DROP", "JUMPS"};
   float column[] = {89, 330, 554};
-  int val[] = {(int)roundf(wheelDistance(length(k))), (int)roundf(elevation(k, 0) - elevation(k, length(k))),
-               count};
+  int val[] = {(int)roundf(wheelDistance(end) - wheelDistance(start)),
+               (int)roundf(elevation(k, start) - elevation(k, end)), count};
   for (int i = 0; i < 3; i++) {
     railTitle(sans, title[i], column[i], 433, 23, 3, i == 2 ? APRICOT : MIST);
     snprintf(text, sizeof text, "%d%s", val[i], i == 2 ? "" : " m");
@@ -109,20 +149,33 @@ static void trailStats(int k) {
   }
 }
 static void modeList(int k) {
-  const char *choice[] = {"Race", "Freeride", "Flow", "Cup"};
-  const int order[] = {FLOW_MODE, RACE_MODE, FREERIDE_MODE, CUP_MODE};
+  const char *choice[] = {"Race", "Freeride", "Flow", "Cup", "Sprint"};
+  const int order[] = {FLOW_MODE, RACE_MODE, FREERIDE_MODE, CUP_MODE, SPRINT_MODE};
   keyLine("{up|down}   Mode", 89, 567, 30, MIST);
-  for (int j = 0; j < 4; j++) {
+  for (int j = 0; j < RIDE_MODES; j++) {
     int item = order[j];
-    float y = 635 + 61 * j;
+    float y = 624 + 55 * j;
     bool selected = mode == item;
     if (selected) {
-      skyBand(86, 307, y - 27, y + 28, C(0xff6929ff), C(0xff8737ff));
-      cw_r2d_line(V(80, y - 27), V(80, y + 28), 3, CW_WHITE);
+      skyBand(86, 307, y - 25, y + 25, C(0xff6929ff), C(0xff8737ff));
+      cw_r2d_line(V(80, y - 25), V(80, y + 25), 3, CW_WHITE);
     }
     railTitle(heavy, choice[item], 101, y, 37, 0, selected ? C(0x081524ff) : MIST);
   }
   char text[80] = {0};
+  if (mode == SPRINT_MODE) {
+    railTitle(heavy, sprintName[k][selectedSprint - 1], 347, 622, 38, -.8f, CW_WHITE);
+    keyLine("{brake}  Next section", 347, 681, 29, MIST);
+    railTitle(sans, "+0.50 s per miss", 347, 729, 29, 0, MIST);
+    snprintf(text, sizeof text, "GOLD   %.2f s", pacer.finish / 60.f);
+    railTitle(heavy, text, 347, 794, 31, 1, C(0xffd16cff));
+    if (sprintRank)
+      snprintf(text, sizeof text, "%s    %.2f s", awardName[sprintRank], sprintBest / 60.f);
+    else
+      snprintf(text, sizeof text, "5 GATES");
+    railTitle(heavy, text, 347, 846, 29, 1, AQUA);
+    return;
+  }
   int value = mode == CUP_MODE ? roundBest : best[recordIndex(k, mode)];
   const char *tag[] = {"Head to head", "Trick run", "Follow the leader", "Four riders"};
   railTitle(heavy, tag[mode], 347, 630, 37, -.6f, CW_WHITE);
@@ -178,6 +231,8 @@ static void routePanel(void) {
   startButton();
   keyLine("{jump}   Guide", 433, 958, 32, CW_WHITE);
   cw_r2d_set_transform(NULL);
+  if (g.sprint)
+    sprintCard(k);
   if (mode == CUP_MODE && series.rounds)
     cupTable(272, 201);
   box(460, 956, 784, 82, C(0x061522e4));
@@ -214,5 +269,5 @@ static void ridingGuide(void) {
   }
   cw_r2d_line(V(211, 843), V(1707, 843), 2, C(0x72919e88));
   keyLine("{back}   Return", 211, 901, 31, CW_WHITE);
-  railTitle(sans, "Flow and Cup jump automatically at speed.", 889, 899, 30, 0, AQUA);
+  railTitle(sans, "Flow, Cup and Sprint jump automatically at speed.", 889, 899, 30, 0, AQUA);
 }

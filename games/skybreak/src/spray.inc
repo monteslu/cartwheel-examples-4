@@ -81,7 +81,7 @@ static void scatter(P right, P up) {
       int tick = g.tick + g.fallTicks - age;
       t3_mesh *m = dust[i][age];
       m->base.visible = false;
-      if ((!i && g.freeride) || (i > 1 && !g.cup) || tick <= 0 || tick > g.tick ||
+      if ((!i && (g.freeride || g.sprint)) || (i > 1 && !g.cup) || tick <= 0 || tick > g.tick ||
           (i == 1 && cameraMode == HELMET))
         continue;
       ContactSample a = track[i][tick % TRAIL_TICKS];

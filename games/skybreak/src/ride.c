@@ -233,6 +233,7 @@ float gate(int route, int i) {
   return (sinf(5.1f * i + route * 2) + .2f * cosf(i * 2.73f)) * (.85f + .32f * (route % 3));
 }
 float gateTolerance(void) { return .38f; }
+#include "split.inc"
 void reset(Ride *r, int route, bool racing) {
   *r = (Ride){.route = route, .phase = racing ? RACING : SELECT, .rival = 6.5f, .speed = 8, .marker = 1};
 }
@@ -398,7 +399,7 @@ static void tuckBike(Ride *r, bool air, bool brake) {
   if (!low && r->tuck < .001f)
     r->tuck = 0;
   float wake = 0;
-  if (low && !r->freeride) {
+  if (low && !r->freeride && !r->sprint) {
     for (int i = 0; i < (r->cup ? OPPONENTS : 1); i++) {
       float t = r->cup ? r->pack[i].s : r->rival;
       float distance = t - r->s;
@@ -489,7 +490,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     if (fabsf(r->kick) < .005f || jump)
       r->kick = 0;
   }
-  if (r->flow || r->cup)
+  if (r->flow || r->cup || r->sprint)
     jump = flowJump(r, jump);
   if (jump && !r->spin && !r->peakKick && r->height > 0 && r->lift > 0) {
     r->spin = steer < 0 ? -1 : 1;
@@ -586,7 +587,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     advancePack(r, s);
   else if (r->flow)
     r->rival = r->s + 6.5f + 1.26f * sinf(r->s * .079f);
-  else if (r->freeride)
+  else if (r->freeride || r->sprint)
     r->rival = 0;
   else if ((k == CLOUDSPIRE || k == CROWNLINE) && r->rivalSpeed > 0) {
     float t = r->rival;
@@ -614,7 +615,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
         r->rivalSpeed = 22.4f;
     }
   }
-  if (!r->cup && !r->freeride && behind && r->s >= r->rival && r->draft > .12f) {
+  if (!r->cup && !r->freeride && !r->sprint && behind && r->s >= r->rival && r->draft > .12f) {
     r->passes++;
     r->passNotice = 56;
   }
@@ -732,7 +733,10 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   }
   if (uphill * r->x < -downhillEdge(k, r->s))
     r->phase = FALL;
-  else if (r->cup && r->s >= length(k)) {
+  else if (r->sprint) {
+    if (r->s >= sprintStart(k, r->sprint) + SPRINT_LENGTH)
+      r->phase = FIRST;
+  } else if (r->cup && r->s >= length(k)) {
     r->place = cupPlace(k, r->tick);
     r->phase = r->place == 1 ? FIRST : SECOND;
   } else if (r->s >= length(k))

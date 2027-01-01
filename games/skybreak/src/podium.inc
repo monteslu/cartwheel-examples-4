@@ -12,12 +12,14 @@ static void selectRoute(int k) {
   reset(&g, k, false);
   if (mode == CUP_MODE)
     startCup(&g);
+  if (mode == SPRINT_MODE)
+    startSprint(&g, selectedSprint);
 }
 static void nextMode(int dir) {
-  static const int ring[4] = {RACE_MODE, FREERIDE_MODE, CUP_MODE, FLOW_MODE};
-  for (int i = 0; i < 4; i++)
+  static const int ring[RIDE_MODES] = {RACE_MODE, FREERIDE_MODE, CUP_MODE, SPRINT_MODE, FLOW_MODE};
+  for (int i = 0; i < RIDE_MODES; i++)
     if (mode == ring[i]) {
-      mode = ring[(i + 4 + dir) % 4];
+      mode = ring[(i + RIDE_MODES + dir) % RIDE_MODES];
       break;
     }
   selectRoute(g.route);

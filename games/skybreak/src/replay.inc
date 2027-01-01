@@ -41,7 +41,7 @@ static bool replayInput(const bool *tap, const bool *held) {
       watchFrame(replayEnd() - 125);
       replayRun = 1;
     }
-    cw_voice_set_volume(trail, 0);
+    stopBeds();
     return true;
   }
   if (tap[2] || tap[5]) {

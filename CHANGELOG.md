@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.25.0
+
+**Skybreak** adds 28 short sprints. Press up twice from Race. Choose a
+mountain and press Brake to preview each of its four starting lines.
+Chase the gold rider through five gates, tap down to pump the landings
+and try to beat the clock. Miss a gate and lose half a second. Retry
+immediately or move to the next section. Each sprint keeps your fastest
+time. Earlier times, ghosts and Cup finishes carry over.
+
+The route screen now shows the trail profile, distance along the ground,
+drop and jumps. Press Jump for a riding guide. The title demo visits all
+seven mountains and lets you join the next ride at the start.
+
+Crownline has deeper grass in the high meadows, fractured rock under
+the first jump and new sunlight across the skyline and valley.
+You can hear the rear hub as you coast, the wind build on a dive and
+the crowd greeting you at the finish. A WebGPU fix keeps the rider
+and grass visible when a solo run starts in deep shade.
+
 ## 0.24.0
 
 **Skybreak** adds a four-rider Cup across all seven mountains. Press down

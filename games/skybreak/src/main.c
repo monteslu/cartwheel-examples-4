@@ -24,8 +24,13 @@ static int titleTicks, demo, showcase, replay, longLens;
 static float orbitYaw, orbitRange;
 
 #include "ghost.inc"
-_Static_assert(sizeof(RecordBook) <= CW_SHELL_GAME_SAVE_MAX - CW_SHELL_SETTINGS_SAVE_BYTES,
-               "Skybreak save overflow");
+#include "pacer.inc"
+static Pacer pacer;
+static int selectedSprint = 1, sprintBest, sprintRank, sprintClock, sprintTotal;
+static int finishTick;
+// Skybreak has no game-specific Settings rows. Built-in shell preferences
+// live separately, leaving all 6144 bytes for ghosts, Cup and sprint times.
+_Static_assert(sizeof(RecordBook) <= CW_SHELL_GAME_SAVE_MAX, "Skybreak save overflow");
 static RecordBook *records;
 static Recording currentLine;
 static GhostLap personal;
@@ -34,6 +39,22 @@ static int ghostEnabled = 1, ghostActive, ghostVisible, ghostAvailable, newBest,
 static float deltaSeconds;
 static void ghostClock(void) {
   ghostAvailable = hasGhost(records, g.route);
+  sprintBest = sprintRank = sprintClock = 0;
+  if (g.sprint) {
+    chartSprint(&pacer, g.route, g.sprint);
+    sprintBest = records->sprints[g.route][g.sprint - 1];
+    sprintClock = sprintTime(&g);
+    sprintRank = sprintMedal(g.phase == SELECT                 ? sprintBest
+                             : g.phase == FIRST && !g.practice ? sprintClock
+                                                               : 0,
+                             pacer.finish);
+    finishTick = pacer.finish;
+    ghostActive = g.phase != SELECT && pacer.finish;
+    ghost = ghostActive ? pacer.tape[g.tick < finishTick ? g.tick : finishTick] : (GhostPose){0};
+    deltaSeconds = ghostActive ? sprintDelta(&pacer, &g) : 0;
+    return;
+  }
+  finishTick = personal.finish;
   ghostActive =
       ghostEnabled && !demo && g.phase != SELECT && !g.cup && !g.freeride && !g.flow && personal.count;
   ghost = ghostActive ? ghostAt(&personal, g.tick) : (GhostPose){0};
@@ -42,7 +63,6 @@ static void ghostClock(void) {
 
 #include "world.inc"
 #include "foley.inc"
-static cw_voice trail;
 static cw_font heavy, sans;
 static cw_action button[10];
 static int *best;
@@ -68,6 +88,7 @@ static void box(float x, float y, float w, float h, cw_color color) {
 }
 #include "podium.inc"
 #include "launch.inc"
+#include "rush.inc"
 #include "flow.inc"
 #include "rewind.inc"
 #include "replay.inc"
@@ -110,12 +131,13 @@ static void jumpGuide(int k) {
     else
       label(heavy, "ROTATING", 248, 204, 29, 2, CW_WHITE);
     timingBar((5 - g.lift) / 10, .5f, g.pumpReady);
-  } else if (half && distance < 34) {
+  } else if (half && distance < 34 &&
+             (!g.sprint || g.marker * 45 < sprintStart(k, g.sprint) + SPRINT_LENGTH)) {
     float remaining = distance - half;
     float window = jumpWindow(g.speed, half);
     bool clear = remaining < window;
     box(248, 218, 394, 108, INK);
-    if ((g.flow || g.cup) && (clear || g.queued))
+    if ((g.flow || g.cup || g.sprint) && (clear || g.queued))
       label(heavy, g.queued ? "JUMP READY" : "AUTO JUMP", 248, 204, 32, 2, C(0x91ffdaff));
     else if (clear)
       prompt("{jump}  JUMP NOW", 248, 204, 36);
@@ -177,7 +199,9 @@ static void draw(void *u, double dt) {
     snprintf(str, sizeof str, "%02d", (int)(roadSpeed() * 3.6f));
     label(heavy, str, 127, 96, roadSpeed() > 27.77f ? 61 : 81, -2, CW_WHITE);
     label(heavy, "KM/H", 234, 110, 27, 0, C(0xff8a37ff));
-    if (g.cup)
+    if (g.sprint)
+      sprintHud();
+    else if (g.cup)
       cupHud();
     else if (g.flow) {
       flowLine();
@@ -212,7 +236,8 @@ static void draw(void *u, double dt) {
       }
     }
     box(960, 60, 490, 9, INK);
-    float progress = 490 * g.s / length(k);
+    float start = g.sprint ? sprintStart(k, g.sprint) : 0, span = g.sprint ? SPRINT_LENGTH : length(k);
+    float progress = 490 * (g.s - start) / span;
     if (progress > 1)
       box(715 + progress / 2, 60, progress, 9, ORANGE);
     if (g.cup) {
@@ -221,17 +246,22 @@ static void draw(void *u, double dt) {
         box(x, 49 + 11 * i, 8, 10, silk(i + 1));
       }
       box(715 + progress, 60, 5, 38, CW_WHITE);
-    } else if (!g.freeride && !g.flow)
+    } else if (!g.freeride && !g.flow && !g.sprint)
       box(715 + 490 * g.rival / length(k), 60, 6, 21, CW_WHITE);
     if (ghostActive) {
-      box(1364, 72, 260, 55, INK);
-      snprintf(str, sizeof str, "BEST   %+.2f s", fabsf(deltaSeconds) < .005f ? 0.f : deltaSeconds);
-      label(heavy, str, 1364, 72, 26, 1, deltaSeconds > .008f ? C(0xffbf64ff) : C(0x74eaffff));
-      box(715 + 490 * ghost.s / length(k), 75, 7, 14, C(0x74eaffff));
+      if (g.sprint) {
+        box(715 + 490 * fminf(1, (ghost.s - start) / span), 75, 9, 14, AQUA);
+      } else {
+        box(1364, 72, 260, 55, INK);
+        snprintf(str, sizeof str, "BEST   %+.2f s", fabsf(deltaSeconds) < .005f ? 0.f : deltaSeconds);
+        label(heavy, str, 1364, 72, 26, 1, deltaSeconds > .008f ? C(0xffbf64ff) : C(0x74eaffff));
+        box(715 + 490 * ghost.s / length(k), 75, 7, 14, C(0x74eaffff));
+      }
     }
     if (cw_shell_prompts_shown())
       jumpGuide(k);
-    if (outsideGate(k, g.marker) && g.marker * 45 - g.s < 39 && !g.height) {
+    if ((!g.sprint || g.marker * 45 < start + span) && outsideGate(k, g.marker) && g.marker * 45 - g.s < 39 &&
+        !g.height) {
       box(244, 210, 386, 78, INK);
       label(heavy, g.x < -1.5f ? "AIM FOR TEAL" : "LEFT FOR BOOST", 244, 209, 30, 1, C(0x52ffebff));
     }
@@ -296,9 +326,11 @@ static void draw(void *u, double dt) {
       if (g.result)
         snprintf(str, sizeof str, "%s    x%d", g.result == 2 ? "AIR BOOST" : "BOOST", g.chain);
       else
-        snprintf(str, sizeof str, "GATE MISSED");
+        snprintf(str, sizeof str, g.sprint ? "MISSED    +0.50 s" : "GATE MISSED");
       label(heavy, str, 960, 162, 45, 1, CW_WHITE);
     }
+  } else if (g.sprint && g.phase == FIRST) {
+    sprintResult();
   } else if (g.cup && (g.phase == FIRST || g.phase == SECOND)) {
     cupResult();
   } else if (g.phase == FIRST || g.phase == SECOND || (g.phase == FALL && g.fallTicks >= 64)) {
@@ -389,7 +421,8 @@ static void begin(int players, void *u) {
   (void)u;
   reviewing = replay = replayHeld = 0;
   guide = titleTicks = demo = waitingToRide = 0;
-  cw_voice_set_volume(trail, 0);
+  stopBeds();
+  selectedSprint = 1;
   mode = showcase % 2 ? CUP_MODE : RACE_MODE;
   selectRoute(preview[showcase]);
   showcase = 0;
@@ -409,7 +442,7 @@ static void menu(cw_shell_screen s, void *u) {
   if (s == CW_SHELL_TITLE)
     replay = replayHeld = 0;
   if (s != CW_SHELL_TITLE) {
-    cw_voice_set_volume(trail, 0);
+    stopBeds();
     return;
   }
   if (!titleTicks)
@@ -425,7 +458,7 @@ static void menu(cw_shell_screen s, void *u) {
       if (demo)
         titlePose();
       titleTicks = demo = 0;
-      cw_voice_set_volume(trail, 0);
+      stopBeds();
       return;
     }
   }
@@ -443,13 +476,12 @@ static void menu(cw_shell_screen s, void *u) {
   float height = g.height;
   demoStep(&g);
   recordTrail(false, height > 0 && !g.height);
-  cw_voice_set_pitch(trail, .64f + .77f * fminf(1, roadSpeed() / 43));
-  cw_voice_set_volume(trail, .3f * fminf(1, fminf(g.tick, 1080 - g.tick) / 45.f));
+  mountainSound(roadSpeed(), .44f * fminf(1, fminf(g.tick, 1080 - g.tick) / 45.f), false);
   if (g.tick >= 1080 || g.phase != RACING) {
     demo = titleTicks = 0;
     showcase = (showcase + 1) % ROUTES;
     titlePose();
-    cw_voice_set_volume(trail, 0);
+    stopBeds();
   }
 }
 static void fixed(void *u, double dt) {
@@ -458,12 +490,15 @@ static void fixed(void *u, double dt) {
   bool active = cw_shell_update();
   if (!active && demo)
     return; // The attract ride sets its own audio envelope.
-  float rush = fminf(1, roadSpeed() / 43);
-  cw_voice_set_pitch(trail, .64f + rush * .77f);
-  cw_voice_set_volume(trail, active && !reviewing && !replay && !waitingToRide && g.phase == RACING
-                                 ? (.21f + rush * .72f) * (1 - g.height * .61f) * (1 - .42f * g.draft)
-                             : active && g.phase == FALL ? .6f * (1 - g.fallTicks / 72.f)
-                                                         : 0);
+  if (active && !reviewing && !replay && !waitingToRide && g.phase == RACING) {
+    finishCrowd();
+    mountainSound(roadSpeed(), 1, !cw_action_pressed(0, button[2]));
+  } else if (active && g.phase == FALL && !reviewing && !replay)
+    mountainSound(roadSpeed(), .6f * (1 - g.fallTicks / 72.f), true);
+  else if (active && (g.phase == FIRST || g.phase == SECOND) && !replay)
+    mountainSound(roadSpeed(), 0, true);
+  else
+    stopBeds();
   if (!active)
     return;
   if (g.phase == FALL && g.fallTicks < 72)
@@ -479,7 +514,7 @@ static void fixed(void *u, double dt) {
     if (tap[0] != tap[1])
       hitSound(PAWL, .45f, tap[0] ? .93f : 1.08f, tap[0] ? -.31f : .31f);
     else if (tap[8] != tap[9] || tap[7] || tap[6] ||
-             (tap[3] && mode == RACE_MODE && hasGhost(records, g.route)))
+             (tap[3] && (mode == SPRINT_MODE || (mode == RACE_MODE && hasGhost(records, g.route)))))
       hitSound(PAWL, .41f, tap[8] ? 1.22f : 1.43f, 0);
   }
   if (g.phase == SELECT && guide) {
@@ -526,18 +561,28 @@ static void fixed(void *u, double dt) {
       nextMode(tap[8] - tap[9]);
     if (g.phase == SELECT && mode == RACE_MODE && tap[3] && hasGhost(records, g.route))
       ghostEnabled = !ghostEnabled;
+    if (g.phase == SELECT && mode == SPRINT_MODE && tap[3] && !tap[2]) {
+      selectedSprint = selectedSprint % SPRINTS + 1;
+      selectRoute(g.route);
+    }
     // Steering on the launch frame must not switch courses.
-    if (g.cup && (g.phase == FIRST || g.phase == SECOND) && tap[4]) {
+    if (g.sprint && g.phase == FIRST && tap[4]) {
+      selectedSprint = selectedSprint % SPRINTS + 1;
+      selectRoute((g.route + (selectedSprint == 1)) % ROUTES);
+    } else if (g.cup && (g.phase == FIRST || g.phase == SECOND) && tap[4]) {
       selectRoute(nextRound());
     } else if (tap[2]) {
+      stopBeds();
       checkpoint = (Ride){0};
       reset(&g, g.route, true);
       if (mode == CUP_MODE)
         startCup(&g);
+      if (mode == SPRINT_MODE)
+        startSprint(&g, selectedSprint);
       g.freeride = mode == FREERIDE_MODE;
       g.flow = mode == FLOW_MODE;
       newBest = 0;
-      oldBest = best[recordIndex(g.route, RACE_MODE)];
+      oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
       currentLine = (Recording){0};
       readLap(&personal, records, g.route);
       seedTracks();
@@ -576,6 +621,10 @@ static void fixed(void *u, double dt) {
                g.points > best[recordIndex(g.route, FREERIDE_MODE)]) {
       best[recordIndex(g.route, FREERIDE_MODE)] = g.points;
       cw_shell_save_commit();
+    } else if (storeSprint(records, &g)) {
+      newBest = 1;
+      countSprints();
+      cw_shell_save_commit();
     } else if (storeRound(records, &g)) {
       newBest = 1;
       cw_shell_save_commit();
@@ -608,9 +657,16 @@ static void init(void *u) {
                                  .font = heavy,
                                  .accent = ORANGE});
   makeFoley();
-  trail = cw_audio_play(cw_sound_load("trail.wav", NULL), &(cw_play_desc){.loop = true, .volume = .001f});
+  startBeds();
   records = cw_shell_game_save();
   best = records->best;
+  countSprints();
+  cw_debug_i32("game.sprint", &g.sprint);
+  cw_debug_i32("game.sprintTime", &sprintClock);
+  cw_debug_i32("game.sprintBest", &sprintBest);
+  cw_debug_i32("game.sprintGoal", &pacer.finish);
+  cw_debug_i32("game.sprintMedal", &sprintRank);
+  cw_debug_i32("game.sprintTotal", &sprintTotal);
   cw_debug_i32("game.cup", &g.cup);
   cw_debug_i32("game.place", &g.place);
   cw_debug_i32("game.cupRounds", &series.rounds);
@@ -624,7 +680,7 @@ static void init(void *u) {
   cw_debug_i32("game.ghostActive", &ghostActive);
   cw_debug_i32("game.ghostAvailable", &ghostAvailable);
   cw_debug_i32("game.ghostVisible", &ghostVisible);
-  cw_debug_i32("game.ghostTime", &personal.finish);
+  cw_debug_i32("game.ghostTime", &finishTick);
   cw_debug_i32("game.newBest", &newBest);
   cw_debug_f32("game.ghostDistance", &ghost.s);
   cw_debug_f32("game.ghostX", &ghost.x);

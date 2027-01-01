@@ -21,6 +21,7 @@ Go left for the teal flags after the second gate to pass the red jersey.
 **Try Flow on your first run.** Press up once on the route screen, then hold Pedal to follow
 the red jersey. Race starts selected and leaves the jumps up to you. Press down from Race
 for a solo trick run in Freeride. **Press down twice from Race to enter the Cup.**
+For a short timed run, **press up twice from Race for [Sprint](#sprint)**.
 The first bend comes quickly. Try a few short taps to steer, then let go as the bike straightens.
 
 | Route | Course distance | Vertical drop | Gates | Required jumps |
@@ -103,6 +104,39 @@ on the other side, then cut left before the next bend.
 ![Icefall at sunrise](art/frost.jpg)
 
 Adding the three new routes preserves your times on the first three.
+
+## Sprint
+
+[Watch First dive in 11.83 seconds with sound at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-sprint.mp4)
+
+Press **up twice from Race**, then left once to try **First dive** on Crownline.
+Use Brake to cycle through the four sections of a mountain. The view moves
+to the start and the gold band on the profile shows how far you’ll ride.
+
+![First dive selected on the profile of Crownline](art/sprint-select.jpg)
+
+Pedal to start. The bike jumps automatically at speed. The blue rider
+sets the gold time and fades as you pull alongside. Look at the number
+next to the clock to see how much time you have gained or lost.
+A missed gate costs speed and adds half a second to your result.
+
+![Clearing the first gap above the city](art/sprint-lip.jpg)
+
+On First dive, steer left through the first gate. Tap down as the bike
+drops toward the trail to pump the landing. Try the teal gate on the
+outside of the first fork after gate two. Use the boost to pull ahead.
+
+![The last few metres of the sprint](art/sprint-line.jpg)
+
+Match or beat the target for gold, finish within 0.90 seconds for silver,
+or complete the run for bronze. Each of the 28 sections keeps its own
+best time. Practice runs leave your records alone.
+
+![Gold with five gates and no penalty](art/sprint-gold.jpg)
+
+Press Pedal to retry, Jump for the next sprint or Back for the routes.
+After the fourth section, Jump takes you to the next mountain. Hold
+Display on the results screen to see the run again.
 
 ## Cup
 
@@ -317,7 +351,7 @@ wheel up, but turns take more room.
 
 ![Choose Freeride on the route screen](art/style-menu.jpg)
 
-On the route screen, press up or down to cycle through Race, Freeride, Cup and Flow.
+On the route screen, press up or down to cycle through Race, Freeride, Cup, Sprint and Flow.
 Freeride gives you the mountain to yourself. Pick a line and try to finish
 with gold. A missed gate or four seconds without points breaks your combo.
 Each consecutive move increases the multiplier up to 5x.
@@ -372,7 +406,7 @@ and Display to ride with the instruments off.
 
 ![The riding guide with the active controller layout](art/guide.jpg)
 
-Hold Ride to pedal. Nudge the left stick for small corrections, push it further for
+Hold Pedal to pick up speed. Nudge the left stick for small corrections, push it further for
 a sharper turn, or tap the directional pad for full steering. Brake before a tight bend.
 The fork compresses under braking and rebounds after landing.
 The rider shifts back and lowers their chest on steep pitches and under braking.
@@ -463,6 +497,16 @@ node tests/cart-art.mjs skybreak
 Open `build/cart-wgpu/carts/skybreak.wasc` on a GL or WebGPU wasmcart host.
 Run `node tests/skybreak-play.mjs` for a romdev race replay on
 both backends, a missed jump, a fall, a retry, route selection and a short WebGPU recording.
+Run `node tests/skybreak-sprints.mjs gl --all` to beat all 28 gold times
+and check that the cart remembers them after a restart. Use `--crown --pace`
+to miss all five gates and check the bronze time against the saved gold.
+For an upgrade test, put the v0.24.0 cart at
+`build/skybreak-before-sprints/skybreak.wasc` and use `--upgrade` to carry
+a Cup finish across the update. Regenerate the steering and landing inputs
+with `tests/skybreak-rules.sh --sprints`. Run
+`node tests/skybreak-sprints.mjs webgpu --crown` with and without `--video`,
+then use `scripts/skybreak-sprints.sh` for the stills and video.
+
 Use `node tests/skybreak-cup.mjs gl --crown --chase --line --clean` for the pack
 and `node tests/skybreak-cup.mjs gl --crown --clean` for the helmet view.
 Use `node tests/skybreak-cup.mjs gl --survey --clean --shoulder` for the return pass

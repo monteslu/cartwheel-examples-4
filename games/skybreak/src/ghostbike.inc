@@ -53,13 +53,13 @@ static void makeGhost(void) {
 static void rideGhost(void) {
   paceBike.body->visible = false;
   ghostVisible = 0;
-  if (!ghostActive || demo || replay || g.phase != RACING || g.tick >= personal.finish)
+  if (!ghostActive || demo || replay || g.phase != RACING || g.tick >= finishTick)
     return;
   float s = ghost.s;
   float diff = wheelDistance(s) - wheelDistance(g.s);
   float separation = hypotf(diff, ghost.x - g.x);
   float amount = turnProgress((separation - .86f) / 1.78f) * turnProgress((73 - diff) / 24) *
-                 turnProgress((diff + 5) / 4) * turnProgress((personal.finish - g.tick) / 18.f);
+                 turnProgress((diff + 5) / 4) * turnProgress((finishTick - g.tick) / 18.f);
   if (amount < .008f)
     return;
   ghostVisible = 1;

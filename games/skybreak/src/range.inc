@@ -267,6 +267,7 @@ static void bankStrip(int end) {
     }
   }
 }
+#include "cut.inc"
 // A washout erodes the bench down into a ravine. Both lips and the margins
 // meet the same vertices as the trail. The upper bank continues across it.
 static void chute(float s, int col, float t) {
@@ -279,7 +280,7 @@ static void chute(float s, int col, float t) {
   float wall = fmaxf(0, 1 - t * t);
   float flute = .73f * sinf(4.36f * p.x + .51f * s) + .27f * cosf(3.58f * p.z + .88f * p.x);
   float depth = 34 * sqrtf(wall) * w * (1 + .15f * flute);
-  if (route == CLOUDSPIRE || route == CROWNLINE || (route == VERTIGO && s < 150)) {
+  if (route == CLOUDSPIRE || (route == VERTIGO && s < 150)) {
     // Soften the turf at the rim before dropping onto jointed stone.
     // Vary the shelf depth across the section, keeping both endpoints
     // and the outer seam fixed. Never extend the playable trail.
@@ -288,23 +289,6 @@ static void chute(float s, int col, float t) {
     depth = 34 * w * shelf * shelf * (1 + .1f * bed + .047f * flute);
     float fracture = .36f * bed + .16f * flute + .11f * sinf(2.3f * depth + bed);
     p.z += w * fminf(depth, 1) * fracture;
-  }
-  if (route == CROWNLINE) {
-    // This is pale, exposed bedrock. Erode sideways from the grass
-    // towards the lip, leaving small fingers of turf between fractures.
-    float scallop = tuftField(.66f * p.x, .81f * p.z);
-    float fringe = turnProgress((last + 6 - k) * (.16f + .047f * scallop) + .25f * wall * (1 + flute) - .36f);
-    if (k > last)
-      depth *= fringe * fringe;
-    depth *= .65f + .24f * tuftField(.071f * s, k * .09f);
-    p.y -= depth;
-    float sod = k > 3 ? turnProgress(1 - depth * (.58f + .21f * scallop)) : 0;
-    if (k == last + 6)
-      sod = pasture(s, side);
-    float h = (1.12f + .23f * flute + .19f * scallop) / (1 + .064f * depth);
-    Tint tone = {1.89f - .92f * sod, 1.68f - .61f * sod, 1.46f - .41f * sod};
-    vertex(p, lit(tone, h), sod, 1);
-    return;
   }
   p.y -= depth;
   vertex(p,
@@ -320,7 +304,11 @@ static void gullies(int end) {
     float half = gap(route, i / 45);
     if (!half)
       continue;
-    bool softLip = route == CLOUDSPIRE || route == CROWNLINE || (route == VERTIGO && i < 150);
+    if (route == CROWNLINE) {
+      brokenLip(i, half);
+      continue;
+    }
+    bool softLip = route == CLOUDSPIRE || (route == VERTIGO && i < 150);
     float step = softLip ? .0625f : .25f;
     for (float s = i - half; s < i + half; s += step)
       for (int k = -10 - cuts(-1); k < 10 + cuts(1); k++) {

@@ -18,3 +18,31 @@ export function checkWorld(file) {
   assert.ok(seen > .38 * count, 'Missing terrain or sky in ' + file);
   assert.ok(textured > .085 * count, 'Missing surface detail in ' + file);
 }
+
+// The solo start sits inside the deep shadow below Crownline. A shadow
+// target that has never been allocated can cost WebGPU a whole draw.
+// Inspect the navy kit separately from the silhouette of individual
+// blades, since the sky, dirt and bars remain intact in either failure.
+export function checkSprintCover(file, shot) {
+  const { w, h, rgb } = readPng(file);
+  assert.deepEqual([w, h], [1920, 1080]);
+  function sample(x0, y0, x1, y1, hit) {
+    let count = 0;
+    for (let y = y0; y < y1; ++y) for (let x = x0; x < x1; ++x) {
+      const i = 3 * (x + y * w);
+      if (hit(rgb[i], rgb[i + 1], rgb[i + 2], rgb[i + 4])) ++count;
+    }
+    return count / ((x1 - x0) * (y1 - y0));
+  }
+  if (shot === 'start') {
+    const kit = sample(971, 485, 1202, 943, (r, g, b) => b > r + 7 && b > g - 6 && r + g + b < 209);
+    assert.ok(kit > .26, 'Missing rider in the shaded start');
+  }
+  const verge = {
+    start: [670, 690, 937, 890],
+    air: [894, 622, 995, 740],
+    arch: [656, 592, 868, 879],
+  };
+  const detail = sample(...verge[shot], (r, g, b, next) => Math.abs(g - next) > 21);
+  assert.ok(detail > .07, 'Missing grass in ' + shot + ' view');
+}

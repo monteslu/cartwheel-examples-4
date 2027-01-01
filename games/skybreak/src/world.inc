@@ -371,6 +371,38 @@ static void forest(int end) {
 #include "grove.inc"
 #include "range.inc"
 #include "course.inc"
+// Build each short finish once with its feet on the sloped trail.
+// The riders can still see the finish with the instruments off.
+static t3_object *finishGate[SPRINTS];
+static void shortFinishes(void) {
+  material(PLAIN);
+  for (int i = 0; i < SPRINTS; ++i) {
+    int s = sprintStart(route, i + 1) + SPRINT_LENGTH;
+    float a = bearing(s);
+    P middle = ground(s, 0), up = uphillNormal(s, incline(s));
+    for (int side = -1; side <= 1; side += 2) {
+      float spread = fminf(edge(route, s) - .05f, 2.32f);
+      P foot = ground(s, side * spread);
+      P top = add(middle, add(lateral(a, side * 3.2f), mul(up, 4.86f)));
+      rod(add(foot, mul(up, -.42f)), top, .054f, .037f, 0x193442, 7);
+      rod(top, add(top, mul(up, .35f)), .056f, .056f, 0xff6e18, 7);
+    }
+    for (int j = 0; j < 16; j++) {
+      float l = (j - 8) * .4f, r = l + .4f;
+      float yl = 4.72f + .14f * l * l / 10.24f, yr = 4.72f + .14f * r * r / 10.24f;
+      for (int k = 0; k < 2; k++) {
+        P left = add(middle, add(lateral(a, l), mul(up, yl - k * .4f)));
+        P right = add(middle, add(lateral(a, r), mul(up, yr - k * .4f)));
+        panel(left, right, add(right, mul(up, -.4f)), add(left, mul(up, -.4f)),
+              t3_color_hex((j + k) % 2 ? 0xffffff : 0x0a1626));
+      }
+      P p = add(middle, add(lateral(a, l), mul(up, yl)));
+      P q = add(middle, add(lateral(a, r), mul(up, yr)));
+      panel(p, q, add(q, mul(up, .13f)), add(p, mul(up, .13f)), t3_color_hex(0xff6d17));
+    }
+    finishGate[i] = flush();
+  }
+}
 static void ridge(int length) {
   mountainRange(length);
   bankStrip(length);
@@ -487,7 +519,7 @@ enum { PATCHES = 14, METRES = 3 };
 static bool showRival(void) {
   if (!demo && cw_shell_screen_now() == CW_SHELL_TITLE)
     return false;
-  return !(g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
+  return !(g.sprint || g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
 }
 #include "contact.inc"
 #include "blade.inc"
@@ -1090,6 +1122,7 @@ static void view(void) {
       metropolis(end);
     clouds(end);
     staticCourse = false;
+    shortFinishes();
     makeAir();
     riderCount = 2;
     bike(0);
@@ -1316,6 +1349,8 @@ static void view(void) {
   shadeMeadow();
   for (int i = 0; i < PATCHES; ++i)
     skyReflection(i, fabsf(s - (patchId[i] + .5f) * METRES));
+  for (int i = 0; i < SPRINTS; ++i)
+    finishGate[i]->visible = g.sprint == i + 1;
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];
     band->mesh->visible = !(hideDisplay && i >= signsBegin && i < signsEnd) && band->highest > y - 2450 &&

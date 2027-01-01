@@ -4,7 +4,8 @@ enum { CLOUDSPIRE, NARROWS, VERTIGO, TIDEFALL, CATHEDRAL, ICEFALL, CROWNLINE, RO
 enum { RACE_MODE, FREERIDE_MODE, FLOW_MODE, MODES };
 // Race, Freeride and Flow keep their original save indices. The Cup
 // has a separate table of finish times after the v0.23 ghost records.
-enum { CUP_MODE = MODES, OPPONENTS = 3, FIELD = 1 + OPPONENTS };
+enum { CUP_MODE = MODES, SPRINT_MODE, RIDE_MODES, OPPONENTS = 3, FIELD = 1 + OPPONENTS };
+enum { SPRINTS = 4, SPRINT_GATES = 5, SPRINT_LENGTH = SPRINT_GATES * 45 };
 typedef struct {
   int next, side, space, pocket;
   float s, x, crank;
@@ -18,6 +19,7 @@ typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
   int cup, place, wake, pass;
+  int sprint; // 1 to SPRINTS, zero on the full route
   Competitor pack[OPPONENTS];
   int flow, centres, streak, longest, autoJumps, queued;
   int freeride, points, combo, lastMove, award, showAward, expires;
@@ -62,6 +64,11 @@ void reset(Ride *r, int route, bool racing);
 void pump(Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
 void startCup(Ride *r);
+int sprintStart(int route, int number);
+void startSprint(Ride *r, int number);
+int sprintTime(const Ride *r);
+int sprintMedal(int ticks, int goal);
+int sprintSteer(const Ride *r);
 int cupFinish(int route, int rider);
 int cupPlace(int route, int ticks);
 int cupPoints(int place);
