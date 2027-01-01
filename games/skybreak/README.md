@@ -7,7 +7,7 @@ Climb the far wall of the bowl and jump just before the crest. The city comes
 into view while you are airborne. Look for the long bend past the line of trees.
 Go left for the teal flags after the second gate to pass the red jersey.
 
-[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-crownline-85944c8b4f.mp4) · [Watch the complete Crownline race at 1080p60 (v0.22.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-crownline-0.22.0.mp4)
+[Watch the opening 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.24.0/skybreak-preview-crownline.mp4) · [Watch the complete Crownline race at 1080p60 (v0.22.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.22.0/skybreak-crownline-0.22.0.mp4)
 
 ![Looking over the front wheel at the city below Crownline](art/crownline.jpg)
 
@@ -65,9 +65,13 @@ gate count on the finish screen. You can mix the two lines on one run.
 
 ![The red jersey in a spin over the lip](art/crown-spin.jpg)
 
+![Approaching the first fork along the river](art/crown-river.jpg)
+
 The trail wraps 220 degrees around the city. Watch the spire on the west bank
 come back into view from the other side of the ridge. The pale paths across
 the meadows are for walkers. Follow the worn brown track to the finish.
+
+![The next stretch of singletrack above the cliffs and railway](art/crown-cliffs.jpg)
 
 ### Saint Vertigo
 
@@ -137,6 +141,8 @@ trail while your ghost takes Crownline's outside line.
 ![Chasing both riders into the next jump](art/ghost-merge.jpg)
 ![Airborne at the next gap, half a second behind](art/ghost-jump.jpg)
 [See the split and the pass in motion at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-preview-ghost.mp4)
+
+[Watch the whole rematch through the finish at 1080p60 (v0.23.0)](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.23.0/skybreak-rematch-0.23.0.mp4)
 
 Press Brake at route selection to hide or show the ghost. You can still
 set a record with the ghost hidden. Rewinding or starting at a checkpoint
@@ -481,11 +487,13 @@ with `scripts/skybreak-make-art.sh` after capturing the WebGPU replay and the ba
 
 Crownline places the river 1,520 metres below the start. The city and countryside
 share one ground plane. Three aerial maps line up at the bridges and stadium.
-Run `node scripts/skybreak-roofs.mjs` after changing the inner map, `quays.png`.
-It finds likely roofs, samples the colour and estimates the angle of each street.
-The game builds the skyline at those addresses and projects shadows from the ridge
-and buildings onto the streets. The trees, walkers and footpaths use the same
-triangles as the slopes beneath them.
+Run `node scripts/skybreak-roofs.mjs` after changing `quays.png` or `county.png`.
+It finds likely roofs in the inner city and suburbs, samples the colour and estimates
+the angle of each street. The game builds the skyline at those addresses. A height map
+lets tall buildings shade the streets and the walls of neighbouring towers.
+The trees, walkers and footpaths use the same triangles as the slopes beneath them.
+Stones along the rim have chipped edges and irregular faces. Each sits partly
+buried in the slope.
 
 The 60 Hz simulation and the 3D terrain share the same route and heading.
 On Cloudspire the first descent dips into a hollow and rises to a grassy lip.

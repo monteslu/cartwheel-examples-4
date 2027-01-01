@@ -6,56 +6,72 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('../games/skybreak/assets/', import.meta.url));
-const { rgb, w, h } = readPng(dir + 'quays.png');
-const light = (x, y) => {
-  const i = 3 * (y * w + x);
-  return 0.26 * rgb[i] + 0.58 * rgb[i + 1] + 0.16 * rgb[i + 2];
-};
-const samples = [];
-let seed = 0x7bf2cade;
-const random = () => {
-  seed ^= seed << 13;
-  seed ^= seed >>> 17;
-  seed ^= seed << 5;
-  return (seed >>> 0) / 4294967296;
-};
-const occupied = new Uint8Array(w * h);
-for (let trial = 0; trial < 85000; ++trial) {
-  const x = Math.floor((0.064 + 0.872 * random()) * w);
-  const y = Math.floor((0.064 + 0.872 * random()) * h);
-  if (occupied[y * w + x]) continue;
-  const u = x / w, v = y / h;
-  if ((u - 0.813) ** 2 + (v - 0.431) ** 2 < 0.0067) continue;
-  if (v < 0.25 && u > 0.58 && Math.abs(v + 0.52 * u - 0.554) < 0.041) continue;
-  let warm = 0, water = 0, r = 0, g = 0, b = 0, xx = 0, xy = 0, yy = 0;
-  for (let dy = -3; dy <= 3; ++dy) for (let dx = -3; dx <= 3; ++dx) {
-    const k = 3 * ((y + dy) * w + x + dx);
-    const du = light(x + dx + 1, y + dy) - light(x + dx - 1, y + dy);
-    const dv = light(x + dx, y + dy + 1) - light(x + dx, y + dy - 1);
-    xx += du * du;
-    xy += du * dv;
-    yy += dv * dv;
-    const red = rgb[k], green = rgb[k + 1], blue = rgb[k + 2];
-    water += red + 18 < blue && red < 52;
-    if (red < 96 || red < green + 9 || red < blue + 18) continue;
-    warm++;
-    r += red;
-    g += green;
-    b += blue;
+function plan(outskirts) {
+  const { rgb, w, h } = readPng(dir + (outskirts ? 'county.png' : 'quays.png'));
+  const light = (x, y) => {
+    const i = 3 * (y * w + x);
+    return 0.26 * rgb[i] + 0.58 * rgb[i + 1] + 0.16 * rgb[i + 2];
+  };
+  const samples = [];
+  let seed = 0x7bf2cade;
+  const random = () => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) / 4294967296;
+  };
+  const occupied = new Uint8Array(w * h);
+  for (let trial = 0; trial < 85000; ++trial) {
+    const x = Math.floor((0.064 + 0.872 * random()) * w);
+    const y = Math.floor((0.064 + 0.872 * random()) * h);
+    if (occupied[y * w + x]) continue;
+    const u = x / w, v = y / h;
+    if (outskirts) {
+      // Use the inverse of the two surveys' registration in sbsky.
+      // Leave room for the rail yard and the inner survey.
+      const a = u - 0.49413, b = v - 0.50314;
+      const det = 0.45074 * 0.44792 - 0.00084 * 0.00065;
+      const e = (a * 0.44792 - b * 0.00065) / det;
+      const n = (b * 0.45074 - a * 0.00084) / det;
+      if (Math.max(Math.abs(e), Math.abs(n)) < 0.393) continue;
+      if (u > 0.51 && u < 0.79 && Math.abs(v + 0.45 * u - 0.601) < 0.032) continue;
+    } else if ((u - 0.813) ** 2 + (v - 0.431) ** 2 < 0.0067) continue;
+    if (!outskirts && v < 0.25 && u > 0.58 && Math.abs(v + 0.52 * u - 0.554) < 0.041) continue;
+    let warm = 0, water = 0, r = 0, g = 0, b = 0, xx = 0, xy = 0, yy = 0;
+    for (let dy = -3; dy <= 3; ++dy) for (let dx = -3; dx <= 3; ++dx) {
+      const k = 3 * ((y + dy) * w + x + dx);
+      const du = light(x + dx + 1, y + dy) - light(x + dx - 1, y + dy);
+      const dv = light(x + dx, y + dy + 1) - light(x + dx, y + dy - 1);
+      xx += du * du;
+      xy += du * dv;
+      yy += dv * dv;
+      const red = rgb[k], green = rgb[k + 1], blue = rgb[k + 2];
+      water += red + 18 < blue && red < 52;
+      if (red < 96 || red < green + 9 || red < blue + 18) continue;
+      warm++;
+      r += red;
+      g += green;
+      b += blue;
+    }
+    if (water > 6 || warm < 9) continue;
+    const gap = outskirts ? 8 : 9;
+    for (let j = -gap; j <= gap; j++) for (let i = -gap; i <= gap; i++) {
+      if (i * i + j * j <= gap * gap) occupied[(y + j) * w + x + i] = 1;
+    }
+    const item = Buffer.alloc(8);
+    item.writeUInt16LE(Math.round(65535 * (x + 0.5) / w), 0);
+    item.writeUInt16LE(Math.round(65535 * (y + 0.5) / h), 2);
+    item[4] = r / warm;
+    item[5] = g / warm;
+    item[6] = b / warm;
+    item[7] = 255 * (0.5 + 0.5 * Math.atan2(2 * xy, xx - yy) / Math.PI);
+    samples.push(item);
   }
-  if (water > 6 || warm < 9) continue;
-  for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) {
-    if (i * i + j * j <= 81) occupied[(y + j) * w + x + i] = 1;
-  }
-  const item = Buffer.alloc(8);
-  item.writeUInt16LE(Math.round(65535 * (x + 0.5) / w), 0);
-  item.writeUInt16LE(Math.round(65535 * (y + 0.5) / h), 2);
-  item[4] = r / warm;
-  item[5] = g / warm;
-  item[6] = b / warm;
-  item[7] = 255 * (0.5 + 0.5 * Math.atan2(2 * xy, xx - yy) / Math.PI);
-  samples.push(item);
+  if (samples.length < 2000 || samples.length > 11000) throw Error('Check the quays survey');
+  const path = outskirts ? 'outskirts.bin' : 'roofs.bin';
+  writeFileSync(dir + path, Buffer.concat(samples));
+  console.log(path, samples.length);
 }
-if (samples.length < 2000 || samples.length > 11000) throw Error('Check the quays survey');
-writeFileSync(dir + 'roofs.bin', Buffer.concat(samples));
-console.log('Skybreak addresses', samples.length);
+
+plan(false);
+plan(true);

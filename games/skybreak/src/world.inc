@@ -922,7 +922,9 @@ static void view(void) {
     screen = t3_orthographic_camera_new(-1, 1, 1, -1, 0, 2);
     t3_object_set_position((t3_object *)screen, 0, 0, 1);
     setupExposure();
-    eye = t3_perspective_camera_new(69, 1920.f / 1080, .05f, 6000);
+    // Keep the far side of the river in depth order. The near
+    // plane remains inside the arc of the grips at full lock.
+    eye = t3_perspective_camera_new(69, 1920.f / 1080, .117f, 6000);
     const char *names[] = {"vista.png", "meadow.png",  "soil.png",   "firs.png",   "puff.png",
                            "dawn.png",  "ember.png",   "gneiss.png", "tide.png",   "mesa.png",
                            "frost.png", "cyclist.png", "mtb.png",    "jersey.png", "rival.png"};

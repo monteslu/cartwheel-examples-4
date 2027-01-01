@@ -1,19 +1,20 @@
 // The city stays on one level beneath the entire course. Streets and
 // shadows share the same coordinate transform as the 3D architecture.
-enum { DISTRICT = 1024 };
+enum { DISTRICT = 1536, SHADOW_SPAN = 8463 };
 static uint8_t silhouettes[DISTRICT][DISTRICT][4];
 static t3_material *citySky;
 static t3_texture *cityShade;
-static cw_res addresses;
+static cw_res addresses, outerPlan;
 
 static void registerCity(void) {
   static const cw_surface_param skyParams[] = {
       {"estuary", CW_SURFACE_TEXTURE}, {"lowlands", CW_SURFACE_TEXTURE}, {"quays", CW_SURFACE_TEXTURE},
       {"county", CW_SURFACE_TEXTURE},  {"valley", CW_SURFACE_TEXTURE},   {"shadow", CW_SURFACE_TEXTURE},
       {"mapBox", CW_SURFACE_VEC4},     {"sun", CW_SURFACE_VEC3}};
-  static const cw_surface_param urban[] = {{"sun", CW_SURFACE_VEC3}};
+  static const cw_surface_param urban[] = {
+      {"sun", CW_SURFACE_VEC3}, {"mapBox", CW_SURFACE_VEC4}, {"shade", CW_SURFACE_TEXTURE}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbsky", .params = skyParams, .param_count = 8}) ||
-      !cw_surface_register(&(cw_surface_desc){.name = "sbmetro", .params = urban, .param_count = 1}))
+      !cw_surface_register(&(cw_surface_desc){.name = "sbmetro", .params = urban, .param_count = 3}))
     CW_FATAL("Could not register the city surfaces");
 }
 static void makeDistrict(void) {
@@ -22,6 +23,7 @@ static void makeDistrict(void) {
   // Defer the city textures, shadow map and both materials
   // until this route is actually selected.
   addresses = cw_res_load("roofs.bin", CW_RES_BINARY);
+  outerPlan = cw_res_load("outskirts.bin", CW_RES_BINARY);
   citySky = t3_mesh_lambert_material_new(0xffffff);
   citySky->fog = false;
   citySky->depth_write = false;
@@ -46,6 +48,8 @@ static void makeDistrict(void) {
   cw_surface_set_texture(citySky, "sbsky", "shadow", cityShade);
   cw_surface_set(citySky, "sbsky", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
   cw_surface_set(citySky, "sbsky", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+  cw_surface_set_texture(metro, "sbmetro", "shade", cityShade);
+  cw_surface_set(metro, "sbmetro", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, SHADOW_SPAN}, 4);
   cw_surface_set(metro, "sbmetro", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
 }
 static void freeDistrict(void) {
@@ -57,6 +61,7 @@ static void freeDistrict(void) {
   t3_release(citySky);
   t3_release(cityShade);
   cw_res_release(addresses);
+  cw_res_release(outerPlan);
   for (int i = 0; i < 5; ++i)
     cw_res_release(townImages[i]);
 }
@@ -72,14 +77,21 @@ static void skyline(void) {
   t3_release(mesh);
 }
 // Project every roof, tower wall and rock outcrop onto a common plane
-// along the actual sunlight. Only the occluded fraction is stored.
+// along the actual sunlight. Red stores the occluded fraction. Green stores
+// the highest surface along that ray so a tower can shade its neighbours.
 static t3_vec2 shadowPoint(P p) {
   float h = (p.y - TOWN_Y) / day.direction.y;
-  return (t3_vec2){DISTRICT * (.5f + (p.x - day.direction.x * h - TOWN_X) / TOWN_SPAN),
-                   DISTRICT * (.5f + (p.z - day.direction.z * h - TOWN_Z) / TOWN_SPAN)};
+  return (t3_vec2){DISTRICT * (.5f + (p.x - day.direction.x * h - TOWN_X) / SHADOW_SPAN),
+                   DISTRICT * (.5f + (p.z - day.direction.z * h - TOWN_Z) / SHADOW_SPAN)};
 }
 static void townShade(P a, P b, P c, int alpha) {
   t3_vec2 p[3] = {shadowPoint(a), shadowPoint(b), shadowPoint(c)};
+  float x1 = p[1].x - p[0].x, x2 = p[2].x - p[0].x, y1 = p[1].y - p[0].y, y2 = p[2].y - p[0].y;
+  float det = x1 * y2 - x2 * y1;
+  if (fabsf(det) < .0001f)
+    return;
+  float dx = ((b.y - a.y) * y2 - (c.y - a.y) * y1) / det;
+  float dy = ((c.y - a.y) * x1 - (b.y - a.y) * x2) / det;
   float top = fminf(p[0].y, fminf(p[1].y, p[2].y)), bottom = fmaxf(p[0].y, fmaxf(p[1].y, p[2].y));
   for (int row = (int)fmaxf(0, top); row < DISTRICT && row + .5f < bottom; ++row) {
     float start = DISTRICT, stop = 0;
@@ -91,8 +103,13 @@ static void townShade(P a, P b, P c, int alpha) {
       start = fminf(start, x);
       stop = fmaxf(stop, x);
     }
+    float level = a.y - TOWN_Y + dy * (row + .5f - p[0].y);
     for (int col = (int)fmaxf(0, start + .5f); col < DISTRICT && col + .5f < stop; ++col) {
       uint8_t *s = &silhouettes[row][col][0];
+      float h = level + dx * (col + .5f - p[0].x);
+      int height = (int)fminf(255, fmaxf(0, h * .125f + .5f));
+      if (height > s[1])
+        s[1] = height;
       if (alpha > *s)
         *s = alpha;
     }
@@ -135,6 +152,67 @@ static void building(P base, P u, P v, float h, Tint color, float bay, float flo
 static void block(P base, P u, P v, float h, Tint color, float bay, float floor) {
   building(base, u, v, h, color, bay, floor, 0, lit(color, .56f + .36f * rnd()));
 }
+// Glazed drums, splayed setbacks, a pair of adjoining wings or a
+// narrower upper terrace. Keep all their footprints inside the lot.
+static void drum(P foot, P u, P v, float h, float taper, int sides, Tint glass, float bay, float floor) {
+  P roof = add(foot, PT(0, h, 0));
+  P a = add(foot, u), d = add(roof, mul(u, taper));
+  for (int k = 1; k <= sides; k++) {
+    float angle = k * 6.28318531f / sides;
+    P dir = add(mul(u, cosf(angle)), mul(v, sinf(angle)));
+    P b = add(foot, dir), c = add(roof, mul(dir, taper));
+    P length = t3_vec3_sub(b, a);
+    float bays = fmaxf(1, roundf(sqrtf(dot(length, length)) / bay));
+    townWall(a, b, c, d, glass, bays, roundf(h / floor));
+    townWall(d, c, roof, roof, lit(glass, 1.24f), 1, -1);
+    a = b;
+    d = c;
+  }
+}
+static bool skylineTower(P base, P u, P v, float h, Tint stone, float bay, float floor) {
+  float form = rnd();
+  if (form > .72f)
+    return false;
+  Tint alloy = lit(t3_color_hex(0x98afad), .56f + .62f * rnd());
+  Tint blue = lit(t3_color_hex(0x3d6474), .48f + 1.34f * rnd());
+  float top = h * (.11f + .21f * rnd());
+  if (form < .26f) {
+    int facets = 6 + (int)(rnd() * 6);
+    float taper = .69f + .26f * rnd();
+    drum(base, u, v, h - top, taper, facets, blue, bay, floor);
+    base.y += h - top;
+    drum(base, mul(u, taper), mul(v, taper), top, taper * .82f, facets, stone, bay, floor);
+    base.y += top;
+    drum(base, mul(u, .34f), mul(v, .34f), 5, .68f, facets, alloy, 4, 6);
+  } else if (form < .49f) {
+    float low = h - top;
+    P wing = add(base, mul(v, -.38f));
+    block(wing, mul(u, .94f), mul(v, .62f), low, stone, bay, floor);
+    wing = add(base, add(mul(u, .22f), mul(v, .59f)));
+    block(wing, mul(u, .78f), mul(v, .38f), h, blue, bay, floor);
+    wing.y += h;
+    block(wing, mul(u, .81f), mul(v, .43f), 4, alloy, 6, 5);
+    wing = add(base, mul(u, -.76f));
+    block(wing, mul(u, .18f), mul(v, .96f), low * .85f, alloy, 3, 4);
+  } else {
+    float w = .86f + .11f * rnd();
+    int levels = 2 + (int)(rnd() * 3);
+    float trim = .13f + .12f * rnd();
+    float step = top / (levels - 1);
+    for (int i = 0; i < levels; i++) {
+      float rise = i ? step : h - top;
+      block(base, u, v, rise, stone, bay, floor);
+      P strip = add(base, mul(v, -.95f));
+      block(strip, mul(u, trim), mul(v, .14f), rise + 2, blue, bay, floor);
+      base = add(base, mul(u, 1 - w));
+      base.y += rise;
+      u = mul(u, w);
+      v = mul(v, .86f);
+    }
+    block(base, mul(u, .56f), mul(v, .42f), 9, alloy, 3.7f, 5);
+  }
+  return true;
+}
 static void tower(P base, float size, float height, float angle, Tint hue) {
   P u = lateral(angle, size), v = along(angle, size * (.58f + .73f * rnd()));
   float bay = 1.7f + 2 * rnd(), floor = 3.1f + 1.5f * rnd();
@@ -157,6 +235,8 @@ static void tower(P base, float size, float height, float angle, Tint hue) {
     }
     return;
   }
+  if (height > 82 && skylineTower(base, u, v, height, hue, bay, floor))
+    return;
   float cap = height > 94 ? height * (.08f + .29f * rnd()) : 0;
   block(base, u, v, height - cap, hue, bay, floor);
   if (cap > 0) {
@@ -178,11 +258,15 @@ static void tower(P base, float size, float height, float angle, Tint hue) {
     }
   }
 }
-// Three addresses on the west bank, the station road and the east
+// Five addresses on the west bank, the station road and the east
 // embankment. Keep the plaza around each building clear of other roofs.
-static const P landmarks[] = {{-392, TOWN_Y, -1650}, {371, TOWN_Y, -1771}, {1652, TOWN_Y, -1299}};
+static const P landmarks[] = {{-392, TOWN_Y, -1650},
+                              {371, TOWN_Y, -1771},
+                              {1652, TOWN_Y, -989},
+                              {-1692, TOWN_Y, -2832},
+                              {-1670, TOWN_Y, -850}};
 static bool inPlaza(P p) {
-  for (int i = 0; i < 3; i++)
+  for (int i = 0; i < 5; i++)
     if (hypotf(p.x - landmarks[i].x, p.z - landmarks[i].z) < (i == 1 ? 78 : 70))
       return true;
   return false;
@@ -203,13 +287,48 @@ static void lantern(P foot, P u, P v, float rise, float trim, Tint stone) {
 }
 static void landmark(int index) {
   P base = landmarks[index];
-  const float angle[] = {-.34f, .36f, -.41f};
+  const float angle[] = {-.34f, .36f, -.41f, .17f, -.12f};
   P x = lateral(angle[index], 1), z = along(angle[index], 1);
   Tint limestone = t3_color_hex(0xdeb992), copper = t3_color_hex(0xb68045), slate = t3_color_hex(0x455267);
   Tint steel = t3_color_hex(0x939fa4), ink = t3_color_hex(0x294355);
   block(base, mul(x, 46), mul(z, 45), 35, steel, 2.2f, 5);
   base.y += 35;
-  if (index == 0) {
+  if (index == 3) {
+    // A fluted bell tower on the north bank. Set the gold dome on
+    // an open drum behind four corner turrets.
+    block(base, mul(x, 42), mul(z, 37), 141, limestone, 3.5f, 5);
+    base.y += 141;
+    block(base, mul(x, 32), mul(z, 28), 318, slate, 2.2f, 4);
+    for (int k = 0; k < 4; k++) {
+      P corner = add(base, add(mul(x, k & 1 ? 31 : -31), mul(z, k & 2 ? 28 : -28)));
+      block(corner, mul(x, 6), mul(z, 7), 342, limestone, 5, 9);
+      corner.y += 342;
+      lantern(corner, mul(x, 9), mul(z, 9), 45, .14f, copper);
+    }
+    base.y += 318;
+    lantern(base, mul(x, 37), mul(z, 34), 56, .77f, limestone);
+    base.y += 56;
+    for (int k = 0; k < 12; k++) {
+      P column = add(base, lateral(k * .52359878f, 23));
+      block(column, mul(x, 3.7f), mul(z, 3.7f), 54, limestone, 4, 12);
+    }
+    base.y += 54;
+    lantern(base, mul(x, 29), mul(z, 29), 20, .91f, copper);
+    base.y += 20;
+    lantern(base, mul(x, 26.4f), mul(z, 26.4f), 31, .22f, copper);
+    base.y += 30;
+    lantern(base, mul(x, 5.9f), mul(z, 5.9f), 83, .04f, steel);
+  } else if (index == 4) {
+    // A stepped pair of glass slabs tied together by a sky garden.
+    for (int k = -1; k <= 1; k += 2) {
+      P foot = add(base, mul(x, k * 26));
+      block(foot, mul(x, 17), mul(z, 26), k < 0 ? 323 : 291, ink, 3, 4);
+      foot.y += k < 0 ? 323 : 291;
+      block(foot, mul(x, 13), mul(z, 22), 17, steel, 3, 6);
+    }
+    base.y += 248;
+    block(base, mul(x, 32), mul(z, 19), 12, limestone, 6, 4);
+  } else if (index == 0) {
     // Limestone flutes rise alongside a narrower set of bronze fins.
     const float section[][3] = {{39, 33, 83}, {31, 27, 306}, {24, 22, 72}, {19, 16, 26}, {14, 12, 17}};
     for (int i = 0; i < 5; i++) {
@@ -257,6 +376,60 @@ static void landmark(int index) {
     lantern(base, mul(x, 3), mul(z, 3), 24, .02f, steel);
   }
 }
+// Setbacks on the far skyline must be broad enough to read at
+// several kilometres. A few office blocks rise above each station.
+// Convert the county survey coordinates to the wharf coordinate system.
+static void beyondQuays(void) {
+  const cw_blob *plan = cw_res_blob(outerPlan);
+  if (!plan || !plan->len || plan->len % 8)
+    CW_FATAL("Missing outer district plan");
+  static const float centres[][5] = {
+      {-1.70f, -2.94f, 457, 364, .22f}, {-.83f, -2.72f, 613, 485, -.17f},  {-.63f, -2.36f, 408, 327, .16f},
+      {-2.3f, -2.12f, 382, 190, .52f},  {-1.49f, -2.22f, 390, 240, -.19f}, {-2.25f, -1.65f, 319, 235, .15f},
+      {.23f, -3.02f, 481, 352, .38f},   {-.15f, -2.47f, 308, 266, .39f},   {.61f, -3.47f, 341, 152, .51f},
+      {1.28f, -3.13f, 460, 263, -.07f}, {1.96f, -2.83f, 532, 352, .62f},   {-1.67f, -.86f, 384, 256, .32f},
+      {3.15f, -1.65f, 358, 289, .55f},  {3.1f, -.26f, 591, 340, -.46f},    {2.69f, 1.42f, 568, 229, .38f},
+      {2.05f, 2.83f, 518, 194, .12f},   {.84f, 2.94f, 467, 209, -.33f},    {-.16f, 1.95f, 385, 287, -.04f}};
+  seed = 0xa3b6502u;
+  for (size_t i = 0; i < plan->len; i += 8) {
+    const uint8_t *entry = plan->data + i;
+    float a = (entry[0] + 256 * entry[1]) / 65535.f - .49413f;
+    float b = (entry[2] + 256 * entry[3]) / 65535.f - .50314f;
+    float det = .45074f * .44792f - .00084f * .00065f;
+    float x = (a * .44792f - b * .00065f) / det;
+    float y = (b * .45074f - a * .00084f) / det;
+    P foot = PT(TOWN_X + TOWN_SPAN * x, TOWN_Y, TOWN_Z + TOWN_SPAN * y);
+    float span = fmaxf(fabsf(a), fabsf(b));
+    float taper = turnProgress((.449f - span) / .093f);
+    float peak = 0, axis = 3.14159265f * (entry[7] / 255.f - .5f);
+    for (unsigned j = 0; j < sizeof centres / sizeof centres[0]; j++) {
+      const float *q = centres[j];
+      float reach = hypotf(foot.x - q[0] * 1000, foot.z - q[1] * 1000);
+      float rise = q[3] * turnProgress(1 - reach / q[2]);
+      if (rise > peak) {
+        peak = rise;
+        axis = q[4];
+      }
+    }
+    // Isolate each choice of architecture from the next address.
+    seed = 0x81bd64 ^ (unsigned)(i + 7) * 0x79660c81;
+    float tier = rnd();
+    float grain = tuftField(foot.x * .0082f, foot.z * .0069f);
+    float skyline =
+        (8 + 36 * rnd() * rnd() + peak * (.066f + .93f * tier * tier) * (.88f + .35f * grain)) * taper;
+    axis += .217f * grain + .19f * (rnd() - .5f);
+    if (skyline < 18 || inPlaza(foot))
+      continue;
+    float extent = 7.8f + 11.2f * rnd() + turnProgress(skyline / 271) * 4.1f;
+    const unsigned wall[] = {0x566c72, 0x947566, 0xd4b988, 0xbba494, 0x484f57, 0x78898e};
+    Tint color = t3_color_hex(wall[(int)(rnd() * 6)]);
+    if (skyline > 67)
+      tower(foot, extent, skyline, axis, color);
+    else
+      block(foot, lateral(axis, extent), along(axis, extent * .7f), skyline, color, 2.7f, 3.9f);
+  }
+}
+
 // Locate clusters along different streets. The seed image supplies
 // roof colours and keeps roads, the stadium and the river free of towers.
 static void metropolis(int end) {
@@ -289,9 +462,10 @@ static void metropolis(int end) {
     P base = PT(TOWN_X + TOWN_SPAN * (u - .5f), TOWN_Y, TOWN_Z + TOWN_SPAN * (v - .5f));
     // Diminish the relief gradually where the survey ends rather than
     // ending the skyline on a single perfectly straight line.
-    float relief = turnProgress((.437f - fmaxf(fabsf(u - .5f), fabsf(v - .5f))) * 12);
+    float relief = turnProgress((.461f - fmaxf(fabsf(u - .5f), fabsf(v - .5f))) * 17);
     if (relief < .11f)
       continue;
+    seed = 0x73642a ^ (unsigned)(i + 17) * 0x8139717f;
     float height = 5 + 13 * rnd(), size = 4.1f + 6.6f * rnd(), angle = 3.14159265f * (entry[7] / 255.f - .5f);
     float rise = 0;
     for (unsigned k = 0; k < sizeof district / sizeof district[0]; k++) {
@@ -311,7 +485,8 @@ static void metropolis(int end) {
     if (!inPlaza(base))
       tower(base, size, height, angle, hue);
   }
-  for (int i = 0; i < 3; i++)
+  beyondQuays();
+  for (int i = 0; i < 5; i++)
     landmark(i);
   flush();
   memcpy(cityShade->pixels, silhouettes, sizeof silhouettes);

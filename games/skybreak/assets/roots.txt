@@ -25,3 +25,4 @@ quays.png
 roofs.bin
 county.png
 valley.png
+outskirts.bin

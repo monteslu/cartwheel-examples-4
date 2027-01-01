@@ -61,6 +61,15 @@ static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) 
   P high = section(side, s - (s > -20))[j], low = section(side, s + (s < end))[j];
   float roll = .51f + .26f * sinf(.084f * p.y - .035f * p.z + .068f * p.x) +
                .17f * cosf(.26f * p.z + .12f * p.x) + .09f * sinf(.93f * p.y + .35f * p.z);
+  if (route == CROWNLINE) {
+    // Fold pale exposed bedding into cooler, stained walls. Sample
+    // geology in metres so large faces do not acquire a regular pulse.
+    float u = p.x * .055f + p.z * .031f, v = p.y * .043f + p.z * .026f;
+    float fault = tuftField(.46f * u, .29f * v);
+    float layer = tuftField(1.12f * u - .29f * v, 3.3f * v + .64f * fault);
+    float flake = tuftField(6.1f * u + layer, 2.7f * v + fault);
+    roll = .57f + .41f * fault + .21f * layer + .13f * flake;
+  }
   float width = (side > 0 ? 31 : 10) * field;
   float sod = field * fminf(1, fmaxf(0, 1 - (d - 9) / (1 + width) + .53f * roll));
   if (route == CROWNLINE)
@@ -70,6 +79,10 @@ static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) 
                               : (Tint){.74f, .81f, .85f};
   P nrm = bankNormal(side > 0 ? inner : outer, side > 0 ? outer : inner, high, low, smooth,
                      route == CROWNLINE ? .937f : .8f);
+  if (route == CROWNLINE) {
+    float oxide = tuftField(.042f * p.x - .021f * p.z, .038f * p.y);
+    c = blendSun((Tint){1.32f + .28f * oxide, 1.28f + .18f * oxide, 1.19f - .11f * oxide}, c, sod);
+  }
   Tint color = lit(c, .55f + .78f * roll + .23f * sod);
   return (Hillside){p, daylight(color, nrm, cloudCover(p)), sod};
 }

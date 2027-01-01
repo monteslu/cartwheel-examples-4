@@ -256,6 +256,19 @@ static P flank(float s, int side, int row) {
     float mound = .39f * tuftField(.14f * s, .69f * u) + .23f * grain;
     q.y = p.y + rise * turnProgress(v) + v * (1 - v) * ((1 - v) * start - v * end + 4 * mound);
   }
-  q.x += side * v * (1 - v) * grain;
+  if (route == CROWNLINE) {
+    // Joint planes cross the slope obliquely and open into
+    // irregular ledges as the exposed shelf falls away.
+    float arch = 4 * v * (1 - v);
+    float fissure = tuftField(.119f * s + .71f * side, 1.81f * u);
+    float chip = tuftField(.64f * s + .29f * u + fissure, 4.27f * u + .051f * s);
+    if (side < 0) {
+      float until = turnProgress((p.y - outer.y - 2.8f) / 6);
+      float depth = 1 - (.33f + .4f * until) * (1 - v);
+      q.y = p.y + (outer.y - p.y) * v * depth + arch * ((.18f + .46f * until) * chip + .57f * fissure);
+    }
+    q = add(q, lateral(crownAxis(s), arch * (.088f * chip + .31f * fissure)));
+  } else
+    q.x += side * v * (1 - v) * grain;
   return q;
 }

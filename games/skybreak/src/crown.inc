@@ -64,6 +64,12 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     float rib = tuftField(.023f * s, .0074f * below + .11f * fold);
     float joint = tuftField(.22f * s + .06f * rock, .16f * below);
     float soften = turnProgress(below / 14);
+    // Broken ribs project beyond the dark clefts. They taper at
+    // both ends so the crests and river plain stay firmly joined.
+    float notch = tuftField(.075f * s + fold * .64f, .014f * below + rib * .52f);
+    float fin = 1 - fabsf(notch + .17f * joint);
+    float fan = tuftField(.015f * s + .17f * rock, .0034f * below);
+    float strata = tuftField(.033f * s + .011f * below, .062f * below + .14f * rock);
     float span = height - TOWN_Y;
     float wall = below * tanhf(.39f * below) * (2.46f + .6f * rib + .27f * rock) / fmaxf(1, span);
     float foot = turnProgress((d - 152) / 568);
@@ -71,7 +77,8 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     y -= depth * span;
     y += (2.4f * rock + 1.21f * joint) * soften * (1 - foot);
     reach = crest + 5.7f * tanhf(below * .18f) + below * .073f +
-            soften * (12.4f * rib + 3.15f * rock + 1.1f * joint) + foot * 42;
+            soften * (9.8f * rib + 3.15f * rock + 1.1f * joint) + foot * 42;
+    reach += soften * (1 - foot) * (6.9f * fin * fin + .79f * strata + 8.f * fan + 4.24f);
   }
   // Ease out the tighter bends below the cliff lip. The face follows
   // the large-scale arc as it flares into the river plain.

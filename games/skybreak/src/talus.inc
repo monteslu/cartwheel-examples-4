@@ -10,6 +10,92 @@ static void stoneFace(P a, P b, P c, Tint base, float beam, P outward) {
   vertex(b, tint, 0, 4.7f);
   vertex(c, tint, 0, 4.7f);
 }
+// Chips, broken strata and weathering along the joint faces on rocks
+// large enough to read from the bike. Light each corner with a blend
+// of the local facet and the adjoining planes. The buried skirt is
+// darker where small fragments collect and moss takes hold.
+typedef struct {
+  P point, normal;
+  float tone, moss;
+} BlockEdge;
+static void stoneCorner(BlockEdge p, P face, Tint stone, float beam) {
+  P nrm = t3_vec3_normalize(add(mul(p.normal, .64f), mul(face, .36f)));
+  Tint color = daylight(lit(stone, p.tone), nrm, beam);
+  vertex(p.point, color, p.moss, 4.7f);
+}
+static void fragmentFace(BlockEdge a, BlockEdge b, BlockEdge c, Tint stone, float beam) {
+  P face = t3_vec3_normalize(cross(t3_vec3_sub(b.point, a.point), t3_vec3_sub(c.point, a.point)));
+  if (dot(face, add(a.normal, b.normal)) < 0)
+    face = mul(face, -1);
+  stoneCorner(a, face, stone, beam);
+  stoneCorner(b, face, stone, beam);
+  stoneCorner(c, face, stone, beam);
+}
+static void crackedStone(P root, P normal, P u, P v, float width, float height, float r, int count, P *lower,
+                         P *upper, Tint hue, float beam) {
+  enum { CUTS = 4, MAX_ARMS = 24 };
+  BlockEdge ring[CUTS + 1][MAX_ARMS];
+  int split = r > .3f ? 3 : 2, arms = count * split;
+  // Keep nearby seams in the grain roughly parallel across a single
+  // piece. Shear each course differently on opposite sides of the fault.
+  float pitch = rnd() * .37f - .185f, tilt = .26f * rnd() - .13f;
+  float fracture = .64f * rnd() - .32f, sharp = .56f + .27f * rnd();
+  float damp = bareRock() ? 0 : .55f * turnProgress(.7f + tuftField(root.x * .3f, root.z * .4f));
+  P peak = add(root, mul(normal, r * height));
+  P shift = add(mul(u, r * .39f * (rnd() - .5f)), mul(v, r * .35f * width * (rnd() - .5f)));
+  for (int i = 0; i < arms; i++) {
+    int a = i / split, b = (a + 1) % count;
+    float ratio = (i % split) / (float)split;
+    P lo = add(mul(lower[a], 1 - ratio), mul(lower[b], ratio));
+    P hi = add(mul(upper[a], 1 - ratio), mul(upper[b], ratio));
+    P edge = t3_vec3_sub(lo, root);
+    edge = t3_vec3_sub(edge, mul(normal, dot(edge, normal)));
+    P top = t3_vec3_sub(hi, root);
+    float lip = dot(top, normal);
+    top = t3_vec3_sub(top, mul(normal, lip));
+    float surface = .5f + .5f * lip / (r * height);
+    float extent = .53f + .3f * rnd();
+    float wind = .52f + .41f * rnd();
+    for (int k = 0; k <= CUTS; k++) {
+      float t = k * .25f;
+      float l = k == 0 ? 1.04f : k == 1 ? .96f : k == 2 ? .43f : k == 3 ? .131f : 0;
+      float h = k == 0 ? 0 : k == 1 ? .045f : k == 2 ? .72f : k == 3 ? 1.03f : .54f;
+      P delta = add(add(mul(edge, l), mul(top, h)), mul(shift, t * t));
+      float across = dot(delta, u) / r, along = dot(delta, v) / r;
+      float joint = across + .31f * along - t * .26f - fracture;
+      float seam = 1 / (1 + 71 * joint * joint);
+      float lift = k == 0   ? -.53f / height
+                   : k == 1 ? .11f
+                   : k == 2 ? sharp * surface * .72f
+                   : k == 3 ? surface * .91f
+                            : .9f;
+      float chip = (rnd() - .5f) * (.16f - .11f * t) - .11f * seam;
+      float rise = lift + t * (pitch * across + tilt * along) + chip * .81f;
+      P p = add(root, add(mul(delta, 1 + chip), mul(normal, r * height * rise)));
+      float occlusion = turnProgress((rise + .17f) * 1.34f);
+      float shade = (.37f + .7f * occlusion) * (1 - .39f * seam) * (.93f + .2f * rnd());
+      float moss = damp * turnProgress(1.26f - lift - .4f * wind + .56f * (extent - .5f));
+      ring[k][i] = (BlockEdge){p, normal, shade, moss};
+    }
+  }
+  P cap = add(peak, shift);
+  for (int k = 0; k <= CUTS; k++) {
+    for (int i = 0; i < arms; i++) {
+      P p = ring[k][(i + arms - 1) % arms].point, q = ring[k][(i + 1) % arms].point;
+      P a = ring[k - (k > 0)][i].point, b = k < CUTS ? ring[k + 1][i].point : cap;
+      P out = t3_vec3_normalize(cross(t3_vec3_sub(q, p), t3_vec3_sub(b, a)));
+      ring[k][i].normal = out;
+    }
+  }
+  for (int i = 0; i < arms; i++) {
+    int j = (i + 1) % arms;
+    for (int k = 0; k < CUTS; k++) {
+      fragmentFace(ring[k][i], ring[k][j], ring[k + 1][i], hue, beam);
+      fragmentFace(ring[k + 1][i], ring[k][j], ring[k + 1][j], hue, beam);
+    }
+    fragmentFace(ring[CUTS][i], ring[CUTS][j], (BlockEdge){cap, normal, 1.13f, 0}, hue, beam);
+  }
+}
 static void slab(P root, P normal, P across, float r, float angle) {
   P along = cross(normal, across);
   P u = add(mul(across, cosf(angle)), mul(along, sinf(angle)));
@@ -28,6 +114,13 @@ static void slab(P root, P normal, P across, float r, float angle) {
     lower[i] = add(add(root, mul(radial, r * (.88f + .38f * rnd()))), mul(normal, -.46f * r));
     upper[i] = add(add(lip, mul(radial, r * (.44f + .38f * rnd()))),
                    mul(normal, -r * height * (.13f + .48f * rnd())));
+  }
+  if (r > .138f) {
+    // Weathering does not move any of the following stones.
+    unsigned previous = seed;
+    crackedStone(root, normal, u, v, width, height, r, count, lower, upper, hue, beam);
+    seed = previous;
+    return;
   }
   for (int i = 0; i < count; i++) {
     int j = (i + 1) % count;
