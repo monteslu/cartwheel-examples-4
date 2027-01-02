@@ -16,7 +16,9 @@ static float transferOff(Ride *r, float rise, float slope) {
   float up = push / hypotf(1, slope);
   float lateral = up * slope;
   r->slide = -side * fminf(6.1f, lateral + .815f * fmaxf(-.45f, -side * r->slide));
-  r->bike.height = rise;
+  // The meadow solver already includes the elevation at the takeoff
+  // point. A conventional transfer measures from the rut instead.
+  r->bike.height = r->river.open ? 0 : rise;
   t->from = side * r->x;
   t->flight = 1;
   t->across = t->last = 0;

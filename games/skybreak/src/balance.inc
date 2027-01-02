@@ -142,7 +142,7 @@ static void transferHud(void) {
     prompt(side > 0 ? "Turn uphill  {right}" : "Turn uphill  {left}", 1685, 177, 28);
   else
     label(heavy, "LAND IN BLUE", 1685, 190, 27, .6f, AQUA);
-  float rim = trailEdge(g.route, g.s);
+  float rim = dropRim(&g, g.s);
   float width = fmaxf(.01f, t->from + rim);
   float target = fmaxf(TRANSFER_MIN, t->from + .32f);
   float fraction = fminf(1, fmaxf(0, t->across / width));
@@ -168,7 +168,7 @@ static bool ridingEdge(void) {
   float towards = bankSide(g.route) * g.x;
   return g.rim.metres || g.rim.notice ||
          (!g.rim.cooldown && g.bike.speed >= 5 && g.brakePull < .12f && towards < -.47f &&
-          trailEdge(g.route, g.s) + towards < EDGE_WIDTH + .45f);
+          dropRim(&g, g.s) + towards < EDGE_WIDTH + .45f);
 }
 static void edgeHud(void) {
   const EdgeRun *e = &g.rim;
@@ -181,7 +181,7 @@ static void edgeHud(void) {
     label(heavy, text, 1685, 236, 28, .5f, CW_WHITE);
     return;
   }
-  float room = trailEdge(g.route, g.s) + bankSide(g.route) * g.x;
+  float room = dropRim(&g, g.s) + bankSide(g.route) * g.x;
   float fill = fminf(1, e->metres / EDGE_LENGTH);
   if (e->ready)
     prompt(bankSide(g.route) > 0 ? "Carve right  {right}" : "Carve left  {left}", 1685, 179, 29);

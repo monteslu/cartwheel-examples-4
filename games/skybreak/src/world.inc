@@ -72,7 +72,7 @@ static float opacity = 1;
 static int n, tex, route = -1;
 // Trail follows the uncut ridge. Mesh strips, contact, shadow receivers,
 // vegetation and landing checks must all agree on which ground exists.
-static int uncut;
+static int uncut, openSlope;
 static bool washout(float s) { return !uncut && voidAt(route, s); }
 static bool bareRock(void) { return route == CATHEDRAL || route == ICEFALL; }
 static P tracksideEye;
@@ -367,11 +367,18 @@ static float wheelDistance(float s) {
   int i = (int)q;
   return odometer[i] + (q - i) * (odometer[i + 1] - odometer[i]);
 }
-static float duelLength(void) {
-  return wheelDistance(raceLine(&g)) - wheelDistance(g.river.rain   ? RAIN_START
-                                                     : g.river.wire ? WIRE_START
-                                                                    : 0);
+// A short race can start kilometres below the summit. Use the same
+// origin for the grid distance, the race clock and the fall summary.
+static float firstMetre(void) {
+  if (g.trap.id)
+    return wheelDistance(speedTraps[g.trap.id - 1].start);
+  if (g.sprint)
+    return wheelDistance(sprintStart(g.route, g.sprint));
+  if (g.river.active)
+    return wheelDistance(g.river.open ? RIDGE_START : g.river.rain ? RAIN_START : g.river.wire ? WIRE_START : 0);
+  return wheelDistance(0);
 }
+static float duelLength(void) { return wheelDistance(raceLine(&g)) - firstMetre(); }
 static float headings[MAX_STATIONS * 4];
 // The renderer addresses the track by metres travelled. The tyres
 // use stations. Integrate the inverse once for the water map so the
@@ -461,11 +468,14 @@ static int mountainSide(void) { return bankSide(route); }
 // Keep the terrain, collision, loose grit and tyre contact on the same
 // cross-section, including the extra width of an outside line.
 static float shoulder(float s, int side) {
-  if (route == CROWNLINE && side < 0)
-    return uncut ? trailEdge(route, s) : downhillEdge(route, s);
-  return edge(route, s);
+  float span = route == CROWNLINE && side < 0
+                   ? (uncut ? trailEdge(route, s) : downhillEdge(route, s))
+                   : edge(route, s);
+  if (openSlope)
+    span += ridgeMeadow(s) * (ridgeLimit(s, side) - span);
+  return span;
 }
-static int cuts(int side) { return route == CROWNLINE && side < 0 ? 13 : 5; }
+static int cuts(int side) { return openSlope || (route == CROWNLINE && side < 0) ? 13 : 5; }
 static float shoulderX(float s, int side, int k, float track) {
   float rim = shoulder(s, side);
   if (cuts(side) == 5)
@@ -477,6 +487,8 @@ static float shoulderX(float s, int side, int k, float track) {
 // line into the void, so it breaks off at the lip instead of tracing
 // the wall of the cut. The race gates still use the original six forks.
 static float wornLine(float s) {
+  if (openSlope && ridgeMeadow(s) > 0)
+    return 0;
   float track = outsideLine(route, s);
   if (!uncut || route != CROWNLINE)
     return track;
@@ -494,6 +506,18 @@ static float wornLine(float s) {
   if (gully->spot == 18)
     fork -= .52f * turnProgress((gully->start + 2 - s) / 5);
   return track - (fork + track) * taken;
+}
+// The meadow is crossed by one lightly worn traverse. Foot traffic
+// drifts inside the long bends and disappears in sheltered patches.
+static float meadowLine(float s) {
+  float coarse = tuftField(.058f * s, 5.34f);
+  float steps = tuftField(.29f * s, .53f * coarse + 4.3f);
+  return .64f * ridgeApex(s + 1.72f) + .54f * coarse + .147f * steps;
+}
+static float meadowWear(float s) {
+  float wet = tuftField(.055f * s, 9.7f);
+  float mark = tuftField(.187f * s, 5.91f + .57f * wet);
+  return turnProgress(.57f + .89f * wet + .43f * mark + .19f * tuftField(.71f * s, 2.04f));
 }
 static float ravineDepth(float s) {
   if (!uncut || route != CROWNLINE)
@@ -556,6 +580,12 @@ static P ground(float s, float x) {
   // Bench the compacted line into the hillside. The uphill verge rises
   // into the cut, while the downhill shoulder rounds off into the drop.
   p.y += bankRise(s, x * mountainSide());
+  if (openSlope) {
+    float cross = elevation(route, s) + ridgeRise(s, x);
+    float worn = x - meadowLine(s);
+    cross += .75f * rough - (.039f + .04f * meadowWear(s)) / (1 + 26 * worn * worn) - 4.4f * cliff * cliff;
+    p.y += ridgeMeadow(s) * (cross - p.y);
+  }
   return scourFord(s, p);
 }
 // The rider travels along the flight arc when there is no ground under
@@ -585,6 +615,11 @@ static void turf(float s, int i, int layer) {
   if (tex == TRAIL) {
     float lane = wheelRut(s);
     float branch = wornLine(s);
+    bool meadow = openSlope && ridgeMeadow(s) > 0;
+    if (meadow) {
+      lane += ridgeMeadow(s) * (meadowLine(s) - lane);
+      branch = 0;
+    }
     float split = turnProgress(-branch * 2);
     vertex(a, WHITE, lane, branch + (1 - split) * lane);
     float border = fabsf(x) - track;
@@ -594,7 +629,12 @@ static void turf(float s, int i, int layer) {
       fill = fill * (1 - .61f * wear.load) + .67f * wheelGrass(s) - .42f * wear.load +
              (1.96f + 3.48f * wear.recovery) * wear.recovery;
     }
-    if (route == CROWNLINE && x < 0) {
+    if (meadow) {
+      float load = meadowWear(s), green = ridgeMeadow(s);
+      float path = fabsf(x - lane);
+      border += green * (path - .26f - .24f * load - border);
+      fill += green * (2.95f - 2.69f * load - fill);
+    } else if (route == CROWNLINE && x < 0) {
       float cut = fabsf(x - branch) - branchWidth(s) * split;
       if (cut < border) {
         border = cut;
@@ -709,7 +749,7 @@ static void ridge(int length) {
       if (washout((a + b) * .5f))
         continue;
       P smooth = unit(add(uphillNormal(a, incline(a)), lateral(bearing(a), bankAngle(a))));
-      int limit = j == 0 ? 4 : 6;
+      int limit = j == 0 ? 4 : cuts(1) + 1;
       int left = j == 1 ? cuts(-1) + 1 : limit;
       for (int i = -left; i < limit; i++) {
         if (j == 1 && (i == -1 || i == 0))
@@ -860,8 +900,10 @@ static void cancelStrip(void) {
 }
 static void plant(int id, int batch) {
   int slot = PATCHES;
-  int samples = bareRock() ? 1150 : route == CROWNLINE ? TUFTS : 2020;
-  for (int i = batch * samples / PLANT_STEPS; i < (batch + 1) * samples / PLANT_STEPS && n < MAXV - 99; i++) {
+  int samples = bareRock() ? 1150 : openSlope ? OPEN_TUFTS : route == CROWNLINE ? TUFTS : 2020;
+  // Leave room in the same strip for crushed stalks and loose gravel.
+  int reserve = openSlope ? 17910 : 99;
+  for (int i = batch * samples / PLANT_STEPS; i < (batch + 1) * samples / PLANT_STEPS && n < MAXV - reserve; i++) {
     float s = (id + rnd()) * METRES;
     if (washout(s))
       continue;
@@ -873,7 +915,13 @@ static void plant(int id, int batch) {
                              : border - .09f + (rim - border + .09f) * r * (.79f + .21f * r));
     if (fabsf(x) > rim)
       continue;
-    if (route == CROWNLINE && side < 0) {
+    bool meadow = openSlope && ridgeMeadow(s) > 0;
+    float worn = 0;
+    if (meadow) {
+      x = side * rim * r;
+      worn = fabsf(x - meadowLine(s)) - .23f * meadowWear(s);
+      gravel = worn < .034f || (gravel && rnd() < .33f);
+    } else if (route == CROWNLINE && side < 0) {
       float split = wornLine(s);
       if (split < -.26f && fabsf(x - split) < branchWidth(s) - .054f)
         gravel = true;
@@ -928,7 +976,7 @@ static void plant(int id, int batch) {
     if (clump < -.4f && rnd() < .67f)
       continue;
     float h = (.075f + .169f * rnd()) * (1 + .48f * clump) * (1 + .34f * bank);
-    h *= fminf(1, .32f + 2.1f * (fabsf(x) - border + .09f));
+    h *= fminf(1, .32f + 2.1f * (meadow ? worn : fabsf(x) - border + .09f));
     // Exposed hummocks dry into pale seed grass. The thin outer
     // leaves twist across the slope, while sheltered grass stays lush.
     float dry = turnProgress(.22f + .79f * tuftField(x * .71f + 3, s * .46f) + .21f * clump);
@@ -997,7 +1045,7 @@ static void plant(int id, int batch) {
     // mesh handles the tall spikes beyond the riding line.
     enum Blossom bloom = NONE_OPEN;
     if (route != NARROWS && n <= MAXV - BLOOM_BUDGET && normal.y > .56f) {
-      float clearance = fabsf(x) - border;
+      float clearance = meadow ? worn : fabsf(x) - border;
       if (route == CROWNLINE && x < 0) {
         float split = wornLine(s);
         if (split < -.26f)
@@ -1131,6 +1179,11 @@ static void wash(int id) {
         continue;
       float line = branch ? wornLine(s) : 0;
       float width = branch ? branchWidth(s) : margin(s, side);
+      bool meadow = openSlope && ridgeMeadow(s) > 0;
+      if (meadow) {
+        line = meadowLine(s);
+        width = .13f + .29f * meadowWear(s);
+      }
       float x = line + side * width * fraction + .092f * (rnd() + rnd() - 1);
       if (fabsf(x) > shoulder(s, x < 0 ? -1 : 1))
         continue;
@@ -1139,7 +1192,7 @@ static void wash(int id) {
       float light = cloudCover(foot.base);
       // Even the fine grit has a broken rim. A regular four-sided
       // pyramid stands out through the long lens on the shaded verge.
-      float wear = 1 - turnProgress(fabsf(x - (branch ? line : wheelRut(s))) * 6.8f);
+      float wear = 1 - turnProgress(fabsf(x - (branch || meadow ? line : wheelRut(s))) * 6.8f);
       shale(foot, t, x, r, light, lit(c, .61f + .39f * rnd()), wear);
     }
   }
@@ -1162,6 +1215,8 @@ static void wash(int id) {
       if (rnd() > green + .24f || fraction < .18f)
         continue;
       float x = side * margin(s, side) * fraction;
+      if (openSlope)
+        x = meadowLine(s) + side * (.15f + .25f * meadowWear(s)) * fraction;
       Footing foot = footing(t, x);
       float light = cloudCover(foot.base);
       float h = (.018f + .058f * rnd()) * (fraction + .39f * moss);
@@ -1174,7 +1229,7 @@ static void wash(int id) {
                                                              : 0x708631);
       if (route == CROWNLINE) {
         sweep = .43f * sweep + .87f * shade;
-        float crease = turnProgress(1 - 4.81f * fabsf(x - wheelRut(s)));
+        float crease = turnProgress(1 - 4.81f * fabsf(x - (openSlope ? meadowLine(s) : wheelRut(s))));
         worn = fminf(1, worn + moss * crease);
         h *= 1 + moss * (.85f * shade - .42f * crease);
       }
@@ -1515,6 +1570,10 @@ static void opponent(int j) {
       flick *= hand * (.32f + .68f * reach) * (1 - .35f * scrub);
       pitchR += arc * (.04f - .15f * scrub);
     }
+    // Hold a straight wheel over the Open Ridge line. The last
+    // takeoff is a sprint, often with the bars almost touching.
+    if (g.river.open)
+      flick *= 1 - turnProgress((t - RIDGE_FINISH + 21) / 12);
     pitchR -= w->pitch + arc * (.17f - .29f * turnProgress((age - .47f) / .34f));
     rotation = (.087f + .126f * reach) * flick;
     roll = -(.32f + .31f * reach) * flick;
@@ -1604,7 +1663,7 @@ static void view(void) {
     registerCity();
   }
   bool relightCity = g.route == CROWNLINE && builtForSunset != !!lateLight;
-  if (route != g.route || uncut != g.trail || relightCity) {
+  if (route != g.route || uncut != g.trail || openSlope != g.river.open || relightCity) {
     if (world) {
       releaseSeep();
       releaseRapids();
@@ -1630,6 +1689,7 @@ static void view(void) {
     parent = (t3_object *)world;
     route = g.route;
     uncut = g.trail;
+    openSlope = g.river.open;
     if (route == CROWNLINE && builtForSunset)
       loadSunlight();
     day = route == CROWNLINE && builtForSunset ? evening : weather[route];
@@ -1953,7 +2013,7 @@ static void view(void) {
                : replay && replayShot == TELEPHOTO ? 1.58f
                : flipView()                        ? 1.43f
                                                    : 1;
-  if ((g.trap.id || g.river.rain) && !falling && !resultView && !replay && g.phase == RACING)
+  if ((g.trap.id || g.river.rain || g.river.open) && !falling && !resultView && !replay && g.phase == RACING)
     zoom -= (cameraMode == HELMET ? .075f : .045f) * turnProgress((g.bike.speed - 22) / 24.f);
   if (!demo && showcase < 0 && cw_shell_screen_now() == CW_SHELL_TITLE) {
     // Track the rider's hips rather than the ground over the drop. Start

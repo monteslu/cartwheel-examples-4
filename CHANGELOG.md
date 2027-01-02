@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.65.0
+
+**Skybreak** adds Open Ridge. Race Red across 755 metres of grass,
+two headwalls and a narrow saddle above the city. Cut the inside
+of a turn, ride up the bank or jump back across the trail. Your line
+changes the distance you travel and the speed you carry downhill.
+Camera opens a photo finish after a close race. Assisted and Direct
+steering have separate records.
+[Watch a 55 cm win](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.65.0/skybreak-open-ridge-0.65.0.mp4).
+
+This release fixes a black background behind Skybreak's title on
+WebGPU players with a 4096-pixel texture limit. The sky, moon, wet
+reflections and distant mountains keep their full source detail.
+
+**Foreshore** closes Gull Point to traffic for Slide Jam. Pull the
+right trigger at the title. Press Down for two half-speed lessons
+or South to link ten turns. Slide on orange and release on blue.
+Practise a corner from your own approach after the run. The Trucks
+camera shows the deck flex as you shift your weight.
+[Watch the ten slides](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.65.0/foreshore-slide-jam-0.65.0.mp4).
+
+All six games now use cartwheel-engine v0.307.0.
+
 ## 0.64.0
 
 **Skybreak** opens on a jump above Crownline. Watch the rider set up

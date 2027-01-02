@@ -1,6 +1,6 @@
 # cartwheel-examples-4
 
-Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.306.0.
+Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.307.0.
 Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU and GL.
 
 | Game | Players | Download |
@@ -17,6 +17,12 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 ## Skybreak
 
 ![Above the city on Crownline](games/skybreak/art/launch.jpg)
+
+Select **Open Ridge** to race Red down the grass above the city.
+Dive across the inside of a bend to save metres. Ride up the bank
+on the right and cut back across the trail before the next drop.
+
+[Watch the 55 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.65.0/skybreak-open-ridge-0.65.0.mp4) · [Open Ridge controls](games/skybreak/README.md#open-ridge)
 
 Let the title run for five seconds. When Red jumps, press **Jump** or tap
 **Ride now** to take the bars in mid-air. Straighten up and tap **Down**
@@ -78,6 +84,12 @@ the tyres meet the slope.
 [Watch the doubles and triple](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/skybreak-preview-volt.mp4) · [Courses, cameras and replays](games/skybreak/README.md) · [Earlier gallery](https://github.com/monteslu/cartwheel-examples-4/tree/v0.55.0#skybreak)
 
 ## Foreshore
+
+Pull the **Right trigger** on the title screen for **Slide Jam**.
+Gull Point closes to traffic for ten turns. Press **Down** to try
+the two half-speed lessons, or **South** to start scoring.
+
+[Watch the ten slides](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.65.0/foreshore-slide-jam-0.65.0.mp4) · [Slide Jam controls](games/foreshore/README.md#slide-jam)
 
 ![Threading past the red coupe on the coast road](games/foreshore/art/pass.jpg)
 
@@ -406,7 +418,7 @@ All six carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_aut
 | `node tests/check-no-keys.mjs` | the games bind and name no keys |
 
 Run the exploration checks after a native build. The Rainfield and Groundswell plans in `tests/explore/` use engine
-v0.306.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
+v0.307.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
 Each run writes the reduced inputs, search report and per-frame traces under `out/gate/search-*/`.
 The romdev check also saves a screenshot from each renderer.
 

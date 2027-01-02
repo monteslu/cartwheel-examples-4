@@ -42,7 +42,18 @@ export function surface(ctx) {
   const run = length(q.yz);
   const ring = sin(run.mul(1771)).mul(.032).add(.937);
   const dust = max(0,palm.x.mul(.38).add(cut.z.mul(.27)).add(.58)).mul(tyre).mul(band.oneMinus());
-  const tread = mix(colour,vec3(.169,.129,.098),dust);
+  // The rolling edge picks up grey asphalt while a cleaner annulus
+  // keeps its translucent colour. The thin pale tooling mark breaks
+  // up where the urethane has rubbed through at the outside lip.
+  const rub = grain(vec2(q.y.mul(266),q.z.mul(331)).add(q.x.mul(51)));
+  const rimWear = smoothstep(.039,.047,run.add(rub.r.mul(.004))).mul(sideWall);
+  const dustTone = vec3(.139,.121,.096).mul(rub.g.mul(.52).add(1));
+  const urethane = mix(colour,dustTone,max(dust,rimWear.mul(.567)));
+  const faceSeal = smoothstep(.024,.029,q.x.abs()).mul(sideWall);
+  const tool = smoothstep(.00038,.0019,abs(run.sub(.0374))).oneMinus();
+  const hub = smoothstep(.020,.026,run).oneMinus();
+  const side = mix(urethane,vec3(.031,.024,.021),hub.mul(sideWall).mul(.62));
+  const tread = mix(side,vec3(.651,.564,.452),tool.mul(faceSeal).mul(rub.x.mul(.31).add(.43)));
   const printing = mix(tread,vec3(.837,.691,.486),print.mul(.52));
   const tint = printing.mul(wood.y.mul(.43).mul(veneer).add(1))
     .mul(fine.z.mul(.301).mul(grip).add(1)).mul(mix(1,ring,metal.add(sideWall))).add(flecks);

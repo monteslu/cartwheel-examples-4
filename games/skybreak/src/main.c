@@ -340,11 +340,11 @@ static void draw(void *u, double dt) {
         label(heavy, "REAR WHEEL", 1685, 191, 28, 1, AQUA);
       else if (g.pumpReady)
         label(heavy, "LOADED", 1685, 191, 30, 1, AQUA);
-      else if (g.river.wire && g.crouch)
+      else if ((g.river.wire || g.river.open) && g.crouch)
         prompt("Release  {down}",1685,180,32);
       else if (g.lift < 0)
         prompt("Tap  {down}  to pump", 1685, 180, 32);
-      else if (g.river.wire && !g.flip)
+      else if ((g.river.wire || g.river.open) && !g.flip)
         label(heavy,"WAIT FOR DROP",1685,191,27,1,CW_WHITE);
       else if (g.flip)
         label(heavy, "SPOTTED", 1685, 191, 30, 1, AQUA);
@@ -601,7 +601,9 @@ static void begin(int players, void *u) {
 static void duelGrid(int id) {
   selectRoute(CROWNLINE);
   if (id != RIVER_RUN) {
-    if (id == AFTER_RAIN)
+    if (id == OPEN_RIDGE)
+      startRidge(&g);
+    else if (id == AFTER_RAIN)
       startRain(&g);
     else
       startHighWire(&g);
@@ -643,6 +645,10 @@ static void chooseDescent(int item, void *u) {
   showcase = 0;
   cw_shell_start(1);
   enteringEvent = true;
+  if (item == 2) {
+    duelGrid(OPEN_RIDGE);
+    return;
+  }
   if (item == 1) {
     trapGrid(1);
     return;
@@ -817,17 +823,21 @@ static void fixed(void *u, double dt) {
     // camera are still available on each of the three grids.
     if (showdown.round > 1)
       step = tap[3] = false;
+    if (g.river.open)
+      step = 0;
     if (tap[3] || step) {
       if (tap[3])
         directSelected ^= 1;
       if (g.trap.id)
         trapGrid(1 + (g.trap.id - 1 + step + TRAPS) % TRAPS);
+      else if (g.river.open)
+        duelGrid(OPEN_RIDGE);
       else
         duelGrid((duelID(&g) + step + DUELS) % DUELS);
       if (showdown.round)
         openShowdown(&showdown, duelID(&g), g.direct);
     }
-    if (g.river.active && tap[7] && showdown.round <= 1) {
+    if (g.river.active && !g.river.open && tap[7] && showdown.round <= 1) {
       if (showdown.round)
         showdown = (Showdown){0};
       else
@@ -960,6 +970,8 @@ static void fixed(void *u, double dt) {
         duelGrid(showdownRace(&showdown, showdown.round));
         hitSound(PAWL, .56f, 1.18f, 0);
       }
+    } else if (g.river.open && atLine() && tap[4]) {
+      duelGrid(OPEN_RIDGE);
     } else if (g.river.active && !showdown.round && atLine() && tap[4]) {
       duelGrid((duelID(&g) + 1) % DUELS);
     } else if (g.sprint && g.phase == FIRST && tap[4]) {
@@ -974,6 +986,8 @@ static void fixed(void *u, double dt) {
       bool river = g.river.active;
       if (g.trap.id)
         startTrap(&g, g.trap.id);
+      else if (river && g.river.open)
+        startRidge(&g);
       else if (river && g.river.rain)
         startRain(&g);
       else if (river && g.river.wire)
@@ -1253,6 +1267,7 @@ static void init(void *u) {
   cw_debug_i32("game.showdownUpgrade", &showdown.upgrade);
   cw_debug_i32("game.raceShell", &raceShell);
   cw_debug_i32("game.river", &g.river.active);
+  cw_debug_i32("game.openRidge", &g.river.open);
   cw_debug_i32("game.highWire", &g.river.wire);
   cw_debug_i32("game.afterRain", &g.river.rain);
   cw_debug_i32("game.visor", &visorHits);
@@ -1485,6 +1500,7 @@ static void init(void *u) {
   cw_debug_i32("game.cleared", &g.cleared);
   cw_debug_i32("game.missed", &g.missedGap);
   cw_debug_i32("game.fallTicks", &g.fallTicks);
+  cw_debug_i32("game.fallMetres", &fallMetres);
   cw_debug_i32("game.approach", &approachTick);
   cw_debug_i32("game.gates", &g.gates);
   cw_debug_i32("game.outsideGates", &g.outsideGates);

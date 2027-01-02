@@ -45,19 +45,28 @@ typedef struct {
   // Keep the offsets used by the three existing classes. The shell
   // preserves this prefix and zeroes the extension on an old save.
   int best[3], score[3], wins[3];
-  int time, high, runs, split[GATES];
+  int time, high, runs;
+  // A Slalom split, including all possible penalties, fits in 14
+  // bits. Its high half was always zero on the existing carts. Keep
+  // every split in its own word and spend those unused bits on Jam.
+  uint32_t split[GATES];
   RunLine line;
   int rainBest, rainScore, rainWins;
   int packBest, packScore, packWins;
   Posture posture;
   CupBook cup;
   int passBest, passScore, passWins;
+  uint16_t jamHigh, jamChain;
 } Records;
 _Static_assert(offsetof(Records, rainBest) == 5728, "Keep the pre-Squall save layout intact");
 _Static_assert(offsetof(Records, packBest) == 5740, "Keep Squall records in their original position");
 _Static_assert(offsetof(Records, posture) == 5752, "Keep Pack records in their original position");
 _Static_assert(offsetof(Records, cup) == 6104, "Keep Slalom posture in the original position");
 _Static_assert(offsetof(Records, passBest) == 6128, "Keep the saved Cup checkpoint in its original position");
+_Static_assert((int)CORNERS <= GATES && MISSED_TICKS * GATES + REPLAY_LIMIT < 16384 &&
+                   CORNERS * 1000 <= UINT16_MAX,
+               "Keep Jam scores separate from the Slalom clock");
+_Static_assert(offsetof(Records, jamHigh) == 6140, "Keep the Kestrel records in their original position");
 _Static_assert(sizeof(Records) <= CW_SHELL_GAME_SAVE_MAX, "Foreshore saved line exceeds the save slot");
 static RunLine attempt;
 static Posture attemptPosture;
@@ -67,7 +76,12 @@ static struct {
   float opacity, view;
 } ghost = {.enabled = 1};
 static Records *book;
-static int oldBest, award, delta;
+static int oldBest, award, delta, focusCorner;
+static int bestSlide(int i) { return book->split[i] >> 16; }
+static int bestSplit(int i) { return book->split[i] & UINT16_MAX; }
+static void saveMark(int i, int ticks, int points) {
+  book->split[i] = ((uint32_t)points << 16) | (uint16_t)ticks;
+}
 static void resetGhost(void) {
   ghost.ready = validLine(&book->line, book->time);
   ghost.rider = (Ghost){0};
@@ -97,6 +111,8 @@ static void paceGhost(void) {
   ghost.view += .092f * (target - ghost.view);
 }
 static int bestTime(int mode) {
+  if (mode == SLIDE_JAM)
+    return 0;
   if (mode == HIGH_PASS)
     return book->passBest;
   if (mode == PACK)
@@ -105,15 +121,34 @@ static int bestTime(int mode) {
 }
 static void saveResult(void) {
   oldBest = bestTime(g.mode);
-  if (g.mode == SLALOM) {
+  if (g.mode == SLIDE_JAM) {
+    if (!jamValid(&g))
+      return;
+    oldBest = book->jamHigh;
+    focusCorner = jamPractice(&g.jam);
+    award = jamMedal(g.points);
+    if (g.points > oldBest)
+      book->jamHigh = g.points;
+    if (g.jam.longest > book->jamChain)
+      book->jamChain = g.jam.longest;
+    for (int i = 0; i < CORNERS; i++)
+      if (g.jam.split[i] > bestSlide(i))
+        saveMark(i, bestSplit(i), g.jam.split[i]);
+  } else if (g.mode == SLALOM) {
     int time = g.trial.clock;
+    if (g.trial.gate != GATES || time > REPLAY_LIMIT + GATES * MISSED_TICKS || !validLine(&attempt, time))
+      return;
+    for (int i = 0; i < GATES; i++)
+      if (g.trial.split[i] <= (i ? g.trial.split[i - 1] : 0) || g.trial.split[i] >= time)
+        return;
     award = medal(time);
     if (!oldBest || time < oldBest || (time == oldBest && !ghost.ready)) {
       book->time = time;
       book->line = attempt;
       book->posture = attemptPosture;
-      ghost.ready = validLine(&book->line, time);
-      memcpy(book->split, g.trial.split, sizeof book->split);
+      ghost.ready = 1;
+      for (int i = 0; i < GATES; i++)
+        saveMark(i, g.trial.split[i], bestSlide(i));
     }
     if (g.points > book->high)
       book->high = g.points;
@@ -150,7 +185,7 @@ static void saveResult(void) {
 #include "world.inc"
 #include "coastal_audio.inc"
 static cw_font heavy, sans;
-static cw_action buttons[10];
+static cw_action buttons[11];
 #define ORANGE C(0xff682aff)
 #define INK C(0x170f24d9)
 static void label(cw_font f, const char *str, float x, float y, float size, float space, cw_color c) {
@@ -173,6 +208,7 @@ static void resetDemo(void) {
   raceClass(&attract, chosen);
   titleTicks = 0;
   int opening = cup.state == CUP_SELECT && cup.entry.round == CUP_FINAL ? 2211
+                : chosen == SLIDE_JAM                                   ? 927
                 : chosen == HIGH_PASS                                   ? 693
                 : chosen == SLALOM                                      ? 1015
                 : chosen == PACK                                        ? 45
@@ -190,6 +226,7 @@ static void firstDemo(void) {
   finishCam.active = 0;
   replay.active = replay.guide = replay.first = recording.length = finishTicks = practiceFinish = 0;
   soleGap = soleShift = maxHandGap = maxReach = maxWheelGap = maxRimGap = maxRoll = 0;
+  kneeError = elbowError = maxPushGap = 0;
   oldBest = award = delta = 0;
   menuAxis = 0;
   lensTicks = 0;
@@ -236,6 +273,7 @@ static void startRun(void) {
   finishCam.active = 0;
   replay.active = replay.guide = replay.first = recording.length = finishTicks = practiceFinish = 0;
   soleGap = soleShift = maxHandGap = maxReach = maxWheelGap = maxRimGap = maxRoll = 0;
+  kneeError = elbowError = maxPushGap = 0;
   oldBest = award = delta = 0;
   lensNotice = 0;
   raceClass(&g, chosen);
@@ -246,15 +284,44 @@ static void startRun(void) {
   }
 }
 static uint8_t ridingButtons(void) {
-  return riderKeys(cw_action_pressed(0, buttons[2]), cw_action_pressed(0, buttons[3])) |
-         (cw_action_pressed(0, buttons[8]) ? AIR_BRAKE : 0) |
-         (cw_action_pressed(0, buttons[9]) ? LOOK_BACK : 0);
+  uint8_t keys = riderKeys(cw_action_pressed(0, buttons[2]), cw_action_pressed(0, buttons[3])) |
+                 (cw_action_pressed(0, buttons[8]) ? AIR_BRAKE : 0) |
+                 (cw_action_pressed(0, buttons[9]) ? LOOK_BACK : 0);
+  const Race *r = drill.state ? &drill.run : &g;
+  return r->mode == SLIDE_JAM ? jamKeys(keys, cw_action_strength(0, buttons[10])) : keys;
 }
 static float steering(void) {
   // Give analogue steering more travel near centre. Digital directions
   // retain their full throw, including while rehearsing a saved line.
   float raw = cw_input_axis(0, buttons[0], buttons[1]);
   return raw * (.75f + .25f * fabsf(raw));
+}
+// Preview the wheel breakaway and release in different hands of
+// the pad. Do not replay a haptic cue when seeking a recorded tick.
+static bool jamCue(const Race *r, float from) {
+  if (r->mode != SLIDE_JAM || r->phase != RIDING)
+    return false;
+  const Jam *j = &r->jam;
+  if (r->notice == 75 && (r->event == SLIDE_BANKED || r->event == SLIDE_MISSED)) {
+    bool sweet = j->result[j->completed - 1] == PERFECT;
+    impact(j->last ? SNAP : KICK, .386f, sweet ? 1.29f : j->last ? 1.06f : .65f);
+    cw_input_rumble(0, j->last ? .176f : .42f, sweet ? .596f : j->last ? .266f : .13f, j->last ? 96 : 141);
+    return true;
+  }
+  if (j->completed == CORNERS || (drill.corner && j->completed + 1 != drill.corner))
+    return false;
+  const Corner *z = &corners[j->completed];
+  if (from < z->start && r->s >= z->start) {
+    impact(TIMER, .237f, .818f);
+    cw_input_rumble(0, .224f, .078f, 65);
+    return true;
+  }
+  if (from < z->blue && r->s >= z->blue) {
+    impact(TIMER, .292f, 1.294f);
+    cw_input_rumble(0, .041f, .455f, 88);
+    return true;
+  }
+  return false;
 }
 #include "review.inc"
 #include "match.inc"
@@ -282,6 +349,14 @@ static void readControls(void) {
   }
   if (cupInput())
     return;
+  if (g.phase == TITLE && !practice.lesson &&
+      (cw_action_just_pressed(0, buttons[10]) ||
+       ((chosen == CRUISE || chosen == SLIDE_JAM) && cw_action_just_pressed(0, buttons[6])))) {
+    chosen = chosen == SLIDE_JAM ? OPEN : SLIDE_JAM;
+    begin(1, NULL);
+    cw_input_rumble(0, .106f, .142f, 48);
+    return;
+  }
   if (g.phase == TITLE && !practice.lesson && cw_action_just_pressed(0, buttons[8])) {
     chosen = chosen == HIGH_PASS ? OPEN : HIGH_PASS;
     begin(1, NULL);
@@ -320,14 +395,14 @@ static void readControls(void) {
       return;
     }
     if (drillPressed) {
-      beginReview(LEFT_PASS);
+      beginReview(chosen == SLIDE_JAM ? GLOVE_TURN : LEFT_PASS);
       return;
     }
     int dir = (raw > .564f) - (raw < -.564f);
     if (!menuAxis && dir) {
       // Leave the shortcuts to Pro (right) and Cruise (left) intact.
-      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO, CRUISE, CRUISE, CRUISE},
-                                           {PRO, SLALOM, OPEN, CRUISE, PRO, PRO, OPEN}};
+      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO, CRUISE, CRUISE, CRUISE, CRUISE},
+                                           {PRO, SLALOM, OPEN, CRUISE, PRO, PRO, OPEN, OPEN}};
       chosen = turn[dir > 0][chosen];
       menuAxis = dir;
       resetDemo();
@@ -351,6 +426,19 @@ static void readControls(void) {
     return;
   }
   if (!practice.lesson && g.phase != RIDING) {
+    if (g.mode == SLIDE_JAM && (g.phase == WON || g.phase == BEATEN)) {
+      int dir = cw_action_just_pressed(0, buttons[1]) - cw_action_just_pressed(0, buttons[0]);
+      if (dir) {
+        focusCorner = (focusCorner + CORNERS + dir) % CORNERS;
+        cw_input_rumble(0, .052f, .101f, 28);
+      }
+      if (drillPressed) {
+        beginReview(OWN_RUN);
+        drill.corner = focusCorner + 1;
+        takeOver(g.jam.approach[focusCorner]);
+        return;
+      }
+    }
     if (match.heat) {
       if (startPressed)
         startHeat(matchOver(&match) ? nextCard : -1);
@@ -408,6 +496,8 @@ static void readControls(void) {
       cw_input_rumble(0, .154f, .284f, 71);
     return;
   }
+  if (jamCue(&g, previousStation))
+    return;
   // A centre stud or loose gravel cannot cancel a timing cue.
   bool timingPulse = g.mode == SLALOM && g.event >= THROUGH && (75 - g.notice < (g.event == WIDE ? 9 : 5));
   int station = (int)floorf(g.s);
@@ -419,7 +509,7 @@ static void readControls(void) {
     impact(SNAP, .167f, .754f);
   if (timingPulse && g.notice == 75) {
     int last = g.trial.gate - 1;
-    delta = book->time ? g.trial.split[last] - book->split[last] : 0;
+    delta = book->time ? g.trial.split[last] - bestSplit(last) : 0;
     if (g.event == WIDE) {
       impact(KICK, .373f, .614f);
       cw_input_rumble(0, .484f, .16f, 141);
@@ -433,6 +523,11 @@ static void readControls(void) {
     if (!match.heat && !cup.state)
       saveResult();
     cw_input_rumble(0, .31f, .48f, 191);
+  } else if (g.mode == SLIDE_JAM && g.phase == BEATEN) {
+    award = NO_MEDAL;
+    oldBest = book->jamHigh;
+    focusCorner = jamPractice(&g.jam);
+    cw_input_rumble(0, .331f, .123f, 121);
   } else if ((match.heat || g.mode == PACK || g.mode == HIGH_PASS) && g.phase == BEATEN) {
     cw_input_rumble(0, .28f, .185f, 143);
   } else if (g.phase == TRAFFIC || g.phase == SHOULDER)
@@ -478,9 +573,9 @@ static void init(void *u) {
   (void)u;
   cw_project_load_input();
   cw_quality_full_resolution(true);
-  const char *actions[] = {"left",   "right", "tuck",  "slide",     "back",
-                           "camera", "ghost", "drill", "air_brake", "look_back"};
-  for (int i = 0; i < 10; i++)
+  const char *actions[] = {"left",  "right", "tuck",      "slide",     "back",   "camera",
+                           "ghost", "drill", "air_brake", "look_back", "feather"};
+  for (int i = 0; i < 11; i++)
     buttons[i] = cw_action_find(actions[i]);
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
@@ -563,6 +658,18 @@ static void init(void *u) {
   cw_debug_f32("game.soleShift", &soleShift);
   cw_debug_f32("game.rimGap", &maxRimGap);
   cw_debug_f32("game.deckRoll", &maxRoll);
+  cw_debug_f32("game.loaded", &g.carve.rail);
+  cw_debug_f32("game.pitchLoad", &g.carve.pitch);
+  cw_debug_f32("game.boardYaw", &g.carve.yaw);
+  cw_debug_f32("game.torso", &g.carve.torso);
+  cw_debug_f32("game.standSlide", &g.carve.stand);
+  cw_debug_f32("game.wrist", &g.carve.wrist);
+  cw_debug_i32("game.puckDown", &rigs[1].puckDown);
+  cw_debug_f32("game.pushGap", &maxPushGap);
+  cw_debug_f32("game.floorPush", &rigs[1].push);
+  cw_debug_f32("game.deckFlex", &rigs[1].flex);
+  cw_debug_f32("game.kneeError", &kneeError);
+  cw_debug_f32("game.elbowError", &elbowError);
   cw_debug_i32("game.hasGhost", &ghost.ready);
   cw_debug_i32("game.ghostOn", &ghost.enabled);
   cw_debug_i32("game.ghostShown", &ghost.shown);
@@ -570,6 +677,20 @@ static void init(void *u) {
   cw_debug_f32("game.ghostDistance", &ghost.rider.s);
   cw_debug_f32("game.ghostX", &ghost.rider.x);
   cw_debug_f32("game.ghostSlide", &ghost.rider.slide);
+  cw_debug_i32("game.jamZones", &g.jam.completed);
+  cw_debug_i32("game.jamLanded", &g.jam.landed);
+  cw_debug_i32("game.jamPerfect", &g.jam.perfect);
+  cw_debug_i32("game.jamChain", &g.jam.longest);
+  cw_debug_i32("game.jamLast", &g.jam.last);
+  cw_debug_field("game.jamHigh", &book->jamHigh, CW_DBG_U16, 1);
+  cw_debug_field("game.jamRecord", &book->jamChain, CW_DBG_U16, 1);
+  cw_debug_field("game.courseMarks", book->split, CW_DBG_U32, GATES);
+  cw_debug_i32("game.jamChoice", &focusCorner);
+  cw_debug_i32("game.drillCorner", &drill.corner);
+  cw_debug_i32("game.drillScore", &drill.run.jam.last);
+  cw_debug_f32("game.jamPressure", &g.jam.pressure);
+  cw_debug_f32("game.jamCharge", &g.jam.charge);
+  cw_debug_f32("game.slideDistance", &g.jam.banked);
   cw_debug_i32("game.gates", &g.trial.gate);
   cw_debug_i32("game.clock", &g.trial.clock);
   cw_debug_i32("game.missed", &g.trial.missed);

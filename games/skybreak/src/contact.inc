@@ -10,7 +10,14 @@ static t3_mesh *contact[PATCHES];
 static uint8_t contactMap[CONTACT][CONTACT][4];
 // Preserve the centre's texel density. Compress the extra strip on
 // the left into the unused margin, keeping all UVs inside the texture.
-static float contactX(float x) { return route == CROWNLINE && x < -1.58f ? -1.58f + .32f * (x + 1.58f) : x; }
+static float contactScale(float x) {
+  return openSlope ? .4f : route == CROWNLINE && x < -1.58f ? .32f : 1;
+}
+static float contactX(float x) {
+  if (openSlope)
+    return .4f * x; // 17.5 metres across, including both edges.
+  return route == CROWNLINE && x < -1.58f ? -1.58f + .32f * (x + 1.58f) : x;
+}
 static void beginStrip(int id) {
   memset(contactMap, 0, sizeof contactMap);
   for (int row = 0; row <= STRIP_ROWS; row++) {
@@ -54,7 +61,7 @@ static void imprint(float s, float x, Footing foot, float radius, float height, 
   float ds = dot(day.direction, foot.uphill) * reach;
   float u = (.5f + contactX(x) / 7.f) * CONTACT;
   float v = s * CONTACT / METRES;
-  float scale = (route == CROWNLINE && x < -1.58f) ? .32f : 1;
+  float scale = contactScale(x);
   float w = fmaxf(1.15f, scale * radius * CONTACT / 7.f);
   float h = fmaxf(1.15f, radius * CONTACT / (METRES * foot.stride));
   for (int j = 0; j < 4; j++) {
@@ -113,8 +120,7 @@ static void rearPrint(int id, int slot) {
       float slip = a.smear + (b.smear - a.smear) * f;
       float load = fminf(1.6f, a.force + (b.force - a.force) * f);
       float width = .044f + .085f * slip + .012f * load;
-      if (route == CROWNLINE && x < -1.58f)
-        width *= .32f;
+      width *= contactScale(x);
       float u = CONTACT * (.5f + contactX(x) / 7);
       seed = (unsigned)(id * CONTACT + y) * 0x75bcd15u ^ 0x984bd6u;
       float roll = wheelDistance(s) * 14.3f;
@@ -163,6 +169,8 @@ static void treadPrint(int id, int slot, int rider) {
       x = wheelLine[rider][k] + (next - wheelLine[rider][k]) * (q - k);
     }
     float dirt = fminf(1, 12 * (margin(s, x < 0 ? -1 : 1) - fabsf(x)));
+    if (openSlope)
+      dirt = .38f + .62f * turnProgress(1.7f - 5 * fabsf(x - meadowLine(s)));
     if (g.cup && route == CROWNLINE && x < -1.35f && outsideLine(route, s) < -.2f)
       dirt = fmaxf(dirt, fminf(1, 12 * (branchWidth(s) - fabsf(x - outsideLine(route, s)))));
     if (dirt <= 0)
@@ -172,7 +180,9 @@ static void treadPrint(int id, int slot, int rider) {
     float soft = .56f + .23f * sinf(s * 2.2f) + .14f * cosf(6.7f * s) + .09f * sinf(17 * s);
     float roll = wheelDistance(s) * 12.7f;
     for (int i = (int)u - 4; i <= (int)u + 4; i++) {
-      float offset = (i + .5f - u) * (7.f / CONTACT);
+      if (i < 1 || i >= CONTACT - 1)
+        continue;
+      float offset = (i + .5f - u) * (7.f / CONTACT) / (openSlope ? .4f : 1);
       float edge = fabsf(offset) + .015f * (rnd() - .5f);
       float lug = roll + edge * 6 + (offset < 0 ? .42f : 0);
       float tooth = fabsf(lug - floorf(lug) - .5f) < .22f ? .53f : 0;

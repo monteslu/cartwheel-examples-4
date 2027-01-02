@@ -431,7 +431,10 @@ static void rearBrake(Ride *r, float steer, bool brake, bool air) {
     r->drift = 0;
 }
 #include "cup.inc"
+#include "meadow.inc"
 static float guideTrack(const Ride *r, float t) {
+  if (r->river.open)
+    return .67f * ridgeApex(t + 2.5f);
   float corner = courseHeading(r->route, t + 2) - courseHeading(r->route, t - 2);
   float inside = .33f * tanhf(corner * 3) + .077f * sinf(t * .74f) + .043f * cosf(.241f * t);
   if (r->route == CROWNLINE)

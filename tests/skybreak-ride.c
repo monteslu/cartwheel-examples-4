@@ -207,6 +207,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-river-run.inc"
 #include "skybreak-speed-trap.inc"
 #include "skybreak-rain.inc"
+#include "skybreak-open-ridge.inc"
 #include "../games/skybreak/src/showdown.inc"
 #include "skybreak-showdown.inc"
 #include "skybreak-edge.inc"
@@ -216,6 +217,11 @@ static int choices(int mask, int output, int mode) {
 
 int main(int argc, char **argv) {
   checkOpening();
+  if (argc == 2 && !strcmp(argv[1], "--open-ridge")) {
+    downhill(false, true, true, true);
+    downhill(true, true, true, true);
+    return 0;
+  }
   if (argc > 1 && !strcmp(argv[1], "--sweep")) {
     checkSweep();
     return 0;
@@ -238,6 +244,7 @@ int main(int argc, char **argv) {
     checkWire();
     checkTraps();
     checkRain();
+    checkOpenRidge();
     checkShowdown();
     checkEdge();
     checkNotches();

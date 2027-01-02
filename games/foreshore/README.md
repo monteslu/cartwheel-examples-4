@@ -1,5 +1,9 @@
 # Foreshore
 
+[Watch the ten slides](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.65.0/foreshore-slide-jam-0.65.0.mp4) · [Slide Jam controls](#slide-jam)
+
+Press **South** to race the cliff road. For [Slide Jam](#slide-jam), pull the **Right trigger** on the title screen or press **left** then **up**. Choose **First slides** with **down** to learn a hand-down slide and a stand-up slide at half speed.
+
 ![A paired slide above the ferry channel](art/paired-slide.jpg)
 
 [Watch the opening 20 seconds on the coast road](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/foreshore-coast-0.61.0.mp4)
@@ -46,7 +50,7 @@ Clear the pass and press **South** for the sprint to the lighthouse. A short nud
 
 ## Choose your run
 
-Use left or right on the title screen to pick a class. In Open, press **North** for Squall, **East** for Pack or **Left shoulder** for Kestrel Pass. The demonstration changes with your selection. Each class keeps its own best time and best score.
+Use left or right on the title screen to pick a class. In Open, press **North** for Squall, **East** for Pack, **Left shoulder** for Kestrel Pass or pull the **Right trigger** for Slide Jam. The demonstration changes with your selection. Each class keeps its own records.
 
 | Class | What to expect |
 |---|---|
@@ -56,24 +60,43 @@ Use left or right on the title screen to pick a class. In Open, press **North** 
 | Squall | Read the runoff in the headlights and beat Blue to the lighthouse in the rain. |
 | Pro | Take on a quicker rival with full control of your line through the bends. |
 | Slalom | Chase a medal through 16 timing gates on a closed road. |
+| Slide Jam | Choose between hand-down and stand-up slides through ten scored turns. |
 | Cruise | Explore without cars or a rival. The shoulders slow you down and let you ride back onto the road. |
 
 | Gamepad | Action |
 |---|---|
 | Left stick or D-pad left and right | Carve, or select a class on the title screen |
-| D-pad up | Start a sprint match from Open or Pro, or show or hide your Slalom ghost |
-| D-pad down | Try the corner drills from the title or practise the last four seconds from a result |
+| D-pad up | Start a sprint match from Open or Pro, toggle your Slalom ghost, or select Slide Jam from Cruise. |
+| D-pad down | Try corner drills from the title or First slides from Slide Jam. At the finish, practise the selected Jam turn or retry the last four seconds of a race. |
 | South face button | Start, retry or hold to tuck |
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
 | North face button | Toggle Open and Squall on the title screen. During a run, switch between Chase, Trucks and High. |
 | East face button | Switch between Open and Pack on the title screen. During a run, return to the title. |
 | Left shoulder | Switch between Kestrel Pass and Gull Point on the title screen. During a run, stand into the wind to slow down. |
 | Right shoulder | Open Coast Cup from the title. During a run, hold to look back up the road. |
+| Right trigger | Select Slide Jam on the title screen. During Jam, vary the pressure of your slide. |
 | Start | Pause |
 
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
+
+## Slide Jam
+
+Pull the **Right trigger** at the title and press **South**. With a digital pad, go **left** from Open to Cruise and press **up**. Gull Point is closed to traffic for ten judged turns. Each one is worth up to 1,000 points.
+
+For a quick lesson, choose **First slides** with **D-pad down** on the Slide Jam title. Watch the left turn at half speed. Press **down** again to take over after a countdown. Follow the cues, give the stick a nudge into the bend, centre it and keep sliding to the blue line. **South** takes you from a successful glove slide to a stand-up slide on the right. Land both and press **South** to ride the whole course at speed. **West** switches demos and **down** repeats a try. These lessons leave every record intact.
+
+1. **Set up wide.** Watch the arrow and the distance to the orange cut. Start turning before the front truck hits the paint.
+2. **Choose your slide.** Hold **West** to put a glove down for a tighter line. For more speed through a shallow bend, hold **Left shoulder** and **West** together to keep both hands off the road. The right trigger gives you the same choice over its travel. A half pull lifts the hand and a full pull plants it.
+3. **Hold the line.** Steer into the marked turn and stay off the gravel. The orange part of the gauge follows the slide. A second tap on the controller tells you the first blue stripe has reached the board.
+4. **Let go between the blue lines.** Release the slide buttons or trigger and hold **South** to tuck. Aim for the middle of the blue zone to carry speed into the next turn.
+
+Speed on entry, distance, control, release timing and tucking on the exit all count. Bronze takes **2,500** points, silver **5,300** and gold **8,100**. A medal run can set your best total, longest string of linked turns and best scores for individual corners. A missed slide breaks the string. You can still earn a medal on the remaining turns.
+
+At the finish, the orange underline picks out your lowest score. Check the entry speed and the suggested change in release distance. Tap **left** or **right** to choose a different turn, then **down** to practise it from your actual approach. Try the other slide. Your result shows the difference in points. Press **South** to repeat, **left** for three more seconds of approach, or **East** to see the original line paused where you took over. Practice and runs below bronze leave every record alone.
+
+For a close look, tap **North** once after launch. The Trucks view follows the board as the front foot turns and the rider changes sides. Watch the deck dip under load and spring back as you release.
 
 ## Cross Kestrel Pass
 
@@ -239,6 +262,7 @@ Run from the repository root with the pinned SDKs installed. The rendering check
 scripts/build.sh foreshore
 tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
+node tests/foreshore-jam.mjs
 node tests/foreshore-play.mjs
 node tests/foreshore-pack.mjs
 node tests/foreshore-pass.mjs --review --crash
@@ -272,11 +296,15 @@ The Kestrel test checks a 37.13 s run with eight clean exits. With `--review`, i
 
 Use `--from-cart=/path/to/older/foreshore.wasc` with a Coast Cup build to carry a Pack record and a saved second round through an upgrade. Regenerate the line with `tests/foreshore-rules.sh pass > tests/foreshore-pass.inputs`. Run `node tests/foreshore-pass.mjs webgpu --film` to capture the entire run and the Rail replay over the gorge in `out/gate/foreshore/pass-webgpu.mp4`.
 
-The simulation test rides all seven classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+The simulation test rides all eight classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
 The Cup checks cover all eight starting gaps, four routes, saving and resuming both checkpoints, a spent retry, elimination and the finish camera. Stepping back then forward must restore the identical frame, including wind and timing. Use `--comeback` to win after losing the first pursuit. Add `--from-cart=/path/to/previous/foreshore.wasc` to carry a Squall record into the new cart.
 
 Regenerate the pursuit inputs with `tests/foreshore-rules.sh cup > tests/foreshore-cup.inputs`. Run `node tests/foreshore-cup.mjs webgpu --film` to record Pack, Squall and the pursuit in `out/gate/foreshore/cup-webgpu.mp4`. After the WebGPU Cup test, `scripts/foreshore-make-art.sh --cup` updates just the title and Cup still.
+
+The Slide Jam test checks both ways into the challenge, both half-speed lessons, a wrong-stance retry, analogue and digital pressure, foot and hand contact, 9,624 points in ten linked turns, corner practice, replay stepping, a failed run and a faster Slalom ghost. Add `--from-cart=/path/to/older/foreshore.wasc` to start with a saved Slalom run from before Slide Jam. Each gate time keeps its original slot. The upper 16 bits of the first ten slots hold corner scores. The last four bytes of the save hold the best total and longest string. Use the updated cart for future runs so older carts do not overwrite the new records.
+
+Use `--first-slides` to end the test after the handover from the second lesson. Regenerate the controls with `tests/foreshore-rules.sh jam > tests/foreshore-jam.inputs`. Use `node tests/foreshore-jam.mjs webgpu --film` for a continuous 50-second run from the title through gold in `out/gate/foreshore/jam/slide-jam-webgpu.mp4`.
 
 The stance test wins Squall with two bursts of air braking, seeks back to the second one and releases the brake in practice. It checks that a slide overrides braking in Cruise. The extra runs check a five-rider finish, Slalom posture after reloading a saved line and a shoulder check during a two-board slide.
 
@@ -312,13 +340,13 @@ The first command adds extra camera checks. The second checks all seven encounte
 
 ## Assets
 
-The starting mesh is the [CC0 cyclist by tevy](https://tevy.dev/models/cyclist). The [rider tools](../../scripts/skybreak-rider/README.md) describe how to unpack it. To build the eleven riding poses and equipment, run [foreshore-pose.py](../../scripts/foreshore-pose.py) with NumPy and embreex installed.
+The starting mesh is the [CC0 cyclist by tevy](https://tevy.dev/models/cyclist). The [rider tools](../../scripts/skybreak-rider/README.md) describe how to unpack it. To build the thirteen riding poses and equipment, run [foreshore-pose.py](../../scripts/foreshore-pose.py) with NumPy and embreex installed.
 
 ```sh
 python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/skate.bin
 ```
 
-The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The baker also writes `skate-joints.bin` with joint pivots and rigid transforms so the boots, helmet, knee guards and glove pucks hold their shape between poses. Each rider loads the concave maple deck through their feet. The deck rolls on its bushings while each truck tilts independently to put both tyres on the road triangles beneath them. During a slide, the puck follows the face of the road while the sleeve bends with the arm.
+The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The baker also writes `skate-joints.bin` with joint pivots and rigid transforms so the boots, helmet, knee guards and glove pucks hold their shape between poses. When the skater changes stance, the elbows and knees follow arcs set by the original bone lengths. The cuffs follow the forearms and shins while the soles turn on the grip tape. The visor reflects the sky and markings on the cambered road as the rider turns to look back. The laminate flexes between the mounting plates as the rider loads an edge. Both soles follow that changing profile. Each truck tilts independently to put both tyres on the road triangles beneath them. During a slide, the puck follows the face of the road while the sleeve bends with the arm.
 
 The water reflects a second view of the islands, lantern, boats and piers from below sea level. Watch the passenger ferry threading the channel from the Rail camera. Its wake follows the hull and its cabin lights break up on the ripples. Thirteen ridges and sea stacks shift against one another as you descend. Low cloud drifts between the distant peaks. Down at the waterline, waves break against the projecting rock shelves.
 

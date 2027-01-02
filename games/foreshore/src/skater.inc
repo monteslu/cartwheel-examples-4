@@ -1,7 +1,7 @@
 // Each moving mesh and its caster share exactly the same positions.
 // Normals and colours are separate, so a helmet turning into the sun
 // catches that light on its shell, its visor and the edge of the glove.
-enum { POSES = 11, PIVOTS = 13, SHELLS = 13, RIDERS = 1 + PACK_RIVALS };
+enum { POSES = 13, PIVOTS = 13, SHELLS = 13, RIDERS = 1 + PACK_RIVALS };
 enum { HEAD = 0, FRONT = 7, REAR, PALM_L, PALM_R, KNEE_L, KNEE_R };
 typedef struct {
   uint32_t first, end, bone;
@@ -10,6 +10,7 @@ typedef struct {
 typedef struct {
   P joint[PIVOTS];
   t3_quat turn[PIVOTS];
+  t3_quat cuff[4][POSES], guard[2][POSES], shin[2];
 } Pose;
 typedef struct {
   P point, normal;
@@ -20,16 +21,20 @@ typedef struct {
   t3_material *finish;
   t3_mesh *suit;
   t3_material *paint;
-  t3_attribute *positions, *normals;
+  t3_attribute *positions, *normals, *maple, *veneer;
+  float flex, push;
   P puck;
+  int puckDown;
   Palm hand[2];
   const uint8_t *poses;
+  const int8_t *hardNormals;
   const P *joint, *anchor;
   const Shell *shell;
   const uint8_t *skin;
   int count, stride;
 } Rig;
 static Rig rigs[RIDERS];
+static void armAngles(const P *joints);
 static const struct {
   unsigned suit, wheels;
   Tint crown;
@@ -57,19 +62,25 @@ static void named(t3_geometry *g, const char *key, const void *data, int count, 
 }
 static void gear(Rig *r, int rider) {
   const cw_blob *asset = cw_res_blob(kit);
-  if (!asset || asset->len < 16 || memcmp(asset->data, "FS04", 4))
+  if (!asset || asset->len < 20 || memcmp(asset->data, "FS05", 4))
     CW_FATAL("Missing Foreshore race suit");
   const uint32_t *header = (const uint32_t *)asset->data;
-  uint32_t vertices = header[1], indices = header[2], frames = header[3];
+  uint32_t vertices = header[1], indices = header[2], frames = header[3], soft = header[4];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 || frames != POSES ||
-      16 + indices * 4 + vertices * 16 + frames * (48 + ((vertices * 10 + 3) & ~3u)) != asset->len)
+      !soft || soft >= vertices ||
+      20 + indices * 4 + vertices * 16 + (vertices - soft) * 4 +
+              frames * (48 + ((soft * 9 + vertices + 3) & ~3u)) !=
+          asset->len)
     CW_FATAL("Invalid Foreshore race suit size");
-  const uint32_t *idx = header + 4;
+  const uint32_t *idx = header + 5;
   const P *anchor = (const P *)(idx + indices);
   r->anchor = anchor;
   const uint8_t *swatch = (const uint8_t *)(anchor + vertices);
-  r->poses = swatch + 4 * vertices;
-  r->stride = 48 + ((vertices * 10 + 3) & ~3u);
+  // Helmet, guards, soles and gloves move about joints. They
+  // only need one set of normals and a visibility byte per pose.
+  r->hardNormals = (const int8_t *)(swatch + 4 * vertices);
+  r->poses = (const uint8_t *)(r->hardNormals + 4 * (vertices - soft));
+  r->stride = 48 + ((soft * 9 + vertices + 3) & ~3u);
   const cw_blob *bones = cw_res_blob(attachments);
   if (!bones || bones->len != 20 + frames * PIVOTS * sizeof(P) + SHELLS * sizeof(Shell) + 3 * vertices ||
       memcmp(bones->data, "FSJ2", 4))
@@ -78,13 +89,15 @@ static void gear(Rig *r, int rider) {
   if (meta[1] != vertices || meta[2] != PIVOTS || meta[3] != frames || meta[4] != SHELLS)
     CW_FATAL("Foreshore joints do not match the suit");
   r->joint = (const P *)(meta + 5);
+  if (!rider)
+    armAngles(r->joint);
   r->shell = (const Shell *)(r->joint + frames * PIVOTS);
   const uint32_t order[SHELLS] = {HEAD,  KNEE_R, REAR,   REAR,   REAR,   KNEE_L, FRONT,
                                   FRONT, FRONT,  PALM_L, PALM_L, PALM_R, PALM_R};
   for (int i = 0; i < SHELLS; i++) {
     const Shell *s = &r->shell[i];
     if (s->bone != order[i] || s->first >= s->end || s->end > vertices || s->end - s->first < 58 ||
-        (i ? s->first != r->shell[i - 1].end : !s->first))
+        (i ? s->first != r->shell[i - 1].end : s->first != soft))
       CW_FATAL("Invalid Foreshore equipment attachment");
   }
   r->skin = (const uint8_t *)(r->shell + SHELLS);
@@ -101,6 +114,8 @@ static void gear(Rig *r, int rider) {
                                             {"panorama", CW_SURFACE_TEXTURE},
                                             {"team", CW_SURFACE_VEC4},
                                             {"enamel", CW_SURFACE_VEC4},
+                                            {"edge", CW_SURFACE_VEC4},
+                                            {"crown", CW_SURFACE_VEC4},
                                             {"echo", CW_SURFACE_FLOAT}};
   t3_material *m = r->paint = layer("fsleathers", params, sizeof params / sizeof *params);
   beam("fsleathers", m);
@@ -150,14 +165,18 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
   // Different builds and ways of counterbalancing. Gold opens the
   // outside elbow on a slide. Green keeps it low, close to the chest.
   static const struct {
-    float height, breadth, reach, fold;
-  } style[RIDERS] = {{.018f, -.023f, -.122f, .084f},
-                     {0, 0, 0, 0},
-                     {.058f, .092f, .334f, -.298f},
-                     {-.068f, -.058f, .185f, .278f},
-                     {-.024f, .046f, -.356f, .415f}};
+    float height, breadth, reach, fold, sweep;
+  } style[RIDERS] = {{.018f, -.023f, -.128f, .084f, .134f},
+                     {0, 0, 0, 0, 0},
+                     {.058f, .092f, .401f, -.319f, -.207f},
+                     {-.068f, -.058f, .175f, .291f, .267f},
+                     {-.024f, .046f, -.346f, .381f, -.351f}};
   // Follow the bend with the eyes before the deck commits, then
   // check a closing rider without sending the shoulders with the head.
+  // Riders can keep the tuck button held during a slide. Ease
+  // the upper body out of its aerodynamic position as the board
+  // rotates. The loaded glove always stays anchored on the road.
+  tuck *= 1 - slide;
   float shake = (.008f + .018f * crowd) * sinf(phase * .67f);
   float yaw = (-.83f * look + shake) * (1 - .64f * slide) * effort;
   yaw += (1.315f * stance - yaw) * glance * (1 - .77f * slide);
@@ -174,6 +193,7 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
     roll += side * brake * (.076f + .177f * side + .097f * sinf(phase * .477f));
     float sway = (.095f * balance + .047f * side * sinf(phase * 1.17f)) * (1 - .48f * tuck) * lower;
     sway += glance * stance * .213f * lower + brake * (.173f * side + .056f);
+    sway += side * slide * lower * style[rider].sweep;
     turn[2 + j] = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 0, 1), roll),
                                    t3_quat_from_axis_angle(PT(0, 1, 0), sway));
     P upper = t3_vec3_sub(pivot[3 + j], pivot[1 + j]);
@@ -188,6 +208,7 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
     P axis = unit(t3_vec3_sub(pivot[7 + j], pivot[5 + j]));
     float load = (j ? .167f : .126f) * steer - .052f * balance + .019f * sinf(phase + j * .817f);
     load += brake * (j ? -.149f : .076f) * stance;
+    load += style[rider].sweep * .257f * stance * (j ? 1 : -1);
     turn[4 + j] = t3_quat_from_axis_angle(axis, load * (1 - .83f * slide) * effort);
   }
   P *v = r->positions->array;
@@ -235,7 +256,7 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
     pose->turn[palm] = t3_quat_multiply(turn[2 + arm], elbow[arm]);
     pivot[knee] =
         add(origin[4 + arm], t3_vec3_apply_quat(t3_vec3_sub(pivot[knee], origin[4 + arm]), turn[4 + arm]));
-    pose->turn[knee] = turn[4 + arm];
+    pose->turn[knee] = pose->shin[arm] = turn[4 + arm];
   }
   for (int j = 0; j < PIVOTS; j++) {
     float mask = ease((pivot[j].y - .224f) / .213f) * effort;
@@ -245,13 +266,17 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
 }
 
 #include "equipment.inc"
+#include "articulation.inc"
 
 static void motion(Rig *r, float tuck, float slide, float steer, float hand, int tick, float salute,
-                   bool blue, float look, float crowd, float effort, float phase, float brake, float glance) {
+                   bool blue, float look, float crowd, float effort, float phase, float brake, float glance,
+                   const Carve *load) {
   // Rider 46 leads with the other foot. Swap the two carving keys and
   // the support hands before reflecting the skeleton. The board still
   // steers into the same turn and the puck stays on the inside.
   float stance = blue ? -1 : 1;
+  if (tick >= 0)
+    tuck *= ease((tick - 23) / 21.f);
   float weights[POSES] = {0};
   float carve = fminf(1, fabsf(steer));
   float lean = carve * (1 - .52f * tuck) * (1 - slide);
@@ -259,12 +284,19 @@ static void motion(Rig *r, float tuck, float slide, float steer, float hand, int
   weights[hand * stance < 0 ? 4 : 5] = slide;
   weights[1] = (1 - lean - slide) * tuck;
   weights[0] = 1 - lean - slide - weights[1];
+  if (load && load->standing > 0) {
+    // Cross through neutral before exchanging the leading arm.
+    float standing = load->standing * ease(slide / .235f);
+    for (int i = 0; i < POSES; i++)
+      weights[i] *= 1 - standing;
+    weights[hand < 0 ? 11 : 12] = standing;
+  }
   if (tick >= 0 && tick < 36) {
     int poses[] = {0, 6, 7, 8, 9, 0};
     float at = tick * 5 / 36.f;
     int k = (int)at;
+    // Steering through the launch must not cancel a foot halfway to the ground.
     float fade = ease((36 - tick) / 9.f) * ease(tick / 6.f);
-    fade *= 1 - ease((carve - .111f) / .591f);
     fade *= 1 - ease(slide / .722f);
     for (int i = 0; i < POSES; i++)
       weights[i] *= 1 - fade;
@@ -297,27 +329,32 @@ static void motion(Rig *r, float tuck, float slide, float steer, float hand, int
   Pose pose = {0};
   for (int j = 0; j < PIVOTS; j++)
     pose.turn[j] = t3_quat_identity();
+  pose.shin[0] = pose.shin[1] = t3_quat_identity();
+  r->push = weights[7] + weights[8];
+  bendDeck(r, load, tuck, slide, brake);
+  P move = articulate(r, &pose, weights, stance, load);
   for (int frame = 0; frame < POSES; frame++) {
     float weight = weights[frame];
     if (weight <= .00001f)
       continue;
     const float *sole = (const float *)(r->poses + frame * r->stride);
-    for (int j = 0; j < PIVOTS; j++) {
-      P p = mirrorStance(r->joint[frame * PIVOTS + j], stance);
-      pose.joint[j] = add(pose.joint[j], mul(p, weight));
-    }
+    Fit fit[4][2];
+    fitPose(fit, &pose, r->joint + frame * PIVOTS, frame, stance);
     const int16_t *p = (const int16_t *)(sole + 12);
-    const int8_t *v = (const int8_t *)(p + 3 * r->count);
     unsigned first = r->shell[0].first;
+    const int8_t *v = (const int8_t *)(p + 3 * first);
     for (unsigned i = 0; i < first; i++, p += 3, v += 4) {
-      position[i] = add(position[i], mul(PT(p[0] * stance, p[1], p[2]), .0001f * weight));
-      normal[i].x += v[0] * stance * (weight / 127);
-      normal[i].y += v[1] * (weight / 127);
-      normal[i].z += v[2] * (weight / 127);
+      P point = mul(PT(p[0] * stance, p[1], p[2]), .0001f);
+      P face = PT(v[0] * stance, v[1], v[2]);
+      fitCloth(fit, r->skin + 3 * i, move, &point, &face);
+      position[i] = add(position[i], mul(point, weight));
+      normal[i].x += face.x * (weight / 127);
+      normal[i].y += face.y * (weight / 127);
+      normal[i].z += face.z * (weight / 127);
       normal[i].w += (uint8_t)v[3] * (weight / 255);
     }
-    for (int i = (int)first; i < r->count; i++, v += 4)
-      normal[i].w += (uint8_t)v[3] * (weight / 255);
+    for (int i = (int)first; i < r->count; i++, v++)
+      normal[i].w += (uint8_t)*v * (weight / 255);
   }
   if (effort > .0001f)
     balance(r, &pose, stance, look, crowd, steer, hand, slide, tuck, phase, effort, brake, glance);

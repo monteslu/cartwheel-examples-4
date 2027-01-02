@@ -50,7 +50,7 @@ static void coverText(cw_font face, const char *text, float left, float cy, floa
   cw_r2d_text(face, text, V(left, cy - .5f * cw_text_drawn_size(face, size)), &s);
 }
 static void raceMenu(void) {
-  cw_shell_set_title_items((const char *[]){"Head to Head", "Speed Trap"});
+  cw_shell_set_title_items_n((const char *[]){"Head to Head", "Speed Trap", "Open Ridge"}, 3);
 }
 static cw_rect demoButton(int item) { return cw_rect_make(item ? 1140 : 1510, 908, 348, 114); }
 static void startScreen(cw_vec2 canvas, cw_shell_title_row *rows, int n, int selected, void *user) {
@@ -93,7 +93,8 @@ static void startScreen(cw_vec2 canvas, cw_shell_title_row *rows, int n, int sel
   const char *subtitle = selected == 0   ? "Choose a mountain and a riding style."
                          : selected == 1 ? "Race Red once or take on all three descents."
                          : selected == 2 ? "Hit every gate at top speed."
-                         : selected == 3 ? "Adjust controls, sound and display."
+                         : selected == 3 ? "Carve your own line down the headwall."
+                         : selected == 4 ? "Adjust controls, sound and display."
                                          : "Leave Skybreak.";
   size = titleSize(sans, subtitle, 31, 765, 49, 0);
   coverText(sans, subtitle, left + 2, top + n * step + 37, size, 0, C(0xd1e2ecff));

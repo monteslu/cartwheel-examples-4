@@ -38,7 +38,16 @@ static float chasePace(const Ride *r, Gradient slope) {
   // Get low on the run to the water. If the player gets by, red
   // can use the same slipstream, at the same range and lateral offset.
   if (r->river.active) {
-    if (r->river.rain) {
+    if (r->river.open) {
+      red.river.open = 1;
+      // Sit up before the blind first lip and across the flat
+      // saddle. Commit to the last plunge all the way to the flags.
+      float lip = ease(r->rival, 917, 937) * (1 - ease(r->rival, 976, 990));
+      float saddle = ease(r->rival, 1026, 1044) * (1 - ease(r->rival, 1062, 1081));
+      red.tuck = 1 - .18f * lip - .21f * saddle;
+      red.x = r->duel.line;
+      red.slide = r->duel.rate;
+    } else if (r->river.rain) {
       red.river.rain = 1;
       // Red sits up before each slick crossing to keep the tyre biting.
       red.tuck = rainTuck(r->rival);
@@ -79,7 +88,7 @@ static float pursue(Ride *r, float drive, bool brake) {
       d->passing = 0;
     // On High Wire red comes past on a separate line. Do not brake
     // the player when the bars are already safely side by side.
-    float press = 1 - ease(fabsf(d->passing || r->river.wire ? dx : r->x), .28f, .68f);
+    float press = 1 - ease(fabsf(d->passing || r->river.wire || r->river.open ? dx : r->x), .28f, .68f);
     float avoid = fmaxf(0, need - lead);
     drive -= press * fminf(13, 11 * avoid);
     if (lead < 3.6f && press > .5f)
@@ -103,11 +112,16 @@ static void chaseLine(Ride *r) {
   d->distance = fabsf(lead);
   float range = fabsf(lead) - fminf(7, .51f * fmaxf(0, towards));
   float position = r->x + .16f * r->slide;
-  if (range > 5.46f)
-    d->side = 0;
-  if (range < 5.25f && (!d->side || (range > 3.4f && position * d->side > .5f))) {
-    if (fabsf(position) > .41f || range < 2.83f)
-      d->side = fabsf(position) < .1f ? copysignf(1, d->line - position) : copysignf(1, -position);
+  if (r->river.open) {
+    if (range > 3.4f || !d->side)
+      d->side = copysignf(1, d->line - position);
+  } else {
+    if (range > 5.46f)
+      d->side = 0;
+    if (range < 5.25f && (!d->side || (range > 3.4f && position * d->side > .5f))) {
+      if (fabsf(position) > .41f || range < 2.83f)
+        d->side = fabsf(position) < .1f ? copysignf(1, d->line - position) : copysignf(1, -position);
+    }
   }
   float u = guideTrack(r, r->rival);
   float room = fminf(1.14f, edge(r->route, r->rival) - .078f);
@@ -115,23 +129,38 @@ static void chaseLine(Ride *r) {
   float aim = u + clear * (room * d->side - u);
   // Accelerate across the tread like the player. A direct blend of
   // lane positions gives a sharp lateral kick in a narrow switchback.
+  if (r->river.open) {
+    // Red yields just the width needed for a pass. A wide turn must
+    // not pull the other rider back into the usual central channel.
+    float safe = position + 1.27f * d->side;
+    float avoid = fmaxf(0, d->side * (safe - u));
+    aim = u + clear * d->side * avoid;
+    aim = fminf(ridgeLimit(r->rival, 1) - .72f, fmaxf(.72f - ridgeLimit(r->rival, -1), aim));
+  }
   float desired = fminf(3.45f, fmaxf(-3.45f, 9.6f * (aim - d->line)));
   float change = fminf(.32f, fmaxf(-.32f, .33f * (desired - d->rate)));
   d->rate += change;
   // Lean into the acceleration, then straighten as the line settles.
   float roll = -.31f * tanhf(change * 6.12f);
   d->bank += .125f * (roll - d->bank);
+  if (r->river.open) {
+    float rise = ridgeRise(r->rival, d->line + d->rate / 60.f) - ridgeRise(r->rival, d->line);
+    if (r->guide.airTicks)
+      r->guide.height = fmaxf(.001f, r->guide.height - rise);
+    else
+      r->guide.speed = sqrtf(fmaxf(0, r->guide.speed * r->guide.speed - 19.62f * rise));
+  }
   d->line += d->rate / 60.f;
   // Ease off steering into the next bike. At full overlap leave the
   // other bar a hand's width of clearance.
   if (fabsf(lead) < 2.85f && d->side && r->phase == RACING) {
     float weight = 1 - ease(fabsf(lead), 1.75f, 2.85f);
-    float limit = d->side * d->line - .727f;
+    float limit = d->side * d->line - (r->river.open ? .88f : .727f);
     float overlap = d->side * r->x - limit;
     if (overlap > 0) {
       r->x -= fminf(.057f, weight * overlap) * d->side;
       r->slide -= weight * fmaxf(0, d->side * r->slide) * d->side;
-      r->bankHeight = bankRise(r->s, bankSide(r->route) * r->x);
+      r->bankHeight = r->river.open ? ridgeRise(r->s, r->x) : bankRise(r->s, bankSide(r->route) * r->x);
     }
   }
   if (d->blocked)

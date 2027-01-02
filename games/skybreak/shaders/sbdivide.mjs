@@ -42,7 +42,7 @@ export function surface({ TSL, p, base, caster }) {
   const survey = texture(p.slopes, attribute('relief', 'vec2')).toVar();
   // The first contour follows the same aerial survey as the outer districts.
   const { valley } = streetMaps(TSL, ground.div(3900));
-  const sun = cloudLight(TSL, ground);
+  const sun = cloudLight(TSL, ground, p.field);
   const tint = vec3(1.27, 1.14, 0.867)
     .mul(sun)
     .add(vec3(0.371, 0.427, 0.52));
@@ -100,9 +100,8 @@ export function surface({ TSL, p, base, caster }) {
   const rock = mix(vec3(0.124, 0.127, 0.139), vec3(0.239, 0.218, 0.188), clump.y.add(0.5));
   const ice = vec3(0.859, 0.913, 0.989);
   const biome = mix(mix(mix(fir, pasture, field), rock, stone), ice, snow);
-  const cloud = cloudLight(TSL, ground.mul(0.215).add(layer.rg.mul(593)))
-    .mul(0.74)
-    .add(0.26);
+  const footprint = ground.sub(p.sun.xz.mul(h.div(p.sun.y)));
+  const cloud = cloudLight(TSL, footprint.mul(.53), p.field).mul(.83).add(.17);
   const clear = smoothstep(1870, 3240, h);
   const intensity = mix(survey.r, survey.g, evening).mul(mix(cloud, 1, clear));
   const morning = vec3(2.28, 1.946, 1.541);

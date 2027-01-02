@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { call, openCart, ROOT } from './lib/romdev.mjs';
+import { checkWorld } from './lib/skybreak-frame.mjs';
 
 const gpu = process.argv[2] || 'webgpu';
 const tag = 'skybreak-title';
@@ -20,7 +21,9 @@ async function tap(button) {
 async function frame(name, item, screen = 1) {
   const s = await cart.state();
   console.log(name, s['shell.screen'], s['shell.item'], s['game.demo'], s['game.tick'], s['game.route']);
-  await cart.shot(join(dir, name + '-' + gpu + '.png'));
+  const file = join(dir, name + '-' + gpu + '.png');
+  await cart.shot(file);
+  if (screen === 1) checkWorld(file);
   assert.equal(s['shell.screen'], screen);
   if (item !== null) assert.equal(s['shell.item'], item);
   assert.equal(s['game.demo'], 0);
@@ -38,10 +41,11 @@ async function pointerCheck(mouse) {
     await pointer(false, mouse);
     await cart.step(6);
   };
-  await play(12);
+  await play(46);
+  await frame('launch', 0);
   await click(790, 506);
   await frame('outside', 0);
-  await click(244, 530);
+  await click(244, 500);
   const grid = await frame('race', null, 3);
   assert.equal(grid['game.river'], 1);
   await tap('east');
@@ -85,12 +89,14 @@ async function padCheck() {
   await tap('down');
   await frame('gates', 2);
   await tap('down');
-  await frame('preferences', 3);
+  await frame('ridge', 3);
+  await tap('down');
+  await frame('preferences', 4);
   await tap('south');
   await frame('settings', null, 5);
   await tap('east');
-  await frame('return', 3);
-  for (let i = 0; i < 3; i++) await tap('up');
+  await frame('return', 4);
+  for (let i = 0; i < 4; i++) await tap('up');
   await tap('start');
   await play(7);
   const s = await frame('ready', null, 3);

@@ -25,7 +25,9 @@ static t3_renderer *render;
 static t3_camera *eye;
 static t3_scene *world;
 static t3_object *parent, *sky, *cars[CARS];
-enum { VISTA, GRASS, ROAD, ROCK, FLORA, PLAIN, AUTO, GLAZING, BOARD, MARINE, ZINC, GROVE, MAXV = 60000 };
+enum { VISTA, GRASS, ROAD, ROCK, FLORA, PLAIN, AUTO, GLAZING, BOARD, MARINE, ZINC, GROVE };
+// Vertex capacity is shared by the terrain and rider staging buffers.
+#define MAXV 60000
 static cw_res surface[PLAIN];
 static float opacity = 1;
 static int n, tex, coating;
@@ -126,6 +128,23 @@ static t3_object *flush(void) {
       }
       a = t3_attribute_new(T3_FLOAT32, normals, n, 4);
       t3_geometry_set_named_attribute(geo, "radial", a);
+      t3_release(a);
+      // Keep both triangles of every road panel relative to the same
+      // timing marks. A change of nearest corner inside a triangle
+      // would interpolate an entire extra set of lines.
+      for (int k = 0; k < n; k += 6) {
+        float station = rgb[k].g;
+        int index = 0;
+        while (index + 1 < CORNERS && station > (corners[index].end + corners[index + 1].start) * .5f)
+          index++;
+        const Corner *c = &corners[index];
+        for (int j = k; j < k + 6; j++) {
+          float s = rgb[j].g;
+          normals[j] = (t3_vec4){s - c->start, s - c->blue, s - c->end, c->side};
+        }
+      }
+      a = t3_attribute_new(T3_FLOAT32, normals, n, 4);
+      t3_geometry_set_named_attribute(geo, "cutLine", a);
     } else
       t3_geometry_set_attribute(geo, T3_ATTR_COLOR, a);
     t3_release(a);
@@ -350,14 +369,23 @@ static void place(t3_object *o, float s, float x, float angle) {
   t3_object_set_position(o, p.x, p.y, p.z);
   t3_object_set_quaternion(o, boardFrame(s, x, angle));
 }
-static float slipAngle(float steer, float slide) { return steer * (.917f * slide - .092f); }
-// The rival points along the actual path between the two trucks on a
-// lane change. Blend out the travel heading when sliding broadside.
-static float boardYaw(const Race *run, bool blue, float steer, float slide) {
-  return slipAngle(steer, slide) + (blue ? run->blue.yaw * (1 - slide) : 0);
+// Steering under grip follows the tangent of the rider's own path.
+// Break the wheels free before lowering the glove. The tread, spray
+// and contact shadows all use this same reverse-kingpin steering.
+typedef struct {
+  float angle, load, slide;
+} TruckLine;
+static TruckLine truckLine(float yaw, float load, float plant) {
+  float side = copysignf(1, plant), force = fabsf(plant);
+  float slide = ease(force / .891f);
+  float skid = .623f * ease(force / .454f) + .377f * ease((force - .353f) / .491f);
+  load += (side - load) * slide;
+  float angle = (yaw - .032f * load) * (1 - skid) + .914f * side * skid;
+  return (TruckLine){angle, load, slide};
 }
 #include "contact.inc"
 #include "timing.inc"
+#include "markers.inc"
 #include "chippings.inc"
 #include "tracks.inc"
 
@@ -374,6 +402,15 @@ static float rollOut(Race *r, int ticks) {
   r->x += (.847f - x) * settle;
   r->rolling += distance;
   r->lean *= 1 - rise;
+  r->carve.rail *= 1 - rise;
+  r->carve.torso *= 1 - rise;
+  r->carve.yaw *= 1 - rise;
+  r->carve.stand *= 1 - rise;
+  r->carve.standing *= 1 - rise;
+  r->carve.wrist *= 1 - rise;
+  r->carve.crouch *= 1 - ease(seconds / .481f);
+  r->carve.pitch *= 1 - rise;
+  r->carve.pump *= 1 - rise;
   r->slide *= 1 - rise;
   r->plant *= 1 - rise;
   r->tuck *= 1 - ease(seconds / .481f);
@@ -465,17 +502,20 @@ static void view(const Race *run, int title) {
   }
   bool rain = run->mode == SQUALL;
   bool rear = run->lookBack && run->phase == RIDING && title < 0 && !replay.active && !finishCam.active;
+  bool frontPass =
+      title >= 0 && title / 426 % 3 == 0 && (motorRoad(run) || run->mode == CRUISE || run->mode == SLIDE_JAM);
   setWeather(rain, time);
   shower.count = 0;
   shower.mesh->base.visible = false;
   drawGrit();
   timing(run);
+  markSlides(run);
   float nearest = 1.e5f;
   int leadCar = 0;
   for (int i = 0; i < CARS; i++) {
     float t = traffic(i, run->ticks);
     place(cars[i], t, lane(i), 0);
-    cars[i]->visible = motorRoad(run) && t > run->s - (rear ? 310 : 24) && t < run->s + 310;
+    cars[i]->visible = motorRoad(run) && t > run->s - (rear || frontPass ? 310 : 24) && t < run->s + 310;
     rollCar(i, t);
     if (cars[i]->visible)
       runWipers(i, time, rain);
@@ -502,7 +542,7 @@ static void view(const Race *run, int title) {
   }
   for (int part = builtFrom; part < COUNT; part++)
     sections[part]->visible = (onPass || part >= GULL) &&
-                              FIRST + part * SECTION + SECTION > s - (rail || rear ? 407 : 10) &&
+                              FIRST + part * SECTION + SECTION > s - (rail || rear || frontPass ? 407 : 10) &&
                               FIRST + part * SECTION < s + 492;
   bool pack = run->mode == PACK;
   static const char *patch[RIDERS] = {"rival", "racer", "gold", "violet", "mint"};
@@ -533,16 +573,28 @@ static void view(const Race *run, int title) {
     float motionScale = rival ? hypotf(rate - run->speed, pose->vx - run->vx) / fmaxf(run->speed, 7) : 0;
     cw_surface_set_float(r->paint, "fsleathers", "motion", fminf(1, motionScale));
     cw_surface_set_float(r->finish, "fsboard", "motion", fminf(1, motionScale));
-    float steer = local ? run->lean : echo ? ghost.rider.lean : pose->lean;
+    float steer = local ? .63f * run->carve.torso + .37f * run->lean : echo ? ghost.rider.lean : pose->lean;
     float plant = local ? run->plant : echo ? ghost.rider.slide : pose->slide * pose->hand;
-    float tuck = local ? run->tuck : echo ? ghost.rider.tuck : pose->tuck;
+    float tuck = local ? run->carve.crouch : echo ? ghost.rider.tuck : pose->tuck;
     float x = local ? run->x : echo ? ghost.rider.x : member ? member->x : run->rivalX;
     float distance = local ? s : echo ? ghost.rider.s : member ? member->s : run->rival;
+    // Each visor sees its own tangent plane. Include the camber and
+    // bend so the reflected stripes travel with the actual markings.
+    P crown = slope(distance, x);
+    cw_surface_set(r->paint, "fsleathers", "crown",
+                   (float[]){crown.x, crown.y, crown.z, -dot(at(distance, x, 0), crown)}, 4);
+    cw_surface_set(r->paint, "fsleathers", "edge",
+                   (float[]){road(distance), distance, .5f * (road(distance + 1) - road(distance - 1)),
+                             doubleLine(distance)},
+                   4);
     float rolling = local ? run->rolling : echo ? ghost.rider.rolling : pose->rolling;
-    float side = copysignf(1, plant);
-    float slide = ease(fabsf(plant) / .891f);
+    float side = copysignf(1, local ? run->carve.wrist : plant);
+    TruckLine line = truckLine(local   ? run->carve.yaw
+                               : rival ? pose->yaw
+                                       : 0,
+                               local ? run->carve.rail : steer, plant);
+    float slide = local ? ease(fabsf(run->carve.wrist) / .866f) : line.slide;
     steer += (side - steer) * slide;
-    float angle = slipAngle(steer, slide) + (rival ? pose->yaw * (1 - slide) : 0);
     int tick = run->phase == RIDING && !pack ? run->ticks - (rival ? 9 : 0) : -1;
     float effort = (pack ? 1 : .79f) * (local ? 1 - salute : 1);
     float look =
@@ -551,12 +603,13 @@ static void view(const Race *run, int title) {
     float glance = local ? run->glance : echo ? ghost.rider.glance : 0;
     float phase = run->ticks * (.118f + .00609f * j) + j * 1.913f;
     motion(r, tuck, slide, steer, side, tick, local ? salute : 0, rival && kits[j].goofy, look,
-           member ? member->reach : 0, effort, phase, brake, glance);
-    setBoard(r, distance, x, angle, steer, slide, rolling);
-    footprint(patch[j], x, echo ? -1000 : distance, -angle);
+           member ? member->reach : 0, effort, phase, brake, glance, local ? &run->carve : NULL);
+    setBoard(r, distance, x, line.angle, line.load, line.slide, slide, rolling);
+    footprint(patch[j], x, echo ? -1000 : distance, -line.angle);
   }
   float echo = run == &g && run->mode == SLALOM && ghost.shown ? ghost.opacity : 0;
-  cw_surface_set(seal, "fsseal", "echo", (float[]){ghost.rider.x, ghost.rider.s, echo, 0}, 4);
+  cw_surface_set(seal, "fsseal", "echo",
+                 (float[]){ghost.rider.x, ghost.rider.s, echo, run->mode == SLIDE_JAM}, 4);
   float yaw = heading(s + 2.55f) + .032f * run->lean;
   float chase = lensWeight[0], truck = lensWeight[1], high = lensWeight[2];
   if (reviewCamera >= 0) {
@@ -564,12 +617,20 @@ static void view(const Race *run, int title) {
     truck = reviewCamera == 1;
     high = reviewCamera == 2;
   }
-  float side = .574f * truck;
-  float back = 2.79f * truck + 5.78f * high + (3.606f + .23f * run->tuck) * chase;
-  float rise = .816f * truck + 3.876f * high + (1.946f - .416f * run->tuck) * chase;
-  float pitch = .045f * truck + .244f * high + .122f * chase + .5f * (grade(s - 1) - grade(s + 1));
-  float span = 58 + 11 * truck + .274f * (run->speed - 13);
-  float pan = -.084f * truck;
+  // Back the low lens off on the push and give the board room to
+  // swing about its nose. Pace the leading shoulder on the way out.
+  float down = run->carve.down;
+  float low = ease(run->carve.crouch * .738f + down);
+  float launch = !pack ? truck * ease((58 - run->ticks) / 29.f) : 0;
+  float side = (1.216f - .204f * run->carve.chase + .199f * low + .346f * down) * truck;
+  float back =
+      .368f * launch + (2.311f - .574f * low) * truck + 5.78f * high + (3.606f + .23f * run->tuck) * chase;
+  float rise = .29f * launch + (.981f - .081f * low + .051f * run->carve.pitch + .383f * down) * truck +
+               3.876f * high + (1.946f - .416f * run->tuck) * chase;
+  float pitch = (.021f + .053f * low + .131f * down) * truck + .244f * high + .122f * chase +
+                .5f * (grade(s - 1) - grade(s + 1));
+  float span = 58 + 4 * truck + .232f * (run->speed - 13);
+  float pan = -.653f * atan2f(side, back);
   if (run == &g && run->mode == SLALOM && run->phase == RIDING && ghost.view > .0001f) {
     // Separate the two silhouettes as the pacer passes. Bring the low
     // lens back between the timing posts before threading each gap.
@@ -639,7 +700,7 @@ static void view(const Race *run, int title) {
         float offset = .534f * tanhf((run->x - lane(i)) * 1.48f);
         side += (offset * truck - side) * approach;
       }
-      pan += atan2f(first - side, back);
+      pan += .653f * (atan2f(first, back) - atan2f(side, back));
     }
   }
   if (title < 0 && practice.lesson && run->phase == RIDING) {
@@ -654,11 +715,40 @@ static void view(const Race *run, int title) {
     // Start on a hand-down slide, then pull back to watch a clean
     // pass. Keep the rider right of the lettering as the camera moves.
     int cut = (title / 426) % 3;
-    back = cut == 0 ? 2.82f : cut == 1 ? 3.72f : 3.13f;
-    side = cut == 1 ? 1.18f : cut == 2 ? -1.74f : -.32f;
-    rise = cut == 0 ? 1.167f : cut == 1 ? 2.113f : 1.061f;
-    pitch = (cut == 1 ? .212f : .071f) + .5f * (grade(s - 1) - grade(s + 1));
+    back = cut == 0 ? 2.29f : cut == 1 ? 3.72f : 3.13f;
+    side = cut == 1 ? 1.18f : cut == 2 ? -1.74f : 1.64f;
+    rise = cut == 0 ? 1.236f : cut == 1 ? 2.113f : 1.061f;
+    pitch = (cut == 1 ? .212f : cut == 0 ? .217f : .071f) + .5f * (grade(s - 1) - grade(s + 1));
     span = cut == 1 ? 57 : 53;
+    if (frontPass) {
+      // Pace the rider just ahead and uphill, with the water and the
+      // road falling away over the far shoulder. Rise over an oncoming
+      // car instead of cutting through its windscreen.
+      float pull = ease((title % 426) / 426.f);
+      back = -2.155f + .841f * pull;
+      side = fmaxf(-3.64f - run->x, -2.236f - .847f * pull);
+      float lift = 0;
+      if (motorRoad(run)) {
+        for (int i = 0; i < CARS; i++) {
+          float lead = traffic(i, run->ticks) - s;
+          float nearby = ease((23 - fabsf(lead + back)) / 16);
+          // When there is space, hold the lens just outside the
+          // mirror on the rider's side instead of swinging overhead.
+          float gap = run->x - lane(i);
+          float room = ease((gap - 2.632f) / .59f);
+          side += nearby * room * fmaxf(0, 1.622f - gap - side);
+          float dx = fabsf(gap + side);
+          float over = ease((1.412f - dx) / .48f) * nearby;
+          lift = fmaxf(lift, over);
+        }
+        float passing = ease((5.5f - fabsf(run->rival - s + back)) / 3.71f);
+        lift = fmaxf(lift, passing * ease((1.76f - fabsf(run->rivalX - run->x - side)) / .96f));
+      }
+      float distance = hypotf(side, back);
+      rise = .986f + lift * 1.593f;
+      pitch = (rise - .481f + .105f * fabsf(run->plant)) / distance;
+      span = 52.7f + lift * 4;
+    }
     pan = -.279f - atan2f(side, back);
   } else if (winner) {
     // Keep the lantern in the shot as the board follows the bend.
@@ -681,11 +771,13 @@ static void view(const Race *run, int title) {
     side = 0;
     pitch = .157f;
   }
-  side = fmaxf(-3.78f - run->x, fminf(3.78f - run->x, side));
+  float offset = fmaxf(-3.78f - run->x, fminf(3.78f - run->x, side));
+  pan += (title >= 0 ? 1 : .61f) * (atan2f(side, back) - atan2f(offset, back));
+  side = offset;
   float x = road(s) + run->x - back * sinf(yaw) + side * cosf(yaw);
   float z = -s + back * cosf(yaw) + side * sinf(yaw);
   float y = surfaceHeight(s, run->x) + rise;
-  float roll = (title >= 0 ? .023f : .044f) * run->lean;
+  float roll = title >= 0 ? .023f * run->lean : (.037f + .015f * truck) * run->carve.chase;
   if (rail) {
     // Pace the board from the uphill verge. An approaching car lifts
     // the camera out of its roof and over the other rider's helmet.

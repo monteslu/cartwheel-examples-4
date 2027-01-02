@@ -49,11 +49,19 @@ export function ridgeShadow(TSL, p, image, uv, height, visible) {
 
 // A long bank of cloud drifts across the outer hills. The projection
 // lies on the ground plane so that a tower and its shadow stay together.
-export function cloudLight(TSL, point) {
-  const { sin, cos, dot, vec2, smoothstep } = TSL;
-  const bank = sin(dot(point, vec2(.0041, -.0034))).add(cos(dot(point, vec2(.0023, .0072))).mul(.85));
-  const breaks = sin(dot(point, vec2(.018, .013)).add(bank)).add(sin(dot(point, vec2(.043, -.026))).mul(.48));
-  return smoothstep(-.91, .81, bank.add(breaks.mul(.46))).mul(.68).add(.32);
+export function cloudLight(TSL, point, field) {
+  // Turbulence on three different bearings bends the broad cloud banks.
+  // Offsetting both axes before sampling breaks the straight edges of
+  // the coarse cells even where they run across a long open cliff.
+  const { texture, vec2, dot, smoothstep } = TSL;
+  const wind = vec2(dot(point, vec2(.812, -.584)), dot(point, vec2(.584, .812)));
+  const broad = texture(field, wind.mul(vec2(.0000071, .0000126))).sub(.5).toVar();
+  const crest = point.add(broad.yz.mul(229)).toVar();
+  const roll = texture(field, crest.mul(.0000261)).sub(.5).toVar();
+  const curl = texture(field, vec2(crest.x.sub(crest.y), crest.y.add(crest.x)).mul(.0000593)
+    .add(roll.rg.mul(.0028))).sub(.5);
+  const density = broad.r.add(roll.b.mul(.54)).add(curl.a.mul(.283)).add(broad.a.mul(.32));
+  return smoothstep(-.213, .169, density).mul(.713).add(.287);
 }
 
 // Preserve warm highlights over a cool veil at the bottom of the ravine.
@@ -67,11 +75,11 @@ export function aerial(TSL, color, distance, cosine) {
 
 // The camera, the rooftops and the estuary use the same cloud shadow in
 // light space. Moving along a ray from the sun cannot move its shadow.
-export function valleySun(TSL, p, projected) {
+export function valleySun(TSL, p, projected, field) {
   const { texture, mix, smoothstep, max, abs } = TSL;
   const uv = projected.div(p.mapBox.w.mul(3.76)).toVar();
   const bank = texture(p.air, uv.add(.5)).r;
-  return mix(bank, cloudLight(TSL, projected), smoothstep(.408, .489, max(abs(uv.x), abs(uv.y))));
+  return mix(bank, cloudLight(TSL, projected, field), smoothstep(.408, .489, max(abs(uv.x), abs(uv.y))));
 }
 
 // Integrate single scattering between the eye and the first visible

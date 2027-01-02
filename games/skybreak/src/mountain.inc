@@ -286,8 +286,12 @@ static P flank(float s, int side, int row) {
     float slope = (third.y - outer.y) * (9 - rim) / (rangeSpan[1] - 9);
     float end = rise + 3.1f * tanhf((slope - rise) / 3.1f);
     float roll = bankRise(s, rim) - bankRise(s, rim - .2f);
+    if (openSlope)
+      roll += ridgeMeadow(s) * (ridgeRise(s, rim) - ridgeRise(s, rim - .2f) - roll);
     float start = rise + 2.9f * tanhf((5 * roll * (9 - rim) - rise) / 2.9f);
     float mound = .39f * tuftField(.14f * s, .69f * u) + .23f * grain;
+    if (openSlope)
+      mound *= 1 - .88f * ridgeMeadow(s);
     q.y = p.y + rise * turnProgress(v) + v * (1 - v) * ((1 - v) * start - v * end + 4 * mound);
   }
   if (route == CROWNLINE) {
@@ -309,6 +313,8 @@ static P flank(float s, int side, int row) {
       q.x += (toe.x - q.x) * hollow * .83f;
       q.z += (toe.z - q.z) * hollow * .83f;
     }
+    if (openSlope && side > 0)
+      arch *= 1 - .94f * ridgeMeadow(s);
     q = add(q, lateral(crownAxis(s), arch * (.088f * chip + .31f * fissure)));
   } else
     q.x += side * v * (1 - v) * grain;

@@ -53,6 +53,10 @@ static t3_attribute *divideFaces(void) {
 }
 static void raiseSector(int id, const uint8_t *data, const float *radii, t3_attribute *faces) {
   int u = (id % DIVIDE_SPURS) * DIVIDE_COLUMNS, w = (id / DIVIDE_SPURS) * DIVIDE_DEPTH;
+  // Each half of the panorama starts on a sector boundary. Two
+  // coincident vertices there sample the same texel in the gutters,
+  // keeping UV derivatives continuous inside every triangle.
+  const int panel = u >= DIVIDE_RAYS / 2;
   DivideSector *part = &divide[id];
   t3_attribute *pos = t3_attribute_new(T3_FLOAT32, NULL, DIVIDE_VERTICES, 3);
   t3_attribute *coords = t3_attribute_new(T3_FLOAT32, NULL, DIVIDE_VERTICES, 2);
@@ -73,7 +77,8 @@ static void raiseSector(int id, const uint8_t *data, const float *radii, t3_attr
       float h = (data[off] + 256 * data[off + 1]) / (float)DIVIDE_STEP;
       part->peak = fmaxf(part->peak, h);
       v[vertex] = PT(dir.x * radii[row], h, dir.z * radii[row]);
-      st[vertex] = (t3_vec2){(u + i + 1.5f / DIVIDE_X) / DIVIDE_RAYS, (row + 1.5f / DIVIDE_Y) / DIVIDE_ROWS};
+      st[vertex] = (t3_vec2){((u + i) * DIVIDE_X + 65.5f - 3840 * panel) / 3968.f,
+                             (row * DIVIDE_Y + 65.5f + 1664 * panel) / 3328.f};
     }
   }
   t3_geometry *geo = t3_geometry_new();

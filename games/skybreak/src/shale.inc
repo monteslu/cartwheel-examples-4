@@ -76,7 +76,7 @@ static void shale(Footing foot, float t, float x, float size, float light, Tint 
   imprint(t, x, foot, fmaxf(shortSide * 1.48f, longSide * 1.07f), top, light);
 }
 static void brokenStone(Footing foot, float t, float x, float s, float r, float transmission, float shade) {
-  float lane = wheelRut(s);
+  float lane = openSlope ? meadowLine(s) : wheelRut(s);
   float fork = wornLine(s);
   float gap = fabsf(x - lane);
   if (fork < -.26f)

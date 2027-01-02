@@ -156,7 +156,7 @@ export function surface({ TSL, p, base, caster }) {
   const projection = positionWorld.xz.sub(p.sun.xz.mul(height.div(p.sun.y)));
   const projected = projection.sub(p.mapBox.xy).toVar();
   const { ceiling } = districtLight(TSL, p.shade, projected.div(p.mapBox.w));
-  const cloud = valleySun(TSL, p, projected);
+  const cloud = valleySun(TSL, p, projected, p.leaves);
   // The solar disc softens a cast shadow across several pixels
   // at 7x. Filter only after testing each receiver against the height.
   const shadow = projected.div(p.mapBox.w).toVar();

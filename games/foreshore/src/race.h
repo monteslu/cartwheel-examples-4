@@ -3,9 +3,9 @@
 #include <stdint.h>
 
 enum { TITLE, RIDING, WON, BEATEN, SHOULDER, TRAFFIC };
-enum { OPEN, PRO, CRUISE, SLALOM, SQUALL, PACK, HIGH_PASS, CLASSES };
+enum { OPEN, PRO, CRUISE, SLALOM, SQUALL, PACK, HIGH_PASS, SLIDE_JAM, CLASSES };
 enum { FINISH = 1120, CARS = 7, PASS_START = -860, PASS_FINISH = 0 };
-enum { NONE, TOW, OVERTAKE, CLOSE, EXIT, SAVED, THROUGH, CENTRE, WIDE };
+enum { NONE, TOW, OVERTAKE, CLOSE, EXIT, SAVED, THROUGH, CENTRE, WIDE, SLIDE_BANKED, SLIDE_MISSED };
 enum { GATES = 16, MISSED_TICKS = 150, GOLD_TICKS = 43 * 60, SILVER_TICKS = 49 * 60, BRONZE_TICKS = 58 * 60 };
 enum { NO_MEDAL, BRONZE, SILVER, GOLD };
 typedef struct {
@@ -18,6 +18,27 @@ typedef struct {
   int gate, missed, centres, clock, split[GATES];
   float line[GATES];
 } TimeTrial;
+// Slide Jam. The orange paint marks where to turn the board, the
+// two blue lines bound the release window. Distances follow the road.
+enum { CORNERS = 10, JAM_BRONZE = 2500, JAM_SILVER = 5300, JAM_GOLD = 8100 };
+enum { UNJUDGED, CLEAN, PERFECT, TOO_SHORT, WRONG_SIDE, LOST_EDGE, HELD_ON, NO_SLIDE, SET_EARLY, NO_CARVE };
+typedef struct {
+  int start, blue, end, side;
+} Corner;
+extern const Corner corners[CORNERS];
+typedef struct {
+  float offset;
+  int speed, handDown, tucked;
+} Release;
+typedef struct {
+  int completed, landed, perfect, chain, longest, style;
+  float pressure, entry, cut, speed, metres, supported, grounded, charge, pump, banked;
+  int last, warning, split[CORNERS], result[CORNERS], approach[CORNERS];
+  Release exit[CORNERS];
+} Jam;
+int jamMedal(int score);
+int jamPractice(const Jam *jam);
+uint8_t jamKeys(uint8_t buttons, float trigger);
 // The blue rider owns both a line through the next bend and a
 // continuous lateral velocity. Keep their stance and wheel distance
 // alongside it so a replay seek lands on the same body pose.
@@ -35,14 +56,21 @@ typedef struct {
   int rank, passes, lead, mask;
   float released, pressure;
 } PackRace;
+// Forces are integrated at the controller tick. A replay seek, practice
+// restart and camera switch all see the same board and body position.
+typedef struct {
+  float yaw, rail, torso, pitch, pump, spring, stand, chase, down, crouch, wrist, standing;
+} Carve;
 typedef struct {
   Rival blue;
+  Carve carve;
   int phase, ticks, passes, event, notice, mode;
   int drafting, exits, drift, side, lines, combo, streak, points, brushed;
   float s, x, vx, speed, rival, steer, tuck, slide, plant, rolling;
   float rivalX, rivalSpeed, lean, tow, entry, awardAt, peak, penalty;
   bool wasSliding, passed, credited;
   TimeTrial trial;
+  Jam jam;
   PackRace pack;
   float airBrake, glance;
   bool lookBack;
@@ -52,8 +80,11 @@ enum { HOLD_TUCK = 1, HAND_SLIDE = 2, AIR_BRAKE = 4, LOOK_BACK = 8 };
 static inline uint8_t riderKeys(bool tuck, bool slide) {
   return (tuck ? HOLD_TUCK : 0) | (slide ? HAND_SLIDE : 0);
 }
+bool jamValid(const Race *r);
 void rideKeys(Race *race, float steer, uint8_t keys);
-static inline bool solo(const Race *r) { return r->mode == CRUISE || r->mode == SLALOM; }
+static inline bool solo(const Race *r) {
+  return r->mode == CRUISE || r->mode == SLALOM || r->mode == SLIDE_JAM;
+}
 static inline bool motorRoad(const Race *r) { return !solo(r) && r->mode != PACK && r->mode != HIGH_PASS; }
 float road(float s);
 float grade(float s);
@@ -137,13 +168,15 @@ float railLead(const Recording *tape, float station);
 
 // A practice attempt forks a replay. Only its own copy of the rider
 // moves after the countdown. The original race, tape and records survive.
-enum { OWN_RUN, LEFT_PASS, FINAL_BEND };
+enum { OWN_RUN, LEFT_PASS, FINAL_BEND, GLOVE_TURN, STAND_TURN };
+static inline bool slideLesson(int guide) { return guide == GLOVE_TURN || guide == STAND_TURN; }
 enum { NO_DRILL, COUNTDOWN, IN_CONTROL, COMPLETED, TRY_AGAIN };
 enum { COUNT_IN = 90, FIRST_EXIT = 906 };
 typedef struct {
   Race run;
   int state, guide, mark, countdown, tries;
-  bool passedLeft;
+  bool passedLeft, halfStep;
+  int corner, settle;
 } Drill;
 int recordGuide(Recording *tape, int guide);
 void startDrill(Drill *d, const Recording *tape, int guide, int mark, void (*trace)(const Race *));

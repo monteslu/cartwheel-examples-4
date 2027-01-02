@@ -62,7 +62,8 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float base = fmaxf(0, (abs(j) - NORTH_WALL) / (float)NORTH_FOOT);
   float fold = tuftField(.019f * at.x, .014f * at.z + .53f * side);
   float notch = tuftField(.047f * at.x + .72f * side, .057f * at.z + .49f * fold);
-  float rib = .22f * fold + .118f * notch;
+  float eroded = turnProgress((arc - 1280) / 2670);
+  float rib = (.22f * fold + .118f * notch) * (1 - .55f * eroded);
   float rim = (1 + rib) * at.rim;
   P p = add(PT(at.x, at.y, at.z), mul(right, side * rim * u));
   float tor = tuftField(.031f * p.x + .38f * notch, .028f * p.z);
@@ -99,7 +100,6 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   p.y += plateau * 9 * chain + stony * (14 * summit * crags + 2.2f * bed - 3.9f * scar);
   // Three former glacier outlets cut the divide. Incise the saddles
   // across the crest rather than extruding each wall up to a level rim.
-  float eroded = turnProgress((arc - 1280) / 2670);
   float drainage = tuftField(.00119f * arc + .00083f * flankU, .00199f * flankU + .14f * spur);
   float peak = tuftField(.00265f * arc - .00214f * flankU, .00243f * flankU + .51f * drainage);
   float spurLine = turnProgress(.47f + 1.14f * drainage + .69f * peak);
@@ -108,7 +108,13 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   p.y += eroded * saddle * (lipRise + heart * (51 + 77 * spurLine) - 31);
   float alt = fmaxf(p.y - TOWN_Y, 1);
   float floor = fminf(alt * .46f, 73 + 24 * tuftField(arc * .0045f, side * .45f));
-  float depth = v * v * (.314f + .686f * v) * (alt - floor);
+  float drop = v * v * (.314f + .686f * v) * (alt - floor);
+  // A notch in the rim should die out into the rock below it. Measure
+  // the eroded flanks from a smooth watershed, so variations in the
+  // edge height don't propagate vertically down the whole face.
+  float watershedY = at.y + saddle * (136 * drainage + 78 * peak - 31);
+  float blend = eroded * turnProgress(drop / 166);
+  float depth = drop + blend * (watershedY - p.y);
   // The summit plan drives only the uppermost drainage. Measure
   // bedding along the entire curved divide, then deform its dip and
   // thickness independently of the vertical cracks through the rock.
@@ -191,18 +197,23 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float terrace = 74*swell + 25*rill + 28*(bank-.5f) + 19*resistant + 32*layer;
   float plain = .192f * depth + terrace * apron + fan * .71f + base * extent;
   reach += farSide * (.68f + .18f * bench) * (plain - reach);
-  // Follow the long axes of the eroded spurs into the valley.
-  // A narrow rock blade on the upper face spreads into a long fan.
-  // Vary the slope between drainages, leaving sharp ribs in between.
-  float fanAxis = .00146f * along + .00043f * depth + .14f * drainage;
-  float ravine = tuftField(fanAxis, .00117f * depth + .27f * peak);
-  float toe = turnProgress(.53f + 1.46f * ravine + .37f * swell + .22f * rill);
-  float skirt = .39f + .35f * toe + .24f * v + .36f * talus;
-  float runout = .51f * terrace + 132 * ravine + 51 * swell + 36 * rill;
-  float slumped = .25f * reach + depth * skirt + runout * apron + base * (1.14f * extent + 71);
-  reach += eroded * (slumped - reach);
+  // The tributaries join obliquely and fan out below the shoulders.
+  // A depth-scaled offset on every narrow gully would turn minor
+  // differences near the crest into a row of parallel buttresses.
+  float divide = tuftField(.00056f * along + .00063f * depth, .00107f * depth - .00025f * along);
+  float watershed = along + .19f * depth + 291 * divide + 84 * swell + 74 * drainage;
+  float valley = tuftField(.00069f * watershed, .00137f * depth + .32f * divide);
+  float fanAxis = .00193f * watershed + .00079f * depth + .47f * valley;
+  float ravine = tuftField(fanAxis, .00237f * depth - .00091f * along + .58f * peak);
+  float toe = turnProgress(.49f + .76f * valley + .49f * ravine + .21f * swell + .14f * rill);
+  float skirt = .417f + .226f * toe + .246f * v + .36f * talus;
+  float tributary = 1 - turnProgress(3.27f * fabsf(ravine + .13f * rill + .22f * shelf));
+  float runout = .67f * terrace + 84 * ravine + 106 * valley + 35 * swell + 21 * rill;
+  runout -= tributary * (.74f + .6f * resistant) * (41 - 36 * talus);
+  float slumped = .31f * reach + depth * skirt + runout * apron + base * (1.14f * extent + 71);
+  reach += eroded * (slumped - reach) - blend * rib * at.rim;
   p = add(p, mul(right, side * reach));
-  p.y -= depth + base * (1.61f - .61f * base) * (floor + 5) - delta * (29 * debris + 14 * runoff);
+  p.y -= drop + base * (1.61f - .61f * base) * (floor + 5) - delta * (29 * debris + 14 * runoff);
   float pasture = turnProgress((1 - u) * 6.4f + .63f + .51f * bed - .17f * depth);
   pasture *= 1 - .88f * exposed * stony * summit;
   float scrub = turnProgress((talus + .52f * ledge + .19f * line - .32f) * 1.95f);

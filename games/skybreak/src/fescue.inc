@@ -10,7 +10,8 @@ static void shortGrass(int id, int slot) {
   material(PLAIN);
   unsigned saved = seed;
   seed = 0x6e274bd3u ^ (unsigned)id * 0x1932b149u;
-  for (int i = 0; i < 6990 && n <= FESCUE_POINTS - 21; ++i) {
+  int samples = openSlope ? 10140 : 6990;
+  for (int i = 0; i < samples && n <= FESCUE_POINTS - 21; ++i) {
     float at = METRES * rnd(), s = id * METRES + at;
     if (washout(s))
       continue;
@@ -20,7 +21,10 @@ static void shortGrass(int id, int slot) {
     // length along either edge of the furrow.
     float r = rnd(), gap = (rim - edge + .098f) * r * (.58f + .42f * r) - .098f;
     float x = (edge + gap) * side;
-    if (side < 0) {
+    if (openSlope) {
+      x = side * rim * r;
+      gap = fabsf(x - meadowLine(s)) - (.051f + .22f * meadowWear(s));
+    } else if (side < 0) {
       float split = wornLine(s);
       if (split < -.26f)
         gap = fminf(gap, fabsf(x - split) - branchWidth(s));

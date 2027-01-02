@@ -1,6 +1,6 @@
 // Project each rider's light-space render target onto the same grid
 // as the tread. Ambient tyre contact uses a smaller analytical mask.
-enum { RES = 384, ROWS = 24, MAX_COLS = 26, SHADOW_VERTS = ROWS * MAX_COLS * 6 };
+enum { RES = 384, ROWS = 24, MAX_COLS = 34, SHADOW_VERTS = ROWS * MAX_COLS * 6 };
 static int contactCols(void) { return 8 + cuts(-1) + cuts(1); }
 static int contactCentre(void) { return 4 + cuts(-1); }
 static P shadowX, shadowY;

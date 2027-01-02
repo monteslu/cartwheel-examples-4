@@ -26,6 +26,35 @@ void startHighWire(Ride *r) {
   r->river = (RiverRun){.active = 1, .lead = 1, .wire = 1, .margin = lead};
   r->duel = (Duel){.attempts = 1, .distance = lead, .gap = -lead, .line = line};
 }
+// Open Ridge crosses two steep headwalls. Height and length of the
+// chosen line matter here. A rider can cut inside a bend, bank high
+// on entry and dive back out of it or tuck for the steepest drop.
+void startRidge(Ride *r) {
+  reset(r, CROWNLINE, true);
+  r->s = RIDGE_START;
+  startTrail(r);
+  r->river = (RiverRun){.active = 1, .open = 1, .lead = -1};
+  float scale = trailSlope(CROWNLINE, r->s).metres;
+  r->marker = 1 + (int)(r->s / 45);
+  r->rival = r->s + 4.8f / scale;
+  r->fastest = r->bike.speed = 17.8f;
+  r->speed = r->bike.speed / scale;
+  r->guide.speed = 17.8f;
+  float lead = separation(r);
+  float line = guideTrack(r, r->rival);
+  r->rivalSpeed = r->guide.speed / lineSlope(CROWNLINE, r->rival, line).metres;
+  r->river.margin = -lead;
+  r->duel = (Duel){.attempts = 1, .distance = lead, .gap = lead, .line = line};
+}
+static float ridgeDrive(const Ride *r, Gradient g, bool pedal, bool brake) {
+  float v = r->bike.speed;
+  float push = pedalDrive(v, g.down, pedal, brake);
+  float rolling = g.forward * (.29f + .19f * ease(fabsf(r->x), .42f, 1.74f));
+  float drag = v * v * (.0057f - .0026f * r->tuck);
+  float scrub = .024f * r->slide * r->slide + .14f * fabsf(r->drift) * v;
+  float braking = brake ? 13.f - 6.7f * fabsf(r->drift) * (1 - ease(r->driftTicks, 54, 103)) : 0;
+  return push - rolling - drag - scrub - braking;
+}
 static void finishRiver(Ride *r, float prior, float priorRed) {
   if (r->phase != RACING)
     return;

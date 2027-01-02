@@ -3,17 +3,21 @@
 // orientation of each one at its own pivot, then rotate the original
 // profile. This also preserves the moulded normals under hard light.
 static float soleGap, soleShift;
-static t3_quat shellTurn(const Shell *s, const float *weight, float stance) {
+static t3_quat shellTurn(const Shell *s, const float *weight, float stance, const t3_quat *fit) {
   t3_quat a = {0};
   for (int i = 0; i < POSES; i++) {
-    const t3_quat q = s->orientation[i];
+    if (weight[i] <= .00001f)
+      continue;
+    t3_quat q = s->orientation[i];
+    q.y *= stance;
+    q.z *= stance;
+    if (fit)
+      q = t3_quat_multiply(fit[i], q);
     a.x += weight[i] * q.x;
     a.y += weight[i] * q.y;
     a.z += weight[i] * q.z;
     a.w += weight[i] * q.w;
   }
-  a.y *= stance;
-  a.z *= stance;
   return t3_quat_normalize(a);
 }
 static P mirrorStance(P point, float stance) {
@@ -22,7 +26,7 @@ static P mirrorStance(P point, float stance) {
 }
 // Project the sole onto the actual 160 by 8 panels of the maple
 // laminate, including the wheel wells and the two raised tips.
-static float topOfDeck(P p) {
+static float topOfDeck(P p, float flex) {
   static float width[161], kick[161];
   if (!width[80]) {
     for (int j = 0; j <= 160; j++) {
@@ -46,7 +50,8 @@ static float topOfDeck(P p) {
   float k = fminf(.75f, floorf(u * 4) * .25f);
   float dx = p.x - k * w, cut = t * .25f * width[row + 1];
   float across = dx <= cut ? dx / width[row + 1] : t * .25f + (dx - cut) / width[row];
-  return kick[row] + (kick[row + 1] - kick[row]) * t + .0033f * (k * k + (2 * k + .25f) * across);
+  float a = kick[row] - deflection(near, flex), b = kick[row + 1] - deflection(far, flex);
+  return a + (b - a) * t + .0033f * (k * k + (2 * k + .25f) * across);
 }
 static float plantSole(Rig *r, const Shell *s, const Pose *pose, t3_quat turn, float stance, float push,
                        float *contact) {
@@ -58,7 +63,7 @@ static float plantSole(Rig *r, const Shell *s, const Pose *pose, t3_quat turn, f
     P p = position[i];
     if (p.y > .150f)
       continue;
-    float top = topOfDeck(p);
+    float top = topOfDeck(p, r->flex);
     if (top > 0 && p.y - top < low) {
       low = p.y - top;
       support = i;
@@ -70,7 +75,7 @@ static float plantSole(Rig *r, const Shell *s, const Pose *pose, t3_quat turn, f
     position[i].y += lift;
   if (swing < .00001f) {
     P point = position[support];
-    soleGap = fmaxf(soleGap, fabsf(point.y - topOfDeck(point)));
+    soleGap = fmaxf(soleGap, fabsf(point.y - topOfDeck(point, r->flex)));
     soleShift = fmaxf(soleShift, fabsf(lift));
   }
   // Bring the shader's shoe shadow along with the actual heel and
@@ -81,7 +86,7 @@ static float plantSole(Rig *r, const Shell *s, const Pose *pose, t3_quat turn, f
     P d = mirrorStance(t3_vec3_sub(mark, r->joint[s->bone]), stance);
     P p = add(pose->joint[s->bone], t3_vec3_apply_quat(d, turn));
     p.y += lift;
-    float top = topOfDeck(p);
+    float top = topOfDeck(p, r->flex);
     contact[m * 2] = p.x;
     contact[m * 2 + 1] = p.z;
     contact[m + 8] = p.y - (top > 0 ? top : .108f);
@@ -91,7 +96,6 @@ static float plantSole(Rig *r, const Shell *s, const Pose *pose, t3_quat turn, f
 static void mountEquipment(Rig *r, const Pose *pose, const float *weight, float stance, float *contact) {
   P *position = r->positions->array;
   t3_vec4 *normal = r->normals->array;
-  const int8_t *source = (const int8_t *)(r->poses + 48 + 6 * r->count);
   float lift = 0;
   for (int j = 0; j < SHELLS; j++) {
     const Shell *part = &r->shell[j];
@@ -101,13 +105,25 @@ static void mountEquipment(Rig *r, const Pose *pose, const float *weight, float 
     P root = pose->joint[bone];
     if (boot && !newJoint)
       root.y += lift;
-    t3_quat turn = t3_quat_multiply(pose->turn[bone], shellTurn(part, weight, stance));
+    // A cuff follows the forearm or shin. The wrist can still roll
+    // its puck flat and the toe can pivot without moving its tread.
+    const t3_quat *fit = NULL;
+    t3_quat base = pose->turn[bone];
+    if (bone == KNEE_L || bone == KNEE_R)
+      fit = pose->guard[bone - KNEE_L];
+    else if ((bone == PALM_L || bone == PALM_R) && newJoint)
+      fit = pose->cuff[bone - PALM_L];
+    else if (boot && !newJoint && r->shell[j + 1].bone == part->bone) {
+      fit = pose->cuff[2 + bone - FRONT];
+      base = pose->shin[bone - FRONT];
+    }
+    t3_quat turn = t3_quat_multiply(base, shellTurn(part, weight, stance, fit));
     for (unsigned i = part->first; i < part->end; i++) {
       P p = r->anchor[i];
       p.z = -p.z;
       p = mirrorStance(t3_vec3_sub(p, r->joint[bone]), stance);
       position[i] = add(root, t3_vec3_apply_quat(p, turn));
-      const int8_t *n = source + 4 * i;
+      const int8_t *n = r->hardNormals + 4 * (i - r->shell[0].first);
       P spun = t3_vec3_apply_quat(mul(PT(n[0] * stance, n[1], n[2]), 1 / 127.f), turn);
       normal[i].x = spun.x;
       normal[i].y = spun.y;

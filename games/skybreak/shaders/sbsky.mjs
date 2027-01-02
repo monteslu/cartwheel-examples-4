@@ -1,3 +1,4 @@
+import { skyPanel } from './sbpanels.mjs';
 import { districtLight, ridgeShadow, valleySun, valleyAir, streetMaps } from './sbvalley.mjs';
 // A fixed world horizon above a map of the valley floor. Intersecting
 // the view ray with the quays keeps streets and buildings together as
@@ -29,8 +30,10 @@ function moon(TSL, ray, sun, atlas) {
   // A 240-pixel lunar disc in the centre of the cloud map's alpha
   // channel keeps both the phase and the fine texture at wide angles.
   const offset = TSL.vec2(dot(point, east), dot(point, north).negate());
-  const lunar = offset.mul(TSL.vec2(120 / 8192, 120 / 1280)).add(.5);
-  const dust = TSL.texture(atlas, clamp(lunar, .04, .96)).a;
+  // The moon lies entirely in the middle panel. Keep continuous
+  // derivatives for its mip selection as the camera pitches through it.
+  const lunar = clamp(offset, -2, 2).mul(120).add(TSL.vec2(4096 - 2752 + 64, 640 + 1344 + 32));
+  const dust = TSL.texture(atlas, lunar.div(TSL.vec2(2880, 4032))).a;
   const rim = smoothstep(.87, 1.04, radius).oneMinus();
   return vec3(.477, .434, .358).mul(rim).mul(dust).mul(sqrt(phase));
 }
@@ -150,7 +153,7 @@ export function surface({ TSL, p, base, caster }) {
   // the last empty row above it. An explicit LOD avoids a seam in
   // the derivatives at the back of the panorama.
   const cloudUV = vec2(az, clamp(altitudeInDeck.mul(1.01859164).oneMinus(), .002, .998));
-  const deck = texture(p.clouds, cloudUV).level(.36).rgb.toVar();
+  const deck = texture(p.clouds, skyPanel(TSL, cloudUV)).level(.36).rgb.toVar();
   // At low sun the direct light has lost more blue on its longer
   // path. The underside of the cloud still sees the cold skylight.
   const lowSun = smoothstep(.344,.574,p.sun.y).oneMinus().toVar();
@@ -207,7 +210,7 @@ export function surface({ TSL, p, base, caster }) {
   const floor = mix(blocks, hills, smoothstep(0.364, 0.48, far));
   // The shadow spans both surveys, including the outer station district.
   const { shade } = districtLight(TSL, p.shadow, uv);
-  const cloud = valleySun(TSL, p, point);
+  const cloud = valleySun(TSL, p, point, p.aggregate);
   // The same height survey feeds window reflections and the occlusion
   // under a building. Narrow contact at the sill, wider obstruction of
   // skylight by the block, then the opposite side of the street.

@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkWorld } from './lib/skybreak-frame.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -80,6 +81,11 @@ for (const game of games.length ? games : ALL) {
   let pic = null;
   if (existsSync(shot)) {
     pic = colours(shot);
+    if (game === 'skybreak') {
+      // The menu can keep painting even if the entire world disappears.
+      try { checkWorld(shot); }
+      catch (e) { problems.push(e.message); }
+    }
     if (ran && (pic.w !== +ran[2] || pic.h !== +ran[3])) problems.push(`picture ${pic.w}x${pic.h}, the cart ran at ${ran[2]}x${ran[3]}`);
     // a picture, or a dithered 1-bit picture (two colours, each a real share of the frame: Detexto's default look)
     const oneBit = pic.ink + pic.paper >= 0.9 && pic.paper >= 0.05;
@@ -87,7 +93,14 @@ for (const game of games.length ? games : ALL) {
   } else problems.push('wrote no picture');
   if (problems.length) {
     failed++;
-    console.error(`${game}: FAIL (${secs} s)\n  ${problems.join('\n  ')}\n${out.split('\n').filter((l) => !/\[debug\]/.test(l)).slice(-15).join('\n')}`);
+    // WebGPU repeats secondary command buffer errors each frame.
+    // Keep the first validation error as well as the last few lines.
+    const lines = out.split('\n').filter(l => !/\[debug\]/.test(l));
+    const first = lines.findIndex(l => /\[error\]|no program and are not drawn/.test(l));
+    const excerpt = first >= 0 && first < lines.length - 24
+      ? [...lines.slice(first, first + 16), '…', ...lines.slice(-8)]
+      : lines.slice(-24);
+    console.error(`${game}: FAIL (${secs} s)\n  ${problems.join('\n  ')}\n${excerpt.join('\n')}`);
   } else console.log(`${game}: ok (${frames} frames, ${pic.w}x${pic.h}, ${pic.n} colours${pic.n < 1000 ? `, 1-bit: the two commonest ${(100 * (pic.ink + pic.paper)).toFixed(1)}%, the second ${(100 * pic.paper).toFixed(1)}%` : ''}, ${secs} s)`);
 }
 process.exit(failed ? 1 : 0);

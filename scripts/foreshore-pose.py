@@ -86,7 +86,26 @@ side_panel=soft((side-.076)*16)
 hem=y-.966+z*.16
 fabric+=back*(.012*soft((y-.927)*21)*soft((1.189-y)*13)+.0062*crease(hem,.018))
 fabric+=side_panel*.0037*crease(y-1.03-.154*x-.341*z,.012)
+# Extra ease over the stretch leather. Form the thigh slider and the
+# high turn-up at the back of the waist before bending the legs. The
+# two seams pinch the foam where it is sewn to the trousers.
+seat=soft((-z-.041)*22)
+edge=y-.882-(side-.101)*.412-z*.146
+pad=soft((side-.119)*21)*soft((y-.592)*14)*soft((.895-y)*17)
+fabric+=.0136*pad-.0038*crease(y-.634+x*.11+z*.31,.009)*pad
+fabric+=.004*seat*soft((y-.842)*18)*soft((1.032-y)*13)
+fabric+=.0053*crease(edge,.011)*seat+.0049*crease(edge-.067,.013)*seat
+fabric+=.0062*crease(y-1.026+z*.163,.015)*soft((.274-side)*14)
+fabric+=.0042*crease(y-.381-.34*z+.17*x,.014)*lower
+# Gather the sleeves above each elbow. Keep the leather underneath
+# the hard caps and extend the glove cuff over the wrist binding.
+fabric+=.0056*soft((side-.256)*19)*soft((.497-side)*15)
 point+=normal0*fabric[:,None]
+# A thick, single-piece saddle panel bridges the centre seam. Do not
+# mould the seat of the trousers into the cleft between the thighs.
+saddle=seat*soft((1.046-y)*16)*soft((y-.833)*14)
+point[:,2]-=.041*saddle*soft((.074-side)*16)
+point[:,0]*=1-.063*soft((1.081-y)*11)*soft((y-.741)*10)*soft((.283-side)*19)
 
 # On the suit the dye channels carry actual skin weights and tailors'
 # coordinates. A shirt seam must follow the upper arm into a slide
@@ -177,32 +196,32 @@ def sole_height(r):
 # These were fitted with fixed bone lengths, sole contacts, calf
 # clearance and a penalty for turning the knee away from the toes.
 STEPS = {
-    "coast": ((0.0084, 0.0194, -0.0088),
+    "coast": ((0.0274, 0.0474, -0.0238),
                (-0.3645, 0.0132, 0.0233, -0.0046, 0.2389, 0.1194),
-               (-0.9730, 0.3126, 0.0000, -0.0475, -0.2019, 0.1375)),
-    "tuck": ((0.0068, 0.0055, -0.0095),
+               (-1.1210, 0.2249, 0.0000, -0.0785, -0.1833, 0.2099)),
+    "tuck": ((0.0278, 0.0135, -0.0375),
                (-0.2031, 0.0141, 0.0170, -0.0045, 0.2389, 0.1054),
-               (-0.7247, 0.7243, -0.0067, -0.0468, -0.2013, -0.1283)),
-    "left": ((0.0345, 0.0351, -0.0214),
+               (-1.0313, 0.4620, 0.0051, -0.0842, -0.1681, -0.0014)),
+    "left": ((0.0915, 0.0581, -0.0384),
                (-0.3812, 0.0232, -0.0414, -0.0072, 0.2410, -0.0224),
-               (-0.9826, 0.6400, -0.0386, -0.0460, -0.1960, 0.0418)),
-    "right": ((-0.0008, 0.0114, -0.0143),
+               (-1.0268, 0.3989, -0.0403, -0.0857, -0.1722, 0.1787)),
+    "right": ((0.0252, 0.0294, -0.0393),
                (-0.3407, 0.0158, 0.0944, -0.0023, 0.2402, 0.3259),
-               (-0.9618, 0.3897, 0.0478, -0.0462, -0.2000, 0.2449)),
-    "slideL": ((0.0003, 0.0861, -0.0500),
+               (-1.1469, 0.2597, 0.0487, -0.0819, -0.1785, 0.3607)),
+    "slideL": ((0.0943, 0.1031, -0.0760),
                (-0.3083, 0.0212, -0.1020, -0.0133, 0.2389, -0.2495),
-               (-0.7393, 0.8219, -0.0907, -0.0270, -0.1691, 0.0177)),
-    "slideR": ((-0.0021, 0.0768, 0.0054),
+               (-0.6639, 0.5543, -0.0594, -0.0910, -0.1472, -0.1817)),
+    "slideR": ((0.0169, 0.0928, -0.0196),
                (-0.3680, 0.0013, 0.1314, 0.0033, 0.2375, 0.5223),
-               (-0.9304, 0.4788, 0.0598, -0.0600, -0.2103, 0.2710)),
-    "win": ((0.0001, 0.0042, -0.0034),
+               (-1.1544, 0.2929, 0.0543, -0.0812, -0.1745, 0.4668)),
+    "win": ((0.0091, 0.0182, -0.0244),
                (-0.3660, 0.0094, 0.0218, -0.0044, 0.2379, 0.1026),
-               (-0.9650, 0.2224, 0.0048, -0.0429, -0.2040, 0.1155)),
+               (-1.1137, 0.1731, 0.0001, -0.0770, -0.1844, 0.1824)),
 }
 
 # Small dimensions on the side towards the bend force the outside
 # arm to counterbalance and keep both soles on the drop-through deck.
-def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
+def skeleton(lean=0, slide=0, tuck=0, push=0, win=0, stand=0):
     t = {}
     def put(name,pos,r):
         t[name] = (r,pos-r@joints[name])
@@ -210,6 +229,9 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
         r,d=t[parent]
         return r@joints[name]+d
 
+    if stand:
+        slide=.358*stand
+        lean=.428*stand
     side = slide or lean
     crush = abs(slide)
     pump = abs(lean)
@@ -219,7 +241,11 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
              "left" if lean<0 else "right" if lean>0 else
              "tuck" if tuck else "win" if win else "coast")
     shift,lead,trail=STEPS[state]
-    hip+=A(shift)
+    if stand:
+        other=STEPS["left" if stand<0 else "right"]
+        shift,lead,trail=[.46*A(a)+.54*A(b) for a,b in zip(STEPS[state],other)]
+        if stand<0: lead[-1]+=.169   # rotate the lead knee back over the toes
+    hip+=A((.0084,.0194,-.0088) if push else shift)
     if push:
         hip += A([-.082, -.023 if push!=3 else -.079, .126])
     put("hips",hip,yaw(-.767+.126*slide)@roll(.084*side)@pitch(.148+.255*tuck+.223*crush))
@@ -236,8 +262,14 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
         # the head stays upright and looks along the exit of the turn.
         twist = -.36+.28*tuck+.611*slide+.237*crush+.188*lean
         angle = .33*lean+.769*slide+.041*crush
+        if stand:
+            # Shoulders stay almost square to the road as the board
+            # rotates across the direction of travel. Keep an upright
+            # head looking to the exit above the inside elbow.
+            twist=.394*stand-.105
+            angle=.241*stand
         if n=="head":
-            twist,angle=.665*slide+.237*lean,.161*side
+            twist,angle=(.573*stand,.064*stand) if stand else (.665*slide+.237*lean,.161*side)
         put(n,at(parent,n),roll(angle)@yaw(twist)@pitch(tilt))
 
     gloves = []
@@ -271,7 +303,7 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
         front=sign==1
         angle,rise,edge,px,pz,swing=lead if front else trail
         if not front and push:
-            shoe=yaw(-.16)@pitch((-.13,0,0,.28)[push-1])
+            shoe=yaw(-.16)@pitch((-.13,0,0,.47)[push-1])
             foot=A([-.289, (.174,.084,.084,.267)[push-1], (.11,.297,-.13,-.343)[push-1]])
             swing=0
         else:
@@ -279,7 +311,8 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
             pivot=shoe@A([0,-.084,.084 if front else .17])
             foot=A([px-pivot[0],.108+sole_height(shoe),pz-pivot[2]])
         chain(["thigh","calf","foot"],at("hips","thigh"+suffix),foot,
-              A([-.16+.15*side,0,1]) if front else A([-.78+.175*side,.42*crush,.622+.27*crush]),swing)
+              A([-.16+.15*side,0,1]) if front else A([-.17,.04,1]) if push else
+              A([-.78+.175*side,.42*crush,.622+.27*crush]),swing)
         put("foot"+suffix,foot,shoe)
         t["toe"+suffix]=t["foot"+suffix]
 
@@ -288,7 +321,15 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
         root = at(shoulder,"upperarm"+suffix)
         hint = A([sign,-.33,-1])
         contact = slide==sign
-        if contact:
+        if stand:
+            # Turn from the outside arm. The other hand comes forward,
+            # palm down, to balance the swing of the rear truck.
+            inside=sign==stand
+            target=root+A([.435*sign,-.176,.221] if inside else [.483*sign,.064,-.196])
+            axis=unit(target-root+A([0,-.111,.125 if inside else -.194]))
+            normal=unit(A([-.13*sign,.841,-.36]))
+            hint=A([sign,-.247,-1])
+        elif contact:
             rise = root[1]-.064
             # The gloved palm uses a 24 mm replaceable nylon disc.
             reach = np.sqrt(max(.0004,.53**2 - rise**2))
@@ -297,8 +338,8 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
             axis = unit(A([sign*.35,0.,-.74]))
             hint=A([sign,.32,-.52])
         elif crush:
-            target = root+A([.492*sign, .18, -.15])
-            axis = unit(A([sign*.66,.33,-.32]))
+            target = root+A([.414*sign, .197, -.254])
+            axis = unit(A([sign*.409,.32,-.515]))
             normal = unit(A([.29*sign,.79,-.12]))
         elif tuck:
             target = root+A([-.084*sign,-.042,-.525])
@@ -332,7 +373,7 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
     return t,p[used],unit(n[used]),gloves
 
 STANCES = [{},{"tuck":1},{"lean":-1},{"lean":1},{"slide":-1},{"slide":1},
-            {"push":1},{"push":2},{"push":3},{"push":4},{"win":1}]
+            {"push":1},{"push":2},{"push":3},{"push":4},{"win":1},{"stand":-1},{"stand":1}]
 
 # Each colour carries a material index in its fourth component. Materials
 # 1 and 2 use the lacquer and mirrored visor, 3 uses the rider's livery.
@@ -666,11 +707,13 @@ def attachments(kit, guards_start, guard_faces, helmet_start, helmet_end, limbs,
     strength=A(weight).T
     table[:guards_start,0]=np.argmax(strength,axis=1)+1
     table[:guards_start,1]=np.round(np.clip(strength.max(1),0,1)*255)
-    lower=A([k.startswith(("forearm","hand")) for k in links])
+    lower=A([k.startswith(("forearm","hand","calf","foot")) for k in links])
     table[:guards_start,2]=np.round(np.clip((lower[bones]*w).sum(1),0,1)*255)
     assert (table[:guards_start][wrist[used]>-.06,1:] == 255).all()
-    # Keep every guard shell rigid, including its straps and edge trim.
-    # Adjacent guard bands share vertices along their bevels.
+    # Map each cuff to its own limb. A guard spans two bones, so its
+    # lower rings follow the forearm or shin, and the upper strap
+    # follows the upper arm or thigh. All vertices along a ring share
+    # one weight to preserve the circular profile at the hinge.
     group=kit.points[1]
     leaders=np.arange(len(group))
     a,b,c=guard_faces.reshape(-1,3).T
@@ -687,7 +730,18 @@ def attachments(kit, guards_start, guard_faces, helmet_start, helmet_end, limbs,
         indices=np.flatnonzero(leaders==leader)
         centre=group[indices].mean(0)
         pick=np.argmin(norm(piv[[3,4,7,8,11,12]]-centre,axis=1))
-        table[guards_start+indices]=[pieces[pick],255,128 if pick<2 else 0]
+        side=pick%2
+        pivot=piv[[3,4,7,8,11,12][pick]]
+        table[guards_start+indices]=[pieces[pick],255,255]
+        if norm(centre-pivot)<.08:
+            assert pick in (0,1,4,5) and not len(indices)%32
+            incoming=unit(pivot-piv[(1 if pick<2 else 5)+side])
+            outgoing=unit(piv[(9 if pick<2 else 7)+side]-pivot)
+            rows=group[indices].reshape(-1,32,3).mean(axis=1)
+            start=-np.maximum(0,(pivot-rows)@incoming)
+            end=np.maximum(0,(rows-pivot)@outgoing)
+            t=soft(.5+(start+end)/(.097 if pick<2 else .128))
+            table[guards_start+indices,2]=np.round(t*255).repeat(32)
     table[helmet_start:helmet_end]=[1,255,0]
     for start,end,part in limbs: table[start:end]=[part,255,255 if part<=3 else 0]
     assert set(np.unique(table[:,0]))==set(range(6))
@@ -768,7 +822,14 @@ def bake(output):
         lift=[]
         for side in ("_L","_R"):
             r,off=transforms["foot"+side]
+            # The ankle stays mobile but never folds against the
+            # shoe. Keep the trailing heel below 33 degrees, even
+            # with the rider low enough to reach the road.
+            shin,shift=transforms["calf"+side]
+            leg=unit(shin@joints["calf"+side]+shift-(r@joints["foot"+side]+off))
+            assert abs(leg@r[:,0])<.21 and leg@r[:,2]<.665
             if side=="_L" or not stance.get("push"):
+                assert r[1,2]>-.545
                 height=(r@joints["foot"+side]+off)[1]-sole_height(r)
                 assert abs(height-.108)<.0001
             for mark in (A([0,-.084,-.042]),A([0,-.079,.173])):
@@ -797,20 +858,27 @@ def bake(output):
         poses.append((p,n))
     anchor=poses[0][0].copy()
     anchor[:len(used)]=point[used]
-    stride=48+((len(p)*10+3)&~3)
+    # Rigid pieces use their own rigid-body transforms in every pose.
+    # Store their bind vertices, normals and posed visibility once,
+    # retaining the full positions and normals for the soft parts.
+    garment=shells[0][0]
+    shell_normals=np.round(poses[0][1][garment:]*[127,127,-127]).astype("i1")
+    stride=48+((garment*10+len(p)-garment+3)&~3)
     with open(output,"wb") as f:
-        f.write(struct.pack("<4sIII",b"FS04",len(p),idx.size,len(poses)))
+        f.write(struct.pack("<4sIIII",b"FS05",len(p),idx.size,len(poses),garment))
         f.write(idx.astype("<u4").tobytes())
         f.write(anchor.astype("<f4").tobytes())
         colors[:,:3]=np.sqrt(np.clip(colors[:,:3],0,1))*255
         f.write(np.round(colors).astype("u1").tobytes())
+        f.write(np.column_stack([shell_normals,np.zeros(len(shell_normals),dtype="i1")]).tobytes())
         start=f.tell()
         for i,(p,n) in enumerate(poses):
             f.write(soles[i].tobytes())
-            f.write(np.round(p*[10000,10000,-10000]).astype("<i2").tobytes())
-            normals=np.round(n*[127,127,-127]).astype("i1").view("u1")
+            f.write(np.round(p[:garment]*[10000,10000,-10000]).astype("<i2").tobytes())
+            normals=np.round(n[:garment]*[127,127,-127]).astype("i1").view("u1")
             ambient=np.round(occ[i]*255).astype("u1")
-            f.write(np.column_stack([normals,ambient]).tobytes())
+            f.write(np.column_stack([normals,ambient[:garment]]).tobytes())
+            f.write(ambient[garment:].tobytes())
             f.write(bytes(-f.tell()%4))
             assert f.tell()==start+(i+1)*stride
     with open(Path(output).with_name("skate-joints.bin"),"wb") as f:

@@ -3,7 +3,8 @@
 // controller selected in the shell.
 #define CREAM C(0xfff2dfff)
 #define AQUA C(0x79e1edff)
-static const char *className[CLASSES] = {"Open", "Pro", "Cruise", "Slalom", "Squall", "Pack", "Kestrel Pass"};
+static const char *className[CLASSES] = {"Open",   "Pro",  "Cruise",       "Slalom",
+                                         "Squall", "Pack", "Kestrel Pass", "Slide Jam"};
 static int covered(const Race *r) {
   return r->mode == HIGH_PASS ? (int)passMetres(r->s) : (int)r->s - (r->mode == PACK ? PACK_START : 0);
 }
@@ -68,6 +69,7 @@ static void action(const char *text, float x, float y, float size) {
   cw_prompt_text(sans, text, 0, V(x, y), size, CW_WHITE, CW_ALIGN_LEFT);
 }
 static void cupCallout(void);
+static void jamCallout(void);
 static void passCallout(void) {
   slash(932, 66, 438, 88, C(0x130e20d6));
   slash(932, 66, 6, 88, AQUA);
@@ -99,12 +101,12 @@ static void entrance(void) {
       "Catch the blue rider. Finish first.",     "Beat the expert without steering help.",
       "Ride the coast without traffic.",         "16 gates. Each miss adds 2.5 seconds.",
       "Race in the rain. Avoid standing water.", "Start fifth. Draft through the pack and win.",
-      "Beat Blue. Stay low in the crosswind."};
+      "Beat Blue. Stay low in the crosswind.",   "Slide on orange. Let go on blue."};
   action("{left}    {right}", 91, 548, 37);
   textLeft(heavy, className[chosen], 266, 566, 48, 1, CW_WHITE);
   textLeft(sans, rules[chosen], 96, 632, 32, 0, CREAM);
   slash(91, 704, 272, 83, ORANGE);
-  prompt(chosen == CRUISE ? "{tuck}    Ride" : "{tuck}    Race", 236, 722, 38);
+  prompt(chosen == CRUISE || chosen == SLIDE_JAM ? "{tuck}    Ride" : "{tuck}    Race", 236, 722, 38);
   if (bestTime(chosen) > 0) {
     if (chosen == SLALOM)
       snprintf(text, sizeof text, "Best  %.2f s   /   %d pts", bestTime(chosen) / 60.f, book->high);
@@ -112,10 +114,22 @@ static void entrance(void) {
       snprintf(text, sizeof text, "Best  %.2f s", bestTime(chosen) / 60.f);
     textLeft(heavy, text, 411, 743, 33, 1, CREAM);
   }
+  if (chosen == SLIDE_JAM) {
+    if (book->jamHigh)
+      snprintf(text, sizeof text, "Best  %d    /    %d linked", book->jamHigh, book->jamChain);
+    else
+      snprintf(text, sizeof text, "Bronze at %d pts", JAM_BRONZE);
+    textLeft(heavy, text, 411, 743, 32, .3f, CREAM);
+  }
   if (chosen == SLALOM && !bestTime(chosen))
     textLeft(heavy, "Gold in 43 s", 411, 743, 33, 1, CREAM);
   action("{slide}    Learn to ride", 96, 831, 36);
-  action("{drill}    Corner drills", 467, 831, 36);
+  if (chosen == SLIDE_JAM)
+    slash(443, 811, 625, 83, C(0x0d1022cf));
+  action(chosen == SLIDE_JAM ? "{drill}    First slides   /   Half speed" : "{drill}    Corner drills", 467,
+         831, 36);
+  if (chosen == CRUISE)
+    action("{ghost}    Slide Jam", 844, 831, 36);
   if (chosen == OPEN || chosen == PRO)
     action("{ghost}    Sprint match", 844, 831, 36);
   if (chosen == OPEN || chosen == SQUALL)
@@ -131,10 +145,17 @@ static void entrance(void) {
     textLeft(sans, "Match your best to save a ghost.", 844, 853, 30, 0, CREAM);
   action("{left} {right}  Carve", 93, 962, 33);
   action("{tuck}  Tuck", 389, 962, 33);
-  action("{slide}  Slide", 617, 962, 33);
-  action("{air_brake}  Air brake", 863, 962, 33);
-  action("{look_back}  Look back", 1183, 962, 33);
+  if (chosen == SLIDE_JAM) {
+    action("{slide}  Hand down", 568, 962, 33);
+    action("{air_brake} + {slide}  Stand up", 874, 962, 33);
+    action("{feather}  Pressure", 1256, 962, 33);
+  } else {
+    action("{slide}  Slide", 617, 962, 33);
+    action("{air_brake}  Air brake", 863, 962, 33);
+    action("{look_back}  Look back", 1183, 962, 33);
+  }
   action("{camera}  Race view", 1537, 962, 33);
+  jamCallout();
   passCallout();
   cupCallout();
 }
@@ -145,6 +166,7 @@ static void pressure(float value, float x, float y, float w, cw_color colour) {
   if (value > .001f)
     slash(x, y, w * value, 8, colour);
 }
+#include "jam_ui.inc"
 static void speedo(void) {
   char text[86];
   cornerShade(0, 541, g.mode == SLALOM && ghost.ready ? 336 : 301);
@@ -203,6 +225,9 @@ static void speedo(void) {
   } else if (g.mode == SLALOM) {
     snprintf(text, sizeof text, "%d / %d gates", g.trial.gate - g.trial.missed, GATES);
     label(heavy, text, 1735, 121, 31, 0, AQUA);
+  } else if (g.mode == SLIDE_JAM) {
+    snprintf(text, sizeof text, "%d / %d slides", g.jam.landed, CORNERS);
+    label(heavy, text, 1735, 121, 31, 0, AQUA);
   } else
     label(heavy, "Cruise", 1735, 121, 31, 1, AQUA);
   // Give the gantry clock the full width as it crosses the top edge.
@@ -234,6 +259,8 @@ static void speedo(void) {
       slash(x + w * gates[m].station / FINISH - 2, y - 4, 5, 17, ink);
     }
   }
+  if (g.mode == SLIDE_JAM)
+    jamTrack(x, y, w);
   slash(x + w * current - 5, y - 8, 11, 26, CREAM);
 }
 #include "slalom.inc"
@@ -243,6 +270,10 @@ static void advisory(const Race *run) {
     slash(795, y, 311, 66, INK);
     label(heavy, "AIR BRAKE", 960, y + 30, 31, 2, CREAM);
     pressure(run->airBrake, 798, y + 66, 308, AQUA);
+  }
+  if (run->mode == SLIDE_JAM) {
+    jamGuide(run);
+    return;
   }
   float d;
   int car = coming(run, &d);
@@ -281,6 +312,10 @@ static void points(void) {
     slash(1693, 925, 173, 54, INK);
     label(heavy, lensName[camera], 1785, 953, 26, 1, CREAM);
   }
+  if (g.mode == SLIDE_JAM) {
+    jamPoints(&g);
+    return;
+  }
   if (g.tow > .097f && !solo(&g)) {
     // In the uphill view the rider whose wake we are using can fill
     // the lower third of the screen. Keep the meter near the gap.
@@ -312,6 +347,10 @@ static void points(void) {
   }
 }
 static void result(void) {
+  if (g.mode == SLIDE_JAM) {
+    jamResult();
+    return;
+  }
   if (g.mode == SLALOM) {
     slalomResult();
     return;
@@ -380,8 +419,12 @@ static void reviewOverlay(void) {
   textLeft(heavy, text, 311, 77, 33, 1, AQUA);
   cornerShade(1920, -759, 242);
   if (replay.guide)
-    textLeft(heavy, replay.guide == LEFT_PASS ? "1 / 2    PASS LEFT" : "2 / 2    FINAL BEND", 1474, 53, 32, 2,
-             CREAM);
+    textLeft(heavy,
+             replay.guide == GLOVE_TURN   ? "1 / 2    HAND DOWN"
+             : replay.guide == STAND_TURN ? "2 / 2    STAND UP"
+             : replay.guide == LEFT_PASS  ? "1 / 2    PASS LEFT"
+                                          : "2 / 2    FINAL BEND",
+             1474, 53, 32, 2, CREAM);
   slash(1487, replay.guide ? 90 : 41, 369, 70, ORANGE);
   prompt(replay.guide ? "{drill}   Try this corner"
          : end        ? "{drill}   Try again"
@@ -397,11 +440,20 @@ static void reviewOverlay(void) {
   int duration = recording.length - replay.first;
   snprintf(text, sizeof text, "%05.2f    /    %05.2f s", (r->ticks - replay.first) / 60.f, duration / 60.f);
   textLeft(heavy, text, 1574, 916, 31, 1, CW_WHITE);
-  if (r->notice && r->phase == RIDING) {
-    static const char *events[] = {"",          "DRAFT", "OVERTAKE", "CLOSE PASS", "CLEAN EXIT",
-                                   "RECOVERED", "CLEAR", "CENTRE",   "MISS"};
-    cw_color ink = r->event == WIDE ? ORANGE : AQUA;
-    label(heavy, events[r->event], 959, 916, 31, 2, ink);
+  if (slideLesson(replay.guide) && r->jam.completed < (replay.guide == GLOVE_TURN ? 1 : 2)) {
+    jamGuide(r);
+    prompt(lessonSlideCue(r, replay.guide), 960, 890, 34);
+  } else if (r->notice && r->phase == RIDING) {
+    static const char *events[] = {"",      "DRAFT",  "OVERTAKE", "CLOSE PASS", "CLEAN EXIT", "RECOVERED",
+                                   "CLEAR", "CENTRE", "MISS",     "SLIDE",      "MISSED"};
+    cw_color ink = r->event == WIDE || r->event == SLIDE_MISSED ? ORANGE : AQUA;
+    if (r->mode == SLIDE_JAM && r->jam.completed) {
+      int i = r->jam.completed - 1;
+      snprintf(text, sizeof text, "%02d   /   %s   %d pts", i + 1, slideVerdict[r->jam.result[i]],
+               r->jam.split[i]);
+      label(heavy, text, 959, 916, 31, 1, ink);
+    } else
+      label(heavy, events[r->event], 959, 916, 31, 2, ink);
   }
   float t = (r->ticks - replay.first) / (float)duration;
   pressure(t, 61, 949, 1798, ORANGE);
@@ -410,7 +462,7 @@ static void reviewOverlay(void) {
     if (event == NONE || event == SAVED)
       continue;
     float x = 61 + (i + 1 - replay.first) * 1798.f / duration;
-    cw_color color = event == WIDE ? C(0xff3d25ff) : event == EXIT ? CREAM : AQUA;
+    cw_color color = event == WIDE || event == SLIDE_MISSED ? C(0xff3d25ff) : event == EXIT ? CREAM : AQUA;
     slash(x - 2.5f, 944, 5, 18, color);
   }
   slash(55 + t * 1798, 940, 12, 26, CREAM);

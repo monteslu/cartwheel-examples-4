@@ -209,15 +209,23 @@ static void foley(bool active) {
   int elapsed = drill.state ? practiceFinish : finishTicks;
   float rollOutGain =
       active && !replay.active && !finishCam.active && run->phase == WON ? .161f * expf(-elapsed * .008f) : 0;
-  cw_voice_set_volume(sound[WHEELS], riding ? .22f + .12f * wind + .174f * run->penalty : rollOutGain);
+  // A loaded outside pair of wheels hisses before it breaks loose.
+  // A stand-up slide carries more speed and less low-frequency scrape.
+  float edge = fabsf(run->carve.rail), pulse = fabsf(run->carve.spring);
+  float carve = edge * edge * (1 - run->slide) * wind;
+  cw_voice_set_volume(sound[WHEELS],
+                      riding ? .22f + .12f * wind + .174f * run->penalty + .066f * carve + .251f * pulse
+                             : rollOutGain);
+  cw_voice_set_pan(sound[WHEELS], -.154f * run->carve.rail);
   if (rollOutGain > 0)
     rate = .338f + .326f * expf(-elapsed * .009f);
   cw_voice_set_pitch(sound[WHEELS], rate * (.32f + .037f * v));
   cw_voice_set_volume(sound[SLIP], riding ? (.449f * run->slide + .136f * run->penalty +
-                                             .255f * run->pack.pressure + .316f * run->scrub)
+                                             .255f * run->pack.pressure + .316f * run->scrub + .117f * carve)
                                           : 0);
-  cw_voice_set_pitch(sound[SLIP], rate * (.66f + v * .019f));
-  cw_voice_set_pan(sound[SLIP], run->plant * .311f);
+  cw_voice_set_pitch(sound[SLIP],
+                     rate * (.66f + v * .019f + .151f * run->carve.stand - .074f * run->carve.pitch));
+  cw_voice_set_pan(sound[SLIP], run->plant * .311f - .172f * run->carve.rail * carve);
   cw_voice_set_pan(sound[AIRFLOW], gust * .086f);
   cw_voice_set_volume(sound[AIRFLOW], riding ? (.094f + .496f * wind + .043f * gust) * (1 - .44f * run->tow) *
                                                    (1 - .187f * run->tuck + .382f * run->airBrake)

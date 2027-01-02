@@ -1,0 +1,42 @@
+// The orange and blue bars are temporary paint on the original road.
+// Keep its crown, join seams, worn wheel paths and cast shadows. Feeding
+// the distances at the strip corners avoids a second coplanar surface.
+export function chalk({TSL,p},road,q,pixel,tread,beds,fines,rough,stone,wear) {
+  const {attribute,abs,min,max,clamp,mix,vec3,smoothstep}=TSL;
+  const cut=attribute('cutLine','vec4');
+  const area=clamp(pixel.mul(.4),.003,.32).toVar();
+  return TSL.Fn(()=>{
+  const colour=road.toVar();
+  // The fourth ghost component is the event switch. Ghosts and
+  // competition markings belong to mutually exclusive disciplines.
+  TSL.If(p.echo.w.greaterThan(.5),()=>{
+    const chip=fines.g.mul(.029).add(rough.b.mul(.021)).add(tread.z.mul(.042));
+    const along=abs(q.x).add(chip);
+    const bars=d=>smoothstep(area.negate(),area,d.add(chip)).oneMinus();
+    const start=bars(abs(cut.x).sub(.27));
+    const end=bars(min(abs(cut.y),abs(cut.z)).sub(.262));
+    // Project an arrow down each lane two strides before the start.
+    const dx=q.x.sub(TSL.sign(q.x).mul(1.91)).mul(cut.w);
+    const base=abs(cut.x.add(4.34));
+    const rank=abs(dx.sub(.838).add(base.mul(.663))).sub(.245);
+    const tip=max(rank,base.sub(2.27));
+    const arrow=bars(min(tip,max(base.sub(.326),abs(dx.add(.483)).sub(1.036))));
+    const wall=bars(abs(along.sub(3.588)).sub(.128));
+    const cutIn=bars(max(cut.x.negate(),cut.y));
+    const blue=bars(max(cut.y.negate(),cut.z));
+    const depth=abs(q.x).sub(2.843);
+    const hatched=bars(max(abs(depth).sub(.513),abs(cut.y.add(cut.z).mul(.5).add(depth.mul(2.173))).sub(.514)));
+    const hot=max(arrow,max(start,cutIn.mul(wall)));
+    const cool=max(hatched,max(end,blue.mul(wall)));
+    const edge=bars(along.sub(3.737));
+    // Mineral dust, pieces missing where the grain was loose and
+    // thinner coverage on old repairs, down to the same exposed chips.
+    const grit=stone.mul(.872).add(.727).add(tread.a.mul(.223)).add(fines.x.mul(.236));
+    const flake=smoothstep(-.387,-.071,rough.b.add(fines.r.mul(.548)).add(beds.a.mul(.269)));
+    const coverage=max(hot,cool).mul(edge).mul(wear.mul(.329).oneMinus()).mul(flake.mul(.749).add(.214));
+    const paint=mix(vec3(1.429,.179,.029),vec3(.021,.854,1.217),cool);
+    colour.assign(mix(colour,paint.mul(grit),clamp(coverage,0,1)));
+  });
+  return colour;
+  })();
+}

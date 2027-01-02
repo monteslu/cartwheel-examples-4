@@ -47,9 +47,7 @@ static int findApproach(void) {
   for (int t = last; t >= oldest; --t) {
     Ride bike = history[t % HISTORY].bike;
     if (bike.height || bike.frontLift || bike.bankHeight > .16f || fabsf(bike.slide) > 2.7f ||
-        (bike.trail ? trailEdge(bike.route, bike.s) : downhillEdge(bike.route, bike.s)) +
-                bike.x * bankSide(bike.route) <
-            .7f)
+        dropRim(&bike, bike.s) + bike.x * bankSide(bike.route) < .7f)
       continue;
     bike.pulling = bike.crouch = 0;
     for (int j = 0; j < 32 && bike.phase == RACING; j++)

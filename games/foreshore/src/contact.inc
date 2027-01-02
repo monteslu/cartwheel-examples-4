@@ -51,6 +51,7 @@ static float maxHandGap, maxReach, maxRimGap, maxRoll;
 // the necessary change in reach along the correct sleeve.
 static void plantHand(Rig *r, P origin, t3_quat frame, float slide) {
   r->puck = PT(-1200, 0, 0);
+  r->puckDown = 0;
   if (slide < .79f)
     return;
   int finger = r->hand[0].point.y < r->hand[1].point.y ? 0 : 1;
@@ -88,8 +89,10 @@ static void plantHand(Rig *r, P origin, t3_quat frame, float slide) {
     n[k].z = a.z;
   }
   P puck = add(centre, mul(up, lift));
-  if (pressure > .64f)
+  if (pressure > .64f) {
     r->puck = puck;
+    r->puckDown = 1;
+  }
   if (slide > .9999f && fabsf(puck.x - road(-puck.z)) < 4.21f) {
     maxHandGap = fmaxf(maxHandGap, fabsf(contactHeight(puck, PT(0, 0, 0), up, false, NULL)));
     maxReach = fmaxf(maxReach, fabsf(lift));
@@ -97,6 +100,50 @@ static void plantHand(Rig *r, P origin, t3_quat frame, float slide) {
       P edge = add(origin, t3_vec3_apply_quat(v[k], frame));
       maxRimGap = fmaxf(maxRimGap, fabsf(contactHeight(edge, PT(0, 0, 0), up, false, NULL)));
     }
+  }
+}
+// At launch the trailing sole passes beside the board for a single
+// push. Settle its flat central tread on the actual triangle under
+// the shoe, even on a cambered start. Keep the heel and cuff rigid.
+static float maxPushGap;
+static void pushFoot(Rig *r, P origin, t3_quat frame) {
+  float pressure = ease((r->push - .177f) / .823f);
+  if (pressure <= 0)
+    return;
+  // The third ring inside the cupsole sits 2 mm above the lugs.
+  // Four samples on its axes give the centre and normal of the tread.
+  const Shell *rear = &r->shell[2];
+  P *v = r->positions->array;
+  t3_vec4 *n = r->normals->array;
+  P *point = v + rear->first + 2 * 57;
+  P normal = unit(cross(t3_vec3_sub(point[0], point[28]), t3_vec3_sub(point[14], point[42])));
+  if (normal.y < 0)
+    normal = mul(normal, -1);
+  P sole = add(mul(add(point[0], point[28]), .5f), mul(normal, -.002f));
+  P centre = add(origin, t3_vec3_apply_quat(sole, frame));
+  P up = t3_vec3_apply_quat(PT(0, 1, 0), frame), roadNormal = up;
+  float lift = contactHeight(centre, PT(0, 0, 0), up, false, &roadNormal);
+  lift += contactHeight(add(centre, mul(up, lift)), PT(0, 0, 0), up, false, &roadNormal);
+  lift *= pressure;
+  t3_quat undo = {-frame.x, -frame.y, -frame.z, frame.w};
+  P local = t3_vec3_apply_quat(roadNormal, undo);
+  P axis = cross(normal, local);
+  t3_quat align = t3_quat_normalize((t3_quat){axis.x, axis.y, axis.z, 1 + dot(local, normal)});
+  t3_quat settle = t3_quat_slerp(t3_quat_identity(), align, pressure);
+  P anchor = add(sole, PT(0, lift, 0));
+  for (unsigned i = 0; i < r->shell[0].first; i++)
+    if (r->skin[i * 3] == 5)
+      v[i].y += lift * ease((.097f - spanSquared(v[i], sole)) / .075f);
+  for (unsigned i = rear->first; i < r->shell[4].end; i++) {
+    v[i] = add(anchor, t3_vec3_apply_quat(t3_vec3_sub(v[i], sole), settle));
+    P face = t3_vec3_apply_quat(PT(n[i].x, n[i].y, n[i].z), settle);
+    n[i].x = face.x;
+    n[i].y = face.y;
+    n[i].z = face.z;
+  }
+  if (pressure > .9999f) {
+    P loaded = add(origin, t3_vec3_apply_quat(anchor, frame));
+    maxPushGap = fmaxf(maxPushGap, fabsf(contactHeight(loaded, PT(0, 0, 0), up, false, NULL)));
   }
 }
 static float axleHeight(P centre, t3_quat board, t3_quat steer, int dir, float *tilt) {
@@ -108,11 +155,12 @@ static float axleHeight(P centre, t3_quat board, t3_quat steer, int dir, float *
   *tilt = atanf((right - left) / .246f);
   return .5f * (left + right);
 }
-static void setBoard(Rig *r, float s, float x, float angle, float lean, float slide, float travel) {
+static void setBoard(Rig *r, float s, float x, float angle, float lean, float slide, float planted,
+                     float travel) {
   t3_quat frame = boardFrame(s, x, angle);
   // Carving loads the inside rail. The rider levels the deck as the
   // wheels break free and the slide begins to run across the road.
-  float bank = -.094f * lean * (1 - .825f * slide);
+  float bank = -.128f * lean * (1 - .884f * slide);
   maxRoll = fmaxf(maxRoll, fabsf(bank));
   frame = t3_quat_multiply(frame, t3_quat_from_axis_angle(PT(0, 0, 1), bank));
   P origin = at(s, x, 0);
@@ -130,7 +178,8 @@ static void setBoard(Rig *r, float s, float x, float angle, float lean, float sl
   frame = t3_quat_multiply(frame, t3_quat_from_axis_angle(PT(1, 0, 0), pitch));
   t3_object_set_position(r->body, origin.x, origin.y, origin.z);
   t3_object_set_quaternion(r->body, frame);
-  plantHand(r, origin, frame, slide);
+  plantHand(r, origin, frame, planted);
+  pushFoot(r, origin, frame);
   for (int k = 0; k < 2; k++) {
     int dir = 2 * k - 1;
     float height = axleHeight(origin, frame, steer[k], dir, &tilt);

@@ -10,19 +10,28 @@ static void weatherTread(int id, int first, int past) {
   for (int j = first; j < past; ++j) {
     float s = id * METRES + (j + .5f) * METRES / CONTACT;
     float left = margin(s, -1), right = margin(s, 1);
+    // Expose soil along the riders' winding line, including its
+    // changing width. A centreline stamp reads as an extra rut.
+    float centre = openSlope ? meadowLine(s) : 0;
+    float cut = openSlope ? meadowWear(s) : 1;
+    if (openSlope) {
+      left = .09f + .29f * cut + .064f * left;
+      right = .082f + .31f * cut + .067f * right;
+    }
     float wet = turnProgress(.44f + .83f * tuftField(s * .36f, 13.4f + route));
-    float line = wheelRut(s) + .017f * tuftField(s * 1.2f, 4.4f);
+    float line = (openSlope ? .21f : 1) * wheelRut(s) + .017f * tuftField(s * 1.2f, 4.4f);
     float branch = line + .22f * tuftField(s * .51f, 1.1f) - .12f;
-    lo[j] = (int)fmaxf(1, (.5f - left / 7) * CONTACT);
-    hi[j] = (int)fminf(CONTACT - 1, ceilf((.5f + right / 7) * CONTACT));
+    lo[j] = (int)fmaxf(1, (.5f + contactX(centre - left) / 7) * CONTACT);
+    hi[j] = (int)fminf(CONTACT - 1, ceilf((.5f + contactX(centre + right) / 7) * CONTACT));
     for (int i = lo[j]; i < hi[j]; ++i) {
-      float x = 7 * ((i + .5f) / CONTACT - .5f);
+      float x = (openSlope ? 17.5f : 7) * ((i + .5f) / CONTACT - .5f) - centre;
       float grain = tuftField(x * 38, s * 28);
       float bed = tuftField(x * 7, s * 3.7f);
       float groove = (x - line + .025f * bed + .009f * grain) * 17;
       float rut = (x - branch + .015f * grain) * 24;
       float edge = fabsf(x) / (x < 0 ? left : right);
       float strength = (.16f + .32f * wet) / (1 + groove * groove) + .21f * wet / (1 + rut * rut);
+      strength *= cut;
       relief[j][i] = .0048f * grain + .013f * bed - .042f * strength;
       if (route != CATHEDRAL && !(j & 1) && i >= 96 && i < 288) {
         // Saturated fines collect in shallow, broken ribbons. Gravel
@@ -38,6 +47,8 @@ static void weatherTread(int id, int first, int past) {
         pixel[3] = (uint8_t)(255 * water);
       }
       strength += .067f + .16f * edge + .09f * bed + .074f * grain;
+      if (openSlope)
+        strength *= (.12f + .78f * cut) * (1 - turnProgress((edge - .48f) * 2));
       contactMap[j][i][3] = (uint8_t)(255 * fminf(.72f, fmaxf(0, strength)));
     }
   }
@@ -61,7 +72,7 @@ static void weatherTread(int id, int first, int past) {
     if (hi[j + 1] < end)
       end = hi[j + 1];
     for (int i = begin; i < end; ++i) {
-      float dx = (relief[j][i + 1] - relief[j][i - 1]) * (CONTACT / 14.f);
+      float dx = (relief[j][i + 1] - relief[j][i - 1]) * (CONTACT / (openSlope ? 35.f : 14.f));
       float ds = (relief[j + 1][i] - relief[j - 1][i]) * (CONTACT / (2.f * METRES * stride));
       // Reuse the measured slopes of the channel floor. At its
       // fringes the thin film clings to the underlying pebbles.

@@ -2,7 +2,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync, deflateSync } from 'node:zlib';
 
-export function readPng(file) {
+export function readPng(file) { return decode(file, false); }
+// Preserve every channel of non-interlaced RGBA data maps.
+export function readRgba(file) { return decode(file, true); }
+
+function decode(file, rgba) {
   const b = readFileSync(file);
   let w = 0, h = 0, type = 0, depth = 0;
   const idat = [];
@@ -13,8 +17,9 @@ export function readPng(file) {
     p += 12 + len;
   }
   if (depth !== 8 || (type !== 2 && type !== 6)) throw new Error(`${file}: ${depth}-bit colour type ${type}`);
+  if (rgba && (type !== 6 || b[28] !== 0)) throw new Error(`${file}: expected non-interlaced RGBA`);
   const bpp = type === 6 ? 4 : 3, stride = w * bpp, raw = inflateSync(Buffer.concat(idat));
-  const rgb = Buffer.alloc(w * h * 3), cur = Buffer.alloc(stride), prev = Buffer.alloc(stride);
+  const rgb = Buffer.alloc(w * h * (rgba ? 4 : 3)), cur = Buffer.alloc(stride), prev = Buffer.alloc(stride);
   for (let y = 0; y < h; y++) {
     const f = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
     for (let i = 0; i < stride; i++) {
@@ -24,10 +29,11 @@ export function readPng(file) {
       else if (f === 4) { const pp = a + up - c, pa = Math.abs(pp - a), pb = Math.abs(pp - up), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? up : c; }
       cur[i] = v & 255;
     }
-    for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) rgb[(y * w + x) * 3 + k] = cur[x * bpp + k];
+    if (rgba) cur.copy(rgb, y * stride);
+    else for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) rgb[(y * w + x) * 3 + k] = cur[x * bpp + k];
     cur.copy(prev);
   }
-  return { w, h, rgb };
+  return rgba ? { w, h, rgba: rgb } : { w, h, rgb };
 }
 
 // An 8-bit RGB PNG of w x h from rgb bytes (no filter): for crops on a host without ImageMagick.
@@ -45,8 +51,23 @@ function chunk(kind, data) {
 export function writePng(file, w, h, rgb) {
   const raw = Buffer.alloc(h * (w * 3 + 1));
   for (let y = 0; y < h; y++) rgb.copy(raw, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3);
+  writeRows(file, w, h, raw, 2);
+}
+// The Sub filter keeps long stretches of nearly level terrain compact.
+export function writeRgba(file, w, h, rgba) {
+  const stride = w * 4;
+  const raw = Buffer.alloc(h * (stride + 1));
+  for (let y = 0; y < h; ++y) {
+    const row = y * stride, out = y * (stride + 1);
+    raw[out] = 1;
+    for (let i = 0; i < stride; ++i)
+      raw[out + 1 + i] = rgba[row + i] - (i < 4 ? 0 : rgba[row + i - 4]);
+  }
+  writeRows(file, w, h, raw, 6);
+}
+function writeRows(file, w, h, raw, type) {
   const hd = Buffer.alloc(13);
-  hd.writeUInt32BE(w, 0), hd.writeUInt32BE(h, 4), hd[8] = 8, hd[9] = 2;
+  hd.writeUInt32BE(w, 0), hd.writeUInt32BE(h, 4), hd[8] = 8, hd[9] = type;
   writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', hd), chunk('IDAT', deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]));
 }
 // a crop (x, y, cw, ch) of an rgb image of width w

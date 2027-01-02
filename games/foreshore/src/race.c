@@ -59,6 +59,7 @@ void raceClass(Race *r, int mode) {
               .side = 1};
   if (mode == PACK)
     launchPack(r);
+  r->carve.crouch = r->tuck;
   if (mode == HIGH_PASS) {
     r->s = r->awardAt = PASS_START;
     r->rival += PASS_START;
@@ -334,6 +335,45 @@ static void powerslide(Race *r, bool slide, bool tuck) {
 }
 
 #include "pack.inc"
+#include "jam.inc"
+// Separate the direction of travel, the pressure put through the
+// trucks and the slower transfer of the rider's weight. A quick left
+// then right turns the front truck before the shoulders change sides.
+static void loadBoard(Race *r, float from, float previousX, float oldSpeed, float oldVx, float bend) {
+  Carve *c = &r->carve;
+  float ds = r->s - from, dx = road(r->s) - road(from);
+  float yaw = atan2f(dx, ds) - atan2f(dx + r->x - previousX, ds);
+  c->yaw += .336f * (yaw - c->yaw);
+  float force = clamp((bend + 60 * (r->vx - oldVx)) / 12.f, -1, 1);
+  float inside = clamp(.63f * r->steer + .412f * force, -1, 1);
+  c->rail += .247f * (inside - c->rail);
+  c->torso += .093f * (.83f * c->rail + .17f * r->lean - c->torso);
+  c->chase += .056f * (c->torso - c->chase);
+  // A hard check loads the lead leg. Straightening the board lets
+  // the legs extend again and return a little height past neutral.
+  float brake = clamp((oldSpeed - r->speed) * 7.1f, -.65f, 1);
+  c->pitch += .126f * (brake - c->pitch);
+  float pressure =
+      .51f * fabsf(force) + .38f * fabsf(inside - c->torso) + .21f * r->airBrake + .29f * r->slide;
+  c->spring += .061f * (pressure - c->pump) - .286f * c->spring;
+  c->pump = clamp(c->pump + c->spring, -.27f, 1);
+  float feather = r->jam.pressure;
+  float stand = easeIn((.821f - feather) / .248f) * easeIn(feather / .391f);
+  c->stand += (stand - c->stand) * (stand > 0 ? .211f : .268f);
+  if (c->stand < .0001f)
+    c->stand = 0;
+  // Let the upper body follow the first turn of the front wheels.
+  // These filters are part of the ride so seeking a replay at any
+  // frame restores the same moving joints and contact patches.
+  c->wrist += .207f * (r->plant - c->wrist);
+  c->standing += .249f * (c->stand - c->standing);
+  if (c->standing < .0001f)
+    c->standing = 0;
+  // Dampen the lens over a longer interval than a quick glove check.
+  float down = easeIn((r->slide - .473f) / .502f);
+  c->down += .118f * (down - c->down);
+  c->crouch += .124f * (r->tuck - c->crouch);
+}
 void ride(Race *r, float steer, bool tuck, bool slide) { rideKeys(r, steer, riderKeys(tuck, slide)); }
 void rideKeys(Race *r, float steer, uint8_t keys) {
   if (r->phase != RIDING)
@@ -363,7 +403,12 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   r->steer += (clamp(steer, -1, 1) - r->steer) * .191f;
   r->lean += (r->steer - r->lean) * .118f;
   r->tuck += ((tuck && !slide) - r->tuck) * .156f;
-  powerslide(r, slide, tuck);
+  bool jam = r->mode == SLIDE_JAM;
+  bool released = r->wasSliding && !slide;
+  if (jam)
+    jamPressure(r, keys);
+  else
+    powerslide(r, slide, tuck);
   float v = r->speed;
   float gravity = 1.45f + 5 * (grade(r->s) - grade(r->s + 1));
   float drag = v * v * (.0053f - .0034f * r->tuck) * (1 - (r->mode == PACK ? .779f : .61f) * r->tow);
@@ -375,10 +420,16 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   if (edge > .32f)
     r->brushed = 1;
   else if (r->brushed && edge == 0) {
-    earn(r, SAVED, 35);
+    if (!jam)
+      earn(r, SAVED, 35);
     r->brushed = 0;
   }
   float friction = 8 * r->slide + 5.58f * edge;
+  if (jam) {
+    float pump = fminf(r->jam.pump, .115f);
+    friction -= 2.971f * r->slide + 60 * pump;
+    r->jam.pump -= pump;
+  }
   float longitudinal = r->mode == HIGH_PASS ? descent(r->s) : 1;
   float bend = curve(r->s) * v * v * longitudinal;
   if (r->mode == HIGH_PASS)
@@ -413,9 +464,17 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   r->speed = clamp(v + (gravity - drag - friction) / 60, 7, 34);
   if (r->peak < r->speed)
     r->peak = r->speed;
-  float assist = r->mode == PRO ? 0 : r->mode == CRUISE ? .67f : r->mode == SLALOM ? .48f : .255f;
+  float assist = r->mode == PRO      ? 0
+                 : r->mode == CRUISE ? .67f
+                 : r->mode == SLALOM ? .48f
+                 : jam               ? .52f
+                                     : .255f;
   float grip = 12.6f + 7.9f * r->slide;
   float damping = 2.87f + .62f * edge;
+  if (jam) {
+    grip = 12.6f + 1.377f * r->slide;
+    damping += .538f * r->slide;
+  }
   if (r->mode == HIGH_PASS) {
     grip *= 1 - .61f * slip;
     damping -= .91f * slip;
@@ -431,6 +490,7 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     grip += 2.6f * r->slide;
     damping -= .193f + .895f * water * (1 - r->slide);
   }
+  float oldVx = r->vx;
   r->vx += (r->steer * grip - bend * (1 - assist) - r->vx * damping) / 60;
   float from = r->s, previousX = r->x;
   r->x += r->vx / 60;
@@ -454,6 +514,9 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     } else
       r->phase = SHOULDER;
   }
+  loadBoard(r, from, previousX, v, oldVx, bend);
+  if (jam)
+    rateSlide(r, from, released, tuck);
   if (r->mode == SLALOM)
     crossGate(r, from, previousX);
   if (motorRoad(r)) {
@@ -497,6 +560,8 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   }
   if (r->phase == RIDING && (r->s >= FINISH || (!solo(r) && r->rival >= FINISH)))
     r->phase = solo(r) || r->s >= r->rival ? WON : BEATEN;
+  if (jam && r->phase == WON && !jamValid(r))
+    r->phase = BEATEN;
 }
 // Work out where the Rail camera can safely move alongside the rider.
 // Its trajectory is a function of the whole recorded line. Steering
@@ -575,6 +640,10 @@ void seekRide(const Recording *tape, Race *copy, int target, void (*trace)(const
 // An unattended title run takes its line from the same bends and
 // traffic as a player. It exercises both slides and the tuck.
 static void demonstrate(Race *r, Recording *tape) {
+  if (r->mode == SLIDE_JAM) {
+    showJam(r, tape);
+    return;
+  }
   if (r->mode == PACK) {
     // Leave a pocket of space before changing sides. Delay the slide
     // until the wheels are loaded enough to carry speed out of it.
@@ -629,6 +698,19 @@ void exhibition(Race *r) { demonstrate(r, NULL); }
 // momentum, slide history and rival at the handover.
 int recordGuide(Recording *tape, int guide) {
   Race demo;
+  if (slideLesson(guide)) {
+    // Run the live exhibition line to the selected corner. The first
+    // demonstration puts a hand down to the left. The right checks the
+    // wheels using half pressure. Retain the roll-in for the countdown.
+    int corner = guide == GLOVE_TURN ? 1 : 2;
+    raceClass(&demo, SLIDE_JAM);
+    while (demo.phase == RIDING && demo.jam.completed < corner)
+      demonstrate(&demo, tape);
+    int mark = demo.jam.approach[corner - 1] + 46;
+    for (int i = 0; i < 24; i++)
+      demonstrate(&demo, tape);
+    return mark;
+  }
   raceClass(&demo, OPEN);
   int mark = 0;
   float entry = guide == LEFT_PASS ? 831.8f : 942.6f;
@@ -654,7 +736,12 @@ void startDrill(Drill *d, const Recording *tape, int guide, int mark, void (*tra
   if (mark < 0)
     mark = 0;
   int tries = d->tries + 1;
-  *d = (Drill){.state = COUNTDOWN, .countdown = COUNT_IN, .guide = guide, .mark = mark, .tries = tries};
+  *d = (Drill){.corner = slideLesson(guide) ? (guide == GLOVE_TURN ? 1 : 2) : d->corner,
+               .state = COUNTDOWN,
+               .countdown = COUNT_IN,
+               .guide = guide,
+               .mark = mark,
+               .tries = tries};
   seekRide(tape, &d->run, mark - COUNT_IN, trace);
 }
 bool drillStep(Drill *d, const Recording *tape, float steer, uint8_t keys) {
@@ -669,9 +756,23 @@ bool drillStep(Drill *d, const Recording *tape, float steer, uint8_t keys) {
   }
   if (d->state != IN_CONTROL)
     return false;
+  // Both the example and the two guided retries run at half speed.
+  // Ordinary drills and the scored run always use full speed.
+  if (slideLesson(d->guide)) {
+    d->halfStep = !d->halfStep;
+    if (d->halfStep)
+      return false;
+  }
   bool approaching = d->guide == LEFT_PASS && traffic(5, r->ticks) >= r->s - 2.382f;
   rideKeys(r, steer, keys);
-  if (r->phase != RIDING) {
+  if (d->corner && r->mode == SLIDE_JAM && r->jam.completed >= d->corner) {
+    int k = d->corner - 1;
+    bool style = !slideLesson(d->guide) || r->jam.exit[k].handDown == (d->guide == GLOVE_TURN);
+    d->state = style && r->jam.split[k] ? COMPLETED : TRY_AGAIN;
+    // Let a last steering correction die out. Carrying the exit line
+    // into this card must not immediately restart it three seconds back.
+    d->settle = 16;
+  } else if (r->phase != RIDING) {
     d->state = r->phase == WON ? COMPLETED : TRY_AGAIN;
   } else if (d->guide == LEFT_PASS) {
     // The sixth car approaches in the right lane. The entire board

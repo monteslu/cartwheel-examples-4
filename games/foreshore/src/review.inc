@@ -12,7 +12,8 @@ static void seekReview(int tick) {
 static void beginReview(int guide) {
   memset(&replay, 0, sizeof replay);
   drill = (Drill){0};
-  replay.active = replay.rate = 1;
+  replay.active = 1;
+  replay.rate = slideLesson(guide) ? 2 : 1;
   replay.guide = guide;
   replay.camera = guide ? 0 : 3;
   if (guide)
@@ -44,10 +45,19 @@ static void drillInput(void) {
     return;
   }
   if (drill.state == TRY_AGAIN || drill.state == COMPLETED) {
+    if (drill.settle) {
+      drill.settle--;
+      return;
+    }
     if (drill.run.phase == WON && practiceFinish < 36000)
       practiceFinish++;
     if (cw_action_just_pressed(0, buttons[2])) {
-      if (drill.guide == LEFT_PASS && drill.state == COMPLETED)
+      if (drill.guide == GLOVE_TURN && drill.state == COMPLETED)
+        beginReview(STAND_TURN);
+      else if (drill.guide == STAND_TURN && drill.state == COMPLETED) {
+        chosen = SLIDE_JAM;
+        startRun();
+      } else if (drill.guide == LEFT_PASS && drill.state == COMPLETED)
         beginReview(FINAL_BEND);
       else if (drill.guide == FINAL_BEND && drill.state == COMPLETED) {
         chosen = OPEN;
@@ -62,6 +72,7 @@ static void drillInput(void) {
   cameraInput();
   stick = steering();
   bool countdown = drill.state == COUNTDOWN;
+  float from = drill.run.s;
   bool moved = drillStep(&drill, &recording, stick, ridingButtons());
   Race *r = &drill.run;
   if (moved)
@@ -74,6 +85,12 @@ static void drillInput(void) {
       impact(TIMER, .234f, .728f);
     return;
   }
+  if (!moved)
+    return;
+  if (drill.corner && r->jam.completed < drill.corner && r->notice == 75)
+    return;
+  if (jamCue(r, from))
+    return;
   if (drill.state == TRY_AGAIN) {
     impact(r->phase == BEATEN ? KICK : HIT, .469f, .956f);
     cw_input_rumble(0, .41f, .18f, 136);
@@ -111,7 +128,10 @@ static void reviewInput(void) {
     replay.camera = (replay.camera + 1) % 4;
   if (cw_action_just_pressed(0, buttons[3])) {
     if (replay.guide) {
-      beginReview(replay.guide == LEFT_PASS ? FINAL_BEND : LEFT_PASS);
+      if (slideLesson(replay.guide))
+        beginReview(replay.guide == GLOVE_TURN ? STAND_TURN : GLOVE_TURN);
+      else
+        beginReview(replay.guide == LEFT_PASS ? FINAL_BEND : LEFT_PASS);
       return;
     }
     replay.rate = replay.rate == 4 ? 1 : replay.rate * 2;

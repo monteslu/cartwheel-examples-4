@@ -35,6 +35,8 @@ static float finishZoom(void) {
     float spread = fmaxf(0, fabsf(g.duel.line - g.x) - 1.22f);
     float jump = fmaxf(0, fabsf(g.guide.height - g.height) - .45f);
     float scale = 1 + .28f * fabsf(g.river.margin) + .31f * spread + .24f * jump;
+    if (g.river.open)
+      scale += .146f + .23f * spread;
     return (10.87f + 7.6f * photoZoom) / scale;
   }
   return finishShot == 1 ? 1.51f : finishShot == 2 ? 1.83f : 1.72f;
@@ -74,6 +76,15 @@ static P finishCamera(float s, float angle, float *facing, float *pitch) {
     // Shoot back across both flying bikes, with the valley behind them.
     // Leave just enough fore-aft offset to clear the timing pole.
     sweep = g.river.wire ? 2.61f - .24f * u : 2.21f - .37f * u;
+    if (g.river.open) {
+      // Look down the finish jump across the pair. Choose a
+      // direction perpendicular to the actual gap in the air so
+      // one rider cannot cover the other as the camera comes around.
+      float gap = fminf(2.5f, fmaxf(-2.5f, g.river.margin));
+      float x = g.duel.line - g.x;
+      float turn = atan2f(copysignf(1, x) * gap, fabsf(x) + .02f);
+      sweep = 3.141593f + turn + .31f * (u - .5f);
+    }
     side = -side;
   }
   P arm = add(mul(down, cosf(sweep)), lateral(angle, -side * sinf(sweep)));
@@ -92,6 +103,11 @@ static P finishCamera(float s, float angle, float *facing, float *pitch) {
     axis = add(axis, offset);
     distance += ((finishShot == 2 ? 2.41f : .84f) + .68f * gap) * pair;
     rise += (.37f + .22f * gap) * pair;
+    if (g.river.open) {
+      float span = fabsf(g.duel.line - g.x);
+      distance += fmaxf(0, span - 1.52f) * 1.32f * pair;
+      rise += .88f;
+    }
     // The bank at High Wire's timing beam rises to eye level.
     if (g.river.wire && !finishShot)
       rise += 1.67f;

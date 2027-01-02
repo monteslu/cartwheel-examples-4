@@ -1,6 +1,10 @@
 // A private practice ride can end differently from the original line.
 // Keep the outcome on screen until the next deliberate controller tap.
 static void drillReport(void) {
+  if (drill.corner) {
+    jamDrillReport();
+    return;
+  }
   const Race *r = &drill.run;
   bool ok = drill.state == COMPLETED;
   const char *title = !ok                        ? "TRY AGAIN"
@@ -53,11 +57,16 @@ static void drillOverlay(void) {
   slash(55, 40, 8, 85, ORANGE);
   snprintf(line, sizeof line, "PRACTICE    /    TRY %d", drill.tries);
   textLeft(heavy, line, 88, 61, 35, 2, CW_WHITE);
-  textLeft(heavy,
-           drill.guide == LEFT_PASS ? "1 / 2   PASS LEFT"
-           : drill.guide            ? "2 / 2   FINAL BEND"
-                                    : "UNRANKED",
-           89, 111, 26, 2, AQUA);
+  if (drill.corner) {
+    snprintf(line, sizeof line, "CORNER %02d   /   %s", drill.corner,
+             corners[drill.corner - 1].side > 0 ? "RIGHT" : "LEFT");
+    textLeft(heavy, line, 89, 111, 26, 2, AQUA);
+  } else
+    textLeft(heavy,
+             drill.guide == LEFT_PASS ? "1 / 2   PASS LEFT"
+             : drill.guide            ? "2 / 2   FINAL BEND"
+                                      : "UNRANKED",
+             89, 111, 26, 2, AQUA);
   snprintf(line, sizeof line, "%3d km/h    /    %d m", (int)(r->speed * 3.6f + .5f), covered(r));
   textLeft(heavy, line, 1517, 65, 36, 0, CW_WHITE);
   snprintf(line, sizeof line, "From   %.2f s", drill.mark / 60.f);
@@ -73,11 +82,13 @@ static void drillOverlay(void) {
   } else if (r->ticks < drill.mark + 25) {
     slash(858, 108, 195, 81, INK);
     label(heavy, "GO", 961, 145, 57, 2, AQUA);
-  } else if (!drill.guide) {
+  } else if (!drill.guide || slideLesson(drill.guide)) {
     advisory(r);
   }
   const char *cue;
-  if (drill.guide == LEFT_PASS) {
+  if (slideLesson(drill.guide)) {
+    cue = lessonSlideCue(r, drill.guide);
+  } else if (drill.guide == LEFT_PASS) {
     if (drill.passedLeft)
       cue = "Clear. Straighten up and hold {tuck}";
     else if (r->x < -1.56f)
@@ -91,6 +102,8 @@ static void drillOverlay(void) {
       cue = "Ease {right} and hold {tuck}";
     else
       cue = "Centre the stick and hold {tuck}";
+  } else if (r->mode == SLIDE_JAM) {
+    cue = "{slide}   Slide      {air_brake} + {slide}    Stand up";
   } else if (r->mode == SLALOM && r->notice && r->event >= THROUGH) {
     cue = r->event == WIDE ? "Missed gate" : r->event == CENTRE ? "Centre" : "Clear";
   } else {

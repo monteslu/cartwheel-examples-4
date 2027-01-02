@@ -80,7 +80,7 @@ static void traceBoard(const Race *run, int rider, bool connect) {
   float cross = blue ? run->rivalX : run->x;
   float speed = blue ? run->rivalSpeed : run->speed;
   float plant = blue ? run->blue.slide * run->blue.hand : run->plant;
-  float pressure = ease((fabsf(plant) - .315f) / .591f) * ease((speed - 5) / 13);
+  float pressure = ease((fabsf(plant) - .181f) / .651f) * ease((speed - 5) / 13);
   if (band->active && station - band->last > 13) {
     for (int u = channel; u < MARK_H * stride; u += 4)
       ink->pixels[u] = 0;
@@ -109,13 +109,12 @@ static void traceBoard(const Race *run, int rider, bool connect) {
     }
   if ((!blue && run->penalty > .037f) || pressure > 0 || band->wheel[0].pressure > 0) {
     float hand = copysignf(1, plant);
-    float slide = ease(fabsf(plant) / .891f);
-    float lean = blue ? run->blue.lean : run->lean;
-    lean += (hand - lean) * slide;
-    t3_quat frame = boardFrame(station, cross, boardYaw(run, blue, lean, slide));
+    TruckLine line = blue ? truckLine(run->blue.yaw, run->blue.lean, plant)
+                          : truckLine(run->carve.yaw, run->carve.rail, plant);
+    t3_quat frame = boardFrame(station, cross, line.angle);
     for (int k = 0; k < 4; k++) {
       float side = (k & 1) ? 1 : -1, axle = k < 2 ? 1 : -1;
-      float turn = axleTurn(axle, lean, slide);
+      float turn = axleTurn(axle, line.load, line.slide);
       P corner = t3_vec3_apply_quat(
           PT(.123f * side * cosf(turn), 0, .344f * axle - .123f * side * sinf(turn)), frame);
       scatter(run, add(at(station, cross, 0), corner), k, pressure, rider);

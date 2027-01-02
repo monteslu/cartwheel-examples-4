@@ -22,6 +22,7 @@ static void resultHeader(const char *outcome, cw_color ink) {
   static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT", "TRAIL"};
   label(heavy,
         g.trap.id        ? "SPEED TRAP"
+        : g.river.open   ? "OPEN RIDGE"
         : g.river.active ? (g.river.rain   ? "AFTER RAIN"
                             : g.river.wire ? "HIGH WIRE"
                                            : "RIVER RUN")
@@ -58,6 +59,7 @@ static void resultActions(void) {
     keyLine("{back}  Routes", 1580, 887, 35, CW_WHITE);
   } else if (g.sprint || g.cup || g.river.active || g.trap.id) {
     const char *next = g.trap.id        ? "{jump}  Next drop"
+                       : g.river.open   ? "{jump}  Grid"
                        : g.river.active ? "{jump}  Next race"
                        : g.sprint       ? "{jump}  Next sprint"
                                         : "{jump}  Next round";
@@ -288,12 +290,12 @@ static void resultPanel(void) {
 }
 // The shot keeps the rider on the left, so the landing and the
 // outside of the turn remain visible while choosing a way back.
+static int fallMetres;
 static void fallPanel(void) {
   resultHeader(g.missedGap ? "MISSED THE GAP" : "OFF THE RIDGE", CW_WHITE);
   char text[80];
-  float start = g.sprint ? sprintStart(g.route, g.sprint) : 0;
-  float distance = wheelDistance(g.s) - wheelDistance(start);
-  snprintf(text, sizeof text, "%d m", (int)roundf(distance));
+  fallMetres = (int)roundf(fmaxf(0, wheelDistance(g.s) - firstMetre()));
+  snprintf(text, sizeof text, "%d m", fallMetres);
   resultValue("DISTANCE", text, 1194, 417, CW_WHITE);
   snprintf(text, sizeof text, "%.2f s", g.tick / 60.f);
   resultValue("TIME", text, 1425, 417, CW_WHITE);

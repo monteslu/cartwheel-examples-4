@@ -86,7 +86,8 @@ typedef struct {
   float station, offset;
 } BigAir;
 // Short head-to-head races on different sections of Crownline.
-enum { RIVER_RUN, HIGH_WIRE, AFTER_RAIN, DUELS };
+enum { RIVER_RUN, HIGH_WIRE, AFTER_RAIN, OPEN_RIDGE, RACE_COURSES };
+enum { DUELS = 3 }; // Showdown still scores the original three descents.
 enum { BURSTS = 14, BEAD_LIFE = 96 };
 typedef struct {
   int tick;
@@ -97,8 +98,10 @@ typedef struct {
 #define RAIN_FINISH 721.f
 #define WIRE_START 202.f
 #define WIRE_FINISH 381.f
+#define RIDGE_START 902.f
+#define RIDGE_FINISH 1168.f
 typedef struct {
-  int active, time, passes, lead, wire, rain;
+  int active, time, passes, lead, wire, rain, open;
   float margin;
   float clay[2]; // Exposure on Red and player over the whole run.
   Splash spray[BURSTS];
@@ -165,9 +168,13 @@ typedef struct {
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
 static inline int duelID(const Ride *r) {
+  if (r->river.open)
+    return OPEN_RIDGE;
   return r->river.rain ? AFTER_RAIN : r->river.wire ? HIGH_WIRE : RIVER_RUN;
 }
 static inline float raceLine(const Ride *r) {
+  if (r->river.open)
+    return RIDGE_FINISH;
   return r->river.rain ? RAIN_FINISH : r->river.wire ? WIRE_FINISH : RIVER_FINISH;
 }
 int firstTakeoff(int route);
@@ -225,6 +232,18 @@ void startTrail(Ride *r);
 void startRiverRun(Ride *r);
 void startHighWire(Ride *r);
 void startRain(Ride *r);
+void startRidge(Ride *r);
+float ridgeMeadow(float s);
+float ridgeLimit(float s, int side);
+float ridgeRise(float s, float x);
+float ridgeApex(float s);
+// Distance from the surveyed centreline to the exposed edge. The HUD,
+// recovery system and collision test all need the active cross section.
+static inline float dropRim(const Ride *r, float s) {
+  if (r->river.open)
+    return ridgeLimit(s, -1);
+  return r->trail ? trailEdge(r->route, s) : downhillEdge(r->route, s);
+}
 typedef struct {
   float center, depth;
 } Rut;

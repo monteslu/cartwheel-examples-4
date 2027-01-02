@@ -124,7 +124,7 @@ static void loseGrip(void) {
     bank = .4f * t * out;
   } else {
     p = fallSurface(s, slip);
-    float edge = ground(s, out * (g.trail ? trailEdge(route, s) : downhillEdge(route, s))).y;
+    float edge = ground(s, out * dropRim(&g, s)).y;
     // Suspended wheels follow their tangent over a sudden break in
     // the terrain. On a shelf, contact supports the bike instead.
     p.y = fmaxf(p.y, edge - .46f * slip - .88f * t * t);

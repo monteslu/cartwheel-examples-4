@@ -57,6 +57,8 @@ static float crownWidth(float s, int side) {
     breakaway = fmaxf(breakaway, bank);
   }
   bench += outerMeadow(s, spur);
+  if (openSlope)
+    exposed = fmaxf(exposed, ridgeMeadow(s) * (.86f + .14f * cosf(.088f * s)));
   return bench + (lip - bench) * fmaxf(exposed, breakaway);
 }
 static float crownSod(float s, int side, float d) {
@@ -203,6 +205,16 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     lift += banked * (3.4f * bowls + 2.62f * granite + 1.57f * gullies - 1.81f * wet);
     lift += turnProgress((crest - 8) / 11) * (.46f * small - .26f * wet);
   }
+  // Carry the riding bank over the shoulder into the next hillside.
+  // At the limit the tyres can be less than a metre from the first
+  // foothill sample. Match the camber before rolling into the valley.
+  float apron = openSlope ? ridgeMeadow(s) : 0;
+  if (side > 0 && apron > 0 && d < 29) {
+    float skirt = fmaxf(0, d - 8);
+    float shoulder = 8 + 2.72f * tanhf(skirt / 2.72f);
+    float ridge = ridgeRise(s, shoulder) + turnProgress(skirt / 9) * (.98f * fold + .63f * small);
+    lift += apron * (1 - turnProgress(skirt / 21)) * (ridge - lift);
+  }
   float height = elevation(route, s) + lift;
   float y = height;
   float reach = d;
@@ -247,6 +259,11 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
   // the large-scale arc as it flares into the river plain.
   P mid = mul(add(add(centerline(s - 17), centerline(s + 17)), mul(centre, 2)), .25f);
   P delta = t3_vec3_sub(mid, centre);
+  // A wide bench follows the local tangent at the lip. Rotating
+  // straight to the large-scale mountain axis at 9 m can fold the
+  // outer strip underneath the verge on a sharp corner.
+  if (apron > 0)
+    axis += (bearing(s) - axis) * apron * (1 - turnProgress((d - 9) / 29));
   P p = add(centre, add(lateral(axis, side * reach), mul(delta, turnProgress((d - 9) / 48))));
   p.y = y;
   return p;

@@ -371,6 +371,8 @@ static void sameRun(const Race *a, const Race *b) {
   assert(a->blue.tuck == b->blue.tuck && a->blue.lean == b->blue.lean && a->blue.slide == b->blue.slide);
   assert(a->blue.rolling == b->blue.rolling && a->blue.hand == b->blue.hand);
   assert(!memcmp(&a->pack, &b->pack, sizeof a->pack));
+  assert(!memcmp(&a->jam, &b->jam, sizeof a->jam));
+  assert(!memcmp(&a->carve, &b->carve, sizeof a->carve));
   assert(a->trial.clock == b->trial.clock && a->trial.missed == b->trial.missed);
   for (int i = 0; i < GATES; i++) {
     assert(a->trial.split[i] == b->trial.split[i]);
@@ -1163,7 +1165,231 @@ static void passTests(bool record) {
           length, drop, wins, losses, swaps, close);
 }
 
+// Digital controls at the same six-tick cadence used by romdev. Set
+// up on the outside, cut across the arrow, alternate a shoulder-button
+// stand-up check and a planted hand, then straighten up between blues.
+static int jamChoice(const Race *r, uint8_t *keys) {
+  int i = r->jam.completed;
+  const Corner *c = &corners[i < CORNERS ? i : CORNERS - 1];
+  float gap = c->start - r->s;
+  float bend = curve(r->s + .093f * r->speed) * r->speed * r->speed;
+  float prep = fminf(1, fmaxf(0, (48 - gap) / 23)) * fminf(1, fmaxf(0, (gap - 5) / 16));
+  float target = .27f * tanhf(67 * curve(r->s + 8)) - 1.35f * prep * c->side;
+  if (gap < 3)
+    target = c->side * .834f;
+  float t = (.493f * bend + 7.63f * (target - r->x) - 1.871f * r->vx) / 10.64f;
+  bool launch = i < CORNERS && gap < r->speed * .154f;
+  bool active = launch && r->s < (c->blue + c->end) * .5f - .049f * r->speed;
+  if (gap < r->speed * .316f && gap > -3)
+    t = c->side * .682f;
+  if (active && gap < -3)
+    t = fminf(.413f, fmaxf(-.148f, t * c->side)) * c->side;
+  *keys = jamKeys(HOLD_TUCK | (active ? HAND_SLIDE | ((i & 1) ? AIR_BRAKE : 0) : 0), 0);
+  return (t > .31f) - (t < -.31f);
+}
+
+static void firstSlides(void) {
+  static Recording lesson;
+  for (int guide = GLOVE_TURN; guide <= STAND_TURN; guide++) {
+    int i = guide == STAND_TURN, mark = recordGuide(&lesson, guide);
+    Race example;
+    seekRide(&lesson, &example, lesson.length, NULL);
+    assert(mark == (i ? 428 : 156) && example.jam.completed == i + 1 && example.jam.result[i] == PERFECT);
+    assert(example.jam.exit[i].handDown == !i && example.jam.split[i] == (i ? 965 : 928));
+    Drill d = {0};
+    for (int attempt = 0; attempt < 4; attempt++) {
+      startDrill(&d, &lesson, guide, mark, NULL);
+      assert(d.tries == attempt + 1 && d.corner == i + 1);
+      for (int j = 0; j < COUNT_IN; j++) {
+        bool advanced = drillStep(&d, &lesson, 0, 0);
+        assert(advanced);
+      }
+      assert(d.state == IN_CONTROL && d.run.ticks == mark);
+      int frames = 0;
+      while (d.state == IN_CONTROL) {
+        const Corner *c = &corners[i];
+        int age = d.run.ticks - mark;
+        frames++;
+        assert(frames < 540);
+        float turn = age >= 47 && age < 76 ? c->side : 0;
+        bool slide = attempt && age >= 52 && d.run.s < .5f * (c->blue + c->end);
+        bool stand = attempt == 1 ? !i : i;
+        uint8_t key = jamKeys(HOLD_TUCK | (slide ? HAND_SLIDE : 0) | (slide && stand ? AIR_BRAKE : 0), 0);
+        if (attempt == 3 && slide) {
+          // Release the trigger progressively over 1.8 metres. Passing
+          // through half pressure on the way up is still a glove slide.
+          float left = .5f * (c->blue + c->end) - d.run.s;
+          float release = fminf(1, left / 1.8f);
+          key = jamKeys(HOLD_TUCK, .218f + ((stand ? .535f : 1) - .218f) * release);
+        }
+        bool advanced = drillStep(&d, &lesson, turn, key);
+        assert(advanced == !(frames & 1));
+      }
+      assert(frames == (d.run.ticks - mark) * 2);
+      assert(d.state == (attempt >= 2 ? COMPLETED : TRY_AGAIN));
+      assert(d.run.jam.completed == i + 1 && !jamValid(&d.run));
+      if (attempt)
+        assert(d.run.jam.last > 900);
+      else
+        assert(!d.run.jam.last);
+    }
+  }
+}
+static void mixedSlides(void) {
+  // Ride the same ten bends but deliberately skip selected slides.
+  // A miss ends the chain without spoiling a medal earned elsewhere.
+  const struct {
+    unsigned turns;
+    int landed, longest, last, medal, weakest;
+  } cases[] = {{0, 0, 0, 0, NO_MEDAL, 0},   {5, 2, 1, 0, NO_MEDAL, 1},   {7, 3, 3, 0, BRONZE, 3},
+               {0x155, 5, 1, 0, BRONZE, 1}, {0x2ae, 6, 3, 1, SILVER, 0}, {0x3cf, 8, 4, 4, SILVER, 4},
+               {0x3f7, 9, 6, 6, GOLD, 3}};
+  for (unsigned n = 0; n < sizeof cases / sizeof cases[0]; n++) {
+    Race r;
+    raceClass(&r, SLIDE_JAM);
+    int turn = 0;
+    uint8_t keys = 0;
+    while (r.phase == RIDING) {
+      assert(r.ticks < REPLAY_LIMIT);
+      if (!(r.ticks % 6)) {
+        turn = jamChoice(&r, &keys);
+        if (!(cases[n].turns & (1u << r.jam.completed)))
+          keys = HOLD_TUCK;
+      }
+      rideKeys(&r, turn, keys);
+    }
+    bool won = cases[n].medal != NO_MEDAL;
+    assert(r.phase == (won ? WON : BEATEN) && jamValid(&r) == won);
+    assert(jamMedal(r.points) == cases[n].medal && r.jam.landed == cases[n].landed);
+    assert(r.jam.chain == cases[n].last && r.jam.longest == cases[n].longest);
+    assert(jamPractice(&r.jam) == cases[n].weakest);
+  }
+}
+static void slideJam(bool print) {
+  assert(jamMedal(2499) == NO_MEDAL && jamMedal(2500) == BRONZE && jamMedal(5299) == BRONZE);
+  assert(jamMedal(5300) == SILVER && jamMedal(8099) == SILVER && jamMedal(8100) == GOLD);
+  assert(jamKeys(LOOK_BACK, .09f) == LOOK_BACK);
+  for (int i = 3; i <= 15; i++) {
+    Race r;
+    raceClass(&r, SLIDE_JAM);
+    uint8_t key = jamKeys(HOLD_TUCK, i / 15.f);
+    assert((key >> 4) == i);
+    rideKeys(&r, -1, key);
+    assert(r.jam.pressure == i / 15.f);
+  }
+  static Recording tape;
+  Race analog, r;
+  raceClass(&r, SLIDE_JAM);
+  analog = r;
+  uint8_t keys = 0;
+  int turn = 0;
+  float maxStand = 0, maxPump = 0;
+  while (r.phase == RIDING) {
+    assert(r.ticks < REPLAY_LIMIT);
+    if (!(r.ticks % 6)) {
+      turn = jamChoice(&r, &keys);
+      if (print)
+        printf("%d %d 1 %d\n", turn, !!(keys & HAND_SLIDE), !!(keys & AIR_BRAKE));
+    }
+    float pull = !(keys & HAND_SLIDE) ? 0 : keys & AIR_BRAKE ? .53f : 1.f;
+    recordRide(&tape, &r, turn, keys);
+    rideKeys(&analog, turn, jamKeys(HOLD_TUCK, pull));
+    sameRun(&r, &analog);
+    assert(fabsf(r.carve.rail) <= 1 && fabsf(r.carve.torso) <= 1 && fabsf(r.carve.yaw) < .652f);
+    if (r.carve.stand > .92f)
+      assert(fabsf(r.plant) < .439f);
+    maxStand = fmaxf(maxStand, r.carve.stand);
+    maxPump = fmaxf(maxPump, r.carve.pump);
+  }
+  assert(jamValid(&r) && r.ticks == 2758 && r.points == 9624 && r.jam.landed == 10 && r.jam.perfect == 10);
+  assert(r.jam.exit[0].handDown && !r.jam.exit[1].handDown && r.jam.exit[0].offset < -.4f &&
+         r.jam.exit[0].tucked && r.jam.exit[0].speed > 60);
+  assert(r.jam.banked > 120 && maxStand > .98f && maxPump > .71f);
+  assert(r.jam.split[0] == 910 && r.jam.split[9] == 974 && jamPractice(&r.jam) == 0);
+  Race copy;
+  seekRide(&tape, &copy, tape.length, NULL);
+  sameRun(&r, &copy);
+  // Re-enter each corner from the markers saved by the original run.
+  // Earlier starts may run across a preceding judgement. Only the
+  // chosen corner determines when control returns to the result card.
+  for (int i = 0; i < CORNERS; i++) {
+    for (int shift = 0; shift <= 211; shift += 211) {
+      Drill d = {.corner = i + 1};
+      startDrill(&d, &tape, OWN_RUN, r.jam.approach[i] - shift, NULL);
+      while (d.state == COUNTDOWN)
+        drillStep(&d, &tape, 0, 0);
+      assert(d.run.jam.completed <= i && d.run.s < corners[i].start);
+      while (d.state == IN_CONTROL) {
+        int t = d.run.ticks;
+        assert(t < tape.length);
+        drillStep(&d, &tape, tape.steer[t], tape.buttons[t]);
+      }
+      assert(d.state == COMPLETED && d.run.jam.completed == i + 1 && d.run.jam.last == r.jam.split[i]);
+      assert(!jamValid(&d.run));
+      startDrill(&d, &tape, OWN_RUN, r.jam.approach[i], NULL);
+      while (d.state == COUNTDOWN || d.state == IN_CONTROL)
+        drillStep(&d, &tape, 0, HOLD_TUCK);
+      assert(d.state == TRY_AGAIN && d.run.jam.completed == i + 1 && d.run.jam.last == 0);
+    }
+  }
+  seekRide(&tape, &copy, tape.length, NULL);
+  sameRun(&r, &copy);
+  // A single valid slide is insufficient for a medal. A failed run
+  // must never update a high score, even with a new individual best.
+  seekRide(&tape, &copy, 282, NULL);
+  rideKeys(&copy, 0, HOLD_TUCK | HAND_SLIDE);
+  rideKeys(&copy, 0, HOLD_TUCK | HAND_SLIDE);
+  while (copy.phase == RIDING)
+    rideKeys(&copy, 0, HOLD_TUCK);
+  assert(copy.phase == BEATEN && copy.points == 932 && copy.jam.split[0] > r.jam.split[0] &&
+         !jamValid(&copy));
+  copy.phase = WON;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.points++;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.jam.split[3]++;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.jam.exit[2].offset = NAN;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.jam.exit[2].speed = 0;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.jam.exit[2].tucked = 0;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.jam.longest--;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.jam.result[2] = HELD_ON;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.ticks = REPLAY_LIMIT + 1;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.phase = BEATEN;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.s = FINISH - 1;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.jam.completed--;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.jam.approach[4] = 0;
+  assert(!jamValid(&copy));
+  copy = r;
+  copy.s = NAN;
+  assert(!jamValid(&copy));
+}
+
 int main(int argc, char **argv) {
+  firstSlides();
+  mixedSlides();
+  slideJam(argc > 1 && !strcmp(argv[1], "jam"));
   passTests(argc > 1 && !strcmp(argv[1], "pass"));
   cupTests(argc > 1 && !strcmp(argv[1], "cup"));
   shoulderControls(argc > 1 && !strcmp(argv[1], "stance"));

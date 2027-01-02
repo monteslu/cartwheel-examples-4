@@ -112,6 +112,37 @@ static void rollers(int hand, unsigned paint) {
   coating = STEEL;
   rod(PT(.032f * hand, 0, 0), PT(.033f * hand, 0, 0), .0042f, .0042f, 0x2b2828, 12);
 }
+// The cut-outs leave a stiff section at each mounting plate. Flex
+// the laminate between them, including the ply edges and their normals.
+// The casters share these vertices. Keep a single unstressed profile
+// for the fleet, so unloading a board never accumulates rounding error.
+static float springAt(float z) {
+  float span = z / .304f;
+  return fmaxf(0, 1 - span * span);
+}
+static float deflection(float z, float load) {
+  float t = springAt(z);
+  return load * t * t;
+}
+typedef struct {
+  float height, drop, normal, slope;
+} Ply;
+enum { PLIES = 160 * (8 * 12 + 8 * 2 * 6) };
+static Ply spring[PLIES];
+static void bendDeck(Rig *r, const Carve *load, float tuck, float slide, float brake) {
+  float force = load ? load->pump : .31f * tuck + .47f * slide + .17f * brake;
+  float flex = roundf((.004f + .0073f * force) * 4000) * .00025f;
+  if (r->flex == flex)
+    return;
+  r->flex = flex;
+  P *point = r->maple->array, *normal = r->veneer->array;
+  for (int i = 0; i < PLIES; i++) {
+    point[i].y = spring[i].height - flex * spring[i].drop;
+    normal[i].z = spring[i].normal - flex * spring[i].slope;
+  }
+  r->maple->version++;
+  r->veneer->version++;
+}
 static void board(Rig *r, unsigned paint) {
   static const cw_surface_param params[] = {BEAM_PARAMS,
                                             LAMP_PARAMS,
@@ -129,9 +160,23 @@ static void board(Rig *r, unsigned paint) {
   cw_surface_set_texture(deckPaint, "fsboard", "panorama", cw_res_texture(surface[VISTA]));
   material(BOARD);
   laminate(paint);
+  if (n != PLIES)
+    CW_FATAL("Invalid Foreshore deck profile");
   baseplate(.344f, 1, paint);
   baseplate(-.344f, -1, paint);
-  flush();
+  t3_mesh *deck = (t3_mesh *)flush();
+  r->flex = -1;
+  r->maple = deck->geometry->attributes[T3_ATTR_POSITION];
+  r->veneer = t3_geometry_get_named_attribute(deck->geometry, "rim");
+  r->maple->usage = r->veneer->usage = T3_DYNAMIC_DRAW;
+  if (r == rigs) {
+    P *point = r->maple->array, *normal = r->veneer->array;
+    for (int i = 0; i < PLIES; i++) {
+      float z = point[i].z;
+      float slope = 4 * z * springAt(z) / (.304f * .304f);
+      spring[i] = (Ply){point[i].y, deflection(z, 1), normal[i].z, slope * normal[i].y};
+    }
+  }
   for (int k = 0; k < 2; k++) {
     int dir = k * 2 - 1;
     parent = r->axle[k] = mount(r->body, 0, .047f, dir * .344f);

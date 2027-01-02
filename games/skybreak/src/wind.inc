@@ -1,5 +1,5 @@
-enum { TUFTS = 2540 };
-static GrassStem stems[PATCHES + 1][TUFTS];
+enum { TUFTS = 2540, OPEN_TUFTS = 4112 };
+static GrassStem stems[PATCHES + 1][OPEN_TUFTS];
 static int stemCount[PATCHES + 1];
 static bool flexed[PATCHES];
 static P restMeadow[PATCHES][MAXV];

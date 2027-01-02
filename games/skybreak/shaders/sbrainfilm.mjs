@@ -1,3 +1,4 @@
+import { skyPanel } from './sbpanels.mjs';
 // Rain left in the grooves follows the same low points as the tyre
 // simulation. Disturbed water reflects the moving cloud deck. Thin
 // films darken the aggregate and leave isolated stones exposed.
@@ -67,7 +68,8 @@ export function rainFinish({ TSL, p }, q, grass, relief, washes, folds) {
         const bearing = ray.xz.mul(positionWorld.y.negate().add(3270)).add(drift.mul(up)).toVar();
         const az = atan(bearing.x, bearing.y.negate()).mul(0.159154943).add(0.5);
         const el = atan(up.mul(3270), max(0.001, length(bearing)));
-        const deck = texture(p.deck, vec2(az, clamp(el.mul(1.01859164).oneMinus(), 0.002, 0.998)))
+        const uv = vec2(az, clamp(el.mul(1.01859164).oneMinus(), 0.002, 0.998));
+        const deck = texture(p.deck, skyPanel(TSL, uv))
           .level(pool.mul(-2.9).add(5.6))
           .rgb.toVar();
         const dusk = smoothstep(0.344, 0.574, p.sun.y).oneMinus();

@@ -2,6 +2,12 @@
 
 ![Above the city on Crownline](art/launch.jpg)
 
+Select **Open Ridge** to race Red down the grass above the city.
+Dive across the inside of a bend to save metres. Ride up the bank
+on the right and cut back across the trail before the next drop.
+
+[Watch the 55 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.65.0/skybreak-open-ridge-0.65.0.mp4) · [Open Ridge controls](#open-ridge)
+
 Let the title run for five seconds. When Red jumps, press **Jump** or tap
 **Ride now** to take the bars in mid-air. Straighten up and tap **Down**
 just before the tyres touch. Hold **Display** and scrub back with **Brake**
@@ -1523,6 +1529,30 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## Open Ridge
+
+Pick **Open Ridge** from the title. Race Red for 755 metres down the
+lower face of Crownline. There are two steep drops and no reset to
+the centre line when you let go of the stick. Watch the grass on the
+left disappear into the valley. There is room to cut a corner there,
+but you can go over the edge.
+
+* **On the grid**, use Left or Right to change the light and Brake to
+  switch between Assisted and Direct steering. Pedal starts the clock.
+* **Over a crest**, hold Down for speed, release in the air and press
+  it again just before the tyres touch to pump the landing.
+* **On a right turn**, let the front wheel climb the bank. To jump
+  back across the trail, keep Down held, steer left and press Jump
+  as the bike turns back downhill. Steer right as you land.
+* **At the finish**, press Camera after a close race for a view down
+  the line. Rotate with Left or Right and zoom with Up or Down. Press
+  Jump to return to the grid, or Pedal for an immediate rematch.
+
+The clock follows the line your tyres take. A tight inside arc saves
+distance. A high line costs speed going up the bank, then gives some
+back on the way down. Your fastest winning time for each steering
+mode is saved separately. Open Ridge leaves Showdown standings alone.
+
 ## Showdown
 
 On the title screen, choose **Head to Head**. On the grid press
@@ -1749,6 +1779,24 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+The day and dusk skies and the mountain survey are kept at their
+original resolutions. CMake runs `scripts/skybreak-panels.mjs` to
+fold them into rows for devices with a 4096-pixel texture limit.
+Each build of those maps compares all four channels to the originals,
+including the overlap sampled by the filter at a seam.
+
+```sh
+tests/skybreak-rules.sh --open-ridge | cmp tests/skybreak-open-ridge.inputs -
+node tests/skybreak-open-ridge.mjs webgpu --tour --full
+node tests/skybreak-open-ridge.mjs gl --direct --late --shoulder --full
+node tests/skybreak-open-ridge.mjs webgpu --film
+```
+
+The full run uses a temporary save, reopens the cart, rides up the
+bank, lands a transfer and tests a fall and restart. The film is
+written under `out/skybreak-open-ridge/`.
+
 
 For remote GPU pool runs, set `CW_GPU_FETCH_GATE=0` to fetch only
 files written during the run. This avoids copying older captures from

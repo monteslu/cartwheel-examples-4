@@ -249,9 +249,12 @@ static int riverRecord(const RecordBook *book, int direct) {
 }
 // Keep the original two sets of results in their existing slots.
 // Cathedral has unused words immediately before the speed records.
-enum { RAIN_FIRST = TRAP_FIRST - 2 };
+enum { RAIN_FIRST = TRAP_FIRST - 2, RIDGE_FIRST = RAIN_FIRST - 2 };
 _Static_assert(RAIN_FIRST > 1620 / 45, "Keep wet times out of the Cathedral replay");
+_Static_assert(RIDGE_FIRST > 1620 / 45, "Keep ridge times out of the Cathedral replay");
 static int duelRecord(const RecordBook *book, int direct, int id) {
+  if (id == OPEN_RIDGE)
+    return book->flips[CATHEDRAL][RIDGE_FIRST + !!direct];
   if (id == AFTER_RAIN)
     return book->flips[CATHEDRAL][RAIN_FIRST + !!direct];
   return id == HIGH_WIRE ? book->flips[NARROWS][RIVER_FIRST + 2 + !!direct] : riverRecord(book, direct);
@@ -260,7 +263,9 @@ static bool storeRiver(RecordBook *book, const Ride *bike) {
   if (!bike->river.active || bike->phase != FIRST || bike->practice || bike->river.time <= 0 ||
       bike->river.time > UINT16_MAX)
     return false;
-  uint16_t *best = bike->river.rain
+  uint16_t *best = bike->river.open
+                       ? &book->flips[CATHEDRAL][RIDGE_FIRST + !!bike->direct]
+                       : bike->river.rain
                        ? &book->flips[CATHEDRAL][RAIN_FIRST + !!bike->direct]
                        : &book->flips[NARROWS][RIVER_FIRST + 2 * !!bike->river.wire + !!bike->direct];
   if (*best && *best <= bike->river.time)

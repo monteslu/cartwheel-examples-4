@@ -3,6 +3,7 @@ import { image, random, air } from './fsair.mjs';
 import { lamps, lowBeams } from './fslamps.mjs';
 import { wetSeal } from './fsrunoff.mjs';
 import { highRoad } from './fskestrel.mjs';
+import { chalk } from './fschalk.mjs';
 export const name = 'fsseal';
 export const params = {
   aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', echo:'vec4', frontPair:'vec4',backPair:'vec4',palms:'vec4',blueFront:'vec4',blueRear:'vec4',
@@ -156,7 +157,8 @@ export function surface(ctx) {
     stripe:stencil,field});
   // Dry wheels deposit urethane dust. A sliding wheel in the rain
   // squeezes water out instead, exposing a narrow stripe of asphalt.
-  const albedo = mix(pass.colour,vec3(.67,.424,.296),slide.mul(fleck).mul(p.squall.x.oneMinus()));
+  const marked = chalk(ctx,pass.colour,q,pixel,tread,beds,fines,rough,stone,wear);
+  const albedo = mix(marked,vec3(.67,.424,.296),slide.mul(fleck).mul(p.squall.x.oneMinus()));
   // A worn centre line and the rarely swept verge reflect differently.
   const detail = smoothstep(.044,.296,face);
   const ripple = rough.xw.mul(.143).add(micro.yz.mul(.131)).add(fines.xy.mul(.059))
