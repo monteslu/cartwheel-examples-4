@@ -20,11 +20,11 @@ static void resultHeader(const char *outcome, cw_color ink) {
   skyBand(1190, 1920, 0, 1080, C(0x071726ef), C(0x05111efe));
   wordmark(1196, 98);
   static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT", "TRAIL"};
-  label(heavy, g.river.active ? "RIVER RUN" : g.copycat ? "COPYCAT" : events[mode], 1722, 99, 32, 3, APRICOT);
+  label(heavy, g.river.active ? (g.river.wire ? "HIGH WIRE" : "RIVER RUN") : g.copycat ? "COPYCAT" : events[mode], 1722, 99, 32, 3, APRICOT);
   resultLine(157);
   char subtitle[72];
   if (g.river.active)
-    snprintf(subtitle, sizeof subtitle, "Crownline    /    %d m    /    %s", (int)roundf(wheelDistance(RIVER_FINISH)), g.direct ? "Direct" : "Assisted");
+    snprintf(subtitle, sizeof subtitle, "Crownline    /    %d m    /    %s", (int)roundf(duelLength()), g.direct ? "Direct" : "Assisted");
   else if (g.sprint)
     snprintf(subtitle, sizeof subtitle, "%s    /    %s", name[g.route], sprintName[g.route][g.sprint - 1]);
   else if (g.trail && g.gap.runs)
@@ -37,8 +37,10 @@ static void resultHeader(const char *outcome, cw_color ink) {
 }
 static void resultActions(void) {
   resultLine(818);
-  if (g.sprint || g.cup) {
-    keyLine(g.sprint ? "{jump}  Next sprint" : "{jump}  Next round", 1194, 887, 34, CW_WHITE);
+  if (g.sprint || g.cup || g.river.active) {
+    const char *next = g.river.active ? (g.river.wire ? "{jump}  River Run" : "{jump}  High Wire") :
+                            g.sprint ? "{jump}  Next sprint" : "{jump}  Next round";
+    keyLine(next, 1194, 887, 34, CW_WHITE);
     keyLine("{pedal}  Retry", 1471, 887, 34, CW_WHITE);
     keyLine("{back}  Routes", 1668, 887, 34, CW_WHITE);
   } else {

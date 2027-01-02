@@ -1,24 +1,33 @@
 import { covered } from './sbsample.mjs';
 import { silhouettes, riderShade } from './sbshade.mjs';
-import { crossHill } from './sbwind.mjs';
+import { sprig, windOffset } from './sbwind.mjs';
+import { leaves, undergrowth } from './sbleaves.mjs';
 // Flexible grass and rigid debris share each patch. The root has zero
 // travel, the knee bends less than the tip, and stones stay anchored.
 export const name = 'sbblade';
-export const params = { sun: 'vec3', wind: 'float', focus:'float',...silhouettes, toe: 'vec4', heel: 'vec4' };
+export const params = {
+  sun: 'vec3',
+  wind: 'float',
+  focus: 'float',
+  ...silhouettes,
+  toe: 'vec4',
+  heel: 'vec4',
+  ...leaves,
+};
 
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
-  const { attribute, positionWorld, cameraPosition, dot, normalize, vec3, vec4,
-    smoothstep, max, clamp, pow, length } = TSL;
-  const blade = covered(TSL, attribute('plume', 'vec4'));
+  const { positionWorld, cameraPosition, dot, normalize, vec3, vec4, smoothstep, max, clamp, pow, length } =
+    TSL;
+  const blade = covered(TSL, sprig(TSL));
+  const sign = TSL.step(0, TSL.attribute('plume', 'vec2')).oneMinus();
+  const edgeBits = covered(TSL, TSL.vec2(sign.x.sub(sign.y), max(sign.x, sign.y)));
   const at = base.position;
-  const { gust, crosswind } = crossHill(TSL, at, p.wind);
   // Sink the tips into the distant sward before new strips enter view.
   // The fixed terrain mesh supplies the colour behind those tufts.
   const far = smoothstep(37, 62, length(cameraPosition.sub(at)));
-  const position = at.add(vec3(gust, gust.mul(gust).mul(-.51), crosswind).mul(blade.w))
-    .sub(vec3(0, far.mul(blade.w).mul(1.27), 0));
-  const shade = riderShade(TSL,p,positionWorld);
+  const position = at.add(windOffset(TSL, at, p.wind, blade.w)).sub(vec3(0, far.mul(blade.w).mul(1.27), 0));
+  const shade = riderShade(TSL, p, positionWorld);
   const eye = normalize(cameraPosition.sub(positionWorld));
   const rim = pow(max(0, dot(eye.negate(), p.sun)), 4);
   const transmission = smoothstep(0, 0.13, blade.w).mul(rim);
@@ -28,25 +37,55 @@ export function surface({ TSL, p, base, caster }) {
   const line = p.toe.xyz.sub(p.heel.xyz);
   const rear = positionWorld.sub(p.heel.xyz);
   const front = positionWorld.sub(p.toe.xyz);
-  const t = clamp(dot(rear,line).mul(.657),0,1);
+  const t = clamp(dot(rear, line).mul(0.657), 0, 1);
   const across = rear.sub(line.mul(t));
-  const wheel = (q, load) => TSL.exp(dot(q,q).mul(-43)).mul(load);
-  const tyres = wheel(rear,p.heel.w).add(wheel(front,p.toe.w));
-  const body = TSL.exp(dot(across,across).mul(-5.5));
-  const load = TSL.mix(p.heel.w,p.toe.w,t);
-  const contact = tyres.mul(.58).add(body.mul(load).mul(.34));
+  const wheel = (q, load) => TSL.exp(dot(q, q).mul(-43)).mul(load);
+  const tyres = wheel(rear, p.heel.w).add(wheel(front, p.toe.w));
+  const body = TSL.exp(dot(across, across).mul(-5.5));
+  const load = TSL.mix(p.heel.w, p.toe.w, t);
+  const contact = tyres.mul(0.58).add(body.mul(load).mul(0.34));
   // A rolling leaf shifts from diffuse to a slender waxy reflection.
   // Ease out the flash on subpixel blades and faces at grazing angles.
-  const u = TSL.dFdx(positionWorld).toVar(), v = TSL.dFdy(positionWorld).toVar();
-  const face = TSL.cross(u,v).toVar();
-  const normal = face.mul(TSL.float(1).div(TSL.sqrt(max(.0000000000000001,dot(face,face)))));
+  const u = TSL.dFdx(positionWorld).toVar(),
+    v = TSL.dFdy(positionWorld).toVar();
+  const face = TSL.cross(u, v).toVar();
+  const normal = face.mul(TSL.float(1).div(TSL.sqrt(max(0.0000000000000001, dot(face, face)))));
   const half = normalize(eye.add(p.sun));
-  const sheen = pow(clamp(TSL.abs(dot(half,normal)),0,1),18);
-  const clear = smoothstep(.044,.28,TSL.abs(dot(eye,normal)))
-    .mul(smoothstep(.00027,.00167,max(dot(u,u),dot(v,v))).oneMinus());
-  const flash = smoothstep(.011,.17,blade.w).mul(sheen).mul(clear);
-  const silk = blade.rgb.mul(vec3(.98,.73,.39)).mul(flash);
-  const color = blade.xyz.mul(edge).add(silk).mul(shade).mul(max(.13, contact.oneMinus()));
+  const sheen = pow(clamp(TSL.abs(dot(half, normal)), 0, 1), 18);
+  const clear = smoothstep(0.044, 0.28, TSL.abs(dot(eye, normal))).mul(
+    smoothstep(0.00027, 0.00167, max(dot(u, u), dot(v, v))).oneMinus(),
+  );
+  const flash = smoothstep(0.011, 0.17, blade.w).mul(sheen).mul(clear);
+  const silk = blade.rgb.mul(vec3(0.98, 0.73, 0.39)).mul(flash);
+  const cast = undergrowth(TSL, p, positionWorld).mul(smoothstep(0.012, 0.27, blade.g));
+  const scattered = vec3(0.67, 0.55, 0.39).mul(cast).oneMinus();
+  // Fold the lit face towards its midrib. Work in screen derivatives
+  // to drop the vein before the whole leaf fits in a single pixel.
+  const lateral = edgeBits.x;
+  const offset = TSL.abs(lateral);
+  const width = TSL.abs(TSL.dFdx(lateral)).add(TSL.abs(TSL.dFdy(lateral)));
+  const near = smoothstep(0.16, 0.71, width).oneMinus().mul(edgeBits.y);
+  const vein = smoothstep(0.008, 0.13, offset).oneMinus();
+  const fold = lateral.mul(0.51).add(TSL.sin(lateral.mul(7.44)).mul(0.117));
+  const ray = normalize(
+    u
+      .mul(TSL.dFdx(lateral))
+      .add(v.mul(TSL.dFdy(lateral)))
+      .add(vec3(0.00000001)),
+  );
+  const facing = TSL.select(dot(normal, eye).lessThan(0), normal.negate(), normal);
+  const roll = normalize(facing.add(ray.mul(fold)));
+  const lobe = pow(clamp(dot(roll, half), 0, 1), 27);
+  const gloss = vec3(0.96, 0.85, 0.61).mul(lobe.mul(0.46).add(vein.mul(0.24)));
+  const rimShade = dot(roll, p.sun).sub(dot(facing, p.sun)).mul(0.78).sub(offset.mul(offset).mul(0.23));
+  const veinLight = gloss.add(rimShade).mul(near).add(1);
+  const color = blade.xyz
+    .mul(edge)
+    .mul(veinLight)
+    .add(silk)
+    .mul(shade)
+    .mul(scattered)
+    .mul(max(0.13, contact.oneMinus()));
   const range = length(cameraPosition.sub(positionWorld));
   const mask = p.focus.mul(smoothstep(0, 25, range).oneMinus()).oneMinus();
   return { position, output: vec4(color.mul(base.color.rgb).add(base.emissive), mask) };

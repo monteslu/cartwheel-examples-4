@@ -18,6 +18,8 @@ basic+vcol+trans+ds
 lambert+ds+l0000+xsbtread
 # extend: ../shaders/sbcrag.mjs
 lambert+ds+l0000+xsbcrag
+# extend: ../shaders/sbcanopy.mjs
+lambert+ds+l0000+xsbcanopy
 # extend: ../shaders/sbblade.mjs
 lambert+ds+l0000+xsbblade
 # extend: ../shaders/sbsward.mjs

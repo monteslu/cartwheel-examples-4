@@ -9,6 +9,7 @@ static cw_sound sounds[FOLEY_COUNT];
 static cw_sound rolling, airNoise, ratchet, fans, scrub, straw, rapidsSound;
 static cw_voice trail, headwind, freewheel, spectators, stones, grass, waterfall;
 static float rushGain, hubGain, soilGain, sodGain;
+static cw_voice redTyres, redWheel;
 static int cheering, shoutTicks, callDelay;
 static cw_voice mountainside;
 static cw_voice loopAtRest(cw_sound source) {
@@ -108,11 +109,15 @@ static void startBeds(void) {
   trail = loopAtRest(rolling);
   headwind = loopAtRest(airNoise);
   freewheel = loopAtRest(ratchet);
+  redTyres = loopAtRest(scrub);
+  redWheel = loopAtRest(ratchet);
 }
 static void stopBeds(void) {
   cw_voice_set_volume(trail, 0);
   cw_voice_set_volume(headwind, 0);
   cw_voice_set_volume(freewheel, 0);
+  cw_voice_set_volume(redTyres, 0);
+  cw_voice_set_volume(redWheel, 0);
   if (shoutTicks)
     cw_voice_stop(mountainside, .117f);
   shoutTicks = callDelay = 0;
@@ -124,7 +129,33 @@ static void stopBeds(void) {
   rushGain = hubGain = soilGain = sodGain = 0;
   cheering = 0;
 }
+// Red can be on either side or just out of sight in the helmet.
+// The hub spins through a jump while the tyre hiss falls away.
+static void redSound(float gain) {
+  if (!g.river.active) {
+    cw_voice_set_volume(redTyres,0);
+    cw_voice_set_volume(redWheel,0);
+    return;
+  }
+  float offset = g.duel.line - g.x;
+  float ahead = -g.river.margin;
+  float height = g.guide.height - g.bike.height;
+  float d2 = offset*offset + ahead*ahead + height*height;
+  float pan = .88f * offset / sqrtf(.38f + offset*offset + .18f * ahead*ahead);
+  float speed = fminf(1, g.guide.speed / 29);
+  float near = gain * speed / (1 + .143f * d2);
+  float air = turnProgress(g.guide.height * 6);
+  float closing = (g.bike.speed-g.guide.speed) * ahead / sqrtf(.85f+d2);
+  float pitch = (.68f + .83f * speed) * (1 + .003f * closing);
+  cw_voice_set_pan(redTyres,pan);
+  cw_voice_set_pitch(redTyres,.79f * pitch);
+  cw_voice_set_volume(redTyres,.48f * near * (1-air));
+  cw_voice_set_pan(redWheel,pan);
+  cw_voice_set_pitch(redWheel,1.16f * pitch);
+  cw_voice_set_volume(redWheel,near * (.125f+.24f*air));
+}
 static void mountainSound(float speed, float gain, bool coast) {
+  redSound(gain);
   // Trail can come to rest on a gradient. The ridge wind continues
   // after the tread and pawls stop, even under a held brake.
   float rollingGain = turnProgress(speed / 3.8f);
@@ -492,7 +523,11 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(HUB, .4f, .83f + .09f * abs(g.pass), side);
     cw_input_rumble(0, side < 0 ? .22f : .09f, side > 0 ? .22f : .09f, 78);
   }
-  if (!g.cup && !g.sprint && !g.freeride && oldGap < 0 && g.s >= g.rival)
+  if (g.river.active && ((oldGap < 0 && g.s >= g.rival) || (oldGap >= 0 && g.s < g.rival))) {
+    float side = g.duel.line < g.x ? -.77f : .77f;
+    hitSound(WHOOSH, .32f, oldGap < 0 ? .87f : 1.18f, side);
+    cw_input_rumble(0, side < 0 ? .16f : .04f, side > 0 ? .16f : .04f, 63);
+  } else if (!g.cup && !g.sprint && !g.freeride && oldGap < 0 && g.s >= g.rival)
     hitSound(WHOOSH, g.passNotice ? .76f : .57f, .86f, rivalLine(g.rival, g.s) < g.x ? -.67f : .67f);
 }
 static void shutdownRide(void *u) {

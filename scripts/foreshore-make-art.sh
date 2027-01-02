@@ -9,6 +9,11 @@ font=games/foreshore/assets/fonts/Lato-BlackItalic.ttf
 capture() {
   magick "$src/$1-webgpu.png" -sampling-factor 4:4:4 -quality "${3:-96}" "$art/${2:-$1}.jpg"
 }
+if [[ "${1:-}" == --cup ]]; then
+  capture cupTitle title 89
+  capture cupFinish cup 86
+  exit 0
+fi
 capture controls title 89
 capture rearPack1150 look-back 87
 if [[ "${1:-}" == --controls ]]; then exit 0; fi

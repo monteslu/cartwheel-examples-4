@@ -5,11 +5,11 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
+    { "path": "high-wire.jpg", "label": "Race shoulder to shoulder on High Wire" },
     { "path": "river-run.jpg", "label": "Follow the red jersey over the rim in River Run" },
     { "path": "skim.jpg", "label": "Skim the stream on one wheel above Crownline" },
     { "path": "helmet-saddle.jpg", "label": "Leave the cliff in Helmet view at Saddle" },
     { "path": "earth-eagle.jpg", "label": "Ride beside the eagle on the first drop" },
-    { "path": "transfer.jpg", "label": "Whip across the rut on Crownline" },
     { "path": "volt-triple.jpg", "label": "Tuck into a triple above Saint Vertigo" }
   ]
 }

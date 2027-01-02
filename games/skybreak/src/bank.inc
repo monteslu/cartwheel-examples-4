@@ -25,6 +25,7 @@ static void foldedGrass(P foot, P tip, P width, P normal, Tint root, Tint sun, f
   leaf(right, back, bendAt);
   leaf(left, front, bendAt);
   leaf(tip, sun, height);
+  leafEdges(true);
 }
 static void growBank(int id, int slot) {
   if (bareRock())
@@ -106,6 +107,7 @@ static void growBank(int id, int slot) {
               vertex(add(foot, half), root, 0, 0);
               vertex(t3_vec3_sub(foot, half), root, 0, 0);
               leaf(tip, blade, height);
+              leafEdges(false);
             }
           }
         }

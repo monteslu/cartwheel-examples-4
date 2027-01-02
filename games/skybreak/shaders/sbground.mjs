@@ -1,6 +1,7 @@
 import { valleyAir } from './sbvalley.mjs';
 import { covered } from './sbsample.mjs';
 import { crossHill } from './sbwind.mjs';
+import { leaves, undergrowth } from './sbleaves.mjs';
 export const albedo = { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true, srgb: true };
 export const params = {
   earth: albedo,
@@ -9,6 +10,7 @@ export const params = {
   sun: 'vec3',
   grass: 'vec3',
   haze: 'vec4', focus: 'float', wind: 'float',
+  axisU:'vec3',axisV:'vec3',...leaves,
 };
 
 // Convert a displacement in metres into a gradient on the actual
@@ -68,7 +70,9 @@ export function relief({ TSL, p, base }, albedo, height, specular, ledges = null
   const depth = distance.mul(p.haze.w);
   const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));
   const mask = p.focus.mul(smoothstep(0, 25, distance).oneMinus()).oneMinus();
-  const surface = color.mul(base.color.rgb).add(base.emissive);
+  const leafShade = undergrowth(TSL,p,positionWorld).mul(sunlit);
+  const shadow = TSL.vec3(.72,.65,.42).mul(leafShade).oneMinus();
+  const surface = color.mul(shadow).mul(base.color.rgb).add(base.emissive);
   if (ledges) {
     // The cliff and the city beneath it share a single column of air.
     // The upper grass can see the sun above a shaded riverbank.
@@ -90,7 +94,16 @@ export function meadow({ TSL, p }) {
   const raw = abs(normalize(cross(dFdx(point), dFdy(point)))).toVar();
   const planes = raw.mul(raw).mul(raw).toVar();
   const weights = planes.div(max(0.001, planes.x.add(planes.y).add(planes.z))).toVar();
-  const noise = (st) => texture(p.field, st.div(256)).sub(0.5).toVar();
+  // Resolve the root mat below the foot of a blade. The photographed
+  // sward is colour, not a height map. Differentiating a bilinear texel
+  // under the long lens used to carve a square border around each sample.
+  const footprint = max(dot(dFdx(point), dFdx(point)), dot(dFdy(point), dFdy(point))).toVar();
+  const close = smoothstep(.00000065, .000024, footprint).oneMinus().toVar();
+  const noise = (st) => {
+    const f = TSL.fract(st.sub(.5)).toVar();
+    const delta = smoothstep(0,1,f).sub(f);
+    return texture(p.field, st.add(delta.mul(close)).div(256)).sub(.5).toVar();
+  };
   const q = vec2(point.x.add(point.z.mul(0.57)), point.y.sub(point.z.mul(0.73)));
   const slope = noise(q.mul(vec2(0.048, 0.096)));
   const block = noise(q.mul(vec2(0.39, 0.6)).add(slope.wy));
@@ -157,7 +170,6 @@ export function meadow({ TSL, p }) {
   // direct light before the low carpet under them comes into the sun.
   const meadowHue = mix(vec3(.055,.101,.019),vec3(.092,.125,.018),patch);
   const broad = meadowHue.mul(mass);
-  const footprint = max(dot(dFdx(point), dFdx(point)), dot(dFdy(point), dFdy(point)));
   const meadow = smoothstep(.00085, .021, footprint);
   const relief = TSL.clamp(whisker.mul(.66).add(rake.z.mul(.47)).add(seed.y.mul(.34)).add(nap.x.mul(.32))
     .add(splash.mul(.18)).add(.98), .48, 1.68);
@@ -167,6 +179,42 @@ export function meadow({ TSL, p }) {
   const scatter = sunlit.mul(facing.mul(.67).add(.31)).mul(rough.mul(.31).add(.24).add(splash.mul(.51)));
   const sun = vec3(.9,.83,.38).mul(scatter).add(.95);
   const straw = vec3(.151,.114,.043).mul(ears).mul(sunlit.mul(.68).add(.41));
-  const grass = stems.mul(tint).mul(p.grass).mul(sun).add(straw);
-  return { raw, slope, block, chips, triplanar, noise, q, grass: grass.toVar(), stems };
+  // Cross two smaller fields at the base of the longer fescue. Warp
+  // their coordinates by different amounts to keep long banks continuous.
+  const fine = TSL.Fn(() => {
+    const patchSample = TSL.vec4(0).toVar();
+    TSL.If(close.greaterThan(0), () => {
+      const north = pasture.add(tuft.xy.mul(.113)).add(sweep.xy.mul(.24));
+      const east = cliff.sub(knot.zy.mul(.075)).add(zone.xw.mul(.43));
+      // Evaluate on each tangent plane. Never blend texture coordinates
+      // through an edge where a small change of normal spans several metres.
+      const level = TSL.log2(max(1,footprint.mul(1680000))).mul(.5);
+      const detailA = texture(p.sod,north.mul(1.127)).level(level).rgb;
+      const detailB = texture(p.sod,east.mul(1.283)).level(level).rgb;
+      const tilted = vec2(north.x.mul(.736).sub(north.y.mul(.676)),
+                          north.y.mul(.736).add(north.x.mul(.676)));
+      const layer = texture(p.sod,tilted.mul(1.59).add(fleck.wx.mul(.064))).level(level.add(.45)).rgb;
+      const carpet = mix(mix(detailA,detailB,wall),layer,
+                         smoothstep(-.35,.41,knot.y.add(fleck.z)).mul(.81).mul(wall.oneMinus()));
+      // Separate strands carry a smooth profile from shaded root to edge.
+      // Narrow veins cross the longer fibres along an unrelated direction.
+      const a = vec2(line.x.mul(34.3),line.y.mul(170.6)).add(fleck.zw.mul(.59));
+      const b = vec2(line.x.mul(198.4).add(line.y.mul(81.5)),
+                     line.y.mul(51.2).sub(line.x.mul(21.1))).sub(fleck.xz.mul(.72));
+      const fibre = st => {
+        const t = TSL.fract(st.sub(.5)).toVar();
+        return texture(p.field,st.add(smoothstep(0,1,t).sub(t)).div(256)).level(0).sub(.5);
+      };
+      const layA = fibre(a), layB = fibre(b);
+      const strands = layA.x.mul(.76).add(layB.z.mul(.41)).add(nap.x.mul(.24));
+      const height = strands.mul(.0027).add(rake.z.mul(.0042)).add(seed.w.mul(.0026))
+        .add(nap.y.mul(.0022)).add(.0055);
+      patchSample.assign(TSL.vec4(carpet.mul(strands.mul(.42).add(.97)), height));
+    });
+    return patchSample;
+  })().toVar();
+  const living = mix(stems,fine.rgb.mul(mass.mul(.38).add(.61)),close.mul(.59));
+  const grass = living.mul(tint).mul(p.grass).mul(sun).add(straw);
+  const turf = mix(stems.g.mul(.051),fine.a,close);
+  return { raw, slope, block, chips, triplanar, noise, q, grass: grass.toVar(), stems, turf };
 }

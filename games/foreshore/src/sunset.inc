@@ -201,6 +201,7 @@ static void projectSun(P origin) {
   direction("fsdapple", "lightAt", origin);
   direction("fstraffic", "lightAt", origin);
   direction("fsleathers", "lightAt", origin);
+  direction("fssilk", "lightAt", origin);
   direction("fsshadow", "lightAt", origin);
   t3_object_update_matrix_world(world, false);
   for (int i = 0; i < projectionCount; ++i) {

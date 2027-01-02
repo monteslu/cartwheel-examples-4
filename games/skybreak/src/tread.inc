@@ -5,12 +5,13 @@ static t3_material *trailMaterial, *cragMaterial, *parkMaterial;
 static t3_texture *soilNoise;
 static t3_vec4 trailCoord[MAXV];
 static t3_material *landMaterial(const char *name, int albedo, t3_texture *field, t3_texture *paths) {
-  static const cw_surface_param params[] = {{"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},
-                                            {"field", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3},
-                                            {"grass", CW_SURFACE_VEC3},    {"haze", CW_SURFACE_VEC4},
-                                            {"focus", CW_SURFACE_FLOAT},   {"wind", CW_SURFACE_FLOAT},
-                                            {"contact", CW_SURFACE_VEC4},  {"roll", CW_SURFACE_VEC4}};
-  enum { COMMON = 8 };
+  static const cw_surface_param params[] = {
+      {"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},    {"field", CW_SURFACE_TEXTURE},
+      {"sun", CW_SURFACE_VEC3},      {"grass", CW_SURFACE_VEC3},     {"haze", CW_SURFACE_VEC4},
+      {"focus", CW_SURFACE_FLOAT},   {"wind", CW_SURFACE_FLOAT},     {"axisU", CW_SURFACE_VEC3},
+      {"axisV", CW_SURFACE_VEC3},    {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4},
+      {"contact", CW_SURFACE_VEC4},  {"roll", CW_SURFACE_VEC4}};
+  enum { COMMON = 12 };
   static cw_surface_param crown[COMMON + 4];
   if (paths) {
     memcpy(crown, params, COMMON * sizeof *params);

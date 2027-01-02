@@ -6,8 +6,8 @@ typedef struct {
   float phase, light;
   int start;
 } TimingPole;
-static TimingPole timing[2];
-static t3_mesh *riverGate;
+static TimingPole timing[2][2];
+static t3_mesh *riverGate[2];
 
 static void billow(TimingPole p, int tick, P *position, Tint *colour) {
   float t = tick / 60.f;
@@ -48,16 +48,13 @@ static void billow(TimingPole p, int tick, P *position, Tint *colour) {
     }
   }
 }
-static void riverFinish(void) {
-  riverGate = NULL;
-  if (route != CROWNLINE || !uncut)
-    return;
-  P up = uphillNormal(RIVER_FINISH, incline(RIVER_FINISH));
-  float angle = bearing(RIVER_FINISH);
+static void raceFlags(int wire, float station) {
+  P up = uphillNormal(station, incline(station));
+  float angle = bearing(station);
   for (int i = 0; i < 2; i++) {
     int side = 2 * i - 1;
-    float x = side * (edge(route, RIVER_FINISH) + .19f);
-    P foot = ground(RIVER_FINISH, x);
+    float x = side * (edge(route, station) + .19f);
+    P foot = ground(station, x);
     P out = lateral(angle, side);
     P axis = unit(add(up, mul(out, .092f)));
     P tip = add(foot, mul(axis, 4.6f));
@@ -70,22 +67,33 @@ static void riverFinish(void) {
     rod(add(tip, mul(axis, -.153f)), tip, .049f, .051f, 0xff631f, 9);
     if (n + FLAG_VERTS > MAXV)
       CW_FATAL("Timing poles exceed the course batch");
-    timing[i] = (TimingPole){tip, axis, out, unit(cross(axis, out)), i ? 1.2f : 5.34f, cloudCover(tip), n};
-    billow(timing[i], 0, xyz + n, rgb + n);
+    timing[wire][i] =
+        (TimingPole){tip, axis, out, unit(cross(axis, out)), i ? 1.2f : 5.34f, cloudCover(tip), n};
+    billow(timing[wire][i], 0, xyz + n, rgb + n);
     n += FLAG_VERTS;
   }
-  riverGate = (t3_mesh *)flush();
+  riverGate[wire] = (t3_mesh *)flush();
+}
+static void riverFinish(void) {
+  riverGate[0] = riverGate[1] = NULL;
+  if (route != CROWNLINE || !uncut)
+    return;
+  raceFlags(0, RIVER_FINISH);
+  raceFlags(1, WIRE_FINISH);
 }
 static void timeRiver(void) {
-  if (!riverGate)
+  if (!riverGate[0])
     return;
-  riverGate->base.visible = g.river.active;
-  if (!g.river.active || g.s < 30)
+  int wire = !!g.river.wire;
+  riverGate[!wire]->base.visible = false;
+  t3_mesh *gate = riverGate[wire];
+  gate->base.visible = g.river.active;
+  if (!g.river.active || g.s < raceLine(&g) - 96)
     return;
-  t3_attribute *pos = riverGate->geometry->attributes[T3_ATTR_POSITION];
-  t3_attribute *color = riverGate->geometry->attributes[T3_ATTR_COLOR];
+  t3_attribute *pos = gate->geometry->attributes[T3_ATTR_POSITION];
+  t3_attribute *color = gate->geometry->attributes[T3_ATTR_COLOR];
   for (int i = 0; i < 2; i++) {
-    TimingPole p = timing[i];
+    TimingPole p = timing[wire][i];
     billow(p, g.tick, (P *)pos->array + p.start, (Tint *)color->array + p.start);
   }
   pos->version++;

@@ -1,14 +1,27 @@
 // Wind and cast shadows are sampled on the GPU across the entire strip.
 // Only stems under passing tyres need new positions from the simulation.
 static t3_material *blades;
+#include "canopy.inc"
 static float bend[MAXV];
+static uint8_t bladeEdge[MAXV];
+// Two sign bits describe the left cut, right cut and tip. Shared points
+// on a folded leaf carry the same value through both triangles.
+static void leafEdges(bool folded) {
+  static const uint8_t ribbon[] = {1, 2, 1, 1, 2, 2, 2, 1, 3};
+  static const uint8_t shoot[] = {1, 2, 3};
+  if (folded)
+    memcpy(bladeEdge + n - 9, ribbon, sizeof ribbon);
+  else
+    memcpy(bladeEdge + n - 3, shoot, sizeof shoot);
+}
 static void makeBlades(void) {
   static const cw_surface_param params[] = {
-      {"sun", CW_SURFACE_VEC3},     {"wind", CW_SURFACE_FLOAT},   {"focus", CW_SURFACE_FLOAT},
-      {"axisU", CW_SURFACE_VEC3},   {"axisV", CW_SURFACE_VEC3},   {"player", CW_SURFACE_VEC4},
-      {"other", CW_SURFACE_VEC4},   {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE},
-      {"third", CW_SURFACE_VEC4},   {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},
-      {"gold", CW_SURFACE_TEXTURE}, {"toe", CW_SURFACE_VEC4},     {"heel", CW_SURFACE_VEC4}};
+      {"sun", CW_SURFACE_VEC3},       {"wind", CW_SURFACE_FLOAT},   {"focus", CW_SURFACE_FLOAT},
+      {"axisU", CW_SURFACE_VEC3},     {"axisV", CW_SURFACE_VEC3},   {"player", CW_SURFACE_VEC4},
+      {"other", CW_SURFACE_VEC4},     {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE},
+      {"third", CW_SURFACE_VEC4},     {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},
+      {"gold", CW_SURFACE_TEXTURE},   {"toe", CW_SURFACE_VEC4},     {"heel", CW_SURFACE_VEC4},
+      {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbblade",
                                               .params = params,
                                               .param_count = sizeof params / sizeof params[0],
@@ -70,17 +83,22 @@ static void leaf(P a, Tint c, float flex) {
   vertex(a, c, 0, 0);
   bend[n - 1] = flex;
 }
+// Use the exact integer range of two float attributes for four 12-bit
+// channels. Square-root coding preserves detail in the shaded roots and
+// still carries linear highlights up to 9. Decode before interpolation.
+static float grassValue(float x) { return roundf(fminf(4095, 1365 * sqrtf(fmaxf(0, x)))); }
 static void storeMeadow(t3_mesh **mesh, int capacity) {
   if (n > capacity)
     CW_FATAL("Grass patch exceeds its vertex buffer");
   if (!*mesh) {
     t3_geometry *geo = t3_geometry_new();
     t3_attribute *pos = t3_attribute_new(T3_FLOAT32, NULL, capacity, 3);
-    t3_attribute *tint = t3_attribute_new(T3_FLOAT32, NULL, capacity, 4);
+    t3_attribute *tint = t3_attribute_new(T3_FLOAT32, NULL, capacity, 2);
     pos->usage = tint->usage = T3_DYNAMIC_DRAW;
     t3_geometry_set_attribute(geo, T3_ATTR_POSITION, pos);
     t3_geometry_set_named_attribute(geo, "plume", tint);
     *mesh = t3_mesh_new(geo, blades);
+    registerLeaves(*mesh);
     (*mesh)->base.frustum_culled = false;
     t3_object_add((t3_object *)world, *mesh);
     t3_release(*mesh);
@@ -94,10 +112,15 @@ static void storeMeadow(t3_mesh **mesh, int capacity) {
   t3_attribute *pos = geo->attributes[T3_ATTR_POSITION];
   t3_attribute *tint = t3_geometry_get_named_attribute(geo, "plume");
   memcpy(pos->array, xyz, n * sizeof *xyz);
-  t3_vec4 *plumes = tint->array;
-  for (int k = 0; k < n; ++k)
-    plumes[k] = (t3_vec4){rgb[k].r, rgb[k].g, rgb[k].b, bend[k]};
+  t3_vec2 *plumes = tint->array;
+  for (int k = 0; k < n; ++k) {
+    float flex = roundf(fminf(4095, fmaxf(0, bend[k] * 2048)));
+    float rg = 4096 * grassValue(rgb[k].r) + grassValue(rgb[k].g);
+    float bh = 4096 * grassValue(rgb[k].b) + flex;
+    plumes[k] = (t3_vec2){bladeEdge[k] & 1 ? -fmaxf(1, rg) : rg, bladeEdge[k] & 2 ? -fmaxf(1, bh) : bh};
+  }
   memset(bend, 0, n * sizeof *bend);
+  memset(bladeEdge, 0, n);
   if (n) {
     t3_attribute_add_update_range(pos, 0, n);
     t3_attribute_add_update_range(tint, 0, n);

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.59.0
+
+**Skybreak** adds High Wire. Select River Run and tap Jump on the
+grid to race 361 m along Crownline. Red starts three metres back
+with more speed. Release Down in the air, then press it on the way
+down to pump each landing. Listen for Red drawing level on either
+side. Each race saves separate records for Assisted and Direct.
+
+Short fescue grows along the wheel track. Wind, bent stems, loose
+stones and flowers cast moving shadows across the dirt. The new
+4096 × 4096 sun view shares the geometry under the wheels.
+
+**Foreshore** adds Coast Cup. Press the right shoulder button at the
+title. Qualify in Pack or Slalom and duel in Open or Squall. Earn
+three points to enter the pursuit. Every point puts Blue 60 cm closer.
+Spend your one retry on a better start or save it for the final.
+You can save between rounds and resume from the title.
+
+[Watch four lead changes on High Wire](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/skybreak-high-wire-0.59.0.mp4) · [Watch a full Coast Cup](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/foreshore-cup-0.59.0.mp4)
+
 ## 0.58.0
 
 **Skybreak** adds River Run to the title screen. Draft behind the red

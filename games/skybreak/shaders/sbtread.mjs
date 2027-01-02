@@ -44,7 +44,7 @@ export function surface(ctx) {
   const quarry = smoothstep(.12, .55, wash.y.add(drift.z.mul(.87)).add(scuffs.x.mul(.32)));
   const base = mix(dirtA, dirtB, smoothstep(-.22, .36, folds.w.add(broad.x.mul(.84))));
   const grit = mix(base, chips, quarry.mul(.88)).toVar();
-  const { grass: cover, stems } = meadow(ctx);
+  const { grass: cover, stems, turf } = meadow(ctx);
   // One pair of surveyed wheel lines per station, including the
   // merge. Signed distance to either channel remains continuous as
   // a second one opens. Smooth only their influence on the dirt.
@@ -203,6 +203,6 @@ export function surface(ctx) {
     .add(smoothstep(.16,.54,crystal).mul(.12)), .033, grass);
   const basin = smoothstep(.095,.61,silt.add(press.mul(.27)).sub(lip.mul(.18)));
   const moisture = grass.oneMinus().mul(basin).mul(packed.mul(.57).add(.36));
-  return relief(ctx, albedo, mix(microRelief, stems.g.mul(.051).mul(macro.mul(-.81).add(1)), grass),
+  return relief(ctx, albedo, mix(microRelief, turf, grass),
     specular.add(flood.mul(.16)), null, max(moisture, flood));
 }

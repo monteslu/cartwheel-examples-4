@@ -25,6 +25,7 @@ static struct {
 } replay;
 static Drill drill;
 static Match match;
+static Cup cup;
 static int nextCard;
 // Hold the sprint finish and enough history for the tire traces at
 // the start of a slow motion review. The full-course tape stays separate.
@@ -49,10 +50,12 @@ typedef struct {
   int rainBest, rainScore, rainWins;
   int packBest, packScore, packWins;
   Posture posture;
+  CupBook cup;
 } Records;
 _Static_assert(offsetof(Records, rainBest) == 5728, "Keep the pre-Squall save layout intact");
 _Static_assert(offsetof(Records, packBest) == 5740, "Keep Squall records in their original position");
 _Static_assert(offsetof(Records, posture) == 5752, "Keep Pack records in their original position");
+_Static_assert(offsetof(Records, cup) == 6104, "Keep Slalom posture in the original position");
 _Static_assert(sizeof(Records) <= CW_SHELL_GAME_SAVE_MAX, "Foreshore saved line exceeds the save slot");
 static RunLine attempt;
 static Posture attemptPosture;
@@ -159,16 +162,17 @@ static void resetDemo(void) {
   wipeMarks();
   raceClass(&attract, chosen);
   titleTicks = 0;
-  int opening = chosen == SLALOM ? 1015 : chosen == PACK ? 45 : 253;
+  int opening = cup.state == CUP_SELECT && cup.entry.round == CUP_FINAL ? 2211
+                : chosen == SLALOM                                      ? 1015
+                : chosen == PACK                                        ? 45
+                                                                        : 253;
   for (int k = 0; k < opening; k++) {
     exhibition(&attract);
     if (k >= opening - 68)
       skateTrace(&attract);
   }
 }
-static void begin(int players, void *u) {
-  (void)players;
-  (void)u;
+static void firstDemo(void) {
   practice = (Practice){0};
   drill = (Drill){0};
   match = (Match){0};
@@ -185,6 +189,12 @@ static void begin(int players, void *u) {
   resetGhost();
   lensNotice = 0;
   resetDemo();
+}
+static void begin(int players, void *u) {
+  (void)players;
+  (void)u;
+  cup = (Cup){0};
+  firstDemo();
 }
 static void menu(cw_shell_screen s, void *u) {
   (void)u;
@@ -237,6 +247,15 @@ static float steering(void) {
 }
 #include "review.inc"
 #include "match.inc"
+static void demoStep(void) {
+  if ((++titleTicks & 1) == 0) {
+    exhibition(&attract);
+    skateTrace(&attract);
+  }
+  if (attract.phase != RIDING)
+    resetDemo();
+}
+#include "series.inc"
 static void readControls(void) {
   if (finishCam.active) {
     finishInput();
@@ -250,6 +269,8 @@ static void readControls(void) {
     reviewInput();
     return;
   }
+  if (cupInput())
+    return;
   if (cw_action_just_pressed(0, buttons[4])) {
     cw_input_rumble_stop(0);
     if (g.phase == TITLE && !practice.lesson && (chosen == OPEN || chosen == PACK))
@@ -297,12 +318,7 @@ static void readControls(void) {
     }
     if (fabsf(raw) < .288f)
       menuAxis = 0;
-    if ((++titleTicks & 1) == 0) {
-      exhibition(&attract);
-      skateTrace(&attract);
-    }
-    if (attract.phase != RIDING)
-      resetDemo();
+    demoStep();
     if (lessonPressed) {
       practiceStart(&practice, &g);
       return;
@@ -356,6 +372,8 @@ static void readControls(void) {
     paceGhost();
   } else
     recordRide(&recording, &g, stick, keys);
+  if (cup.state == CUP_RIDE && g.phase != RIDING && judgeStage(&cup, &book->cup, &g, &match) && cup.champion)
+    cw_shell_save_commit();
   skateTrace(&g);
   if (g.mode != PACK && (g.ticks == 13 || g.ticks == 29))
     impact(KICK, .42f, g.ticks == 13 ? 1.03f : .88f);
@@ -392,7 +410,7 @@ static void readControls(void) {
     return;
   }
   if (g.phase == WON) {
-    if (!match.heat)
+    if (!match.heat && !cup.state)
       saveResult();
     cw_input_rumble(0, .31f, .48f, 191);
   } else if ((match.heat || g.mode == PACK) && g.phase == BEATEN) {
@@ -430,7 +448,7 @@ static void fixed(void *u, double dt) {
     readControls();
   // Spatial audio follows this frame's board positions, including a
   // stepped or paused replay and the instant the rider crosses the line.
-  foley(active && (!practice.lesson || practice.state == TRYING));
+  foley(active && !cup.leaving && (!practice.lesson || practice.state == TRYING));
 }
 static void init(void *u) {
   (void)u;
@@ -456,6 +474,22 @@ static void init(void *u) {
   book = cw_shell_game_save();
   setupAudio();
   cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.cup", &cup.state);
+  cw_debug_i32("game.clockFace", &meet.readout);
+  cw_debug_i32("game.cupExit", &cup.leaving);
+  cw_debug_i32("game.earned", &cup.earned);
+  cw_debug_i32("game.champion", &cup.champion);
+  cw_debug_i32("game.cupBest", &cup.newBest);
+  cw_debug_field("game.round", &cup.entry.round, CW_DBG_U8, 1);
+  cw_debug_field("game.route", &cup.entry.route, CW_DBG_U8, 1);
+  cw_debug_field("game.retryUsed", &cup.entry.retryUsed, CW_DBG_U8, 1);
+  cw_debug_field("game.firstCredit", cup.entry.credit, CW_DBG_U8, 1);
+  cw_debug_field("game.secondCredit", cup.entry.credit + 1, CW_DBG_U8, 1);
+  cw_debug_field("game.savedRound", &book->cup.saved.round, CW_DBG_U8, 1);
+  cw_debug_field("game.cupPackOpen", &book->cup.titles[0], CW_DBG_U16, 1);
+  cw_debug_field("game.cupSlalomOpen", &book->cup.titles[1], CW_DBG_U16, 1);
+  cw_debug_field("game.cupPackSquall", &book->cup.titles[2], CW_DBG_U16, 1);
+  cw_debug_field("game.cupSlalomSquall", &book->cup.titles[3], CW_DBG_U16, 1);
   cw_debug_i32("game.card", &match.card);
   cw_debug_i32("game.heat", &match.heat);
   cw_debug_i32("game.sector", &match.sector);

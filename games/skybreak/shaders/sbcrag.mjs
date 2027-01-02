@@ -13,7 +13,7 @@ export function paintCrag(ctx, park) {
   if (caster) return {};
   const { attribute, positionWorld, dot, mix, smoothstep, vec2, vec3, texture } = TSL;
   const cover = covered(TSL, attribute('shelf', park ? 'vec4' : 'vec2'));
-  const { raw, slope, block, chips, triplanar, noise, q, grass, stems } = meadow(ctx);
+  const { raw, slope, block, chips, triplanar, noise, q, grass, stems, turf } = meadow(ctx);
   const point = positionWorld;
   const lichen = noise(q.mul(13.7));
   // The slant and the layer thickness vary independently. A second
@@ -30,7 +30,7 @@ export function paintCrag(ctx, park) {
   let living = smoothstep(0.27, 0.56, growth).mul(smoothstep(0, 0.16, cover.x)).toVar();
   let albedo = mix(gneiss, grass, living).toVar();
   let ledges;
-  let turfRelief = stems.g.mul(.051);
+  let turfRelief = turf;
   if (park) {
     // A branching network of footpaths across the high meadows. Clip
     // the margins with the same erosion field that cuts the turf.

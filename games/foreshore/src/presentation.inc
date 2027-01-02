@@ -64,6 +64,7 @@ static void textLeft(cw_font font, const char *text, float x, float y, float siz
 static void action(const char *text, float x, float y, float size) {
   cw_prompt_text(sans, text, 0, V(x, y), size, CW_WHITE, CW_ALIGN_LEFT);
 }
+static void cupCallout(void);
 static void entrance(void) {
   char text[110];
   fade(0, 0, 1076, 1080, C(0x091021f1), C(0x09102100), false);
@@ -111,6 +112,7 @@ static void entrance(void) {
   action("{air_brake}  Air brake", 863, 962, 33);
   action("{look_back}  Look back", 1183, 962, 33);
   action("{camera}  Race view", 1537, 962, 33);
+  cupCallout();
 }
 
 static void pressure(float value, float x, float y, float w, cw_color colour) {
@@ -155,7 +157,9 @@ static void speedo(void) {
     label(heavy, text, 1735, 121, 31, 0, AQUA);
   } else
     label(heavy, "Cruise", 1735, 121, 31, 1, AQUA);
-  float x = 695, y = 51, w = 530;
+  // Give the gantry clock the full width as it crosses the top edge.
+  float lift = cup.state ? ease((24 - (finish - g.s)) / 7.f) : 0;
+  float x = 695, y = 51 - 96 * lift, w = 530;
   slash(x, y, w, 9, C(0x080e1dc7));
   pressure(current, x, y, w, ORANGE);
   if (g.mode == PACK) {
@@ -299,6 +303,7 @@ static void result(void) {
 #include "lesson.inc"
 #include "drills.inc"
 #include "scorecard.inc"
+#include "trophy.inc"
 static void reviewOverlay(void) {
   if (replay.hidden)
     return;
@@ -369,12 +374,16 @@ static void draw(void *u, double dt) {
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
   if (finishCam.active)
     finishOverlay();
-  else if (match.heat)
+  else if (match.heat && cup.state != CUP_RESULT)
     scorecard();
   else if (drill.state)
     drillOverlay();
   else if (replay.active)
     reviewOverlay();
+  else if (cup.state == CUP_RESULT)
+    cupOutcome();
+  else if (cup.state == CUP_SELECT)
+    showGrid();
   else if (demo)
     entrance();
   else if (practice.lesson)
@@ -383,8 +392,14 @@ static void draw(void *u, double dt) {
     speedo();
     advisory(&g);
     points();
+    if (cup.state == CUP_RIDE) {
+      slash(41, 276, 215, 46, INK);
+      textLeft(heavy, cup.entry.round ? "CUP    2 / 3" : "CUP    1 / 3", 60, 298, 25, 2, CREAM);
+    }
   } else
     result();
+  if (cup.leaving)
+    cupLeave();
   cw_r2d_end();
   cw_shell_draw();
 }

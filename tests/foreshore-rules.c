@@ -840,7 +840,185 @@ static void shoulderControls(bool record) {
   assert(wet.phase == WON && wet.ticks == 2742 && wet.points == 6425 && changes == 5);
   assert(wet.s - wet.rival > .5f && wet.s - wet.rival < .6f);
 }
+// All four routes, checkpoint boundaries and every qualifying offset.
+// A finish replay must not grant a second title, even for a slower win.
+static void cupTests(bool record) {
+  for (int route = 0; route < CUP_TRACKS; route++) {
+    CupBook history = {0};
+    assert(!cupResume(&history));
+    for (int pass = 0; pass < 2; pass++) {
+      Cup cup;
+      enterCup(&cup, &history, PRO);
+      assert(cup.state == CUP_SELECT && cup.origin == PRO);
+      Match match = {0};
+      Race r = {0};
+      for (int round = 0; round < 2; round++) {
+        assert(cup.entry.round == round && cup.state == CUP_SELECT);
+        switchTrack(&cup);
+        switchTrack(&cup);
+        if (route & (1 << round))
+          switchTrack(&cup);
+        int mode = round ? ((route & 2) ? SQUALL : OPEN) : ((route & 1) ? SLALOM : PACK);
+        assert(cupMode(&cup) == mode);
+        assert(startStage(&cup, &history));
+        assert(!cupResume(&history) && !startStage(&cup, &history));
+        raceClass(&r, mode);
+        switchTrack(&cup);
+        assert(cupMode(&cup) == mode);
+        assert(!judgeStage(&cup, &history, &r, &match));
+        while (r.phase == RIDING)
+          exhibition(&r);
+        assert(judgeStage(&cup, &history, &r, &match));
+        assert(cup.earned >= 1 && !judgeStage(&cup, &history, &r, &match));
+        assert(canAdvance(&cup) && cupAdvance(&cup, &history));
+        assert(!cupAdvance(&cup, &history) && cupResume(&history));
+        int score = cupPoints(&cup);
+        Ticket accepted = cup.entry;
+        enterCup(&cup, &history, OPEN);
+        assert(!memcmp(&cup.entry, &accepted, sizeof accepted) && cupPoints(&cup) == score);
+      }
+      switchTrack(&cup);
+      assert(cup.entry.round == CUP_FINAL && cup.entry.route == route && cupMode(&cup) == OPEN);
+      assert(startStage(&cup, &history) && !cupResume(&history));
+      pursuitStart(&match, &r, &cup);
+      assert(match.roll == ROLL_IN && r.mode == OPEN && match.sector == SPRINTS - 1 && match.heat == 1);
+      while (match.roll)
+        raceHeat(&match, &r, 0, 0);
+      while (r.phase == RIDING) {
+        bool slide;
+        int dir = raceAim(&r, 1, 0, false, &slide);
+        for (int tick = 0; tick < 6 && r.phase == RIDING; tick++)
+          raceHeat(&match, &r, dir, riderKeys(true, pass && slide));
+      }
+      assert(r.phase == WON && match.wins == 1);
+      assert(judgeStage(&cup, &history, &r, &match));
+      assert(cup.champion && cup.newBest == !pass);
+      assert(!canRetry(&cup) && !canAdvance(&cup));
+      assert(!judgeStage(&cup, &history, &r, &match));
+      assert(history.titles[route] == pass + 1 && history.fastest[route] > 0);
+      for (int k = 0; k < CUP_TRACKS; k++)
+        if (route != k)
+          assert(!history.titles[k] && !history.fastest[k]);
+    }
+  }
+  CupBook h = {0};
+  Cup c;
+  Match m;
+  Race r;
+  enterCup(&c, &h, OPEN);
+  assert(startStage(&c, &h));
+  raceClass(&r, PACK);
+  while (r.phase == RIDING)
+    ride(&r, 1, false, false);
+  assert(r.phase == SHOULDER && judgeStage(&c, &h, &r, NULL));
+  assert(c.earned == 0 && canRetry(&c) && cupRetry(&c) && !cupRetry(&c));
+  assert(startStage(&c, &h) && judgeStage(&c, &h, &r, NULL));
+  assert(!canRetry(&c) && cupAdvance(&c, &h));
+  enterCup(&c, &h, OPEN);
+  assert(c.entry.retryUsed && startStage(&c, &h));
+  raceClass(&r, OPEN);
+  r.phase = TRAFFIC;
+  assert(judgeStage(&c, &h, &r, NULL) && !canRetry(&c) && !canAdvance(&c));
+  assert(!cupResume(&h));
+  for (int wet = 0; wet < 2; wet++)
+    for (int close = 0; close < 2; close++) {
+      h.saved = (Ticket){.round = 1, .route = wet << 1, .credit = {0, 0}};
+      enterCup(&c, &h, OPEN);
+      assert(startStage(&c, &h));
+      raceClass(&r, wet ? SQUALL : OPEN);
+      r.phase = BEATEN;
+      r.rival = r.s + (close ? 10 : 10.02f);
+      assert(judgeStage(&c, &h, &r, NULL));
+      assert(c.earned == (close ? 2 + wet : 1));
+      assert(canAdvance(&c) == (close && wet) && canRetry(&c));
+    }
+  for (int medalTier = 0; medalTier <= GOLD; medalTier++) {
+    const int times[] = {BRONZE_TICKS + 1, BRONZE_TICKS, SILVER_TICKS, GOLD_TICKS};
+    const int credit[] = {1, 2, 3, 5};
+    enterCup(&c, &h, OPEN);
+    switchTrack(&c);
+    assert(startStage(&c, &h));
+    raceClass(&r, SLALOM);
+    r.phase = WON;
+    r.trial.clock = times[medalTier];
+    assert(judgeStage(&c, &h, &r, NULL));
+    assert(c.earned == credit[medalTier] && canRetry(&c) == (medalTier != GOLD));
+    assert(cupAdvance(&c, &h));
+    h.saved = (Ticket){0};
+  }
+  for (int phase = SHOULDER; phase <= TRAFFIC; phase++) {
+    h.saved = (Ticket){.round = 1, .credit = {4, 0}};
+    enterCup(&c, &h, SLALOM);
+    assert(startStage(&c, &h));
+    raceClass(&r, OPEN);
+    r.phase = phase;
+    assert(judgeStage(&c, &h, &r, NULL) && canAdvance(&c) && canRetry(&c));
+    assert(cupAdvance(&c, &h) && cupPoints(&c) == 4);
+    assert(startStage(&c, &h));
+    pursuitStart(&m, &r, &c);
+    while (r.phase == RIDING)
+      raceHeat(&m, &r, 1, HOLD_TUCK);
+    assert(judgeStage(&c, &h, &r, &m) && !c.champion && canRetry(&c));
+    assert(cupRetry(&c) && startStage(&c, &h));
+    assert(c.entry.retryUsed && cupPoints(&c) == 4);
+  }
+
+  float previous = 40;
+  for (int score = CUP_QUALIFY; score <= 10; score++) {
+    int bonus = score >= 5 ? 5 : 0;
+    h.saved = (Ticket){.round = 2,
+                       .route = score == 10 ? 3
+                                : bonus     ? 2
+                                            : 0,
+                       .credit = {score - bonus, bonus}};
+    assert(cupResume(&h));
+    enterCup(&c, &h, PACK);
+    assert(startStage(&c, &h));
+    pursuitStart(&m, &r, &c);
+    float grid = r.rival - r.s;
+    assert(fabsf(grid - (13.52f - .6f * score)) < .0001f);
+    while (m.roll)
+      raceHeat(&m, &r, 0, 0);
+    assert(r.rival - r.s < previous && r.rival - r.s > 4);
+    previous = r.rival - r.s;
+    Race idle = r;
+    Match gate = m;
+    while (idle.phase == RIDING)
+      raceHeat(&gate, &idle, 0, HOLD_TUCK);
+    assert(idle.phase != WON);
+    char trace[150];
+    int count = 0;
+    while (r.phase == RIDING) {
+      bool slide;
+      int dir = raceAim(&r, 1, 0, false, &slide);
+      assert(count + 1 < (int)sizeof trace);
+      trace[count++] = (char)('0' + dir + 1 + 3 * slide);
+      for (int tick = 0; tick < 6 && r.phase == RIDING; tick++)
+        raceHeat(&m, &r, dir, riderKeys(true, slide));
+    }
+    trace[count] = 0;
+    assert(r.phase == WON);
+    if (record)
+      printf("%d %d %d %.3f %s\n", score, m.launch, r.ticks, m.margin, trace);
+  }
+  h.saved = (Ticket){.round = 3};
+  assert(!cupResume(&h));
+  h.saved = (Ticket){.round = 2, .credit = {0, 1}};
+  assert(!cupResume(&h));
+  h.saved = (Ticket){.round = 1, .route = 4};
+  assert(!cupResume(&h));
+  h.saved = (Ticket){.round = 1, .retryUsed = 2};
+  assert(!cupResume(&h));
+  h.saved = (Ticket){.round = 1, .credit = {8, 0}};
+  assert(!cupResume(&h));
+  h.saved = (Ticket){.round = 1, .route = 1, .credit = {4, 0}};
+  assert(!cupResume(&h));
+  h.saved = (Ticket){.round = 2, .route = 2, .credit = {3, 4}};
+  assert(!cupResume(&h));
+}
+
 int main(int argc, char **argv) {
+  cupTests(argc > 1 && !strcmp(argv[1], "cup"));
   shoulderControls(argc > 1 && !strcmp(argv[1], "stance"));
   packRuns(argc > 1 && !strcmp(argv[1], "pack"));
   squallHandling();

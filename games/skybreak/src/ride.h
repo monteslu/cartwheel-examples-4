@@ -87,8 +87,10 @@ typedef struct {
 } BigAir;
 // A short head-to-head from the summit to the far bank of the stream.
 #define RIVER_FINISH 122.f
+#define WIRE_START 202.f
+#define WIRE_FINISH 381.f
 typedef struct {
-  int active, time, passes, lead;
+  int active, time, passes, lead, wire;
   float margin;
 } RiverRun;
 typedef struct {
@@ -137,6 +139,7 @@ typedef struct {
   float bankHeight, bankRoll, compression, forkVelocity;
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
+static inline float raceLine(const Ride *r) { return r->river.wire ? WIRE_FINISH : RIVER_FINISH; }
 int firstTakeoff(int route);
 void startJump(Ride *r, int spot, bool direct);
 float lipDistance(const Ride *r);
@@ -190,6 +193,7 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
 void startCup(Ride *r);
 void startTrail(Ride *r);
 void startRiverRun(Ride *r);
+void startHighWire(Ride *r);
 bool trailFlipWindow(const Ride *r);
 bool startTrailFlip(Ride *r, float steer);
 bool canChallenge(const Ride *r);

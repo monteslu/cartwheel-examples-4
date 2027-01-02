@@ -59,3 +59,68 @@ static void checkRiver(void) {
            early.river.time);
   }
 }
+
+// Ride through all four drops with the same digital inputs a player
+// can use. Centre the bars with brief corrections on Direct steering.
+static Ride wireRace(int direct, int landings, bool dive) {
+  Ride r;
+  startHighWire(&r);
+  assert(r.trail && r.phase == RACING && r.route == CROWNLINE && r.river.wire && r.river.active);
+  assert(r.s == WIRE_START && r.river.margin > 2.9f && r.river.margin < 3.1f);
+  assert(r.marker == 5 && r.bike.speed < r.guide.speed);
+  r.direct = direct;
+  int jumps = 0;
+  bool air = false;
+  while (r.phase == RACING) {
+    assert(!canChallenge(&r) && r.tick < 1600);
+    assert(r.river.time == 0 && raceLine(&r) == WIRE_FINISH);
+    int left = r.bike.span - r.bike.airTicks;
+    bool flying = r.bike.airTicks && r.bike.span >= TRICK_FLIGHT;
+    if (flying && !air)
+      ++jumps;
+    air = flying;
+    bool load = air && (landings & (1 << (jumps - 1)));
+    bool tuck = !load || left <= 8;
+    if (tuck && !r.crouch)
+      pump(&r);
+    r.crouch = tuck;
+    float aim = r.x + .24f * r.slide;
+    float steer = direct && fabsf(aim) > .118f ? copysignf(1, -aim) : 0;
+    advance(&r, dive ? -1 : steer, true, false, false);
+  }
+  if (!dive) {
+    assert(r.phase == FIRST || r.phase == SECOND);
+    assert(jumps == 4 && r.river.time > 22000 && r.river.time < 24000);
+    assert(fmaxf(r.s, r.rival) == WIRE_FINISH && ((r.phase == FIRST) == (r.river.margin >= 0)));
+    assert(fabsf(r.river.time * .06f - r.tick + .5f) < .531f);
+  }
+  return r;
+}
+static void checkWire(void) {
+  RecordBook book = {0};
+  for (int d = 0; d < 2; d++) {
+    Ride first = riverRace(d, 380, 27, 1, true);
+    assert(storeRiver(&book, &first));
+    assert(!duelRecord(&book, d, 1));
+    Ride idle = wireRace(d, 0, false), late = wireRace(d, 8, false);
+    Ride pass = wireRace(d, d ? 2 : 1, false), fast = wireRace(d, 15, false), fall = wireRace(d, 0, true);
+    assert(fall.phase == FALL && !fall.river.time);
+    assert(idle.phase == SECOND && !idle.pumps && idle.river.margin < -1);
+    assert(late.phase == SECOND && late.pumps == 1 && late.river.margin > idle.river.margin);
+    assert(pass.phase == FIRST && pass.pumps == 1 && pass.river.margin > 0 && pass.river.margin < .24f);
+    assert(fast.phase == FIRST && fast.pumps == 4 && fast.river.passes >= 2);
+    assert(fast.river.time < pass.river.time && fast.river.margin > 3.8f);
+    Ride practice = fast;
+    practice.practice = 1;
+    assert(!storeRiver(&book, &practice) && !storeRiver(&book, &fall) && !storeRiver(&book, &idle));
+    assert(storeRiver(&book, &pass));
+    RecordBook expected = book;
+    expected.flips[NARROWS][RIVER_FIRST + 2 + d] = fast.river.time;
+    assert(storeRiver(&book, &fast) && !storeRiver(&book, &pass));
+    assert(duelRecord(&book, d, 1) == fast.river.time && riverRecord(&book, d) == first.river.time);
+    assert(memcmp(&expected, &book, sizeof book) == 0);
+    printf("High Wire %s: tuck %+.2f m, one pump %+.2f m, four pumps %+.2f m in %d ms, %d lead changes\n",
+           d ? "direct" : "assisted", idle.river.margin, pass.river.margin, fast.river.margin,
+           fast.river.time, fast.river.passes);
+  }
+}

@@ -1,6 +1,8 @@
 static void keepFrame(void) { finishCam.frames[finishCam.count++ % HISTORY] = g; }
 static void startHeat(int card) {
-  if (card < 0)
+  if (cup.state == CUP_RIDE)
+    pursuitStart(&match, &g, &cup);
+  else if (card < 0)
     nextHeat(&match, &g);
   else
     newMatch(&match, &g, chosen, card);

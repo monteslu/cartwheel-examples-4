@@ -25,6 +25,8 @@ static void finishOverlay(void) {
   fade(0, 0, 1920, 208, C(0x080c19e7), C(0x080c1900), true);
   fade(0, 867, 1920, 213, C(0x080c1900), C(0x080c19f8), true);
   snprintf(text, sizeof text, "HEAT %d    /    %s", match.heat, sectorName[match.sector]);
+  if (cup.state == CUP_RESULT)
+    snprintf(text, sizeof text, "CUP FINAL");
   textLeft(heavy, text, 62, 68, 37, 1, CREAM);
   if (last)
     marginText(text, sizeof text);
@@ -44,13 +46,18 @@ static void finishOverlay(void) {
 static void scorecard(void) {
   char text[84];
   snprintf(text, sizeof text, "HEAT %d    /    %s", match.heat, className[g.mode]);
+  if (cup.state == CUP_RIDE)
+    snprintf(text, sizeof text, "COAST CUP    /    FINAL");
   if (match.roll) {
     fade(0, 0, 1194, 1080, C(0x080c19e8), C(0x080c1900), false);
     ribbon(88, 165, 287);
     textLeft(heavy, text, 88, 231, 34, 3, CREAM);
     textLeft(heavy, sectorName[match.sector], 80, 327, 82, -2, CW_WHITE);
-    textLeft(sans, match.heat == 3 ? "Win this sprint for the match." : "First to two wins the match.", 87,
-             417, 35, 0, CREAM);
+    textLeft(sans,
+             cup.state == CUP_RIDE ? "Catch Blue before the line to win the Cup."
+             : match.heat == 3     ? "Win this sprint for the match."
+                                   : "First to two wins the match.",
+             87, 417, 35, 0, CREAM);
     action("{tuck}    Hold to tuck", 89, 526, 37);
     int signal = 3 - (match.roll + 29) / 30;
     for (int i = 0; i < 3; i++)
@@ -62,6 +69,8 @@ static void scorecard(void) {
     advisory(&g);
     points();
     snprintf(text, sizeof text, "HEAT %d      %d  -  %d", match.heat, match.wins, match.losses);
+    if (cup.state == CUP_RIDE)
+      snprintf(text, sizeof text, "CUP FINAL");
     slash(42, 223, 253, 53, INK);
     textLeft(heavy, text, 62, 249, 26, 1, CREAM);
     if (g.ticks - match.launch < 29) {

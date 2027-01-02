@@ -41,7 +41,7 @@ static P finishCamera(float s, float angle, float *facing, float *pitch) {
   if (g.river.active && !finishShot) {
     // Shoot back across both flying bikes, with the valley behind them.
     // Leave just enough fore-aft offset to clear the timing pole.
-    sweep = 2.21f - .37f * u;
+    sweep = g.river.wire ? 2.61f - .24f * u : 2.21f - .37f * u;
     side = -side;
   }
   P arm = add(mul(down, cosf(sweep)), lateral(angle, -side * sinf(sweep)));
@@ -60,6 +60,9 @@ static P finishCamera(float s, float angle, float *facing, float *pitch) {
     axis = add(axis, offset);
     distance += ((finishShot == 2 ? 2.41f : .84f) + .68f * gap) * pair;
     rise += (.37f + .22f * gap) * pair;
+    // The bank at High Wire's timing beam rises to eye level.
+    if (g.river.wire && !finishShot)
+      rise += 1.67f;
   }
   P lens = add(axis, add(mul(normal, rise), mul(arm, distance)));
   P ray = difference(aim, lens);

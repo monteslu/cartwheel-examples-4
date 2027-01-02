@@ -227,15 +227,18 @@ _Static_assert(SKIM_FIRST + 2 <= FLIP_STAMPS, "Reserve the slide and manual slot
 // Winning times in thousandths. The unassisted event has its own mark.
 // Red crosses well inside a minute even with the longer approach.
 enum { RIVER_FIRST = SKIM_FIRST + 2 };
-_Static_assert(RIVER_FIRST + 2 <= FLIP_STAMPS, "Keep both river times outside the race recording");
+_Static_assert(RIVER_FIRST + 4 <= FLIP_STAMPS, "Keep both head-to-heads outside the race recording");
 static int riverRecord(const RecordBook *book, int direct) {
   return book->flips[NARROWS][RIVER_FIRST + !!direct];
+}
+static int duelRecord(const RecordBook *book, int direct, int wire) {
+  return wire ? book->flips[NARROWS][RIVER_FIRST + 2 + !!direct] : riverRecord(book, direct);
 }
 static bool storeRiver(RecordBook *book, const Ride *bike) {
   if (!bike->river.active || bike->phase != FIRST || bike->practice || bike->river.time <= 0 ||
       bike->river.time > UINT16_MAX)
     return false;
-  uint16_t *best = &book->flips[NARROWS][RIVER_FIRST + !!bike->direct];
+  uint16_t *best = &book->flips[NARROWS][RIVER_FIRST + 2 * !!bike->river.wire + !!bike->direct];
   if (*best && *best <= bike->river.time)
     return false;
   *best = (uint16_t)bike->river.time;

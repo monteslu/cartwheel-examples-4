@@ -1,6 +1,11 @@
 # Skybreak
 
-![From the summit toward the far bank in River Run](art/river-run.jpg)
+![Racing side by side along the High Wire ridge](art/high-wire.jpg)
+
+Start **River Run** from the title screen and tap **Jump** on the
+grid to switch to **High Wire**. Tap it again to switch back.
+
+[Watch four lead changes on High Wire](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/skybreak-high-wire-0.59.0.mp4) · [How to pump](#high-wire)
 
 **River Run** is a 347 m race on Crownline. On the title screen, move
 down once from **Play** and choose **River Run**. Pick a view with
@@ -1462,7 +1467,26 @@ bike an extra burst. Combine it with a spin for 700 points before multipliers.
 
 ![Silver on Cloudspire](art/style-finish.jpg)
 
+## High Wire
+
+Red approaches from three metres behind on this rolling start.
+Listen for the freewheel and watch which side the red jersey picks.
+Hold Pedal and Down as the trail falls away. Keep pedalling and release
+Down in midair. As you come down, press Down again and stay tucked
+through the landing. The pump drives you out of the dip.
+
+On Assisted, one well-timed pump at the first landing can win this
+361 m race by a wheel. Catch all four landings to chase a better time.
+On Direct, steer gently back to the trail centre as the ridge turns.
+The finish flags mark the lip above town.
+
+Tap Jump on either race grid or result to change races. Each race saves
+your fastest win for each steering setting. Both use the finish and
+replay controls below.
+
 ## River Run
+
+![From the summit toward the far bank in River Run](art/river-run.jpg)
 
 Press Pedal again to leave the start. Keep it held and tuck with Down.
 The blue bar fills in the slipstream. Watch the distance to red. You can
@@ -1615,6 +1639,29 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+For remote GPU pool runs, set `CW_GPU_FETCH_GATE=0` to fetch only
+files written during the run. This avoids copying older captures from
+`out/gate` on every check.
+
+High Wire uses the River Run test with `--wire`. The full run checks
+a four-pass win, switching races, a crash, a loss and a cold load.
+Add `--all` to pump every landing. The film takes just the first one.
+
+```sh
+node tests/skybreak-river-run.mjs webgpu --wire --tour --full
+node tests/skybreak-river-run.mjs gl --wire --shoulder --loss
+node tests/skybreak-river-run.mjs gl --wire --chase --all --full
+node tests/skybreak-river-run.mjs webgpu --wire --film
+bash scripts/skybreak-high-wire.sh
+```
+
+The riding camera and a 4096 × 4096 view from the sun share the same
+grass, flowers, fern and loose stone geometry. The sun view covers 18 m
+across the trail and follows the bike in whole texel steps. Wind and
+tyre pressure move each stem and its shadow together. Two packed
+attributes carry the leaf tint and bend weight, leaving room for short
+fescue between the tall clumps.
 
 River Run follows a controller trace from the title to a close win,
 watches the replay and checks a fall, a loss, a cold reload and a second

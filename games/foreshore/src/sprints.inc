@@ -9,11 +9,10 @@ const Sector sectors[SPRINTS] = {
 // Each sector appears once in each slot over six cards, so even a
 // player who sweeps every match eventually sees every finish.
 static const int cards[SPRINTS][HEATS] = {{0, 3, 5}, {2, 4, 1}, {5, 1, 3}, {4, 0, 2}, {1, 5, 0}, {3, 2, 4}};
-void nextHeat(Match *m, Race *r) {
-  if (matchOver(m) || m->heat >= HEATS || (m->heat && r->phase == RIDING))
-    return;
-  m->sector = cards[m->card][m->heat++];
-  const Sector *sector = sectors + m->sector;
+static void setupSector(Match *m, Race *r, int index, float stagger) {
+  m->heat++;
+  m->sector = index;
+  const Sector *sector = sectors + index;
   m->roll = ROLL_IN;
   m->launch = 0;
   m->start = m->margin = 0;
@@ -22,13 +21,25 @@ void nextHeat(Match *m, Race *r) {
     exhibition(r);
   // Set the grid before the lead-in starts. During the visible approach
   // both boards then read every bend and car through ordinary ride().
-  r->blue.rolling += r->s + sector->gap[r->mode] - r->rival;
-  r->rival = r->s + sector->gap[r->mode];
+  r->blue.rolling += r->s + (sector->gap[r->mode] + stagger) - r->rival;
+  r->rival = r->s + (sector->gap[r->mode] + stagger);
   r->rivalSpeed += sector->pace[r->mode];
   r->blue.passing = 0;
   r->passed = r->rival < r->s;
   r->tow = 0;
   r->drafting = 0;
+}
+void nextHeat(Match *m, Race *r) {
+  if (matchOver(m) || m->heat >= HEATS || (m->heat && r->phase == RIDING))
+    return;
+  setupSector(m, r, cards[m->card][m->heat], 0);
+}
+void pursuitStart(Match *m, Race *r, const Cup *cup) {
+  *m = (Match){0};
+  r->mode = OPEN;
+  // Every point brings the starting mark sixty centimetres closer.
+  // The rolling start and sprint then use the normal physics.
+  setupSector(m, r, SPRINTS - 1, .8f - .6f * cupPoints(cup));
 }
 void newMatch(Match *m, Race *r, int mode, int card) {
   *m = (Match){.card = card >= 0 ? card % SPRINTS : 0};

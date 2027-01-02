@@ -38,8 +38,14 @@ static float chasePace(const Ride *r, Gradient slope) {
   // Get low on the run to the water. If the player gets by, red
   // can use the same slipstream, at the same range and lateral offset.
   if (r->river.active) {
-    float low = ease(r->rival, 46, 61) * (1 - ease(r->rival, 84, 102));
-    red.tuck += (1 - red.tuck) * low * .77f;
+    if (r->river.wire) {
+      // Red opens up over the central rolls, then tucks to the line.
+      // There is no elastic catch-up when the other rider gets clear.
+      red.tuck = 1 - .131f * ease(r->rival, 225, 258) * (1 - ease(r->rival, 316, 335));
+    } else {
+      float low = ease(r->rival, 46, 61) * (1 - ease(r->rival, 84, 102));
+      red.tuck += (1 - red.tuck) * low * .77f;
+    }
     float lead = -separation(r), offset = fabsf(r->duel.line - r->x);
     float wake = (1 - ease(offset, .32f, 1.24f)) * ease(lead, .68f, 2.5f) * (1 - ease(lead, 7, 14));
     float drag = wake * .00135f * red.bike.speed * red.bike.speed;
@@ -66,7 +72,9 @@ static float pursue(Ride *r, float drive, bool brake) {
       d->passing = 1;
     if (lead > 5.7f)
       d->passing = 0;
-    float press = 1 - ease(fabsf(d->passing ? dx : r->x), .28f, .68f);
+    // On High Wire red comes past on a separate line. Do not brake
+    // the player when the bars are already safely side by side.
+    float press = 1 - ease(fabsf(d->passing || r->river.wire ? dx : r->x), .28f, .68f);
     float avoid = fmaxf(0, need - lead);
     drive -= press * fminf(13, 11 * avoid);
     if (lead < 3.6f && press > .5f)

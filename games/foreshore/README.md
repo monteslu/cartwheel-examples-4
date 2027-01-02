@@ -1,5 +1,7 @@
 # Foreshore
 
+[Watch a full Coast Cup](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/foreshore-cup-0.59.0.mp4) · [Enter Coast Cup](#enter-coast-cup)
+
 [Watch a wet race decided by 55 cm](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.58.0/foreshore-stance-0.58.0.mp4) · [Air braking and looking back](#set-up-a-pass)
 
 [Race the Pack](#race-from-the-back-of-the-pack) · [Watch the chase](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/foreshore-pack-0.57.0.mp4) · [Race a sprint match](#race-a-sprint-match) · [Watch the three heats and step through a 22 cm finish at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/foreshore-preview-sprints.mp4)
@@ -59,12 +61,31 @@ Use left or right on the title screen to pick a class. In Open, press **North** 
 | North face button | Toggle Open and Squall on the title screen. During a run, switch between Chase, Trucks and High. |
 | East face button | Switch between Open and Pack on the title screen. During a run, return to the title. |
 | Left shoulder | Stand into the wind to slow down on a straight |
-| Right shoulder | Look back up the road while you hold it |
+| Right shoulder | Open Coast Cup from the title. During a run, hold to look back up the road. |
 | Start | Pause |
 
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
+
+## Enter Coast Cup
+
+Press **Right shoulder** on the title screen. Choose your first two events with left or right and start each round with **South**. Collect at least three points between them to reach the rolling pursuit at the lighthouse.
+
+| Round | Event | Cup points |
+|---|---|---|
+| Qualify | Pack | Four for first, down to zero for fifth |
+| Qualify | Slalom | Five for gold, three for silver, two for bronze, one for finishing |
+| Duel | Open | Four for winning, two for a loss within 10 m, one for any other finish |
+| Duel | Squall | Five for winning, three for a loss within 10 m, one for any other finish |
+
+A crash scores zero. Every point brings Blue 60 cm closer on the final grid. Catch Blue before the stripe to win the Cup. Each of the four routes keeps its own title count and fastest winning pursuit. Cup runs leave regular times, scores and Slalom ghosts intact.
+
+![Approaching the Coast Cup clock and pennants in the final pursuit](art/cup.jpg)
+
+You have **one retry** for the whole Cup. Press **D-pad up** at a round result to spend it on a better score, or keep it in case you lose the pursuit. **West** replays your line. Use **D-pad down** to practise a different approach in either of the first two events.
+
+Press **South** to accept a result and save the next grid. Press **East** there to return to the title and **Right shoulder** when you want to resume. Starting the next round uses that save. To abandon a running Cup, press **East** twice.
 
 ## Set up a pass
 
@@ -203,6 +224,12 @@ node tests/foreshore-stance.mjs
 node tests/foreshore-stance.mjs --pack
 node tests/foreshore-stance.mjs --slalom
 node tests/foreshore-stance.mjs --duel
+node tests/foreshore-cup.mjs
+node tests/foreshore-cup.mjs --slalom
+node tests/foreshore-cup.mjs --rain
+node tests/foreshore-cup.mjs --slalom --rain
+node tests/foreshore-cup.mjs --retry
+node tests/foreshore-cup.mjs --comeback
 node tests/foreshore-squall.mjs
 node tests/foreshore-pursuit.mjs
 node tests/foreshore-sprints.mjs
@@ -217,6 +244,10 @@ node tests/cart-version.mjs foreshore
 ```
 
 The simulation test rides all six classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+
+The Cup checks cover all eight starting gaps, four routes, saving and resuming both checkpoints, a spent retry, elimination and the finish camera. Stepping back then forward must restore the identical frame, including wind and timing. Use `--comeback` to win after losing the first pursuit. Add `--from-cart=/path/to/previous/foreshore.wasc` to carry a Squall record into the new cart.
+
+Regenerate the pursuit inputs with `tests/foreshore-rules.sh cup > tests/foreshore-cup.inputs`. Run `node tests/foreshore-cup.mjs webgpu --film` to record Pack, Squall and the pursuit in `out/gate/foreshore/cup-webgpu.mp4`. After the WebGPU Cup test, `scripts/foreshore-make-art.sh --cup` updates just the title and Cup still.
 
 The stance test wins Squall with two bursts of air braking, seeks back to the second one and releases the brake in practice. It checks that a slide overrides braking in Cruise. The extra runs check a five-rider finish, Slalom posture after reloading a saved line and a shoulder check during a two-board slide.
 

@@ -16,9 +16,15 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Chasing red from the summit of Crownline in River Run](games/skybreak/art/river-run.jpg)
+![Two riders on the exposed shoulder of High Wire](games/skybreak/art/high-wire.jpg)
 
-Choose **River Run** on the title screen for a 347 m head-to-head.
+To race **High Wire**, choose **River Run** and tap **Jump** on the grid.
+Red starts three metres back and is already closing. Pump the four
+landings to stay ahead for 361 metres above the city.
+
+[Watch four lead changes on High Wire](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/skybreak-high-wire-0.59.0.mp4) · [How to pump](games/skybreak/README.md#high-wire)
+
+For the original 347 m **River Run**, start directly from its grid.
 Hold Pedal and Down to draft behind red, then move alongside on the
 descent. First across the flags beyond the water wins. Press the
 right shoulder button to change between Helmet, Shoulder and Chase.
@@ -41,7 +47,12 @@ the tyres meet the slope.
 
 ## Foreshore
 
-![Checking the pack behind you on the descent to the lighthouse](games/foreshore/art/look-back.jpg)
+![Racing for the Coast Cup in the pursuit](games/foreshore/art/cup.jpg)
+
+Press the **right shoulder** on the title screen to enter **Coast Cup**.
+Choose two events, earn a better start and chase down Blue at the lighthouse.
+
+[Watch a full Coast Cup](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/foreshore-cup-0.59.0.mp4) · [Points and retries](games/foreshore/README.md#enter-coast-cup)
 
 Hold the **left shoulder** to air brake on a straight. Hold the **right
 shoulder** to see who's on your tail. Release it to face the road again.

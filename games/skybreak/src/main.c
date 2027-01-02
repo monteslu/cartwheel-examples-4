@@ -272,7 +272,7 @@ static void draw(void *u, double dt) {
       box(960, 985, 610, 72, INK);
       prompt("Hold  {brake}  and tap  {jump}  for a closer look", 960, 970, 28);
     }
-    float remaining = wheelDistance(g.river.active ? RIVER_FINISH : length(k)) - wheelDistance(g.s);
+    float remaining = wheelDistance(g.river.active ? raceLine(&g) : length(k)) - wheelDistance(g.s);
     if (g.river.active)
       riverHud();
     else {
@@ -323,8 +323,12 @@ static void draw(void *u, double dt) {
         label(heavy, "REAR WHEEL", 1685, 191, 28, 1, AQUA);
       else if (g.pumpReady)
         label(heavy, "LOADED", 1685, 191, 30, 1, AQUA);
+      else if (g.river.wire && g.crouch)
+        prompt("Release  {down}",1685,180,32);
       else if (g.lift < 0)
         prompt("Tap  {down}  to pump", 1685, 180, 32);
+      else if (g.river.wire && !g.flip)
+        label(heavy,"WAIT FOR DROP",1685,191,27,1,CW_WHITE);
       else if (g.flip)
         label(heavy, "SPOTTED", 1685, 191, 30, 1, AQUA);
       else if (g.peakKick > .1f)
@@ -569,6 +573,19 @@ static void begin(int players, void *u) {
   selectRoute(showcase < 0 ? CLOUDSPIRE : preview[showcase].route);
   showcase = -1;
 }
+static void duelGrid(bool wire) {
+  selectRoute(CROWNLINE);
+  if (wire) {
+    startHighWire(&g);
+    g.phase = SELECT;
+    g.direct = directSelected;
+    g.jersey = jerseyRank(records, g.route, g.direct);
+    g.paint = fittedPaint();
+  }
+  g.river.active = 1;
+  riverBest = duelRecord(records, directSelected, wire);
+  podiumTime = finishHidden = finishShot = 0;
+}
 // A title choice goes straight to the start line. Keep the normal
 // Play selection, attract reel and all seven route indices intact.
 static void chooseRiver(int item, void *u) {
@@ -676,17 +693,16 @@ static void fixed(void *u, double dt) {
       selectRoute(CROWNLINE);
       return;
     }
-    if (tap[3]) {
-      directSelected ^= 1;
-      selectRoute(CROWNLINE);
-      g.river.active = 1;
-      riverBest = riverRecord(records, directSelected);
+    if (tap[3] || tap[4]) {
+      if (tap[3])
+        directSelected ^= 1;
+      duelGrid(g.river.wire != tap[4]);
     }
     if (tap[0] != tap[1])
       lateLight ^= 1;
     if (tap[6])
       cameraMode = (cameraMode + 1) % VIEWS;
-    if (tap[0] != tap[1] || tap[3] || tap[6])
+    if (tap[0] != tap[1] || tap[3] || tap[4] || tap[6])
       hitSound(PAWL, .42f, .97f, 0);
     return;
   }
@@ -787,7 +803,9 @@ static void fixed(void *u, double dt) {
       selectRoute(g.route);
     }
     // Steering on the launch frame must not switch courses.
-    if (g.sprint && g.phase == FIRST && tap[4]) {
+    if (g.river.active && atLine() && tap[4]) {
+      duelGrid(!g.river.wire);
+    } else if (g.sprint && g.phase == FIRST && tap[4]) {
       selectedSprint = selectedSprint % SPRINTS + 1;
       selectRoute((g.route + (selectedSprint == 1)) % ROUTES);
     } else if (g.cup && (g.phase == FIRST || g.phase == SECOND) && tap[4]) {
@@ -797,7 +815,9 @@ static void fixed(void *u, double dt) {
       podiumTime = finishHidden = finishShot = 0;
       checkpoint = (Ride){0};
       bool river = g.river.active;
-      if (river)
+      if (river && g.river.wire)
+        startHighWire(&g);
+      else if (river)
         startRiverRun(&g);
       else
         reset(&g, g.route, true);
@@ -937,7 +957,7 @@ static void fixed(void *u, double dt) {
     } else if (g.river.active) {
       if (atLine()) {
         newBest = storeRiver(records, &g);
-        riverBest = riverRecord(records, g.direct);
+        riverBest = duelRecord(records, g.direct, g.river.wire);
         if (newBest)
           cw_shell_save_commit();
         bool won = g.phase == FIRST;
@@ -1045,6 +1065,7 @@ static void init(void *u) {
   best = records->best;
   countSprints();
   cw_debug_i32("game.river", &g.river.active);
+  cw_debug_i32("game.highWire", &g.river.wire);
   cw_debug_i32("game.riverTime", &g.river.time);
   cw_debug_i32("game.riverBest", &riverBest);
   cw_debug_i32("game.riverPasses", &g.river.passes);

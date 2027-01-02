@@ -575,6 +575,7 @@ static void demonstrate(Race *r, Recording *tape) {
 void exhibition(Race *r) { demonstrate(r, NULL); }
 
 #include "sprints.inc"
+#include "cup.inc"
 
 // Both advanced lessons are actual runs down the Open course. Capture
 // the approach too, so that a retry has the correct line, traffic,

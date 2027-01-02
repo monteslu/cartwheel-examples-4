@@ -261,6 +261,7 @@ static void block(float x, float y, float z, float w, float h, float d, unsigned
 }
 #include "coachwork.inc"
 #include "harbour.inc"
+#include "event.inc"
 #include "squall.inc"
 #include "spray.inc"
 static t3_quat boardFrame(float s, float x, float angle) {
@@ -368,6 +369,7 @@ static void view(const Race *run, int title) {
       skater(&rigs[i]);
     for (int i = 0; i < CARS; i++)
       sedan(i);
+    buildEvent();
   }
   if (trace.run != run || run->ticks != trace.tick)
     wipeMarks();
@@ -407,6 +409,7 @@ static void view(const Race *run, int title) {
   }
   float s = run->s;
   tide(s, time);
+  eventView(run, time);
   int reviewCamera = finishCam.active ? finishCam.camera : replay.active ? replay.camera : -1;
   bool rail = reviewCamera == 3;
   int gate = match.heat ? match.sector : SPRINTS - 1;
@@ -717,6 +720,10 @@ static void shutdownGame(void *u) {
   if (world) {
     clearSpray();
     clearWeather();
+    cw_surface_remove(meet.paint, "fsdock");
+    cw_surface_remove(meet.fabric, "fssilk");
+    t3_release(meet.fabric);
+    t3_release(meet.paint);
     clearHarbour();
     for (int i = 0; i < RIDERS; i++) {
       cw_surface_remove(rigs[i].paint, "fsleathers");

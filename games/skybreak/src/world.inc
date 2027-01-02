@@ -360,6 +360,9 @@ static float wheelDistance(float s) {
   int i = (int)q;
   return odometer[i] + (q - i) * (odometer[i + 1] - odometer[i]);
 }
+static float duelLength(void) {
+  return wheelDistance(raceLine(&g)) - wheelDistance(g.river.wire ? WIRE_START : 0);
+}
 static float headings[MAX_STATIONS * 4];
 static void traceCourse(void) {
   for (int i = 0; i < MAX_STATIONS * 4; i++)
@@ -795,6 +798,7 @@ static bool showRival(void) {
 #include "tyre.inc"
 #include "blade.inc"
 #include "bank.inc"
+#include "fescue.inc"
 #include "sward.inc"
 #include "seep.inc"
 #include "rapids.inc"
@@ -818,6 +822,7 @@ static struct {
 } pending;
 static void cancelStrip(void) {
   memset(bend, 0, pending.count * sizeof(*bend));
+  memset(bladeEdge, 0, pending.count);
   pending.step = pending.count = 0;
 }
 static void plant(int id, int batch) {
@@ -999,6 +1004,7 @@ static void plant(int id, int batch) {
         vertex(add(p, w), root, 0, 0);
         vertex(t3_vec3_sub(p, w), root, 0, 0);
         leaf(tip, sun, l);
+        leafEdges(false);
         continue;
       }
       Tint half = lit(sun, .558f + .168f * curl - .12f * mat);
@@ -1013,6 +1019,7 @@ static void plant(int id, int batch) {
       leaf(add(mid, mul(thin, -1)), farSide, l * .42f);
       leaf(add(mid, thin), nearSide, l * .42f);
       leaf(tip, sun, l);
+      if (j || !(bloom || awn)) leafEdges(true);
     }
     if (bloom || awn)
       stem->stalk = dot(normal, t3_vec3_sub(xyz[stem->first + 8], base));
@@ -1086,24 +1093,10 @@ static void wash(int id) {
       Footing foot = footing(t, x);
       float r = scale * (.15f + .85f * rnd() * rnd());
       float light = cloudCover(foot.base);
-      if (!bareRock() && r > .009f) {
-        float wear = 1 - turnProgress(fabsf(x - (branch ? line : wheelRut(s))) * 6.8f);
-        shale(foot, t, x, r, light, lit(c, .61f + .39f * rnd()), wear);
-        continue;
-      }
-      imprint(t, x, foot, r * 1.35f, r * .63f, light);
-      float angle = 6.283185f * rnd();
-      P axis = add(mul(foot.across, cosf(angle)), mul(foot.uphill, sinf(angle)));
-      P u = mul(axis, r), v = mul(cross(foot.normal, axis), r * (.28f + .62f * rnd()));
-      P a = add(foot.base, u), b = add(foot.base, v), d = t3_vec3_sub(foot.base, u),
-        e = t3_vec3_sub(foot.base, v);
-      P peak = add(foot.base, mul(foot.normal, r * (.28f + .63f * rnd())));
-      Tint tone = daylight(lit(c, .66f + .81f * rnd()), foot.normal, light);
-      float sun = dot(day.direction, axis) * light * .42f;
-      tri(a, b, peak, lit(tone, 1 + sun));
-      tri(b, d, peak, lit(tone, .88f - sun));
-      tri(d, e, peak, lit(tone, .71f - sun));
-      tri(e, a, peak, lit(tone, .78f + sun));
+      // Even the fine grit has a broken rim. A regular four-sided
+      // pyramid stands out through the long lens on the shaded verge.
+      float wear = 1 - turnProgress(fabsf(x - (branch ? line : wheelRut(s))) * 6.8f);
+      shale(foot, t, x, r, light, lit(c, .61f + .39f * rnd()), wear);
     }
   }
   // Bent stubble on the worn margins. Each tuft starts on the actual
@@ -1228,6 +1221,7 @@ static void patch(int id) {
   finishStrip(id, slot);
   seepStrip(id, slot);
   tyrePrint(id, slot);
+  shortGrass(id, slot);
   growBank(id, slot);
 }
 // The next spur lies across the ravine. Its crest, folded rock walls and
@@ -1553,6 +1547,7 @@ static void view(void) {
     }
     makeLand();
     makeBlades();
+    makeCanopy();
     makeSward();
     registerKit();
     makeControls();
@@ -1571,6 +1566,7 @@ static void view(void) {
       releaseDrops();
       releaseMist();
       releaseKit();
+      t3_release(canopyScene);
       t3_release(world);
     }
     if (route != g.route)
@@ -1581,6 +1577,8 @@ static void view(void) {
     }
     cancelStrip();
     world = t3_scene_new();
+    canopyScene = t3_scene_new();
+    canopyCount = 0;
     world->fog = t3_fog_linear(
         ((unsigned[]){0x517484, 0xffb593, 0xadcfe1, 0x98e0e6, 0xffac78, 0xc3def9, 0x425e78})[g.route], 60,
         2480);
@@ -1663,6 +1661,7 @@ static void view(void) {
     spray();
     memset(detail, 0, sizeof detail);
     memset(meadow, 0, sizeof meadow);
+    memset(fescue, 0, sizeof fescue);
     memset(rough, 0, sizeof rough);
     memset(brush, 0, sizeof brush);
     memset(hay, 0, sizeof hay);
@@ -2091,6 +2090,7 @@ static void view(void) {
   t3_renderer_set_size(render, w, h);
   cw_render3d_window_target(render);
   sunlightPass();
+  canopyPass();
   int filmSize = filmScale(w, h);
   t3_render_target_set_size(film, w * filmSize, h * filmSize);
   t3_renderer_set_render_target(render, film);
@@ -2109,6 +2109,7 @@ static void shutdownGame(void *u) {
     releaseDrops();
     releaseMist();
     releaseKit();
+    t3_release(canopyScene);
     t3_release(world);
   }
   if (eye)
@@ -2139,6 +2140,7 @@ static void shutdownGame(void *u) {
     t3_release(controlsMaterial);
     t3_release(controlsGeometry);
     t3_release(soilNoise);
+    releaseCanopy();
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
     cw_surface_remove(lens->materials[0], "sbfilm");

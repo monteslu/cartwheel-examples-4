@@ -87,6 +87,35 @@ void newMatch(Match *m, Race *run, int mode, int card);
 void nextHeat(Match *m, Race *run);
 void raceHeat(Match *m, Race *run, float steer, uint8_t keys);
 
+// Choose one event in each of two rounds. Points move Blue's
+// physical starting spot in the final pursuit. They never change
+// either board's speed or grip.
+enum { CUP_TRACKS = 4, CUP_FINAL = 2, CUP_QUALIFY = 3 };
+enum { CUP_OFF, CUP_SELECT, CUP_RIDE, CUP_RESULT };
+typedef struct {
+  uint8_t round, route, credit[2], retryUsed;
+} Ticket;
+typedef struct {
+  uint16_t titles[CUP_TRACKS], fastest[CUP_TRACKS];
+  Ticket saved;
+} CupBook;
+typedef struct {
+  Ticket entry;
+  int state, origin, earned, leaving, champion, newBest;
+} Cup;
+int cupMode(const Cup *cup);
+int cupPoints(const Cup *cup);
+bool cupResume(const CupBook *history);
+void enterCup(Cup *cup, const CupBook *history, int origin);
+void switchTrack(Cup *cup);
+bool startStage(Cup *cup, CupBook *history);
+bool judgeStage(Cup *cup, CupBook *history, const Race *r, const Match *match);
+bool canRetry(const Cup *cup);
+bool cupRetry(Cup *cup);
+bool canAdvance(const Cup *cup);
+bool cupAdvance(Cup *cup, CupBook *history);
+void pursuitStart(Match *match, Race *r, const Cup *cup);
+
 // The slowest legal speed is 7 m/s. Keep one unrounded analogue input
 // per tick and a complete physics checkpoint every two seconds. This
 // recording is transient and never consumes the Slalom save slot.

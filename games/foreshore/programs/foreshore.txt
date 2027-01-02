@@ -43,3 +43,5 @@ lambert+ds+l0000+xfsdock
 lambert+trans+ds+l0000+xfsdock
 # extend: ../shaders/fsdrizzle.mjs
 lambert+trans+ds+l0000+xfsdrizzle
+# extend: ../shaders/fssilk.mjs
+lambert+ds+l0000+xfssilk
