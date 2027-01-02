@@ -55,17 +55,17 @@ static void advanceGrit(void) {
   grit.count = keep;
 }
 
-static void scatter(const Race *r, P p, int wheel, float pressure) {
+static void scatter(const Race *r, P p, int wheel, float pressure, bool blue) {
   if (grit.count == GRIT)
     return;
-  bool gravel = r->penalty > .037f && (r->x > 0) == (wheel & 1);
+  bool gravel = !blue && r->penalty > .037f && (r->x > 0) == (wheel & 1);
   float chance = gravel ? .35f + r->penalty : pressure * .346f;
-  int t = r->ticks * 4 + wheel;
+  int t = r->ticks * 4 + wheel + (blue ? 717177 : 0);
   if (.5f + .5f * rand2(t, 1) >= chance)
     return;
   float size = .0048f + .0029f * rand2(t, 2);
-  float speed = .118f * r->speed;
-  float side = gravel ? copysignf(1, r->x) : r->side;
+  float speed = .118f * (blue ? r->rivalSpeed : r->speed);
+  float side = blue ? r->blue.hand : gravel ? copysignf(1, r->x) : copysignf(1, r->plant);
   P velocity = PT(rand2(t, 3) * 1.37f - side * 1.22f, 1.442f + rand2(t, 4) * .918f, -speed);
   Tint colour = t3_color_hex(gravel ? 0x987e66 : 0xddbfaa);
   grit.chips[grit.count++] = (Chip){.p = add(p, PT(0, .019f, 0)),

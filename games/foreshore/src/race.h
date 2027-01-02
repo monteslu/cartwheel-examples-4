@@ -18,10 +18,18 @@ typedef struct {
   int gate, missed, centres, clock, split[GATES];
   float line[GATES];
 } TimeTrial;
+// The blue rider owns both a line through the next bend and a
+// continuous lateral velocity. Keep their stance and wheel distance
+// alongside it so a replay seek lands on the same body pose.
 typedef struct {
+  float line, wake, vx, passing;
+  float lean, tuck, brake, slide, hand, rolling, yaw;
+} Rival;
+typedef struct {
+  Rival blue;
   int phase, ticks, passes, event, notice, mode;
   int drafting, exits, drift, side, lines, combo, streak, points, brushed;
-  float s, x, vx, speed, rival, steer, tuck, slide, rolling;
+  float s, x, vx, speed, rival, steer, tuck, slide, plant, rolling;
   float rivalX, rivalSpeed, lean, tow, entry, awardAt, peak, penalty;
   bool wasSliding, passed, credited;
   TimeTrial trial;

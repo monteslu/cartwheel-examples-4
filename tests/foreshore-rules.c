@@ -5,6 +5,85 @@
 #include <stdio.h>
 #include <string.h>
 
+// Exercise both the free, fast line and games where the player tries
+// to push directly into the rider's path. Inspect individual samples
+// so an overlap followed by a compensating jump cannot slip through.
+static int pursuitTick(const Race *r, const Race *before) {
+  float ds = r->rival - r->s, dx = r->rivalX - r->x;
+  assert(hypotf(ds, dx) >= .839f);
+  assert(fabsf(r->rivalX - before->rivalX) <= .0841f);
+  assert(fabsf(r->blue.vx - 60 * (r->rivalX - before->rivalX)) < .0001f);
+  assert(fabsf(r->blue.lean - before->blue.lean) < .229f);
+  assert(fabsf(r->blue.tuck - before->blue.tuck) < .109f);
+  assert(fabsf(r->blue.slide * r->blue.hand - before->blue.slide * before->blue.hand) < .098f);
+  assert(fabsf(r->plant - before->plant) < .092f);
+  assert(fabsf(r->blue.yaw) < .40f);
+  assert(r->blue.rolling > before->blue.rolling);
+  for (int i = 0; i < CARS; i++)
+    if (fabsf(traffic(i, r->ticks) - r->rival) < 2.382f)
+      assert(fabsf(r->rivalX - lane(i)) > 1.37f);
+  if (fabsf(ds) >= 1.13f)
+    return 0;
+  assert(fabsf(dx) > .714f);
+  if (fabsf(before->rival - before->s) < 1.13f)
+    assert(dx * (before->rivalX - before->x) > 0);
+  return fabsf(dx) < 1.35f;
+}
+// Both the six-tick winning trace and the more aggressive test riders
+// follow the same traffic rules. The latter add jitter and try to cross
+// the rival's chosen line as soon as there's room.
+static float raceAim(const Race *r, float aim, float jitter, bool stick, bool *slide) {
+  bool pro = r->mode == PRO;
+  for (int i = 0; i < CARS; i++) {
+    float d = traffic(i, r->ticks) - r->s;
+    if (d > -9 && d < 50 && lane(i) > 0)
+      aim = pro ? -1.1f : -1.4f;
+    if (d > -9 && d < 31)
+      aim = -.23f * lane(i);
+  }
+  float bend = curve(r->s + r->speed * .09f) * r->speed * r->speed;
+  float turn = bend * (pro ? 1 : .745f) + 6 * (aim + jitter - r->x) - 2.2f * r->vx;
+  *slide = fabsf(bend) > (pro ? 13 : 9) && r->speed > 23;
+  return stick ? fminf(1, fmaxf(-1, turn / 8)) : turn > 2 ? 1 : turn < -2 ? -1 : 0;
+}
+static void boxIn(void) {
+  uint32_t seed = 1006;
+  int near = 0;
+  for (int mode = OPEN; mode <= PRO; mode++)
+    for (int n = 0; n < 32; n++) {
+      Race r;
+      raceClass(&r, mode);
+      float jitter = 0, target = mode == PRO ? 1.1f : 1.4f;
+      bool stick = n & 1;
+      while (r.phase == RIDING && r.ticks < 4800) {
+        float aim = target;
+        if (stick)
+          aim = r.rivalX + (r.rivalX > r.x ? .72f : -.72f);
+        else if (fabsf(r.rival - r.s) < 11 && r.ticks > 150)
+          aim = r.rivalX + (n % 7 - 3) * .27f;
+        seed = seed * 1664525u + 1013904223u;
+        jitter = .54f * jitter + ((seed >> 8) / 8388608.f - 1) * (stick ? .322f : .781f);
+        bool slide;
+        float axis = raceAim(&r, aim, jitter, stick, &slide);
+        for (int j = 0; j < 6 && r.phase == RIDING; j++) {
+          Race before = r;
+          ride(&r, axis, true, slide);
+          near += pursuitTick(&r, &before);
+        }
+      }
+    }
+  assert(near > 5000);
+  // Reverse direction while the old slide is still in full view.
+  Race r;
+  raceClass(&r, CRUISE);
+  for (int i = 0; i < 40; i++)
+    ride(&r, i < 24 ? 1 : -1, true, i != 30);
+  assert(r.side == -1 && fabsf(r.plant) < .18f);
+  for (int i = 0; i < 16; i++)
+    ride(&r, -1, true, true);
+  assert(r.plant < -.89f);
+  fprintf(stderr, "64 pursuit lines, %d ticks alongside, slide reversal clear\n", near);
+}
 // Choose the approach at 10 Hz, hold each decision for six fixed ticks.
 // Keep traffic, drafting and the rebound out of a slide in the replay.
 static Race run(int mode, bool tuck, bool record) {
@@ -12,24 +91,25 @@ static Race run(int mode, bool tuck, bool record) {
   raceClass(&r, mode);
   float target = mode == PRO ? 1.1f : 1.4f;
   int streak = 0;
+  int near = 0, taken = 0, lost = 0, left = 0, right = 0;
   bool wake = false, hook = false, cross = false;
   while (r.phase == RIDING && r.ticks < 4800) {
-    float aim = target;
-    for (int j = 0; j < CARS; j++) {
-      float d = traffic(j, r.ticks) - r.s;
-      if (d > -9 && d < 50 && lane(j) > 0)
-        aim = -target;
-      if (d > -9 && d < 31)
-        aim = -.23f * lane(j);
-    }
-    float bend = curve(r.s + r.speed * .09f) * r.speed * r.speed;
-    float correction = bend * (mode == PRO ? 1 : .745f) + 6 * (aim - r.x) - 2.2f * r.vx;
-    int dir = correction > 2 ? 1 : correction < -2 ? -1 : 0;
-    int slide = fabsf(bend) > (mode == PRO ? 13 : 9) && r.speed > 23;
+    bool slide;
+    int dir = (int)raceAim(&r, target, 0, false, &slide);
     if (record)
       printf("%d %d\n", dir, slide);
     for (int j = 0; j < 6 && r.phase == RIDING; j++) {
+      Race before = r;
       ride(&r, dir, tuck, slide);
+      near += pursuitTick(&r, &before);
+      taken += before.rival >= before.s && r.rival < r.s;
+      lost += before.rival <= before.s && r.rival > r.s;
+      left += r.blue.slide * r.blue.hand < -.9f;
+      right += r.blue.slide * r.blue.hand > .9f;
+      if (mode == OPEN && tuck && r.ticks >= 2579 && r.ticks <= 2588) {
+        // The old hand pose reached across the player's trailing arm.
+        assert(r.blue.tuck > .91f && r.blue.lean < .47f);
+      }
       assert(isfinite(r.speed) && r.speed >= 7 && r.speed <= 34);
       assert(r.points >= streak);
       assert(fabsf(r.rivalX) < 3.7f);
@@ -49,6 +129,9 @@ static Race run(int mode, bool tuck, bool record) {
           r.phase, r.ticks, r.s - r.rival, r.points, r.exits, r.passes, r.streak);
   if (tuck) {
     assert(r.phase == WON && hook && cross);
+    assert(near > 160 && taken >= 1 && left > 12 && right > 12);
+    if (mode == OPEN)
+      assert(taken == 3 && lost == 2);
     if (mode == OPEN)
       assert(wake);
     assert(r.passes >= 4 && r.exits >= 3 && r.streak >= 5);
@@ -232,7 +315,7 @@ static void slalom(bool record, bool chase) {
       ride(&r, dir, true, slide);
       recordLine(&line, &before, &r);
       assert(r.phase == WON || !validLine(&line, r.trial.clock));
-      poses[r.ticks] = (Ghost){r.s, r.x, r.lean, r.tuck, r.side * r.slide, r.rolling};
+      poses[r.ticks] = (Ghost){r.s, r.x, r.lean, r.tuck, r.plant, r.rolling};
     }
   }
   assert(validLine(&line, r.trial.clock));
@@ -280,6 +363,11 @@ static void sameRun(const Race *a, const Race *b) {
   assert(a->speed == b->speed && a->s == b->s && a->x == b->x && a->vx == b->vx);
   assert(a->rolling == b->rolling && a->lean == b->lean && a->tuck == b->tuck && a->slide == b->slide);
   assert(a->rival == b->rival && a->rivalX == b->rivalX && a->rivalSpeed == b->rivalSpeed);
+  assert(a->plant == b->plant && a->side == b->side);
+  assert(a->blue.vx == b->blue.vx && a->blue.passing == b->blue.passing && a->blue.yaw == b->blue.yaw);
+  assert(a->blue.line == b->blue.line && a->blue.wake == b->blue.wake && a->blue.brake == b->blue.brake);
+  assert(a->blue.tuck == b->blue.tuck && a->blue.lean == b->blue.lean && a->blue.slide == b->blue.slide);
+  assert(a->blue.rolling == b->blue.rolling && a->blue.hand == b->blue.hand);
   assert(a->trial.clock == b->trial.clock && a->trial.missed == b->trial.missed);
   for (int i = 0; i < GATES; i++) {
     assert(a->trial.split[i] == b->trial.split[i]);
@@ -432,6 +520,7 @@ static void cornerDrills(void) {
   }
 }
 int main(int argc, char **argv) {
+  boxIn();
   cornerDrills();
   reviewClearance();
   for (int mode = 0; mode < CLASSES; mode++)

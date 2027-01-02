@@ -190,13 +190,7 @@ static float steering(void) {
   return raw * (.75f + .25f * fabsf(raw));
 }
 #include "review.inc"
-static void fixed(void *u, double dt) {
-  (void)u;
-  (void)dt;
-  bool active = cw_shell_update();
-  foley(active && (!practice.lesson || practice.state == TRYING));
-  if (!active)
-    return;
+static void readControls(void) {
   if (drill.state) {
     drillInput();
     return;
@@ -272,6 +266,7 @@ static void fixed(void *u, double dt) {
   cameraInput();
   bool tuck = cw_action_pressed(0, buttons[2]), slide = cw_action_pressed(0, buttons[3]);
   float previousStation = g.s;
+  float previousGap = g.rival - g.s;
   if (practice.lesson) {
     if (!practiceStep(&practice, &g, stick, tuck, slide))
       return;
@@ -336,6 +331,18 @@ static void fixed(void *u, double dt) {
     cw_input_rumble(0, .134f, .081f, 52);
   else if (g.slide > .71f && g.ticks % 9 == 0 && (g.drift < 8 || g.drift > 19))
     cw_input_rumble(0, .055f, .14f, 43);
+  else if (!solo(&g) && (g.rival < g.s) != (previousGap < 0) && fabsf(g.rivalX - g.x) < 1.44f)
+    cw_input_rumble(0, .074f, .16f, 46);
+}
+static void fixed(void *u, double dt) {
+  (void)u;
+  (void)dt;
+  bool active = cw_shell_update();
+  if (active)
+    readControls();
+  // Spatial audio follows this frame's board positions, including a
+  // stepped or paused replay and the instant the rider crosses the line.
+  foley(active && (!practice.lesson || practice.state == TRYING));
 }
 static void init(void *u) {
   (void)u;
@@ -384,6 +391,9 @@ static void init(void *u) {
   cw_debug_i32("game.reviewPoints", &replay.run.points);
   cw_debug_f32("game.reviewX", &replay.run.x);
   cw_debug_f32("game.reviewDistance", &replay.run.s);
+  cw_debug_f32("game.reviewRivalX", &replay.run.rivalX);
+  cw_debug_f32("game.reviewRivalSlide", &replay.run.blue.slide);
+  cw_debug_f32("game.reviewRivalRolling", &replay.run.blue.rolling);
   cw_debug_i32("game.finishTicks", &finishTicks);
   cw_debug_f32("game.wheelGap", &maxWheelGap);
   cw_debug_i32("game.hasGhost", &ghost.ready);
@@ -402,7 +412,8 @@ static void init(void *u) {
   cw_debug_i32("game.trialBest", &book->time);
   cw_debug_i32("game.trialCount", &book->runs);
   cw_debug_i32("game.grit", &grit.count);
-  cw_debug_i32("game.marks", &trace.marked);
+  cw_debug_i32("game.marks", &trace.line[0].marked);
+  cw_debug_i32("game.rivalMarks", &trace.line[1].marked);
   cw_debug_i32("game.lesson", &practice.lesson);
   cw_debug_i32("game.instruction", &practice.state);
   cw_debug_i32("game.retry", &practice.retries);
@@ -427,6 +438,16 @@ static void init(void *u) {
   cw_debug_f32("game.speed", &g.speed);
   cw_debug_f32("game.x", &g.x);
   cw_debug_f32("game.rival", &g.rival);
+  cw_debug_f32("game.rivalX", &g.rivalX);
+  cw_debug_f32("game.rivalVx", &g.blue.vx);
+  cw_debug_f32("game.rivalLean", &g.blue.lean);
+  cw_debug_f32("game.rivalSlide", &g.blue.slide);
+  cw_debug_f32("game.rivalRolling", &g.blue.rolling);
+  cw_debug_f32("game.rivalYaw", &g.blue.yaw);
+  cw_debug_f32("game.rivalTuck", &g.blue.tuck);
+  cw_debug_f32("game.rivalPan", &riderPan);
+  cw_debug_f32("game.rivalGain", &riderGain);
+  cw_debug_f32("game.plant", &g.plant);
   cw_debug_f32("game.wake", &g.tow);
 }
 cw_app_desc cw_main(int argc, char **argv) {

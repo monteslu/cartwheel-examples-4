@@ -223,20 +223,20 @@ def skeleton(lean=0, slide=0, tuck=0, push=0, win=0):
         hip += A([-.082, -.023 if push!=3 else -.079, .126])
     put("hips",hip,yaw(-.767+.126*slide)@roll(.084*side)@pitch(.148+.255*tuck+.223*crush))
     for n,parent,a,b,c in [
-        ("spine","hips",.47, .92,1.12),
-        ("spine1","spine",.62,1.24,1.36),
-        ("chest","spine1",.69,1.419,1.48),
-        ("neck","chest",.48,.91,.72),
+        ("spine","hips",.47, .92,.911),
+        ("spine1","spine",.62,1.24,1.116),
+        ("chest","spine1",.69,1.419,1.241),
+        ("neck","chest",.48,.91,.201),
         ("head","neck",.011,.023,.058),
     ]:
         tilt = a+(b-a)*tuck+(c-a)*crush+.139*pump-.374*win
-        tilt = .01 if n=="head" and win else tilt
+        tilt = .01 if n=="head" and win else tilt + max(slide,0) * .057 * (n not in ("neck","head"))
         # Shoulder roll brings the planted palm down to the road while
         # the head stays upright and looks along the exit of the turn.
-        twist = -.36+.28*tuck+.815*slide+.172*crush+.188*lean
-        angle = .33*lean+.583*slide+.074*crush
+        twist = -.36+.28*tuck+.611*slide+.237*crush+.188*lean
+        angle = .33*lean+.769*slide+.041*crush
         if n=="head":
-            twist,angle=.73*slide+.237*lean,.161*side
+            twist,angle=.665*slide+.237*lean,.161*side
         put(n,at(parent,n),roll(angle)@yaw(twist)@pitch(tilt))
 
     gloves = []

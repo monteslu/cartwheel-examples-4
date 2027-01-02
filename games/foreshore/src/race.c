@@ -31,6 +31,7 @@ void raceClass(Race *r, int mode) {
               .rivalSpeed = 14.4f,
               .x = .94f,
               .rivalX = .63f,
+              .blue = {.line = .63f, .wake = .63f, .hand = 1, .rolling = 9},
               .side = 1};
 }
 void start(Race *r) { raceClass(r, OPEN); }
@@ -110,13 +111,107 @@ static void opponent(Race *r) {
     float t = easeIn((61 - distance) / 43) * easeIn((distance + 29) / 19);
     target += (-.756f * lane(i) - target) * t;
   }
-  r->rivalX += clamp((target - r->rivalX) * .065f, -.068f, .068f);
+  // The wake follows the longer racing line. A quick correction
+  // during an overtake moves the board before the slipstream.
+  r->blue.line = target;
+  r->blue.wake += clamp((target - r->blue.wake) * .065f, -.068f, .068f);
   float limit = sqrtf((r->mode == PRO ? 11.48f : 9.87f) / fmaxf(.0001f, fabsf(bend)));
   float brake = clamp((speed - limit) * 1.54f, 0, 7);
   float gravity = 1.45f + 5 * (grade(r->rival) - grade(r->rival + 1));
   float drag = speed * speed * (r->mode == PRO ? .00189f : .00253f);
+  r->blue.brake = brake;
   r->rivalSpeed = clamp(speed + (gravity - drag - brake) / 60, 9, 34);
   r->rival += r->rivalSpeed / 60;
+}
+// Read the road early enough to go around the other rider. Gradually
+// reserve the oncoming lane as it fills with a car. Once the boards
+// are alongside, hold the chosen side until there is space to cross.
+static void steerRival(Race *r, float playerFrom) {
+  float gap = r->rival - r->s;
+  float t = fabsf(gap), warning = 3.63f;
+  float left = -3.46f, right = 3.46f, planned = 0;
+  for (int i = 0; i < CARS; i++) {
+    float d = traffic(i, r->ticks) - r->rival;
+    if (d > -6 && d < 85)
+      planned = lane(i) < 0 ? 1 : -1;
+    float oncoming = easeIn((68 - d) / 61.f) * easeIn((d + 18) / 13.f);
+    float bound = 3.46f - 2.94f * oncoming;
+    if (lane(i) > 0)
+      right = fminf(right, bound);
+    else
+      left = fmaxf(left, -bound);
+  }
+  if (t > warning + .31f)
+    r->blue.passing = 0;
+  float ahead = r->x + clamp(r->vx, -4, 4) * .195f;
+  if (t <= warning && (!r->blue.passing || t > 1.78f)) {
+    r->blue.passing = (r->rivalX - ahead) < 0 ? -1 : 1;
+    if (ahead < left + 1.12f)
+      r->blue.passing = 1;
+    if (ahead > right - 1.12f)
+      r->blue.passing = -1;
+    if (planned)
+      r->blue.passing = planned * ahead < 1.03f ? planned : -planned;
+    if (t < 1.96f && fabsf(r->rivalX - r->x) > .129f)
+      r->blue.passing = r->rivalX < r->x ? -1 : 1;
+  }
+  float side = r->blue.passing;
+  float target = r->blue.line;
+  if (side) {
+    float need = 1.018f + side * (ahead - target);
+    float a = easeIn((warning + .38f - t) / (warning - 1.32f + .38f));
+    target += a * side * fmaxf(0, need);
+  }
+  target = clamp(target, left, right);
+  // Bound lateral velocity, steering acceleration and the distance
+  // required to stop against the narrowing verge.
+  float desired = clamp((target - r->rivalX) * (side ? 8.f : 3.9f), -4.24f, 4.24f);
+  desired =
+      clamp(desired, -sqrtf(32.f * fmaxf(0, r->rivalX - left)), sqrtf(32.f * fmaxf(0, right - r->rivalX)));
+  r->blue.vx += clamp(desired - r->blue.vx, -.332f, .332f);
+  float from = r->rivalX;
+  float next = clamp(from + r->blue.vx / 60, left, right);
+  // A late move into the same space can still bring two riders
+  // together. Resolve contact along the locked side, with a bounded
+  // displacement for each board. The rival yields first.
+  float width = .867f * easeIn((1.78f - t) / (1.78f - .925f));
+  if (width > 0 && side * (next - r->x) < width) {
+    next = clamp(r->x + side * width, fmaxf(left, from - .084f), fminf(right, from + .084f));
+    if (side * (next - r->x) < width) {
+      r->x = clamp(next - side * width, playerFrom - .078f, playerFrom + .078f);
+      r->vx = clamp(60 * (r->x - playerFrom), -4.63f, 4.63f);
+    }
+  }
+  r->rivalX = next;
+  r->blue.vx = (next - from) * 60;
+
+  // Brake into the turn, plant the inside glove and tuck for the exit.
+  // Alongside a rider on the inside, leave room for both
+  // bodies by keeping the hand off the road.
+  Rival *blue = &r->blue;
+  float speed = r->rivalSpeed;
+  float bend = curve(r->rival + speed * .231f);
+  float load = bend * speed * speed;
+  // Pull in the balancing arm before coming shoulder to shoulder.
+  // A clear gap between the decks alone can put a glove through the
+  // other rider's elbow on the uphill side of the last right-hander.
+  float close = easeIn((2.348f - t) / 1.36f) * easeIn((1.73f - fabsf(next - r->x)) / .68f);
+  float carve = clamp(load * .081f + blue->vx * .123f, -1, 1) * (1 - .41f * close);
+  blue->lean += .114f * (carve - blue->lean);
+  float tuck = easeIn((speed - 12) / 8) * (.97f - .818f * easeIn((fabsf(load) - 2.5f) / 8));
+  tuck = fmaxf(tuck, .96f * close);
+  if (blue->brake > .22f && blue->slide < .08f)
+    blue->hand = copysignf(1, curve(r->rival + speed * .51f));
+  float space = hypotf(gap, (r->x - next) - .59f * blue->hand);
+  float scrub = easeIn((blue->brake - .2f) / 1.64f) * easeIn((space - .96f) / .79f);
+  blue->slide += clamp((scrub > blue->slide ? .139f : .173f) * (scrub - blue->slide), -.096f, .082f);
+  blue->tuck += .108f * (tuck * (1 - scrub) - blue->tuck);
+  float previous = r->rival - speed / 60;
+  float shift = road(r->rival) - road(previous);
+  float travel = shift + next - from;
+  float headingChange = atanf(shift * 60 / speed) - atanf(travel * 60 / speed);
+  blue->yaw += .213f * (headingChange - blue->yaw);
+  blue->rolling += hypotf(speed / 60, travel) * (1 - .911f * blue->slide);
 }
 bool canRelease(const Race *r) {
   return r->drift >= 12 && r->drift <= 45 && r->s >= r->awardAt && r->entry > 14;
@@ -124,7 +219,13 @@ bool canRelease(const Race *r) {
 static void draft(Race *r, bool tuck, bool slide) {
   float gap = r->rival - r->s;
   float radius = .64f + .047f * gap;
-  bool hit = tuck && !slide && gap > 1.22f && gap < 15 && fabsf(r->rivalX - r->x) < radius;
+  // The board must clear the wake at close range before the blue
+  // rider can pull the player along again. Reject a detached wake
+  // if a sharp correction moved the board to a different lane.
+  float before = gap - r->rivalSpeed / 60;
+  bool opening = r->rivalSpeed > r->speed && r->tow < .008f;
+  bool hit = tuck && !slide && gap > 1.22f && before > (opening ? 1.33f : 1.13f) && gap < 15 &&
+             fabsf(r->rivalX - r->x) < radius + .55f && fabsf(r->blue.wake - r->x) < radius;
   r->tow += ((hit ? 1 : 0) - r->tow) * (hit ? .047f : .079f);
   if (hit) {
     if (++r->drafting == 54 && !r->passed && !r->credited) {
@@ -164,6 +265,10 @@ static void powerslide(Race *r, bool slide, bool tuck) {
   }
   r->wasSliding = slide;
   r->slide += (slide - r->slide) * .19f;
+  // Slide pressure can build before the hand reaches the asphalt.
+  // On a fast reversal the torso has to come back through centre.
+  float hand = slide ? r->side : 0;
+  r->plant += clamp(.194f * (hand - r->plant), -.091f, .091f);
 }
 
 void ride(Race *r, float steer, bool tuck, bool slide) {
@@ -204,6 +309,8 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   float from = r->s, previousX = r->x;
   r->x += r->vx / 60;
   r->s += r->speed / 60;
+  if (!solo(r))
+    steerRival(r, previousX);
   // The wheels slow during a sideways slide and resume rolling as
   // the truck comes back into line with the direction of travel.
   float travel = road(r->s) - road(from) + r->x - previousX;
@@ -230,11 +337,6 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
         earn(r, CLOSE, 225);
       }
     }
-    // Avoid interpenetration in a shoulder-to-shoulder pass. A rider
-    // already in front holds the line while the other yields space.
-    float split = r->x - r->rivalX;
-    if (fabsf(r->s - r->rival) < 1.13f && fabsf(split) < .871f)
-      r->rivalX = clamp(r->x - copysignf(.871f, split), -3.26f, 3.26f);
   }
   if (r->phase == RIDING && (r->s >= FINISH || (!solo(r) && r->rival >= FINISH)))
     r->phase = solo(r) || r->s >= r->rival ? WON : BEATEN;
@@ -427,6 +529,8 @@ static void checkpoint(Practice *p, Race *r, int lesson) {
   r->speed = r->peak = r->rivalSpeed = pass ? 16.5f : 21.3f;
   r->rival = r->s + 11;
   r->rivalX = pass ? -1.22f : 1.14f;
+  r->blue.line = r->blue.wake = r->rivalX;
+  r->blue.rolling = r->rival;
 }
 void practiceStart(Practice *p, Race *r) {
   *p = (Practice){0};

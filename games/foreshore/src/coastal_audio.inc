@@ -2,6 +2,8 @@
 // of a wheel moving sideways have separate speed and pan controls.
 enum { WHEELS, AIRFLOW, SLIP, MOTOR, PASSBY, SURF, KICK, HIT, SNAP, TIMER, SOURCES };
 static cw_voice sound[SOURCES];
+static cw_voice rivalWheels, rivalSlip;
+static float riderPan, riderGain;
 static cw_sound sample[SOURCES];
 static float motorPitch;
 static cw_sound sampleFoley(int source) {
@@ -91,7 +93,33 @@ static void setupAudio(void) {
       cw_voice_set_volume(sound[k], 0);
     }
   }
+  const cw_play_desc loop = {.loop = true, .volume = .001f};
+  rivalWheels = cw_audio_play(sample[WHEELS], &loop);
+  rivalSlip = cw_audio_play(sample[SLIP], &loop);
+  cw_voice_set_volume(rivalWheels, 0);
+  cw_voice_set_volume(rivalSlip, 0);
   motorPitch = 1;
+}
+// The sound of the other board is a cue for a rider catching us from
+// behind. Pan toward their actual truck position and scrub the wheels
+// into a corner even when the camera cannot see them.
+static void pursuitSound(const Race *r, bool riding, float rate) {
+  float ahead = r->rival - r->s, side = r->rivalX - r->x;
+  float range = hypotf(ahead, side);
+  float pan = side / hypotf(side, .41f * fabsf(ahead) + .591f);
+  float relative = (r->speed - r->rivalSpeed) * ahead + (r->vx - r->blue.vx) * side;
+  float doppler = 1 + relative / (343 * fmaxf(range, 1));
+  float gain = riding && !solo(r) ? ease((16 - range) / 12) / (1 + .32f * range) : 0;
+  float scrub = r->blue.slide;
+  riderGain = gain;
+  riderPan = gain > 0 ? pan : 0;
+  cw_voice_set_volume(rivalWheels,
+                      gain * (.175f + .14f * ease((r->rivalSpeed - 7) / 22)) * (1 - .713f * scrub));
+  cw_voice_set_pitch(rivalWheels, rate * doppler * (.350f + .041f * r->rivalSpeed));
+  cw_voice_set_pan(rivalWheels, riderPan);
+  cw_voice_set_volume(rivalSlip, .381f * gain * scrub);
+  cw_voice_set_pitch(rivalSlip, rate * doppler * (.72f + r->rivalSpeed * .021f));
+  cw_voice_set_pan(rivalSlip, riderPan);
 }
 static void foley(bool active) {
   const Race *run = replay.active ? &replay.run : drill.state ? &drill.run : &g;
@@ -100,6 +128,7 @@ static void foley(bool active) {
                 (!drill.state || drill.state == IN_CONTROL ||
                  (drill.state == COUNTDOWN && drill.countdown <= drill.mark));
   float v = run->speed, wind = ease((v - 5) / 26);
+  pursuitSound(run, riding, rate);
   int elapsed = drill.state ? practiceFinish : finishTicks;
   float rollOutGain = active && !replay.active && run->phase == WON ? .161f * expf(-elapsed * .008f) : 0;
   cw_voice_set_volume(sound[WHEELS], riding ? .22f + .12f * wind + .174f * run->penalty : rollOutGain);
@@ -108,7 +137,7 @@ static void foley(bool active) {
   cw_voice_set_pitch(sound[WHEELS], rate * (.32f + .037f * v));
   cw_voice_set_volume(sound[SLIP], riding ? (.449f * run->slide + .136f * run->penalty) : 0);
   cw_voice_set_pitch(sound[SLIP], rate * (.66f + v * .019f));
-  cw_voice_set_pan(sound[SLIP], run->side * .311f);
+  cw_voice_set_pan(sound[SLIP], run->plant * .311f);
   cw_voice_set_volume(sound[AIRFLOW],
                       riding ? (.094f + .496f * wind) * (1 - .44f * run->tow) * (1 - .187f * run->tuck) : 0);
   cw_voice_set_pitch(sound[AIRFLOW], rate * (.756f + .48f * wind));

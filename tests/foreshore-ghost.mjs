@@ -46,23 +46,25 @@ for (const gpu of hosts.length?hosts:['gl','webgpu']) {
     await play(5);
   };
   try {
+    let priorLine=0;
     if(previous) {
-      // Play a real pre-ghost cart at this SRAM path first. On upgrade
-      // its best time must survive, with no fabricated line. Matching
-      // the time on the new cart should add a line to the older record.
+      // Keep a ghost if the previous version wrote one. When it only
+      // saved a time, a matching run should add a line to that record.
       copyFileSync(previous,path,constants.COPYFILE_FICLONE);
       h=await load();
       await selectSlalom();
       await play(1,{south:true});
       await rideTo(h,i=>fast[i],0,fast.length*6);
-      await check('previousBest',{phase:2,trialBest:2483,trialCount:1,clock:2483});
+      const old=await check('previousBest',{phase:2,trialBest:2483,trialCount:1,clock:2483});
+      priorLine=old['game.hasGhost']??0;
+      if('game.hasGhost' in old)assert.equal(priorLine,1);
       await h.close();
       h=undefined;
     }
     copyFileSync(cartPath('foreshore'),path,constants.COPYFILE_FICLONE);
     h=await load();
     await selectSlalom();
-    const before=await check('beforeLine',{mode:3,phase:0,ghostOn:1,hasGhost:0,
+    const before=await check('beforeLine',{mode:3,phase:0,ghostOn:1,hasGhost:priorLine,
       trialBest:previous?2483:0,trialCount:previous?1:0});
     await play(1,{south:true});
     await rideTo(h,i=>fast[i],0,fast.length*6);

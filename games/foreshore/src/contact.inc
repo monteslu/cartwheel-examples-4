@@ -107,13 +107,11 @@ static void truckShadows(Rig *r, bool blue) {
                         : "frontPair",
                    patch, 4);
   }
-  if (blue)
-    return;
   P glove = PT(-1200, .032f, 0);
   P *points = r->positions->array;
-  for (int k = 0; k < r->count; k++)
+  for (int k = 0; active && k < r->count; k++)
     if (points[k].y < glove.y)
       glove = points[k];
-  P patch = t3_vec3_apply_mat4(glove, &r->body->matrix_world);
-  cw_surface_set(seal, "fsseal", "palm", (float[]){patch.x, patch.z}, 2);
+  P patch = glove.x < -100 ? glove : t3_vec3_apply_mat4(glove, &r->body->matrix_world);
+  cw_surface_set(seal, "fsseal", blue ? "bluePalm" : "palm", (float[]){patch.x, patch.z}, 2);
 }

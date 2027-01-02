@@ -1,5 +1,9 @@
 # Foreshore
 
+![Drawing level with 60 metres left on the coast road](art/pursuit.jpg)
+
+[Watch the last 25 seconds of the race at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.54.0/foreshore-preview-pursuit.mp4)
+
 ![Chasing the blue rider along the headland in a replay with the controls hidden](art/duel.jpg)
 
 [Watch the retry and the sprint to the lighthouse, 27 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.53.0/foreshore-preview-corner-drills.mp4)
@@ -87,11 +91,15 @@ The **PB** clock below your speed shows the difference at your current distance.
 * **Pass.** Check the warning at the top of the screen. A close pass is worth 225 points. A collision ends the race. The gravel at the edge costs speed, and crossing the shoulder ends an Open or Pro run.
 * **Chain.** Link passes, recoveries, overtakes and clean exits within six seconds of each other to build a multiplier up to five. The orange bar under your score shows how long you have left.
 
-Look for the four pale streaks behind a slide. Each wheel leaves a mark where it crosses the stones. The loose fragments that bounce up at the shoulder are a cue to carve back onto the tarmac.
+Listen for the wheels of **rider 46** as they catch you from behind. A short pulse in the controller means you’re level. Hold your line through the pass. Once the boards are alongside each other, the blue rider tucks in and stays on the chosen side until there’s room to cross.
+
+Both riders leave four pale streaks when their wheels slide across the stones. Watch for the other rider to lift out of the tuck and plant a glove before a tight bend. Carry your speed through the exit to take the lead back. If the wheels start kicking up gravel, steer back onto the tarmac.
+
+![Two different stances in a hand-down slide on the cliff road](art/paired-slide.jpg)
 
 ![Passing the red coupe, with the driver visible behind the wheel](art/pass.jpg)
 
-The cars approach from either lane. As they draw near, a second camera looks uphill from the windscreen to capture the road, riders and trees reflected in the glass and paint. The front wheels steer through each bend and all four follow the bank independently.
+The cars approach from either lane. Watch the headlights sweep across the road and catch the riders’ helmets. A second camera looks uphill from the windscreen to capture the road, riders and trees reflected in the glass and paint. The front wheels steer through each bend and all four follow the bank independently.
 
 ![Meeting an oncoming hatchback at sunset](art/hatch.jpg)
 
@@ -132,6 +140,7 @@ scripts/build.sh foreshore
 tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
+node tests/foreshore-pursuit.mjs
 node tests/foreshore-slalom.mjs
 node tests/foreshore-ghost.mjs
 node tests/foreshore-review.mjs
@@ -144,11 +153,13 @@ node tests/cart-version.mjs foreshore
 
 The simulation test rides all four classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
+The pursuit test trades the lead five times in Open and checks the two riders’ spacing, skid marks and stereo sound. It compares the rival’s line, slide and wheel travel in the live race and the replay. Then it reverses a slide in Cruise. Pass `--gallery` to capture more views of the three tight corners.
+
 The lesson test checks analogue steering, interrupted camera moves, rumble, retries and the transition into Open. Run `node tests/foreshore-coach.mjs webgpu --film` to record a first lesson and the opening of a race in `out/gate/foreshore/learn-to-ride-webgpu.mp4`.
 
 The Slalom test runs a gold time of 41.38 seconds, misses a gate on a retry and checks the stored splits on another attempt. Regenerate its input trace with `tests/foreshore-rules.sh slalom > tests/foreshore-slalom.inputs`. To record the full gold run in `out/gate/foreshore/slalom-webgpu.mp4`, use `node tests/foreshore-slalom.mjs webgpu --film`.
 
-The ghost test sets a 41.38 s best in a private copy of the cart and shuts the host down. It reloads the save, toggles the ghost from the menu and while steering, then chases it through a clean 41.58 s run. The earlier record must survive. Pass `--from-cart=/path/to/v0.50.0/foreshore.wasc` to earn the initial time in an older cart and check the upgrade. Use `tests/foreshore-rules.sh ghost > tests/foreshore-ghost.inputs` to regenerate that second trace. Use `node tests/foreshore-ghost.mjs webgpu --film` to capture the pursuit in `out/gate/foreshore/personal-best-webgpu.mp4`.
+The ghost test sets a 41.38 s best in a private copy of the cart and shuts the host down. It reloads the save, toggles the ghost from the menu and while steering, then chases it through a clean 41.58 s run. The earlier record must survive. Pass `--from-cart=/path/to/older/foreshore.wasc` to check an upgrade from the time-only save in v0.50.0 or a stored ghost from v0.51.0 onward. Use `tests/foreshore-rules.sh ghost > tests/foreshore-ghost.inputs` to regenerate that second trace. Use `node tests/foreshore-ghost.mjs webgpu --film` to capture the pursuit in `out/gate/foreshore/personal-best-webgpu.mp4`.
 
 The replay test runs Open to the finish, checks the moving celebration and compares the replay against the race at the same ticks. It also checks camera and speed changes, exact stepping, seeking, a collision and retry. Use `node tests/foreshore-review.mjs webgpu --film` to record one continuous capture from the finish into the full replay and back to the harbour in `out/gate/foreshore/instant-replay-webgpu.mp4`.
 

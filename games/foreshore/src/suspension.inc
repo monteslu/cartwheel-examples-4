@@ -96,9 +96,26 @@ static void rollCar(int i, float station) {
   }
 }
 static void groundWheels(int i, bool active) {
+  // The road, the two suits and their hardware receive the same pair
+  // of moving lamps, at the exact pitch and height of the car body.
+  const t3_mat4 *car = &cars[i]->matrix_world;
+  P origin = PT(-5004, 0, 0), ahead = PT(0, 0, 1), right = PT(1, 0, 0);
+  int style = fleet[i].style;
+  float width = style == 0 ? .612f : style == 1 ? .535f : .468f;
+  if (active) {
+    origin = t3_vec3_apply_mat4(PT(0, .601f + .019f * style, 2.158f), car);
+    ahead = t3_vec3_transform_direction(PT(0, 0, 1), car);
+    right = t3_vec3_transform_direction(PT(1, 0, 0), car);
+  }
+  const char *receivers[] = {"fsseal", "fsleathers", "fsboard"};
+  for (int k = 0; k < 3; k++) {
+    cw_surface_set_global(receivers[k], "bulb", (float[]){origin.x, origin.y, origin.z, width}, 4);
+    direction(receivers[k], "forward", ahead);
+    direction(receivers[k], "lateral", right);
+  }
   // The road shader is evaluated in world space. Centre every contact
   // patch on the corresponding wheel after both rotations and banking.
-  P down = mul(t3_vec3_transform_direction(PT(0, -1, 0), &cars[i]->matrix_world), .319f);
+  P down = active ? mul(t3_vec3_transform_direction(PT(0, -1, 0), car), .319f) : PT(0, 0, 0);
   for (int k = 0; k < 2; k++) {
     P a = PT(-5004, 0, 2 - k * 3), b = PT(-5002, 0, 2 - k * 3);
     if (active) {

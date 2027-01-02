@@ -2,7 +2,7 @@
 // the split comparison, but never freezes or teleports the rider.
 static float blend(float a, float b, float t) { return a + t * (b - a); }
 static LineKey poseKey(const Race *a, const Race *b, float u) {
-  float slide = blend(a->side * a->slide, b->side * b->slide, u);
+  float slide = blend(a->plant, b->plant, u);
   return (LineKey){
       .quarterTick = (uint16_t)roundf(4 * blend(a->ticks, b->ticks, u)),
       .rolling = (uint16_t)roundf(clamp(32 * blend(a->rolling, b->rolling, u), 0, 65535)),

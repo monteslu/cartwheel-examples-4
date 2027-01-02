@@ -469,6 +469,17 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ## Foreshore
 
+![Drawing level with 60 metres left on the coast road](games/foreshore/art/pursuit.jpg)
+
+[Watch the last 25 seconds of the race at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.54.0/foreshore-preview-pursuit.mp4)
+
+**Can you keep the lead?** Listen for the blue rider coming up
+on either side. A pulse through the controller tells you when
+you’re level. Watch the headlights to see where the next gap
+will open.
+
+![Both riders sliding through the bend](games/foreshore/art/paired-slide.jpg)
+
 ![Two riders racing down the headland towards the lighthouse](games/foreshore/art/duel.jpg)
 
 [Watch the retry and the sprint to the lighthouse, 27 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.53.0/foreshore-preview-corner-drills.mp4)

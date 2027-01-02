@@ -48,6 +48,8 @@ static void gear(Rig *r, bool local) {
     dye[i] = (t3_vec4){v[0] * v[0] / 65025.f, v[1] * v[1] / 65025.f, v[2] * v[2] / 65025.f, v[3]};
   }
   static const cw_surface_param params[] = {BEAM_PARAMS,
+                                            LAMP_PARAMS,
+                                            {"motion", CW_SURFACE_FLOAT},
                                             {"grain", CW_SURFACE_TEXTURE},
                                             {"panorama", CW_SURFACE_TEXTURE},
                                             {"team", CW_SURFACE_VEC4},
@@ -87,19 +89,26 @@ static void skater(Rig *r) {
   gear(r, local);
   board(r, local);
 }
-static void motion(Rig *r, float tuck, float slide, float steer, int tick, float salute) {
+static void motion(Rig *r, float tuck, float slide, float steer, float hand, int tick, float salute,
+                   bool blue) {
+  // Rider 46 leads with the other foot. Swap the two carving keys and
+  // the support hands before reflecting the skeleton. The board still
+  // steers into the same turn and the puck stays on the inside.
+  float stance = blue ? -1 : 1;
   float weights[POSES] = {0};
   float carve = fminf(1, fabsf(steer));
   float lean = carve * (1 - .52f * tuck) * (1 - slide);
-  weights[steer < 0 ? 2 : 3] = lean;
-  weights[steer < 0 ? 4 : 5] = slide;
+  weights[steer * stance < 0 ? 2 : 3] = lean;
+  weights[hand * stance < 0 ? 4 : 5] = slide;
   weights[1] = (1 - lean - slide) * tuck;
   weights[0] = 1 - lean - slide - weights[1];
-  if (tick >= 0 && tick < 36 && carve < .14f && slide < .1f) {
+  if (tick >= 0 && tick < 36) {
     int poses[] = {0, 6, 7, 8, 9, 0};
     float at = tick * 5 / 36.f;
     int k = (int)at;
-    float fade = fminf(1, fminf((36 - tick) / 8.f, tick / 5.f));
+    float fade = ease((36 - tick) / 9.f) * ease(tick / 6.f);
+    fade *= 1 - ease((carve - .111f) / .591f);
+    fade *= 1 - ease(slide / .722f);
     for (int i = 0; i < POSES; i++)
       weights[i] *= 1 - fade;
     weights[poses[k]] += (1 - at + k) * fade;
@@ -125,8 +134,8 @@ static void motion(Rig *r, float tuck, float slide, float steer, int tick, float
     const int16_t *p = (const int16_t *)(sole + 12);
     const int8_t *v = (const int8_t *)(p + 3 * r->count);
     for (int i = 0; i < r->count; i++, p += 3, v += 4) {
-      position[i] = add(position[i], mul(PT(p[0], p[1], p[2]), .0001f * weight));
-      normal[i].x += v[0] * (weight / 127);
+      position[i] = add(position[i], mul(PT(p[0] * stance, p[1], p[2]), .0001f * weight));
+      normal[i].x += v[0] * stance * (weight / 127);
       normal[i].y += v[1] * (weight / 127);
       normal[i].z += v[2] * (weight / 127);
       normal[i].w += (uint8_t)v[3] * (weight / 255);
@@ -134,6 +143,8 @@ static void motion(Rig *r, float tuck, float slide, float steer, int tick, float
   }
   r->positions->version++;
   r->normals->version++;
+  for (int k = 0; k < 8; k += 2)
+    contact[k] *= stance;
   cw_surface_set(r->finish, "fsboard", "front", contact, 4);
   cw_surface_set(r->finish, "fsboard", "rear", contact + 4, 4);
   cw_surface_set(r->finish, "fsboard", "pressure", contact + 8, 4);

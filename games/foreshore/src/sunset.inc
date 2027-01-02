@@ -38,6 +38,8 @@ static void beam(const char *name, t3_material *material) {
   direction(name, "crossV", mul(below, 1.f / 12));
   cw_surface_set_texture(material, name, "depths", depths->texture);
 }
+#define LAMP_PARAMS                                                                                          \
+  {"bulb", CW_SURFACE_VEC4}, {"forward", CW_SURFACE_VEC3}, { "lateral", CW_SURFACE_VEC3 }
 #define BEAM_PARAMS                                                                                          \
   {"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}, {"crossU", CW_SURFACE_VEC3},                       \
       {"crossV", CW_SURFACE_VEC3}, {                                                                         \
@@ -78,12 +80,22 @@ static void sunset(void) {
   cw_surface_set_texture(sea, "fscoast", "panorama", cw_res_texture(surface[VISTA]));
   cw_surface_set_texture(sea, "fscoast", "grain", grain);
   direction("fscoast", "sun", sun);
-  static const cw_surface_param roadParams[] = {
-      {"aggregate", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},  BEAM_PARAMS,
-      {"frontTyres", CW_SURFACE_VEC4},   {"rearTyres", CW_SURFACE_VEC4}, {"racer", CW_SURFACE_VEC4},
-      {"rival", CW_SURFACE_VEC4},        {"frontPair", CW_SURFACE_VEC4}, {"backPair", CW_SURFACE_VEC4},
-      {"palm", CW_SURFACE_VEC2},         {"blueFront", CW_SURFACE_VEC4}, {"blueRear", CW_SURFACE_VEC4},
-      {"tracks", CW_SURFACE_TEXTURE},    {"echo", CW_SURFACE_VEC4}};
+  static const cw_surface_param roadParams[] = {{"aggregate", CW_SURFACE_TEXTURE},
+                                                {"grain", CW_SURFACE_TEXTURE},
+                                                BEAM_PARAMS,
+                                                LAMP_PARAMS,
+                                                {"frontTyres", CW_SURFACE_VEC4},
+                                                {"rearTyres", CW_SURFACE_VEC4},
+                                                {"racer", CW_SURFACE_VEC4},
+                                                {"rival", CW_SURFACE_VEC4},
+                                                {"frontPair", CW_SURFACE_VEC4},
+                                                {"backPair", CW_SURFACE_VEC4},
+                                                {"palm", CW_SURFACE_VEC2},
+                                                {"blueFront", CW_SURFACE_VEC4},
+                                                {"blueRear", CW_SURFACE_VEC4},
+                                                {"tracks", CW_SURFACE_TEXTURE},
+                                                {"echo", CW_SURFACE_VEC4},
+                                                {"bluePalm", CW_SURFACE_VEC2}};
   seal = layer("fsseal", roadParams, sizeof roadParams / sizeof *roadParams);
   cw_res_texture(surface[ROAD])->anisotropy = 12;
   cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));

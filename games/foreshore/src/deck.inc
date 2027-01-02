@@ -114,6 +114,8 @@ static void rollers(int hand, unsigned paint) {
 }
 static void board(Rig *r, bool local) {
   static const cw_surface_param params[] = {BEAM_PARAMS,
+                                            LAMP_PARAMS,
+                                            {"motion", CW_SURFACE_FLOAT},
                                             {"grain", CW_SURFACE_TEXTURE},
                                             {"panorama", CW_SURFACE_TEXTURE},
                                             {"front", CW_SURFACE_VEC4},

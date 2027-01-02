@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run the WebGPU practice, Open, Slalom, ghost, review and drill tests first. All gameplay stills keep the original
-# resolution and framing. The cover and icon crop a coast frame from Open.
+# Run the WebGPU practice, Open, pursuit, Slalom, ghost, review and drill tests first.
+# Stills keep the original framing. The cover and icon crop a coast frame from Open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src=out/gate/foreshore
@@ -21,6 +21,8 @@ capture narrow slalom
 capture paceTurn ghost
 capture cliff
 capture overtake
+capture duel2588 pursuit
+capture pair825 paired-slide
 capture harbour
 capture rail1072 duel
 capture rail2602 replay
@@ -72,4 +74,13 @@ if [[ -f "$src/corner-drills-webgpu.mp4" ]]; then
   ffmpeg -nostdin -loglevel error -y -threads 4 -ss 25 -i "$src/corner-drills-webgpu.mp4" \
     -c:v libx264 -crf 16 -maxrate 12000k -bufsize 17200k -preset medium -threads 6 \
     -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart games/foreshore/preview/corner-drills.mp4
+fi
+
+# node tests/foreshore-play.mjs webgpu --film
+# The unbroken second half of the race, including the final pass.
+if [[ -f "$src/gull-point-webgpu.mp4" ]]; then
+  mkdir -p games/foreshore/preview
+  ffmpeg -nostdin -loglevel error -y -threads 4 -ss 23 -i "$src/gull-point-webgpu.mp4" \
+    -c:v libx264 -crf 16 -maxrate 13500k -bufsize 17500k -preset medium -threads 6 \
+    -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart games/foreshore/preview/pursuit.mp4
 fi

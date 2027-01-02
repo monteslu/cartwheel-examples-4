@@ -1,9 +1,10 @@
 import { image, random, air } from './fsair.mjs';
 import { sunlight, lighting } from './fsshadow.mjs';
+import { lamps, lowBeams } from './fslamps.mjs';
 
 export const name = 'fsboard';
 export const params = {
-  ...lighting, grain:random, panorama:image, front:'vec4', rear:'vec4', pressure:'vec4', echo:'float',
+  ...lighting, ...lamps, grain:random, panorama:image, front:'vec4', rear:'vec4', pressure:'vec4', echo:'float', motion:'float',
 };
 
 // The same clipped shadow from the rider reaches the deck and wheels.
@@ -75,8 +76,9 @@ export function surface(ctx) {
   };
   const shoe = max(sole(p.front,p.pressure.x,p.pressure.y),sole(p.rear,p.pressure.z,p.pressure.w));
   const contact = shoe.mul(grip).mul(.858).oneMinus();
-  const surface = air(ctx,mix(lit,reflected,reflection).mul(contact)).output;
+  const street = lowBeams(ctx,n,eye,tint,shine);
+  const surface = air(ctx,mix(lit,reflected,reflection).add(street).mul(contact)).output;
   const replay = smoothstep(0,.006,p.echo);
   const trace = surface.rgb.mul(vec3(.649,1.043,1.161)).add(vec3(.01,.192,.266));
-  return {output:vec4(mix(surface.rgb,trace,replay),mix(1,p.echo,replay))};
+  return {output:vec4(mix(surface.rgb,trace,replay),mix(p.motion,p.echo,replay))};
 }
