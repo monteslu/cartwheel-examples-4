@@ -461,7 +461,9 @@ static void enduroResult(void) {
   if (riverBest) {
     riverTime(best, sizeof best, riverBest);
     snprintf(text, sizeof text, "%s   %s", newBest ? "NEW BEST" : "BEST WIN", best);
-  } else
+  } else if (g.hands.landed)
+    snprintf(text, sizeof text, "%d NO HANDER%s", g.hands.landed, g.hands.landed == 1 ? "" : "S");
+  else
     snprintf(text, sizeof text, "%d PUMPS   /   %d TAPS", g.pumps, g.tap.landed);
   railTitle(heavy, text, 1503, 760, 25, .35f, newBest ? AQUA : APRICOT);
 }
@@ -497,7 +499,11 @@ static void riverResult(void) {
   resultValue(newBest ? "NEW BEST" : "BEST WIN", text, 1194, 586, newBest ? AQUA : CW_WHITE);
   resultNumber("LEAD CHANGES", g.river.passes, 1520, 586);
   if (g.river.open && !g.practice) {
-    if (g.tap.landed) {
+    if (g.hands.landed) {
+      snprintf(text, sizeof text, "%d NO HANDER%s    /    BEST   %.2f s", g.hands.landed,
+               g.hands.landed == 1 ? "" : "S", g.hands.best / 60.f);
+      railTitle(heavy, text, 1194, 747, 30, .8f, APRICOT);
+    } else if (g.tap.landed) {
       snprintf(text, sizeof text, "%d BRAKE TAP%s    /    %d PUMP%s", g.tap.landed,
                g.tap.landed == 1 ? "" : "S", g.pumps, g.pumps == 1 ? "" : "S");
       railTitle(heavy, text, 1194, 747, 30, .8f, APRICOT);

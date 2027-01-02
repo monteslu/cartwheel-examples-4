@@ -314,6 +314,13 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
     } else if (rig != &rigs[1] || g.spot == 1)
       brace *= 1 - .75f * turnProgress((t - .64f) / .32f);
   }
+  if (rig == &rigs[1] && g.hands.reach) {
+    float fixed = turnProgress(g.hands.reach / .22f);
+    brace += (1 - brace) * fixed;
+    roll *= 1 - fixed;
+    fold *= 1 - fixed;
+    tuck *= 1 - fixed;
+  }
   float stance = brace + (2 - brace) * tuck;
   float low = fminf(1, stance), rear = fmaxf(0, stance - 1);
   // Only one side of the braced pose can be active at a time.

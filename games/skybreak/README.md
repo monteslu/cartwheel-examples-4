@@ -2,6 +2,9 @@
 
 ![Above the city on Crownline](art/launch.jpg)
 
+Try a [no-hander](#no-hander) on Sun Bowl. Line up the jump, let go
+in midair and catch the grips just before the landing.
+
 Choose **Four Cross** on the title screen. You start fourth on a
 rolling descent. Follow Red, Teal or Amber through the first bend
 and use the slipstream to pull alongside before the jump.
@@ -1652,6 +1655,25 @@ you'll see the difference from that winning run as you cross each
 line. Assisted and Direct each keep a record. After a crash, use
 **Jump** to try a safe checkpoint in practice or **Pedal** to race
 again from the summit.
+
+## No-hander
+
+Choose **Open Ridge** or **Four Cross**. The same move works on
+both hills, in Enduro, on a Joker lap and in either leg of Pursuit.
+
+1. Choose your line before the lip. Release your tuck as the wheels
+   leave the ground. You'll get a cue on a long jump if the bike has
+   room to land clear of the drop.
+2. Hold **Select** or the **left trigger** in the air. Watch the
+   timer start when both arms are out. The bike will keep drifting
+   along the line you chose. You can't steer until you catch the bars.
+3. Release as the pin enters the green band. Both hands come back to
+   the grips. When the pump cue appears, tap **Down** to press into
+   the landing and keep more speed.
+
+An early release gives up the catch. Hold too long and the landing
+costs you speed. Choose either a brake tap or a no-hander on a jump.
+Try Helmet to see the grips slip away, or Chase to see the full reach.
 
 ## Brake tap
 

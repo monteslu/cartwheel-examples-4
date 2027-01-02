@@ -4,7 +4,7 @@
 bool canBrakeTap(const Ride *r) {
   const Wheels *w = &r->bike;
   return r->river.open && r->phase == RACING && !r->scope && r->tap.stage == TIP_FREE &&
-         !r->flip && !r->rear && !r->holdJump && !r->transfer.flight && r->peakKick < .1f &&
+         !r->flip && !r->hands.stage && !r->rear && !r->holdJump && !r->transfer.flight && r->peakKick < .1f &&
          w->span >= 76 && w->airTicks >= 9 && w->span - w->airTicks >= 40 && r->height > .43f;
 }
 

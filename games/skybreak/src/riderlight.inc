@@ -161,6 +161,11 @@ static void shadeKit(Rig *rig, int part, bool tyre) {
     }
   }
   named(geo, moving ? "sampleAt" : "facet", xyz, count, 3);
+  if (moving) {
+    memset(xyz, 0, count * sizeof *xyz);
+    named(geo, "handDelta", xyz, count, 3);
+    named(geo, "handNormal", xyz, count, 3);
+  }
   named(geo, "pigment", rgb, count, 3);
   named(geo, "coating", layer, count, 1);
   bool hard = part == 2 || part == 13;

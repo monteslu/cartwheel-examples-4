@@ -58,5 +58,18 @@ int main(void) {
   liveBike.phase = RACING;
   Cut clip = bestMoment();
   assert(clip.tick >= oldest && clip.tick <= replayEnd());
+  resetFilm(1604, HISTORY);
+  for (int t = 1500; t < 1604; ++t) {
+    at(t)->height = t < 1532 ? (t - 1499) * .04f : (1604 - t) * .016f;
+    if (t >= 1546 && t <= 1574)
+      at(t)->hands.reach = 1;
+  }
+  expect(1531, "AIR");
+  liveBike.hands.landed = 1;
+  expect(1560, "NO HANDER");
+  oldest = 1566;
+  expect(1570, "NO HANDER");
+  oldest = 1580;
+  expect(1580, "AIR");
   puts("Replay passed short starts, a full history, transfers, tricks, a water crossing and a crash.");
 }

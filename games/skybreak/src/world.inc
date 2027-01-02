@@ -855,6 +855,7 @@ static float wheelLean(void) {
 #include "shadows.inc"
 #include "cyclist.inc"
 #include "controls.inc"
+#include "nohands.inc"
 static void pose(t3_object *body, float slope, float heading, float spin, float lean);
 #include "clearance.inc"
 #include "flip.inc"
@@ -1739,6 +1740,7 @@ static void view(void) {
     makeSward();
     registerKit();
     makeControls();
+    loadGloves();
     prepareGhost();
     prepareSeep();
     prepareRapids();
@@ -1851,6 +1853,7 @@ static void view(void) {
     bike(0);
     player = bike(1);
     fitControls();
+    bindGloves();
     makeGhost();
     bindSilhouettes();
     for (int i = 0; i < GRASSES; ++i)
@@ -2230,6 +2233,7 @@ static void view(void) {
   for (int j = 0; j < riderCount; j++)
     if (j != 1)
       opponent(j);
+  animateGloves(g.hands.reach);
   relight(&rigs[1], g.crank, s, !g.fallTicks, g.flip ? flipTurn(g.tick - g.flipStart, g.flip) : 0, 0);
   rideGhost();
   if (!bareRock()) {
@@ -2430,6 +2434,7 @@ static void shutdownGame(void *u) {
     t3_release(poses);
     t3_release(sunLens);
     t3_release(enamel);
+    cw_free(gloveFrames);
     cw_res_release(kit);
     cw_shading_forget(render);
     t3_renderer_destroy(render);

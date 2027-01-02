@@ -212,6 +212,7 @@ static int choices(int mask, int output, int mode) {
 #include "../games/skybreak/src/pursuit.inc"
 #include "skybreak-pursuit.inc"
 #include "skybreak-braketap.inc"
+#include "skybreak-no-hander.inc"
 #include "skybreak-enduro.inc"
 #include "skybreak-four-cross.inc"
 #include "skybreak-meadows.inc"
@@ -226,6 +227,10 @@ static int choices(int mask, int output, int mode) {
 int main(int argc, char **argv) {
   checkOpening();
   checkTyres();
+  if (argc == 2 && !strcmp(argv[1], "--no-hander")) {
+    checkCatches(true);
+    return 0;
+  }
   if (argc == 2 && !strcmp(argv[1], "--joker")) {
     checkJoker(true);
     return 0;
@@ -277,6 +282,7 @@ int main(int argc, char **argv) {
     checkOpenRidge();
     checkPursuit(false);
     checkTaps(false);
+    checkCatches(false);
     checkEnduro(false);
     checkFourCross(false);
     checkMeadows();

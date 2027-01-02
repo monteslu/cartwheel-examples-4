@@ -120,6 +120,7 @@ static float rollTrail(Wheels *w, int k, float *s, Gradient slope, float drive,
       ++w->span;
     }
     ++w->span;
+    w->touchdown = t;
     // On Sun Bowl the gradient changes under both tyres. Let the
     // fork extend over a ripple, keeping steering and pedalling live.
     // A deliberate hop always releases the bike from the bank.
@@ -350,13 +351,14 @@ static float cornerLoad(const Ride *r, Gradient slope) {
 #include "transfer.inc"
 #include "edge.inc"
 #include "braketap.inc"
+#include "catch.inc"
 #include "shoulders.inc"
 // Use the time to actual wheel contact from rollTrail. A short ripple
 // under the tyres or the last few feet of a long fall cannot start a flip.
 // The same Up tap calls for a duel when the tyres are on the ground.
 bool trailFlipWindow(const Ride *r) {
   const Wheels *w = &r->bike;
-  return r->phase == RACING && r->trail && !r->scope && !r->flip && !r->rear && !r->tap.stage && !r->sideways &&
+  return r->phase == RACING && r->trail && !r->scope && !r->flip && !r->rear && !r->tap.stage && !r->hands.stage && !r->sideways &&
          (!r->jump.id || (r->jump.launch && !r->jump.landing)) && w->airTicks > 0 && w->airTicks <= 28 &&
          w->span - w->airTicks >= 68 && r->lift > 0 && r->peakKick < .15f;
 }
@@ -403,6 +405,14 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     --r->whipNotice;
   if (r->sideways)
     --r->sideways;
+  if (meadow) {
+    releaseGrips(r, brake);
+    if (r->hands.reach) {
+      steer = 0;
+      brake = jump = false;
+      r->holdJump = r->pulling = 0;
+    }
+  }
   if (air) {
     if (meadow)
       rotateDown(r, brake, pedal, steer);
@@ -526,8 +536,10 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->speed = (r->s - s) * 60;
   float distance = (r->s - s) * slope.metres;
   if (!air && w->airTicks) {
-    if (meadow)
+    if (meadow) {
       r->tap = (BrakeTap){.held = brake, .landed = r->tap.landed};
+      r->hands.stage = r->hands.full = 0;
+    }
     r->drift = 0;
     releaseSlide(r);
   } else if (brake && r->driftTicks && !air) {
@@ -547,6 +559,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     if (r->tap.pitch)
       r->tap.pitch = fminf(r->tap.pitch, .27f * ease(r->height, 0, .38f));
   }
+  bool noHander = meadow && air && !w->airTicks &&
+                  landNoHander(r, impact, fabsf(r->kick) < .21f && !brake);
   if (impact > 0) {
     float metres = courseRun(k, r->s) - r->takeoffRun;
     if (metres > 1.8f) {
@@ -577,7 +591,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
           moves |= 1u << SWEEP_WHIP;
         if (loaded)
           moves |= 1u << SWEEP_PUMP;
-        r->streak = (whipped || loaded || (flip && caught)) ? r->streak + 1 : 0;
+        r->streak = (whipped || loaded || noHander || (flip && caught)) ? r->streak + 1 : 0;
         if (r->streak > r->longest)
           r->longest = r->streak;
         r->linked = r->streak >= 2 ? 82 : 0;

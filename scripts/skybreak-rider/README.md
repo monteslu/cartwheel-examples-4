@@ -5,7 +5,7 @@ The [Cyclist](https://tevy.dev/models/cyclist) and
 [Mountain bicycle](https://tevy.dev/models/mountain-bicycle) are by tevy,
 both released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-To change the pose, use a scratch directory with a copy of `unpack.mjs`, `guards.py`, `shell.py`, `cockpit.py`, `occlusion.py` and
+To change the pose, use a scratch directory with a copy of `unpack.mjs`, `guards.py`, `shell.py`, `cockpit.py`, `nohands.py`, `occlusion.py` and
 `pose.py`. Download the version 1 LOD0 files from the model pages above as
 `cyclist.glb` and `mtb.glb`. The bake was tested with Python 3.12, NumPy, Pillow and embreex 4.4.0.post1.
 These are the Node packages used to decode the meshes and KTX2 maps.
@@ -17,9 +17,14 @@ for name in cyclist mtb; do
   node_modules/.bin/basisu -unpack -file "$name.ktx2" -no_ktx
   cp "${name}_unpacked_rgb_BC7_RGBA_0_0_0000.png" "$name.png"
 done
-python3 pose.py
+python3 pose.py --hands
 python3 occlusion.py ride.bin shaded.bin
 ```
+
+Copy `nohands.bin` into `games/skybreak/assets/` with the corresponding mesh.
+It contains thirteen samples from a closed grip to full arm extension.
+The first three streams hold changes to the pedalling pose. Two more
+give the glove and lever positions on the bike and in the helmet view.
 
 Copy `shaded.bin` to `games/skybreak/assets/ride.bin` alongside `cyclist.png` and `mtb.png`.
 The shadow pass traces the upper hemisphere at each vertex. It averages

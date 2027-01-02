@@ -243,6 +243,35 @@ static void tapTiming(void) {
   box(pin, 221, 10, 23, C(0x091927ff));
   box(pin, 221, 6, 19, CW_WHITE);
 }
+// A moving pin follows the flight clock. The green band ends one
+// small safety margin before the time required to reach the grips.
+static void handTiming(void) {
+  const NoHander *h = &g.hands;
+  box(1685, 201, 370, 74, INK);
+  if (canCatch(&g))
+    prompt("Release  {enduro}  now", 1685, 173, 29);
+  else if (h->stage == HAND_SET && !h->reach && !g.pumpReady && g.lift < 0)
+    prompt("Tap  {down}  to pump", 1685, 173, 29);
+  else if (h->stage == HAND_AWAY && h->full) {
+    char time[40];
+    snprintf(time, sizeof time, "NO HANDER   %.2f s", h->full / 60.f);
+    label(heavy, time, 1685, 187, 27, 1, CW_WHITE);
+  } else {
+    const char *msg = h->stage == HAND_SET ? (h->reach ? "REGRIP" : "CAUGHT") : h->stage == HAND_LATE ? "TOO LATE"
+                      : h->stage == HAND_EARLY ? "TOO SOON" : "NO HANDER";
+    label(heavy, msg, 1685, 187, 27, 1, h->stage == HAND_SET ? AQUA :
+          h->stage == HAND_AWAY ? CW_WHITE : APRICOT);
+  }
+  int span = g.bike.span;
+  float px = 330.f / span;
+  float begin = 1520 + (span - HAND_FIRST) * px;
+  float end = 1520 + (span - HAND_LAST) * px;
+  box(1685, 221, 330, 8, C(0x48627aff));
+  box((begin + end) * .5f, 221, end - begin, 12, C(0x5ee890ff));
+  float pin = 1520 + fminf(330, g.bike.airTicks * px);
+  box(pin, 221, 10, 23, C(0x091927ff));
+  box(pin, 221, 6, 19, CW_WHITE);
+}
 static int memoryPages;
 static int demoCamera(int tick) { return tick < 245 ? CHASE : tick < 650 ? HELMET : SHOULDER; }
 static void draw(void *u, double dt) {
@@ -346,7 +375,9 @@ static void draw(void *u, double dt) {
     label(heavy, g.practice ? "PRACTICE" : str, 1751, 122, 23, 1, AQUA);
     bool sliding = !g.bike.airTicks && !g.rear &&
                    (g.driftTicks >= 5 || (g.skidTime && !g.landing && !g.washout && !g.setDown));
-    if (g.river.active && remaining < 29)
+    if (g.bike.airTicks && g.hands.stage && (g.hands.reach || g.hands.stage == HAND_SET))
+      handTiming();
+    else if (g.river.active && remaining < 29)
       riverSplit();
     else if (g.flip && g.spot != 1)
       flipTiming(1685, 215, 340);
@@ -380,6 +411,10 @@ static void draw(void *u, double dt) {
         label(heavy, "LOADED", 1685, 191, 30, 1, AQUA);
       else if (g.tap.stage == TIP_LATE && g.tap.held)
         prompt("Too long    Release {brake}", 1685, 180, 28);
+      else if (g.hands.stage == HAND_EARLY && left > 32)
+        label(heavy, "EARLY CATCH", 1685, 191, 27, 1, APRICOT);
+      else if (canLetGo(&g) && (g.bike.airTicks <= 72 || !g.hands.landed) && !g.crouch)
+        prompt("Hold  {enduro}  No hander", 1685, 180, 27);
       else if ((g.river.wire || g.river.open) && g.crouch)
         prompt("Release  {down}",1685,180,32);
       else if (g.lift < 0)
@@ -407,6 +442,16 @@ static void draw(void *u, double dt) {
       float bar = 330.f * left / g.bike.span;
       box(1685, 225, 330, 6, C(0x48627aff));
       box(1520 + .5f * bar, 225, bar, 6, straighten ? APRICOT : g.lift < 0 ? AQUA : CW_WHITE);
+    } else if (g.landing && g.hands.stage && !g.whipNotice) {
+      box(1685, 195, 370, 62, INK);
+      bool clean = g.hands.stage == HAND_DONE;
+      if (clean && g.pumped)
+        snprintf(str, sizeof str, "CATCH + PUMP");
+      else if (clean)
+        snprintf(str, sizeof str, "NO HANDER   %.2f s", g.hands.full / 60.f);
+      else
+        snprintf(str, sizeof str, "%s", g.hands.stage == HAND_EARLY ? "EARLY CATCH" : "LATE CATCH");
+      label(heavy, str, 1685, 195, 27, 1, clean ? AQUA : APRICOT);
     } else if (g.landing) {
       box(1685, 195, 370, 62, INK);
       const char *name = g.flipNotice && g.spot < 0 ? (g.spot == -1 ? "EARLY" : "LATE")
@@ -1165,6 +1210,9 @@ static void fixed(void *u, double dt) {
     g.holdJump = g.trail && held[4] && !g.scope;
     g.pulling = held[9] && !g.scope;
     g.crouch = (held[8] || trigger) && !g.scope;
+    g.hands.held = g.river.open && !g.scope && cw_action_pressed(0, enduroTrigger);
+    int priorHands = g.hands.stage;
+    bool catching = canCatch(&g);
     float oldMargin = g.direct ? marginAtWheel() : 0;
     float oldS = g.s;
     bool bermReady = g.berm.ready, edgeReady = g.rim.ready;
@@ -1184,6 +1232,14 @@ static void fixed(void *u, double dt) {
         hitSound(PAWL, .57f, stamp ? 1.81f : entry ? 1.24f : .72f, 0);
         cw_input_rumble(0, stamp ? .37f : .08f, entry ? .23f : .42f, stamp ? 116 : 54);
       }
+    }
+    if (!catching && canCatch(&g)) {
+      hitSound(PAWL, .37f, 1.42f, 0);
+      cw_input_rumble(0, .08f, .32f, 67);
+    }
+    if (g.hands.stage != priorHands && g.hands.stage == HAND_DONE) {
+      hitSound(FORK, .34f, 1.18f, 0);
+      cw_input_rumble(0, .38f, .28f, 115);
     }
     if (g.tap.lock > 0)
       g.lockedDistance += g.tap.lock * (wheelDistance(g.s) - wheelDistance(oldS));
@@ -1600,6 +1656,11 @@ static void init(void *u) {
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
   cw_debug_f32("game.brakePull", &g.brakePull);
+  cw_debug_i32("game.noHanders", &g.hands.landed);
+  cw_debug_i32("game.handStage", &g.hands.stage);
+  cw_debug_i32("game.handTime", &g.hands.full);
+  cw_debug_i32("game.handBest", &g.hands.best);
+  cw_debug_f32("game.reach", &g.hands.reach);
   cw_debug_i32("game.brakeTaps", &g.tap.landed);
   cw_debug_i32("game.tapStage", &g.tap.stage);
   cw_debug_f32("game.tapRotation", &g.tap.rotation);

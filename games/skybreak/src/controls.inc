@@ -82,7 +82,7 @@ static P gripOffset(void) {
             .278f * body->forward.shift);
 }
 static void pullLevers(float turn, float roll, float lift) {
-  float pull = g.brakePull;
+  float pull = g.brakePull * (1 - turnProgress(g.hands.reach / .19f));
   float compress = tanhf(g.compression * 11);
   P stem = PT(.156f * turn, -.262f + .000543f * lift, -.402f - .014f * g.tuck);
   stem = add(mul(stem, barScale), gripOffset());

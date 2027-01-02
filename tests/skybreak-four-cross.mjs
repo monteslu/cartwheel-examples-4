@@ -10,7 +10,8 @@ const gpu = process.argv[2] || 'webgpu';
 const want = name => process.argv.includes('--' + name);
 const camera = want('shoulder') ? 1 : want('chase') ? 2 : 0;
 const dq = want('dq'), joker = dq || want('joker');
-const tag = joker ? 'skybreak-joker' : 'skybreak-four-cross';
+const hands = want('hands');
+const tag = hands ? 'skybreak-no-hander' : joker ? 'skybreak-joker' : 'skybreak-four-cross';
 const dir = join(ROOT, 'out', tag);
 mkdirSync(dir, { recursive: true });
 const direct = want('direct');
@@ -19,6 +20,7 @@ const fall = want('fall'), lateBrake = want('lose');
 const branch = !joker || dq ? 0 : upper ? (direct ? 1 : 2) : (direct ? 3 : 4);
 assert.ok(!dq || (full && !fall && !film));
 assert.ok(!joker || !lateBrake);
+assert.ok(!hands || (!joker && !lateBrake && !fall));
 assert.ok(!fall || (!film && !lateBrake));
 assert.ok(!lateBrake || (full && (upper || direct) && !film));
 const prefix = [upper ? 'summit' : 'lower', direct ? 'direct' : 'assisted', want('late') ? 'late' : 'day', ['helmet', 'shoulder', 'chase'][camera]].join('-') +
@@ -46,6 +48,7 @@ async function mark(key, expect = {}) {
     console.log('J', s.joker, s.jokerNext, s.jokerEntry, s.jokerDone, s.jokerRed, s.jokerTeal, s.jokerAmber);
     if (!['menu', 'normal'].includes(key)) assert.equal(s.joker, 1);
   }
+  if (hands) console.log('hands', s.handStage, s.handTime, s.reach, s.noHanders, s.handBest, s.trailPumps);
   if (s.phase === 1) checkWorld(file);
   for (const [k, v] of Object.entries(expect)) assert.equal(s[k], v, key + ' ' + k);
   assert.ok(s.memoryPages < 16384);
@@ -101,18 +104,26 @@ async function drive(steps) {
 async function race() {
   const events = new Map();
   const change = (t, p = {}) => events.set(t, { ...events.get(t), ...p });
+  const returns = [];
+  let away = false;
   const trace = readFileSync(join(ROOT, 'tests', tag + '.inputs'), 'utf8').trim()
     .split('\n').map(row => row.split(' ').map(Number));
   for (const [hill, control, ...row] of trace) {
     if (hill !== +upper || control !== +direct || (joker && row.shift() !== branch)) continue;
-    const [t, axis, down, brake] = row;
-    change(t, { left: axis < 0, right: axis > 0, down: !!down, north: !!brake });
+    const [t, axis, down, grab] = row;
+    if (hands && away && !grab) returns.push(t);
+    away = !!grab;
+    change(t, { left: axis < 0, right: axis > 0, down: !!down, [hands ? 'select' : 'north']: !!grab });
   }
   assert.ok(events.has(0));
   const marks = upper ? [35, 110, 228, 337, 396, 446, 503, 609, 715, 902, 1061, 1188, 1247] :
     [30, 102, 204, 369, 473, 575, 624, 744, 851, 1017, 1156, 1268, 1402, 1500, 1549];
   const pair = [0, 277, 789, 1193, 1523][branch], clear = [0, 306, 829, 1245, 1540][branch];
   if (branch) marks.push(pair, clear);
+  if (hands) {
+    assert.equal(returns.length, upper ? 2 : 3);
+    for (const t of returns) marks.push(t - 23, t, t + 5, t + 14, t + 31);
+  }
   if (!film && !fall && !lateBrake) for (const t of marks) change(t);
   // Brake too early on the last approach or steer off the cliff.
   // Remove every later correction from the winning line.
@@ -139,6 +150,22 @@ async function race() {
       await drive(steps);
       const s = await mark(t, { phase: 1, tick: t, fourCross: 1 });
       assert.ok(s.crossPlace > 0 && s.crossPlace <= 4);
+      for (const release of returns) {
+        if (t === release - 23 || t === release) {
+          assert.equal(s.handStage, 1);
+          assert.equal(s.reach, 1);
+          assert.ok(s.handTime >= 6);
+        } else if (t === release + 5) {
+          assert.equal(s.handStage, 4);
+          assert.ok(s.reach > .62 && s.reach < .67);
+        } else if (t === release + 14) {
+          assert.equal(s.handStage, 4);
+          assert.equal(s.reach, 0);
+        } else if (t === release + 31) {
+          assert.equal(s.handStage, 5);
+          assert.equal(s.noHanders, returns.indexOf(release) + 1);
+        }
+      }
       if (joker) {
         assert.equal(s.jokerDone, branch && t >= clear ? branch : 0);
         if (t === pair) assert.equal(s.jokerEntry, branch);
@@ -152,7 +179,7 @@ async function race() {
     run(86, {});
     // Keep the entire finish on screen. The lower course is won by
     // five centimetres in Direct. Use Camera to inspect the two chips.
-    if (!joker && !upper && direct) {
+    if (!joker && !hands && !upper && direct) {
       run(3, { r: true });
       run(126, {});
     }
@@ -195,17 +222,29 @@ async function race() {
     return;
   }
   const result = await mark('finish', { phase: 2, fourCross: 1, crossPlace: 1,
-    tick: joker ? [0, 1295, 1292, 1593, 1587][branch] : upper ? (direct ? 1264 : 1270) : (direct ? 1577 : 1573) });
+    tick: hands ? (upper ? (direct ? 1249 : 1270) : 1571) :
+      joker ? [0, 1295, 1292, 1593, 1587][branch] : upper ? (direct ? 1264 : 1270) : (direct ? 1577 : 1573) });
   if (joker) {
     assert.equal(result.jokerDone, branch);
     for (const key of ['jokerRed', 'jokerTeal', 'jokerAmber']) assert.ok(result[key] > 0);
   }
+  if (hands) {
+    assert.equal(result.brakeTaps, 0);
+    assert.equal(result.trailPumps, upper ? (direct ? 2 : 3) : 4);
+    assert.equal(result.noHanders, returns.length);
+    assert.equal(result.handBest, upper ? (direct ? 163 : 155) : (direct ? 105 : 102));
+    assert.equal(result.reach, 0);
+  }
   assert.ok(result.riverGap > 0 && result.crossPasses >= 3);
   assert.equal(result.riverBest, result.riverTime);
-  if (joker || !film || upper || !direct) await tap('r');
+  if (hands || joker || !film || upper || !direct) await tap('r');
   await mark('photo', { phase: 2, finishShot: result.riverGap <= 2.25 ? 3 : 1 });
   await tap('west');
   await mark('retry', { phase: 0, crossPlace: 4, riverBest: result.riverTime, fourCross: 1 });
+  if (hands) {
+    const reset = await read();
+    for (const key of ['handStage', 'handTime', 'handBest', 'reach', 'noHanders']) assert.equal(reset[key], 0);
+  }
   if (full) {
     await cart.close();
     cart = null;

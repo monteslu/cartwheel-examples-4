@@ -21,7 +21,7 @@ enum { CARVE, AIR, SPIN, PUMP, GATE, SPIN_PUMP, MANUAL, WHIP, WHIP_PUMP, DRIFT, 
 enum { SLIDE_LOAD = 12, SLIDE_CATCH = 19, SLIDE_REPORT = 42, SLIDE_LINK = 120 };
 enum { TRICK_FLIGHT = 33, MANUAL_NOTICE = 87 };
 typedef struct {
-  float speed, horizontal, vertical, height, pitch, takeoff;
+  float speed, horizontal, vertical, height, pitch, takeoff, touchdown;
   int airTicks, span;
 } Wheels;
 // All three starting lanes use the same wheel, pump and flight model.
@@ -156,6 +156,14 @@ typedef struct {
   int held, stage, landed;
   float lock, rotation, pitch;
 } BrakeTap;
+// Let the grips go on a long flight. The flight clock, not the
+// animation or the frame rate of a replay, defines the catch window.
+enum { HAND_IDLE, HAND_AWAY, HAND_EARLY, HAND_LATE, HAND_SET, HAND_DONE };
+enum { HAND_LAST = 16, HAND_FIRST = 34, HAND_HOLD = 6, HAND_OUT = 16, HAND_BACK = 14 };
+typedef struct {
+  int held, blocked, stage, full, landed, best;
+  float reach;
+} NoHander;
 typedef struct {
   float shift, rate;
 } RiderAxis;
@@ -169,6 +177,7 @@ typedef struct {
   int trail, direct, jersey, jumps, pumps, linked;
   Wheels bike, guide;
   BrakeTap tap;
+  NoHander hands;
   Shoulders shoulders;
   Duel duel;
   Sweep sweep;
@@ -317,6 +326,8 @@ void startTrap(Ride *r, int id);
 bool cleanTrap(const Ride *r);
 bool trailFlipWindow(const Ride *r);
 bool canBrakeTap(const Ride *r);
+bool canLetGo(const Ride *r);
+bool canCatch(const Ride *r);
 bool startTrailFlip(Ride *r, float steer);
 bool canChallenge(const Ride *r);
 bool challenge(Ride *r);

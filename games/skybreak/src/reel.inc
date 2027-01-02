@@ -11,6 +11,7 @@ static Cut bestMoment(void) {
   Cut best = {end - 48 > oldest ? end - 48 : oldest, 0, "RIDE"};
   int crest = oldest, water = -1, transfer = -1, air = 0;
   float rise = 0;
+  int spread = -1, lastSpread = -1;
   for (int t = oldest; t <= end; t++) {
     const Ride *r = reelFrame(t);
     if (r->height > 0) {
@@ -19,6 +20,11 @@ static Cut bestMoment(void) {
         crest = t;
       }
       air++;
+      if (r->hands.reach == 1) {
+        if (spread < 0)
+          spread = t;
+        lastSpread = t;
+      }
     }
     if (r->skim.wet && water < 0)
       water = t;
@@ -50,10 +56,15 @@ static Cut bestMoment(void) {
     if (air && (r->height <= 0 || t == end)) {
       if (r->flips > last->flips && best.rank <= 8)
         best = (Cut){crest, 8, "BACKFLIP"};
+      // A late extension can happen well after the crest. Frame the
+      // actual pose and require the catch to have survived touchdown.
+      else if (spread >= 0 && r->hands.landed > last->hands.landed && best.rank <= 8)
+        best = (Cut){spread + (lastSpread - spread) / 2, 8, "NO HANDER"};
       else if ((r->whips > last->whips || r->tricks > last->tricks) && best.rank <= 6)
         best = (Cut){crest, 6, "TRICK"};
       else if (air > 12 && rise > .26f && best.rank <= 2)
         best = (Cut){crest, 2, "AIR"};
+      spread = lastSpread = -1;
       air = 0;
     }
   }

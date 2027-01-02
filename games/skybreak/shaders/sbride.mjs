@@ -79,6 +79,12 @@ export function material(ctx, moving, shade) {
     dot, normalize, texture, clamp, mix, max, abs, pow, smoothstep } = TSL;
   const rig = moving ? pedalCycle(ctx, shade) :
     { position: base.position, normal: attribute('facet', 'vec3') };
+  // Only the moving joints have offsets. Both the eye and the sun
+  // evaluate the same reach against the live crank pose.
+  if (moving) {
+    rig.position = rig.position.add(attribute('handDelta', 'vec3'));
+    if (shade) rig.normal = normalize(rig.normal.add(attribute('handNormal', 'vec3')));
+  }
   const relative = positionWorld.sub(p.origin);
   const z = dot(relative, p.sun).mul(.22).add(.5);
   if (!shade) return { position: rig.position, output: vec4(z, z, z, 1) };

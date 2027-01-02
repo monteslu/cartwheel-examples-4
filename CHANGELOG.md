@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.78.0
+
+**Skybreak** adds the no-hander to Open Ridge and Four Cross, including
+Enduro, Joker and both legs of Pursuit. Pick your line before you let
+go. Release in the green zone, catch both grips and pump the landing
+to carry more speed into the next turn. The replay can pick out your
+best catch and the result shows how long you held it.
+
 ## 0.77.0
 
 **Skybreak** follows all four rear wheels across dirt and grass. The

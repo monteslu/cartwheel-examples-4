@@ -228,7 +228,11 @@ def hydraulic():
         tube(begin + end, hose, 12, 5, ref=(.34, 1, -.1), motion=bend)
 
 
-def glove():
+def glove(landmarks=None):
+    def mark(name):
+        if landmarks is not None:
+            landmarks[name] = count
+    mark("palm")
     # Rounded palm and the back of the hand, running forward to the
     # individual knuckles. Constrict the wrist underneath the cuff.
     def wrinkle(p, c):
@@ -240,6 +244,7 @@ def glove():
           (330, 16, 64, 44, 24), (326, 21, 40, 46, 21), (324, 32, 24, 45, 15),
           (323, 38, 12, 43, 11), (324, 39, 6, 37, 8), (324, 39, 2, 23, 1)],
          leather, 32, 4, power=.82, adjust=wrinkle)
+    mark("thumb")
     # Soft thumb folds around the inboard end of the grip.
     tube([(318, 14, 66, 17), (297, 12, 56, 15), (285, 6, 37, 15),
           (281, 1, 22, 13), (285, 0, 12, 12), (292, 1, 6, 10), (298, 2, 4, .1)],
@@ -247,6 +252,7 @@ def glove():
     # The three shorter fingers each wrap under the grip at a slightly
     # different angle. Thin piping follows the protective outer panels.
     for i in range(3):
+        mark(i)
         x = 314 + i * 22 - i * i * .85
         y, z = 22.5, 25 + i * 3
         r = 11.83 - .48 * i
@@ -272,6 +278,7 @@ def glove():
                  pad,12,3,ref=(0,1,-.35),power=.64)
             tube([(x-7,57.1,z-4,.17),(x-5,59.98,z-5,.48),(x-1,60.76,z-6,.74),
                   (x+4.8,60.2,z-7,.42),(x+6,59.4,z-8,.14)],rubber,7,3)
+    mark("index")
     # Index fingertip folds over the brake. Its base stays anchored at
     # the first knuckle while the upper joints follow the lever.
     tube([(296, 30, 46, 12), (293, 40, 28, 13), (291, 47, 12, 13.1), (289, 45, -7, 11.8),
@@ -284,6 +291,7 @@ def glove():
     for offset in (-7, 7):
         tube([(290+offset,58,11,.3), (290+offset,59,1,.66), (288+offset,54.8,-16,.48),
               (287+offset,48.6,-31,.29)], red, 7, 3, motion=trigger)
+    mark("panels")
     # The stretch mesh runs under the knuckle pads between two seams.
     tube([(335, 31, 90, 23, 3), (332, 36.3, 75, 28, 4), (328, 40, 54, 33, 5),
           (325, 43, 35, 34, 6), (325, 47, 19, 32, 6), (327, 48, 12, 20, 4)],
@@ -326,6 +334,7 @@ def glove():
               (335, 8, 106, 35, 27), (335, 8, 109, 23, 18),
               (335, 8, 108, .8, .8)], suede, 28, 3, power=.85)
         return
+    mark("sleeve")
     # Follow the ulna from the wrist to the wider edge of the elbow
     # guard. The fabric gathers against both cuffs, with tension across
     # the middle. Panel boundaries follow the displaced cloth.

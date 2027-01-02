@@ -25,8 +25,8 @@ static void fourGrid(void) {
     railTitle(sans, "Ride through both gates on the same fork.", 94, 617, 31, .2f, AQUA);
     railTitle(sans, "Miss one and try the next fork.", 94, 672, 31, .2f, CW_WHITE);
   } else {
-    keyLine("Hold {down} in a rider's slipstream.", 94, 617, 32, AQUA);
-    keyLine("Steer {left|right} out to pass.", 94, 672, 32, CW_WHITE);
+    keyLine("Draft with {down} and pass with {left|right}.", 94, 617, 32, AQUA);
+    keyLine("Big air? Hold {enduro} and release in green.", 94, 672, 30, CW_WHITE);
   }
   if (joker && riverBest)
     snprintf(text, sizeof text, "BEST WIN   %.3f s", riverBest * .001);
@@ -212,6 +212,9 @@ static void fourResult(void) {
   resultValue(newBest ? "NEW BEST" : "BEST WIN", text, 1195, 718, newBest ? AQUA : CW_WHITE);
   if (f->joker.active && !dq)
     resultNumber("YOUR FORK", f->joker.clear[OPPONENTS], 1538, 718);
-  else
+  else if (g.hands.landed) {
+    snprintf(text, sizeof text, "%.2f s", g.hands.best / 60.f);
+    resultValue("NO HANDER", text, 1538, 718, AQUA);
+  } else
     resultNumber("PASSES", g.four.gains, 1538, 718);
 }

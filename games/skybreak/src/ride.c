@@ -288,7 +288,7 @@ void saveCheckpoint(Ride *saved, const Ride *r) {
 }
 // Pull back on the descent. A fresh input is needed for every landing.
 void pump(Ride *r) {
-  if (r->phase == RACING && r->height > 0 && r->lift < 0)
+  if (r->phase == RACING && r->height > 0 && r->lift < 0 && !r->hands.reach)
     r->pumpReady = 1;
 }
 // Interpolate one revolution with a faster tuck through inversion.

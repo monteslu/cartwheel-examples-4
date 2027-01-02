@@ -22,6 +22,7 @@ tide.png
 mesa.png
 frost.png
 ride.bin
+nohands.bin
 cyclist.png
 mtb.png
 jersey.png

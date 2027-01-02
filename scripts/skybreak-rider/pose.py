@@ -1,5 +1,6 @@
 """Fit the CC0 cyclist to the bike, then bake one full crank revolution."""
 import json
+import sys
 import numpy as np
 from PIL import Image
 from numpy import array as A, cos, sin, pi
@@ -110,7 +111,7 @@ head_poses = []
 guard_poses = []
 
 
-def pose(t, brace, manual=0, curl=0):
+def pose(t, brace, manual=0, curl=0, release=None):
     T = {}
 
     def put(name, loc, r):
@@ -164,13 +165,11 @@ def pose(t, brace, manual=0, curl=0):
         shoulder = "shoulder" + side
         T[shoulder] = T["chest"]
         wrist = A([sign * .334, 1.034, .407])
-        chain(
-            ["upperarm", "forearm", "hand"],
-            at(shoulder, "upperarm" + side),
-            wrist,
-            [sign * (0.92 + 0.16 * brace - 0.15 * curl),
-             -0.37 + 0.35 * brace - 0.165 * curl, -0.48 - 0.475 * curl],
-        )
+        pole = [sign * (0.92 + 0.16 * brace - 0.15 * curl),
+                -0.37 + 0.35 * brace - 0.165 * curl, -0.48 - 0.475 * curl]
+        if release is not None:
+            wrist, pole = release(sign, wrist, A(pole))
+        chain(["upperarm", "forearm", "hand"], at(shoulder, "upperarm" + side), wrist, pole)
         if curl:
             # Leave space for the hard shells on both joints.
             assert norm(at("forearm" + side, "forearm" + side)
@@ -466,3 +465,6 @@ for mask in turn_masks:
     out.write(mask.tobytes())
 out.write(cloth_mask.tobytes())
 out.close()
+if "--hands" in sys.argv:
+    from nohands import bake
+    bake(pose, guard_poses, np.unique(faces[~panel].flatten()), keys)
