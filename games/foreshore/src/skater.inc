@@ -112,6 +112,9 @@ static void gear(Rig *r, int rider) {
                                             {"motion", CW_SURFACE_FLOAT},
                                             {"grain", CW_SURFACE_TEXTURE},
                                             {"panorama", CW_SURFACE_TEXTURE},
+                                            {"courseView", CW_SURFACE_TEXTURE},
+                                            {"helmetEye", CW_SURFACE_VEC4},
+                                            {"helmetAxis", CW_SURFACE_VEC3},
                                             {"team", CW_SURFACE_VEC4},
                                             {"enamel", CW_SURFACE_VEC4},
                                             {"edge", CW_SURFACE_VEC4},
@@ -188,7 +191,8 @@ static const Stance form[RIDERS] = {
 // Steering an elbow at the shoulder moves the whole glove. Moving the
 // knee around the hip-to-ankle line keeps the shoe planted on the deck.
 static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, float steer, float hand,
-                    float slide, float tuck, float phase, float effort, float brake, float glance) {
+                    float slide, float tuck, float phase, float effort, float brake, float glance,
+                    const Carve *load) {
   P *pivot = pose->joint;
   P origin[6] = {{0}, pivot[0], pivot[1], pivot[2], pivot[5], pivot[6]};
   t3_quat turn[6], elbow[2];
@@ -212,9 +216,14 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
   const Stance *f = form + rider;
   float low = tuck * (1 - brake) * effort;
   float bendAtWaist = low * (1 - .137f * crowd);
-  float turnIn = bendAtWaist * stance * (f->twist + .081f * look);
+  // The chin drops behind the leading shoulder in still air. Look
+  // through the gap as the inside knee extends and the arm opens.
+  float compact = load ? load->fold * low : 0;
+  float reach = load ? load->reach * low : 0;
+  float turnIn = .166f * reach + bendAtWaist * stance * (f->twist + .081f * look);
   float angle = bendAtWaist * (f->pitch + .019f * sinf(phase * .293f));
-  float dip = bendAtWaist * (f->lean * stance + .07f * steer);
+  angle -= .176f * compact - .082f * fabsf(reach);
+  float dip = .112f * reach + bendAtWaist * (f->lean * stance + .07f * steer);
   t3_quat shoulder = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 1, 0), turnIn),
                                       t3_quat_multiply(t3_quat_from_axis_angle(PT(1, 0, 0), angle),
                                                        t3_quat_from_axis_angle(PT(0, 0, 1), dip)));
@@ -222,11 +231,12 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
   P spine = unit(t3_vec3_sub(mul(add(pivot[1], pivot[2]), .5f), seat));
   float shake = (.008f + .018f * crowd) * sinf(phase * .67f);
   float yaw = (-.83f * f->sight * look + shake) * (1 - .64f * slide) * effort - .659f * turnIn;
+  yaw -= .124f * reach;
   yaw += (1.315f * stance - yaw) * glance * (1 - .77f * slide);
   turn[1] = t3_quat_multiply(
       t3_quat_from_axis_angle(PT(0, 1, 0), yaw),
       t3_quat_from_axis_angle(PT(0, 0, 1), (.071f * look + .046f * steer) * effort - .45f * dip));
-  turn[1] = t3_quat_multiply(turn[1], t3_quat_from_axis_angle(PT(1, 0, 0), f->chin * low));
+  turn[1] = t3_quat_multiply(turn[1], t3_quat_from_axis_angle(PT(1, 0, 0), f->chin * low + .11f * compact));
   for (int j = 0; j < 2; j++) {
     float side = j ? -stance : stance;
     float balance = look - .31f * steer;
@@ -241,7 +251,8 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
     sway += side * slide * lower * style[rider].sweep;
     // Pull a trailing hand in when another board takes the lane.
     float room = low * (1 - .845f * crowd);
-    sway += side * f->open[j] * room;
+    sway += side * (f->open[j] * room + .42f * fmaxf(0, reach * side) - .064f * compact);
+    roll += .076f * compact + .213f * reach * side;
     turn[2 + j] = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 0, 1), roll),
                                    t3_quat_from_axis_angle(PT(0, 1, 0), sway));
     turn[2 + j] = t3_quat_multiply(turn[2 + j], t3_quat_from_axis_angle(PT(1, 0, 0), room * f->lift[j]));
@@ -255,10 +266,10 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
     bend += (.089f + .176f * side) * brake;
     elbow[j] = t3_quat_from_axis_angle(unit(hinge), bend * lower * (1 - .84f * tuck));
     P axis = unit(t3_vec3_sub(pivot[7 + j], pivot[5 + j]));
-    float load = (j ? .167f : .126f) * steer - .052f * balance + .019f * sinf(phase + j * .817f);
-    load += brake * (j ? -.149f : .076f) * stance;
-    load += style[rider].sweep * .257f * stance * (j ? 1 : -1);
-    turn[4 + j] = t3_quat_from_axis_angle(axis, load * (1 - .83f * slide) * effort);
+    float kneeTurn = (j ? .167f : .126f) * steer - .052f * balance + .019f * sinf(phase + j * .817f);
+    kneeTurn += brake * (j ? -.149f : .076f) * stance;
+    kneeTurn += style[rider].sweep * .257f * stance * (j ? 1 : -1);
+    turn[4 + j] = t3_quat_from_axis_angle(axis, kneeTurn * (1 - .83f * slide) * effort);
   }
   P *v = r->positions->array;
   t3_vec4 *n = r->normals->array;
@@ -421,7 +432,7 @@ static void motion(Rig *r, float tuck, float slide, float steer, float hand, int
       normal[i].w += (uint8_t)*v * (weight / 255);
   }
   if (effort > .0001f)
-    balance(r, &pose, stance, look, crowd, steer, hand, slide, tuck, phase, effort, brake, glance);
+    balance(r, &pose, stance, look, crowd, steer, hand, slide, tuck, phase, effort, brake, glance, load);
   mountEquipment(r, &pose, weights, stance, contact);
   r->positions->version++;
   r->normals->version++;

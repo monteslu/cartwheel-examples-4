@@ -205,7 +205,7 @@ static void saveResult(void) {
 #include "world.inc"
 #include "coastal_audio.inc"
 static cw_font heavy, sans;
-static cw_action buttons[11];
+static cw_action buttons[12];
 #define ORANGE C(0xff682aff)
 #define INK C(0x170f24d9)
 static void label(cw_font f, const char *str, float x, float y, float size, float space, cw_color c) {
@@ -332,8 +332,11 @@ static uint8_t ridingButtons(void) {
                  (cw_action_pressed(0, buttons[8]) ? AIR_BRAKE : 0) |
                  (cw_action_pressed(0, buttons[9]) ? LOOK_BACK : 0);
   const Race *r = drill.state ? &drill.run : &g;
-  return r->mode == SLIDE_JAM || r->mode == KNOCKOUT ? jamKeys(keys, cw_action_strength(0, buttons[10]))
-                                                     : keys;
+  if (r->mode == SLIDE_JAM || r->mode == KNOCKOUT)
+    keys = jamKeys(keys, cw_action_strength(0, buttons[10]));
+  if (!(keys & HAND_SLIDE) && !solo(r) && !practice.lesson && cw_action_pressed(0, buttons[11]))
+    keys |= PULL_IN;
+  return keys;
 }
 static float steering(void) {
   // Give analogue steering more travel near centre. Digital directions
@@ -367,6 +370,22 @@ static bool jamCue(const Race *r, float from) {
     return true;
   }
   return false;
+}
+static bool slingCue(const Race *r) {
+  const Sling *p = &r->sling;
+  if (p->ticks || r->phase != RIDING || p->phase == FREE_AIR)
+    return false;
+  if (p->phase == IN_RANGE) {
+    impact(TIMER, .167f, .964f);
+    cw_input_rumble(0, .327f, .133f, 116);
+  } else if (p->phase == ALONGSIDE) {
+    cw_input_rumble(0, p->side < 0 ? .36f : .091f, p->side < 0 ? .13f : .441f, 74);
+  } else if (p->phase == CLEAR_PASS) {
+    impact(TIMER, .26f, 1.3f);
+    cw_input_rumble(0, .169f, .48f, 123);
+  } else
+    return false;
+  return true;
 }
 #include "review.inc"
 #include "match.inc"
@@ -436,6 +455,10 @@ static void readControls(void) {
   bool drillPressed = cw_action_just_pressed(0, buttons[7]);
   bool upPressed = cw_action_just_pressed(0, buttons[6]);
   if (g.phase == TITLE) {
+    if (chosen == PACK && cw_action_just_pressed(0, buttons[5])) {
+      beginReview(SLING_PASS);
+      return;
+    }
     if (cw_action_just_pressed(0, buttons[5]) && (chosen == OPEN || chosen == SQUALL)) {
       chosen = chosen == OPEN ? SQUALL : OPEN;
       resetDemo();
@@ -580,6 +603,8 @@ static void readControls(void) {
       }
     }
   }
+  if (slingCue(&g))
+    return;
   // A centre stud or loose gravel cannot cancel a timing cue.
   bool timingPulse = g.mode == SLALOM && g.event >= THROUGH && (75 - g.notice < (g.event == WIDE ? 9 : 5));
   int station = (int)floorf(g.s);
@@ -660,9 +685,9 @@ static void init(void *u) {
   (void)u;
   cw_project_load_input();
   cw_quality_full_resolution(true);
-  const char *actions[] = {"left",  "right", "tuck",      "slide",     "back",   "camera",
-                           "ghost", "drill", "air_brake", "look_back", "feather"};
-  for (int i = 0; i < 11; i++)
+  const char *actions[] = {"left",  "right", "tuck",      "slide",     "back",    "camera",
+                           "ghost", "drill", "air_brake", "look_back", "feather", "sling"};
+  for (int i = 0; i < 12; i++)
     buttons[i] = cw_action_find(actions[i]);
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
@@ -816,6 +841,22 @@ static void init(void *u) {
   cw_debug_i32("game.packWins", &book->packWins);
   cw_debug_i32("game.packRank", &g.pack.rank);
   cw_debug_i32("game.packTaken", &g.pack.mask);
+  cw_debug_i32("game.slingState", &g.sling.phase);
+  cw_debug_i32("game.slingTarget", &g.sling.rider);
+  cw_debug_i32("game.slingLoad", &g.sling.load);
+  cw_debug_i32("game.slingTick", &g.sling.ticks);
+  cw_debug_i32("game.slingFault", &g.sling.fault);
+  cw_debug_i32("game.slingWon", &g.sling.won);
+  cw_debug_i32("game.slingSpent", &g.sling.swept);
+  cw_debug_i32("game.slingBonus", &g.sling.bonus);
+  cw_debug_i32("game.replaySling", &replay.run.sling.phase);
+  cw_debug_i32("game.replaySlingWon", &replay.run.sling.won);
+  cw_debug_i32("game.drillSling", &drill.run.sling.phase);
+  cw_debug_i32("game.drillSlingWon", &drill.run.sling.won);
+  cw_debug_f32("game.slingGap", &g.sling.gap);
+  cw_debug_f32("game.slingFold", &g.sling.fold);
+  cw_debug_f32("game.slingRush", &g.sling.rush);
+  cw_debug_f32("game.slingLaunch", &g.sling.launch);
   cw_debug_i32("game.cuts", &g.ko.cut);
   cw_debug_i32("game.safe", &g.ko.safe);
   cw_debug_i32("game.outMask", &g.ko.retired);
@@ -836,7 +877,9 @@ static void init(void *u) {
   cw_debug_i32("game.drillPackTaken", &drill.run.pack.mask);
   cw_debug_i32("game.rainScore", &book->rainScore);
   cw_debug_i32("game.rainWins", &book->rainWins);
-  cw_debug_i32("game.droplets", &shower.count);
+  cw_debug_i32("game.droplets", &shower.droplets);
+  cw_debug_i32("game.dust", &dust.count);
+  cw_debug_f32("game.launchEast", &launchEast);
   cw_debug_i32("game.ticks", &g.ticks);
   cw_debug_i32("game.camera", &camera);
   cw_debug_i32("game.visor", &visorView);

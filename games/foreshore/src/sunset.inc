@@ -5,7 +5,8 @@
 static t3_material *foliage, *grove, *dapple, *steel;
 static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint, *carWindow;
 static t3_render_target *surround, *flank, *reflection;
-static t3_camera *mirrorEye;
+static t3_camera *mirrorEye, *helmetEye;
+static t3_render_target *shieldView;
 static t3_scene *marina;
 static t3_camera *oncoming;
 static t3_render_target *depths;
@@ -112,7 +113,8 @@ static void sunset(void) {
   static const cw_surface_param skyParams[] = {
       {"panorama", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},      {"sun", CW_SURFACE_VEC3},
       {"seconds", CW_SURFACE_FLOAT},    {"reflection", CW_SURFACE_TEXTURE}, {"horizon", CW_SURFACE_VEC2},
-      {"packet", CW_SURFACE_VEC2},      {"squall", CW_SURFACE_VEC2},      {"chart", CW_SURFACE_TEXTURE}};
+      {"packet", CW_SURFACE_VEC2},      {"launch", CW_SURFACE_VEC4},        {"squall", CW_SURFACE_VEC2},
+      {"chart", CW_SURFACE_TEXTURE}};
   t3_render_target_options wave = t3_render_target_options_default();
   wave.type = T3_HALF_FLOAT_TYPE;
   reflection = t3_render_target_new(1024, 512, &wave);
@@ -220,6 +222,8 @@ static void sunset(void) {
     CW_FATAL("Foreshore glazing material unavailable");
   t3_render_target_options reflective = t3_render_target_options_default();
   reflective.type = T3_HALF_FLOAT_TYPE;
+  shieldView = t3_render_target_new(768, 432, &reflective);
+  helmetEye = t3_perspective_camera_new(110, 16.f / 9, .054f, 8500);
   surround = t3_render_target_new(768, 480, &reflective);
   flank = t3_render_target_new(768, 480, &reflective);
   oncoming = t3_perspective_camera_new(118, 1.6f, .085f, 8500);
@@ -258,6 +262,7 @@ static void projectSun(P origin) {
   direction("fsdapple", "lightAt", origin);
   direction("fstraffic", "lightAt", origin);
   direction("fsleathers", "lightAt", origin);
+  direction("fsdrizzle", "lightAt", origin);
   direction("fssilk", "lightAt", origin);
   direction("fsshadow", "lightAt", origin);
   t3_object_update_matrix_world(world, false);
@@ -312,6 +317,8 @@ static void clearSunset(void) {
   t3_release(carPaint);
   cw_surface_remove(carWindow, "fstraffic");
   t3_release(carWindow);
+  t3_release(shieldView);
+  t3_release(helmetEye);
   t3_release(surround);
   t3_release(flank);
   t3_release(marina);

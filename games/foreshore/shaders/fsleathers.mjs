@@ -1,8 +1,11 @@
 import { air, random, image, canopy } from './fsair.mjs';
 import { sunlight, lighting } from './fsshadow.mjs';
+import { hide } from './fshide.mjs';
 import { lamps, lowBeams } from './fslamps.mjs';
 export const name = 'fsleathers';
-export const params = { ...lighting, ...lamps, grain: random, panorama: image, team: 'vec4', enamel:'vec4', crown:'vec4', edge:'vec4', echo:'float', motion:'float' };
+export const params = { ...lighting, ...lamps, grain: random, panorama: image,
+  courseView:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false},
+  helmetEye:'vec4', helmetAxis:'vec3', team: 'vec4', enamel:'vec4', crown:'vec4', edge:'vec4', echo:'float', motion:'float' };
 
 // Seams, piping and numbers use the leather's bind coordinates, so the
 // pieces stay sewn when elbows fold or a glove drops to the pavement.
@@ -223,7 +226,10 @@ export function surface(ctx) {
   const rub = texture(p.grain,q.mul(vec2(.297,1.16)).add(ripple.xy.mul(.005))).xyz.sub(.5);
   const outer = smoothstep(.083,.184,abs(bind.x)).mul(smoothstep(1.322,1.412,bind.y).oneMinus());
   const wear = smoothstep(.249,.433,rub.x.add(ripple.y.mul(.573))).mul(outer).mul(coat);
-  const leather = texture(p.grain,q.mul(2.77)).xyz.sub(.5);
+  const alt = vec2(bind.y.mul(.69).sub(bind.z),bind.x.add(bind.y.mul(.107))).add(off);
+  const flank=texture(p.grain,alt.mul(vec2(.197,.083)).add(ripple.xy.mul(.00371))).xyz.sub(.5);
+  const pores=texture(p.grain,alt.mul(1.31).add(flank.yz.mul(.0039))).xyz.sub(.5);
+  const leather = texture(p.grain,q.mul(2.77)).xyz.sub(.5).mul(.73).add(pores.mul(.417));
   const grain = texture(p.grain,q.mul(.383)).xyz.sub(.5);
   const beads = smoothstep(.154,.344,grain.y.add(leather.x.mul(.46))).mul(p.squall.x);
   // The hard slide disc picks up long, directional gouges. Leather
@@ -236,7 +242,10 @@ export function surface(ctx) {
   const crinkle = ripple.y.mul(.061).add(cut.z.mul(.023)).add(.003);
   const pinch = abs(seam.add(crinkle).sub(.085));
   const rolled = smoothstep(.002,.011,pinch).oneMinus().mul(crush);
-  const normal = normalize(face.add(leather.mul(.191).add(grain.mul(.073)).add(rub.mul(.083)).mul(fabric))
+  const folds = hide(TSL,bind,tint.rgb,p.team.rgb,face,eye,flank,rub,pores);
+  const saddle = coat.mul(folds.patch);
+  const normal = normalize(face.sub(folds.gradient.mul(coat)).add(leather.mul(.192)
+    .add(grain.mul(.071)).add(rub.mul(.075)).mul(fabric))
     .add(cut.mul(nylon.mul(.211).add(score.mul(.145))))
     .add(vec3(.014,.189,-.051).mul(rolled))
     .add(grain.mul(beads.mul(.136)).mul(max(shell,glass)))).toVar();
@@ -251,8 +260,11 @@ export function surface(ctx) {
   const highlight = pow(max(0,dot(normal,half)),gloss.mul(108).add(28)).mul(gloss.mul(.64).add(.149)).mul(fabric.mul(.59).oneMinus());
   const flex = texture(p.grain,q.mul(.137)).b.sub(.5);
   const grainTone = leather.g.mul(.36).add(flex.mul(.17)).add(rub.b.mul(.11)).mul(fabric).add(1);
-  const dyed = dye.mul(grainTone).mul(rolled.mul(.173).oneMinus())
-    .add(vec3(.091,.077,.062).mul(wear)).add(vec3(.115,.083,.063).mul(score));
+  const armour=coat.mul(folds.mount);
+  const backing=mix(mix(dye,folds.tone,saddle),folds.armour,armour);
+  const dyed = backing.mul(grainTone).mul(rolled.mul(.173).oneMinus())
+    .mul(folds.shadow.mul(coat).oneMinus())
+    .add(vec3(.077,.065,.054).mul(wear)).add(vec3(.115,.083,.063).mul(score));
   const body = dyed.mul(sky.mul(ambient).add(beam.mul(sun).mul(light)));
   const sheen = pow(max(.001,dot(normal,half)),18).mul(coat).mul(.131).mul(sun);
   const soft = pow(clamp(normal.y.mul(.5).add(.5),.001,1),3).mul(.076).mul(coat);
@@ -295,12 +307,39 @@ export function surface(ctx) {
   const film = mix(vec3(.149,.361,.637),tintLayer,angle.mul(.679).add(.314));
   const floorLight = slope.add(roadPaint.mul(smoothstep(2.26,6.17,travel).oneMinus())).mul(grit)
     .add(mirror.mul(film).mul(grazing.mul(.613).add(.059)));
-  const visor = mix(floorLight,mirror.mul(film),skyline)
-    .add(mirror.mul(rim).mul(.417)).mul(ambient.mul(.711).add(.289));
-  const coatColour = mix(body.add(leatherSheen),mirror,shell.mul(.118).add(screw.mul(.517)));
+  // A wide view reflected off the helmet brings actual moving riders,
+  // trees, barrier and traffic onto the face shield. Reproject from
+  // this point on the bulb of the shield. Ground rays converge at the
+  // seal, sky rays beyond the verge.
+  const delta=positionWorld.sub(p.helmetEye.xyz);
+  const path=mix(clamp(travel,1.74,13),8.57,smoothstep(-.258,.13,incidence));
+  const axis=normalize(ray.mul(path).add(delta));
+  const z=dot(axis,p.helmetAxis);
+  const across=axis.z.mul(p.helmetAxis.x).sub(axis.x.mul(p.helmetAxis.z));
+  const uv=vec2(across.mul(9/16),axis.y.negate()).mul(.350104).div(max(.002,z)).toVar();
+  const edge=max(abs(uv.x),abs(uv.y));
+  const st=uv.add(.5);
+  const sample=texture(p.courseView,st).rgb.mul(.574)
+    .add(texture(p.courseView,st.add(vec2(.0014,.0027))).rgb.mul(.213))
+    .add(texture(p.courseView,st.sub(vec2(.0014,.0027))).rgb.mul(.213));
+  const use=smoothstep(.349,.498,edge).oneMinus().mul(smoothstep(.129,.363,z))
+    .mul(smoothstep(3.191,8.689,length(delta)).oneMinus()).mul(p.helmetEye.w);
+  const shade=mix(floorLight,mirror.mul(film),skyline);
+  const live=sample.mul(film.mul(.79).add(.207)).mul(1.041);
+  const image=mix(shade,live,use.mul(.897));
+  // An amber film deepens towards the brow and catches a cool second
+  // image around the flexible rubber seal.
+  const brow=smoothstep(.012,.059,bind.y);
+  const gasket=abs(bind.y.sub(.021).sub(bind.z.mul(.094)));
+  const rimLight=smoothstep(.001,.003,gasket).oneMinus();
+  const visor = image.mul(brow.mul(.567).oneMinus()).add(mirror.mul(rim).mul(.378))
+    .add(vec3(.049,.131,.188).mul(rimLight)).mul(ambient.mul(.711).add(.289));
+  const nap = saddle.mul(.753).add(wear.mul(.168)).oneMinus();
+  const coatColour = mix(body.add(leatherSheen.mul(nap)),mirror,
+    shell.mul(.118).add(screw.mul(.517)).add(armour.mul(.084)));
   const coated = mix(coatColour,visor,glass);
   const street = lowBeams(ctx,normal,eye,dye,gloss.mul(.718).add(.114));
-  const hdr = coated.add(spec).add(flare.add(street).mul(ambient)).toVar();
+  const hdr = coated.add(spec.mul(nap)).add(flare.mul(nap).add(street).mul(ambient)).toVar();
   const peak = max(max(hdr.r,hdr.g),hdr.b);
   const headroom = max(0,peak.sub(.713)).mul(.693).add(1);
   const out=air(ctx,hdr.div(headroom));

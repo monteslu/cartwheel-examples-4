@@ -114,6 +114,7 @@ for (const gpu of hosts.length ? hosts : ['gl', 'webgpu']) {
       t = await rideTo(h, input, t, tick);
       const s = await check('wet' + tick, { phase: 1, ticks: tick, mode: 4 }, true);
       assert(s['game.droplets'] > 35 && s['game.droplets'] < 9200);
+      assert.equal(s['game.dust'], 0, 'Dry wheel dust in rain at tick ' + tick);
       if (tick === 800)
         for (const k of ['distance', 'x', 'points', 'rivalX', 'rivalSlide', 'rivalRolling'])
           measured['review' + k[0].toUpperCase() + k.slice(1)] = s['game.' + k];

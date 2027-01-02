@@ -57,12 +57,11 @@ static void advanceGrit(void) {
 
 static void scatter(const Race *r, P p, int wheel, float pressure, int rider) {
   bool blue = rider != 0;
-  if (grit.count == GRIT)
-    return;
   bool gravel = !blue && r->penalty > .037f && (r->x > 0) == (wheel & 1);
   float chance = gravel ? .35f + r->penalty : pressure * .346f;
   int t = r->ticks * 4 + wheel + rider * 717177;
-  if (.5f + .5f * rand2(t, 1) >= chance)
+  scatterDust(r, p, t, rider, pressure, gravel);
+  if (grit.count == GRIT || .5f + .5f * rand2(t, 1) >= chance)
     return;
   float size = .0048f + .0029f * rand2(t, 2);
   float speed = .118f * (blue ? r->rivalSpeed : r->speed);

@@ -373,6 +373,7 @@ static void sameRun(const Race *a, const Race *b) {
   assert(a->blue.rolling == b->blue.rolling && a->blue.hand == b->blue.hand);
   assert(a->blue.pump == b->blue.pump && a->blue.spring == b->blue.spring);
   assert(!memcmp(&a->ko, &b->ko, sizeof a->ko));
+  assert(!memcmp(&a->sling, &b->sling, sizeof a->sling));
   assert(!memcmp(&a->pack, &b->pack, sizeof a->pack));
   assert(!memcmp(&a->jam, &b->jam, sizeof a->jam));
   assert(!memcmp(&a->carve, &b->carve, sizeof a->carve));
@@ -767,7 +768,9 @@ static int packStep(const Race *r, const Race *before) {
   return close;
 }
 #include "foreshore-knockout.inc"
+#include "foreshore-slingshot.inc"
 static void packRuns(bool print) {
+  static Recording cleanLine;
   int wins = 0, losses = 0, close = 0, turns = 0;
   for (int i = 0; i < 26; i++) {
     Race r;
@@ -790,7 +793,10 @@ static void packRuns(bool print) {
         printf("%d %d\n", (int)axis, slide);
       for (int k = 0; k < 6 && r.phase == RIDING; k++) {
         Race before = r;
-        ride(&r, axis, true, slide);
+        if (!i)
+          recordRide(&cleanLine, &r, axis, riderKeys(true, slide));
+        else
+          ride(&r, axis, true, slide);
         close += packStep(&r, &before);
         if (!i && r.pack.rank != before.pack.rank)
           turns++;
@@ -806,6 +812,7 @@ static void packRuns(bool print) {
     losses += r.phase == BEATEN;
   }
   assert(wins > 1 && losses > 1 && close > 30);
+  slingshots(&cleanLine);
   fprintf(stderr, "Pack: %d wins, %d beaten, %d changes of place, %d close pairs\n", wins, losses, turns,
           close);
 }

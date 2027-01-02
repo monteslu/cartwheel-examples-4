@@ -126,6 +126,11 @@ static void entrance(void) {
       snprintf(text, sizeof text, "Bronze at %d pts", JAM_BRONZE);
     textLeft(heavy, text, 411, 743, 32, .3f, CREAM);
   }
+  if (chosen == PACK) {
+    float x = bestTime(PACK) > 0 ? 703 : 418;
+    slash(x - 16, 705, 581, 82, INK);
+    action("{camera}    Slingshot drill    /    Half speed", x + 18, 724, 32);
+  }
   if (chosen == SLALOM && !bestTime(chosen))
     textLeft(heavy, "Gold in 43 s", 411, 743, 33, 1, CREAM);
   action("{slide}    Learn to ride", 96, 831, 36);
@@ -163,7 +168,8 @@ static void entrance(void) {
   } else {
     action("{slide}  Slide", 617, 962, 33);
     action("{air_brake}  Air brake", 863, 962, 33);
-    action("{look_back}  Look back", 1183, 962, 33);
+    action(chosen == CRUISE || chosen == SLALOM ? "{look_back}  Look back" : "{sling}  Slingshot", 1183, 962,
+           33);
   }
   action("{camera}  Race view", 1537, 962, 33);
   jamCallout();
@@ -179,6 +185,7 @@ static void pressure(float value, float x, float y, float w, cw_color colour) {
 }
 #include "jam_ui.inc"
 #include "cut_ui.inc"
+#include "sling_ui.inc"
 static void speedo(void) {
   char text[86];
   cornerShade(0, 541, g.mode == SLALOM && ghost.ready ? 336 : 301);
@@ -322,7 +329,12 @@ static void advisory(const Race *run) {
     prompt("Hold {tuck}   in the wind", 960, 103, 33);
   } else if (corner) {
     slash(776, 90, 353, 61, INK);
-    label(heavy, turn > 0 ? "SLIDE RIGHT" : "SLIDE LEFT", 960, 119, 30, 2, CREAM);
+    // Keep the corner direction visible as the rider loads a pass.
+    // A hand slide during the release would cancel the attempt.
+    bool winding = run->sling.phase >= IN_WAKE && run->sling.phase <= PULL_OUT;
+    const char *call =
+        winding ? (turn > 0 ? "RIGHT BEND" : "LEFT BEND") : (turn > 0 ? "SLIDE RIGHT" : "SLIDE LEFT");
+    label(heavy, call, 960, 119, 30, 2, CREAM);
   }
 }
 static void points(void) {
@@ -339,7 +351,7 @@ static void points(void) {
     jamPoints(&g);
     return;
   }
-  if (g.tow > .097f && !solo(&g)) {
+  if (!slingStrip(&g) && g.tow > .097f && !solo(&g)) {
     // In the uphill view the rider whose wake we are using can fill
     // the lower third of the screen. Keep the meter near the gap.
     if (g.lookBack) {
@@ -363,7 +375,9 @@ static void points(void) {
     textLeft(heavy, text, 51, 969, 43, -1, CREAM);
     if (g.combo > 0)
       pressure(g.combo / 360.f, 53, 1007, 247, ORANGE);
-    if (g.notice && g.event <= SAVED) {
+    if (g.notice && g.event == SLINGSHOT)
+      textLeft(heavy, "SLINGSHOT", 51, 904, 27, 2, AQUA);
+    else if (g.notice && g.event <= SAVED) {
       static const char *names[] = {"", "IN THE DRAFT", "OVERTAKE", "CLOSE PASS", "CLEAN EXIT", "RECOVERED"};
       textLeft(heavy, names[g.event], 51, 904, 27, 2, AQUA);
     }
@@ -425,6 +439,10 @@ static void result(void) {
                                  : book->score[g.mode]);
     textLeft(heavy, text, 91, 637, 33, 1, AQUA);
   }
+  if (g.sling.won) {
+    snprintf(text, sizeof text, "%d slingshot pass%s", g.sling.won, g.sling.won == 1 ? "" : "es");
+    textLeft(heavy, text, 91, 693, 30, 1, CREAM);
+  }
   action("{tuck}   Retry       {slide}   Replay       {back}   Title", 91, 783, 37);
   action(recording.length < 240 ? "{drill}   Practise from the start"
                                 : "{drill}   Practise the last 4 seconds",
@@ -451,15 +469,17 @@ static void reviewOverlay(void) {
   cornerShade(1920, -759, 242);
   if (replay.guide)
     textLeft(heavy,
-             replay.guide == GLOVE_TURN   ? "1 / 2    HAND DOWN"
+             replay.guide == SLING_PASS   ? "PASS MINT"
+             : replay.guide == GLOVE_TURN ? "1 / 2    HAND DOWN"
              : replay.guide == STAND_TURN ? "2 / 2    STAND UP"
              : replay.guide == LEFT_PASS  ? "1 / 2    PASS LEFT"
                                           : "2 / 2    FINAL BEND",
              1474, 53, 32, 2, CREAM);
   slash(1487, replay.guide ? 90 : 41, 369, 70, ORANGE);
-  prompt(replay.guide ? "{drill}   Try this corner"
-         : end        ? "{drill}   Try again"
-                      : "{drill}   Take over",
+  prompt(replay.guide == SLING_PASS ? "{drill}   Try this pass"
+         : replay.guide             ? "{drill}   Try this corner"
+         : end                      ? "{drill}   Try again"
+                                    : "{drill}   Take over",
          1671, replay.guide ? 105 : 56, 33);
   fade(0, 840, 1920, 240, C(0x080c1900), C(0x080c19f8), true);
   if (inPack(r))
@@ -471,12 +491,14 @@ static void reviewOverlay(void) {
   int duration = recording.length - replay.first;
   snprintf(text, sizeof text, "%05.2f    /    %05.2f s", (r->ticks - replay.first) / 60.f, duration / 60.f);
   textLeft(heavy, text, 1574, 916, 31, 1, CW_WHITE);
-  if (slideLesson(replay.guide) && r->jam.completed < (replay.guide == GLOVE_TURN ? 1 : 2)) {
+  if (replay.guide == SLING_PASS) {
+    passLesson(r, 885);
+  } else if (slideLesson(replay.guide) && r->jam.completed < (replay.guide == GLOVE_TURN ? 1 : 2)) {
     jamGuide(r);
     prompt(lessonSlideCue(r, replay.guide), 960, 890, 34);
   } else if (r->notice && r->phase == RIDING) {
     static const char *events[] = {"",      "DRAFT",  "OVERTAKE", "CLOSE PASS", "CLEAN EXIT", "RECOVERED",
-                                   "CLEAR", "CENTRE", "MISS",     "SLIDE",      "MISSED"};
+                                   "CLEAR", "CENTRE", "MISS",     "SLIDE",      "MISSED",     "SLINGSHOT"};
     cw_color ink = r->event == WIDE || r->event == SLIDE_MISSED ? ORANGE : AQUA;
     if (r->mode == SLIDE_JAM && r->jam.completed) {
       int i = r->jam.completed - 1;
@@ -499,7 +521,7 @@ static void reviewOverlay(void) {
   slash(55 + t * 1798, 940, 12, 26, CREAM);
   action(end ? "{tuck}   Restart" : replay.paused ? "{tuck}   Play" : "{tuck}   Pause", 63, 995, 31);
   action(replay.paused ? "{left} {right}   Frame" : "{left} {right}   Skip 3 s", 366, 995, 31);
-  action(replay.guide ? "{slide}   Switch" : "{slide}   Speed", 732, 995, 31);
+  action(replay.guide && replay.guide != SLING_PASS ? "{slide}   Switch" : "{slide}   Speed", 732, 995, 31);
   action("{camera}   Camera", 1011, 995, 31);
   action("{ghost}   Hide", 1342, 995, 31);
   action(replay.guide ? "{back}   Title" : "{back}   Results", 1612, 995, 31);

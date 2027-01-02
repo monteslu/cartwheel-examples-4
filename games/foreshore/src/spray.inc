@@ -8,13 +8,15 @@ static struct {
   t3_material *mist;
   t3_attribute *points, *details;
   P origin, forward, right, up, motion;
-  int count;
+  int count, droplets;
   float focal;
 } shower;
 
 static void makeSpray(void) {
-  static const cw_surface_param params[] = {LAMP_PARAMS};
-  t3_material *m = shower.mist = layer("fsdrizzle", params, 3);
+  static const cw_surface_param params[] = {LAMP_PARAMS, BEAM_PARAMS, {"grain", CW_SURFACE_TEXTURE}};
+  t3_material *m = shower.mist = layer("fsdrizzle", params, (int)(sizeof params / sizeof *params));
+  cw_surface_set_texture(m, "fsdrizzle", "grain", grain);
+  beam("fsdrizzle", m);
   m->transparent = true;
   m->depth_write = false;
   t3_geometry *geo = t3_geometry_new();
@@ -132,6 +134,13 @@ static void plume(P patch, P aft, P side, int id, float t, float speed, float lo
   }
 }
 
+static void commitSpray(void) {
+  shower.mesh->base.visible = shower.count > 0;
+  shower.mesh->geometry->draw_count = 6 * shower.count;
+  shower.points->version++;
+  shower.details->version++;
+}
+
 static void drawSpray(const Race *run, int car, P origin, P forward, float t, bool rail, float motion) {
   shower.origin = origin;
   shower.forward = forward;
@@ -177,10 +186,8 @@ static void drawSpray(const Race *run, int car, P origin, P forward, float t, bo
       plume(p, aft, mul(across, dir), rider * 4 + j, t, speed, water, scrub, vehicle);
     }
   }
-  shower.mesh->base.visible = shower.count > 0;
-  shower.mesh->geometry->draw_count = 6 * shower.count;
-  shower.points->version++;
-  shower.details->version++;
+  shower.droplets = shower.count;
+  commitSpray();
 }
 static void clearSpray(void) {
   cw_surface_remove(shower.mist, "fsdrizzle");

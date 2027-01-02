@@ -163,12 +163,8 @@ static void pennant(float line, float x, float y, float w, float h, float skew, 
 }
 static void finishLine(float line) {
   const unsigned ink = 0x121523, ivory = 0xfff1d4, flame = 0xff5316;
-  for (int col = -9; col < 9; col++)
-    for (int row = 0; row < 2; row++) {
-      float x = col * .45f, s = line + .45f * row;
-      panel(at(s, x, .011f), at(s, x + .45f, .011f), at(s + .45f, x + .45f, .011f), at(s + .45f, x, .011f),
-            t3_color_hex((row + col) % 2 ? ink : ivory));
-    }
+  // The timing strip is paint on the road itself (fschalk.mjs).
+  // Only the gantry stands above the tyre contact patches.
   for (int sign = -1; sign <= 1; sign += 2) {
     float x = 4.22f * sign;
     for (int k = 0; k < 2; k++) {

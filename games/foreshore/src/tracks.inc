@@ -33,7 +33,7 @@ static void wipeMarks(void) {
     if (trace.line[2].active || trace.line[3].active || trace.line[4].active)
       cleanTracks(packFilm, PACK_W);
   }
-  grit.count = 0;
+  grit.count = dust.count = 0;
   memset(&trace, 0, sizeof trace);
 }
 static t3_texture *newTracks(int width) {
@@ -151,6 +151,7 @@ static void skateTrace(const Race *run) {
   trace.run = run;
   trace.tick = run->ticks;
   advanceGrit();
+  advanceDust(run->ticks);
   traceBoard(run, 0, connect);
   if (inPack(run)) {
     // Rank can change twice in a single bend. Keep each trace bound

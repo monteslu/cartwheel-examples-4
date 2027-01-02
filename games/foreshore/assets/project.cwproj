@@ -15,6 +15,7 @@ input.camera = pad:north
 input.air_brake = pad:lshoulder
 input.look_back = pad:rshoulder
 input.feather = axis:rt+@0.38, deadzone:0.06
+input.sling = axis:lt+@0.38, pad:up, deadzone:0.06
 input.ghost = pad:up
 input.drill = pad:down
 input.pause = pad:start

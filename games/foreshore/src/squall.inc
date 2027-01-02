@@ -5,8 +5,8 @@ static t3_render_target *runoffView;
 static t3_camera *runoffEye;
 
 static void setWeather(bool wet, float seconds) {
-  const char *receivers[] = {"fscoast", "fsseal",    "fsfrond", "fsboard", "fsleathers", "fsbank",
-                             "fszinc",  "fstraffic", "fsdock",  "fsshelf", "fssilk",     "fsdapple"};
+  const char *receivers[] = {"fscoast",   "fsseal", "fsfrond", "fsboard", "fsleathers", "fsbank",   "fszinc",
+                             "fstraffic", "fsdock", "fsshelf", "fssilk",  "fsdapple",   "fsdrizzle"};
   for (int k = 0; k < (int)(sizeof receivers / sizeof *receivers); k++)
     cw_surface_set_global(receivers[k], "squall", (float[]){wet, seconds}, 2);
   world->fog = marina->fog = wet ? t3_fog_linear(0x64778a, 12, 297) : t3_fog_linear(0x915f66, 23, 481);

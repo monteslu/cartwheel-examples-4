@@ -5,6 +5,7 @@ static const float anchors[][4] = {{217, 212, 17, 1.944f}, {318, 325, 23, 2.431f
                                   {219, 912, 14, .822f}, {169, 1026, 19, 1.377f}};
 enum { FLEET = sizeof anchors / sizeof *anchors };
 static t3_object *port, *sails[FLEET];
+static float launchEast;
 static P quay(float x, float h, float s) { return PT(x, h - 138, -s); }
 enum { IRON, TIMBER, WHITEWASH, BREAKWATER, SLATE, CLOTH, WINDOW_LIGHT, LANTERN, PANE };
 static t3_scene *portShade;
@@ -309,12 +310,23 @@ static void tide(float s, float time, bool upper) {
   nauticalHaze(port, hypotf(road(s) - 94, 1212 - s));
   for (int i = 0; i < FLEET; i++) {
     float x = anchors[i][0], z = anchors[i][1];
+    // The last vessel is the red pilot launch, running out past the
+    // moorings as riders come down the hill. Navigate the same line
+    // on a replay, including the prop wash and the mirror image.
+    if (i == FLEET - 1) {
+      float east = sinf(anchors[i][3]), north = cosf(anchors[i][3]);
+      float travel = time * 4.57f - 98.37f;
+      x += east * travel;
+      launchEast = x;
+      z += north * travel;
+      cw_surface_set(sea, "fscoast", "launch", (float[]){x, -z, east, -north}, 4);
+    }
     nauticalHaze(sails[i], hypotf(road(s) - x, z - s));
     if (!sails[i]->visible)
       continue;
     float phase = i * 2.647f + time * (.72f + i * .079f);
     t3_object_set_position(sails[i], x, -137.95f + .169f * sinf(phase), -z);
-    t3_object_set_rotation(sails[i], .059f * sinf(phase), .061f * cosf(.213f * phase),
-                           .09f * cosf(.83f * phase));
+    t3_object_set_rotation(sails[i], .059f * sinf(phase),
+                           (i == FLEET - 1 ? .009f : .061f) * cosf(.213f * phase), .09f * cosf(.83f * phase));
   }
 }

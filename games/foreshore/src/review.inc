@@ -15,7 +15,7 @@ static void beginReview(int guide) {
   memset(&replay, 0, sizeof replay);
   drill = (Drill){0};
   replay.active = 1;
-  replay.rate = slideLesson(guide) ? 2 : 1;
+  replay.rate = halfSpeedGuide(guide) ? 2 : 1;
   replay.guide = guide;
   replay.camera = guide ? 0 : 3;
   if (guide)
@@ -58,7 +58,10 @@ static void drillInput(void) {
     if (drill.run.phase == WON && practiceFinish < 36000)
       practiceFinish++;
     if (retry) {
-      if (drill.guide == GLOVE_TURN && drill.state == COMPLETED)
+      if (drill.guide == SLING_PASS && drill.state == COMPLETED) {
+        chosen = PACK;
+        startRun();
+      } else if (drill.guide == GLOVE_TURN && drill.state == COMPLETED)
         beginReview(STAND_TURN);
       else if (drill.guide == STAND_TURN && drill.state == COMPLETED) {
         chosen = SLIDE_JAM;
@@ -95,7 +98,7 @@ static void drillInput(void) {
     return;
   if (drill.corner && r->jam.completed < drill.corner && r->notice == 75)
     return;
-  if (jamCue(r, from))
+  if (jamCue(r, from) || slingCue(r))
     return;
   if (drill.state == TRY_AGAIN) {
     impact(r->phase == BEATEN ? KICK : HIT, .469f, .956f);
@@ -133,7 +136,7 @@ static void reviewInput(void) {
   if (cw_action_just_pressed(0, buttons[5]))
     replay.camera = (replay.camera + 1) % 4;
   if (cw_action_just_pressed(0, buttons[3])) {
-    if (replay.guide) {
+    if (replay.guide && replay.guide != SLING_PASS) {
       if (slideLesson(replay.guide))
         beginReview(replay.guide == GLOVE_TURN ? STAND_TURN : GLOVE_TURN);
       else

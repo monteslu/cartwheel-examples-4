@@ -343,6 +343,7 @@ static void powerslide(Race *r, bool slide, bool tuck, int pressure) {
   r->plant += clamp(.194f * (hand - r->plant), -.091f, .091f);
 }
 
+#include "slingshot.inc"
 #include "knockout.inc"
 #include "pack.inc"
 #include "jam.inc"
@@ -365,6 +366,11 @@ static void loadBoard(Race *r, float from, float previousX, float oldSpeed, floa
   c->pitch += .126f * (brake - c->pitch);
   float pressure =
       .51f * fabsf(force) + .38f * fabsf(inside - c->torso) + .21f * r->airBrake + .29f * r->slide;
+  // Transfer load through the knees and into the same flexing deck
+  // that supplies the sole contacts. Unwind as the shoulder clears.
+  c->fold = r->sling.fold;
+  c->reach = r->sling.launch * r->sling.side;
+  pressure += .639f * c->fold - .367f * r->sling.launch;
   c->tap = boardLoad(&c->pump, &c->spring, pressure, from, previousX, r->s, r->x,
                      truckLine(c->yaw, c->rail, r->plant).angle);
   float feather = r->jam.pressure;
@@ -391,7 +397,10 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   bool slide = keys & HAND_SLIDE;
   bool stand = (keys & AIR_BRAKE) && !slide;
   float otherFrom = r->rival;
-  bool tuck = (keys & HOLD_TUCK) && !stand;
+  bool pull = !solo(r) && !slide && (keys & PULL_IN);
+  bool exit = r->sling.phase == IN_RANGE || r->sling.phase == PULL_OUT ||
+              (r->sling.phase == ALONGSIDE && r->sling.ticks < 34);
+  bool tuck = ((keys & HOLD_TUCK) || pull || exit) && !stand;
   r->lookBack = keys & LOOK_BACK;
   r->glance += ((float)r->lookBack - r->glance) * (r->lookBack ? .153f : .193f);
   r->airBrake += ((float)stand - r->airBrake) * (stand ? .121f : slide ? .297f : .158f);
@@ -435,6 +444,13 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     r->brushed = 0;
   }
   float friction = 8 * r->slide + 5.58f * edge;
+  if (!solo(r)) {
+    float stroke = driveSling(r, slide || stand);
+    if (tuck && !slide) {
+      drag *= 1 - .168f * r->sling.fold * r->tow - .474f * r->sling.rush;
+      friction -= stroke;
+    }
+  }
   if (jam) {
     float pump = fminf(r->jam.pump, .115f);
     friction -= 2.971f * r->slide + 60 * pump;
@@ -574,6 +590,7 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     r->phase = solo(r) || r->s >= r->rival ? WON : BEATEN;
   if (jam && r->phase == WON && !jamValid(r))
     r->phase = BEATEN;
+  slipstream(r, pull, slide || stand);
 }
 // Work out where the Rail camera can safely move alongside the rider.
 // Its trajectory is a function of the whole recorded line. Steering
@@ -710,6 +727,17 @@ void exhibition(Race *r) { demonstrate(r, NULL); }
 // momentum, slide history and rival at the handover.
 int recordGuide(Recording *tape, int guide) {
   Race demo;
+  if (guide == SLING_PASS) {
+    // The actual Pack grid and the same control bits as a live run.
+    // Mint's left shoulder opens just before the first right-hander.
+    raceClass(&demo, PACK);
+    for (int t = 0; t < 150 && demo.phase == RIDING; t++) {
+      int steer = t >= 42 && t < 54 ? -1 : t >= 78 ? 1 : 0;
+      uint8_t keys = riderKeys(true, t >= 84 && t < 108);
+      recordRide(tape, &demo, steer, keys | (t < 42 ? PULL_IN : 0));
+    }
+    return 0;
+  }
   if (slideLesson(guide)) {
     // Run the live exhibition line to the selected corner. The first
     // demonstration puts a hand down to the left. The right checks the
@@ -769,16 +797,24 @@ bool drillStep(Drill *d, const Recording *tape, float steer, uint8_t keys) {
   }
   if (d->state != IN_CONTROL)
     return false;
-  // Both the example and the two guided retries run at half speed.
-  // Ordinary drills and the scored run always use full speed.
-  if (slideLesson(d->guide)) {
+  // Guided slides and passing practice use the same half-speed clock
+  // as the example. A personal replay handover always runs in real time.
+  if (halfSpeedGuide(d->guide)) {
     d->halfStep = !d->halfStep;
     if (d->halfStep)
       return false;
   }
   bool approaching = d->guide == LEFT_PASS && traffic(5, r->ticks) >= r->s - 2.382f;
   rideKeys(r, steer, keys);
-  if (d->corner && r->mode == SLIDE_JAM && r->jam.completed >= d->corner) {
+  if (d->guide == SLING_PASS) {
+    if (r->sling.swept & (1 << 3))
+      d->state = COMPLETED;
+    else if (r->phase != RIDING || r->sling.phase == WIDE_PASS || r->ticks >= 204 ||
+             (r->ticks > 72 && (r->sling.phase == FREE_AIR || r->sling.rider != 3)))
+      d->state = TRY_AGAIN;
+    if (d->state != IN_CONTROL)
+      d->settle = 12;
+  } else if (d->corner && r->mode == SLIDE_JAM && r->jam.completed >= d->corner) {
     int k = d->corner - 1;
     bool style = !slideLesson(d->guide) || r->jam.exit[k].handDown == (d->guide == GLOVE_TURN);
     d->state = style && r->jam.split[k] ? COMPLETED : TRY_AGAIN;

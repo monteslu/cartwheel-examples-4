@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.79.0
+
+**Foreshore** adds Slingshot. Get into another rider's wake. Hold the
+left trigger or press Up, then release as the bar turns cyan and pass
+their board. A late, clean pass earns up to 375 points before the
+multiplier. Watch the half-speed lesson in Pack, then try it yourself.
+
+Watch the road and other riders in the curved visors during a Rail
+replay. Slides kick up wheel dust, shoulder pads and stitched panels
+move as the riders lean, and the pilot boat leaves a wake behind
+the breakwater. Your controls and records carry over.
+
 ## 0.78.0
 
 **Skybreak** adds the no-hander to Open Ridge and Four Cross, including

@@ -5,7 +5,20 @@
 enum { TITLE, RIDING, WON, BEATEN, SHOULDER, TRAFFIC };
 enum { OPEN, PRO, CRUISE, SLALOM, SQUALL, PACK, HIGH_PASS, SLIDE_JAM, KNOCKOUT, CLASSES };
 enum { FINISH = 1120, CARS = 7, PASS_START = -860, PASS_FINISH = 0 };
-enum { NONE, TOW, OVERTAKE, CLOSE, EXIT, SAVED, THROUGH, CENTRE, WIDE, SLIDE_BANKED, SLIDE_MISSED };
+enum {
+  NONE,
+  TOW,
+  OVERTAKE,
+  CLOSE,
+  EXIT,
+  SAVED,
+  THROUGH,
+  CENTRE,
+  WIDE,
+  SLIDE_BANKED,
+  SLIDE_MISSED,
+  SLINGSHOT
+};
 enum { GATES = 16, MISSED_TICKS = 150, GOLD_TICKS = 43 * 60, SILVER_TICKS = 49 * 60, BRONZE_TICKS = 58 * 60 };
 enum { NO_MEDAL, BRONZE, SILVER, GOLD };
 typedef struct {
@@ -65,10 +78,20 @@ typedef struct {
   int cut, retired, safe, crossing, place[CUTS], out[CUTS], split[CUTS], decision[CUTS];
   float margin[CUTS], turnOff[PACK_RIVALS];
 } Knockout;
+// The high four input bits describe slide pressure only during a slide.
+// On a rolling board one of them can fold the rider into a deeper tuck.
+enum { PULL_IN = 128 };
+enum { FREE_AIR, IN_WAKE, IN_RANGE, PULL_OUT, ALONGSIDE, CLEAR_PASS, WIDE_PASS };
+enum { LOAD_TICKS = 24, ESCAPE_TICKS = 46, CHASE_TICKS = 142 };
+enum { SLING_NO_FAULT, SLING_TOO_SOON, SLING_TOO_CLOSE, SLING_OUT_OF_LINE, SLING_SLOW_EXIT, SLING_STOPPED };
+typedef struct {
+  int phase, rider, ticks, load, swept, won, fault, bonus, locked, driven, holding;
+  float gap, strength, fold, launch, rush, side, carve, impulse, entry;
+} Sling;
 // Forces are integrated at the controller tick. A replay seek, practice
 // restart and camera switch all see the same board and body position.
 typedef struct {
-  float yaw, rail, torso, pitch, pump, spring, tap, stand, chase, down, crouch, wrist, standing;
+  float yaw, rail, torso, pitch, pump, spring, tap, stand, chase, down, crouch, wrist, standing, fold, reach;
 } Carve;
 typedef struct {
   Rival blue;
@@ -82,6 +105,7 @@ typedef struct {
   Jam jam;
   PackRace pack;
   Knockout ko;
+  Sling sling;
   float airBrake, glance;
   bool lookBack;
   float scrub, passMargin;
@@ -190,8 +214,9 @@ float railLead(const Recording *tape, float station);
 
 // A practice attempt forks a replay. Only its own copy of the rider
 // moves after the countdown. The original race, tape and records survive.
-enum { OWN_RUN, LEFT_PASS, FINAL_BEND, GLOVE_TURN, STAND_TURN };
+enum { OWN_RUN, LEFT_PASS, FINAL_BEND, GLOVE_TURN, STAND_TURN, SLING_PASS };
 static inline bool slideLesson(int guide) { return guide == GLOVE_TURN || guide == STAND_TURN; }
+static inline bool halfSpeedGuide(int guide) { return slideLesson(guide) || guide == SLING_PASS; }
 enum { NO_DRILL, COUNTDOWN, IN_CONTROL, COMPLETED, TRY_AGAIN };
 enum { COUNT_IN = 90, FIRST_EXIT = 906 };
 typedef struct {

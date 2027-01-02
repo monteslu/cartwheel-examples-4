@@ -1,6 +1,8 @@
+import { random } from './fsair.mjs';
+import { lighting, sunlight } from './fsshadow.mjs';
 import { lamps } from './fslamps.mjs';
 export const name = 'fsdrizzle';
-export const params = { ...lamps };
+export const params = { ...lamps, ...lighting, grain: random };
 
 // A falling drop is a short exposure, the spray behind a tyre a plume
 // of smaller drops. Both scatter the actual pair of oncoming beams.
@@ -43,5 +45,25 @@ export function surface({ TSL, p, caster }) {
   const cool = mix(vec3(0.59, 0.765, 0.914), vec3(0.373, 0.479, 0.564), mist);
   const glow = cool.add(vec3(1, 0.647, 0.28).mul(direct));
   const alpha = clamp(drop.z.mul(mix(falloff, arc, mist)).mul(direct.mul(0.23).add(1)), 0, 0.53);
-  return { output: vec4(glow, alpha) };
+  // Slide dust is illuminated from the same side as the rider.
+  // The nearest trucks, rider and road cutting all eclipse the sun.
+  const trail = TSL.Fn(() => {
+    const out = vec4(glow, alpha).toVar();
+    TSL.If(p.squall.x.lessThan(.5), () => {
+      const grade = drop.w.sub(2);
+      const wind = TSL.vec2(p.squall.y.mul(-.0131), p.squall.y.mul(.0047));
+      const per = positionWorld.xz.add(positionWorld.yy.mul(TSL.vec2(.381,.784))).mul(.037);
+      const swirl = TSL.texture(p.grain, per.add(wind).add(grade)).sub(.5).toVar();
+      const veil = TSL.texture(p.grain, per.mul(2.71).add(wind.mul(3.57)).add(swirl.zy.mul(.004))).sub(.5);
+      const density = clamp(veil.r.mul(.457).add(swirl.x.mul(.978)).add(swirl.w.mul(.671)).add(.873),.103,1.41);
+      const dirt = mix(vec3(.496,.466,.427),vec3(.427,.248,.146),grade);
+      const direct = sunlight({ TSL, p }, .037);
+      const facing = pow(max(.001,dot(view,p.sun.negate())),5);
+      const sun = vec3(.527,.303,.166).mul(facing.mul(1.38).add(.571)).mul(direct);
+      const powder = dirt.mul(direct.mul(.479).add(.246)).add(sun);
+      out.assign(vec4(powder, arc.mul(drop.z).mul(density)));
+    });
+    return out;
+  })();
+  return { output: trail };
 }

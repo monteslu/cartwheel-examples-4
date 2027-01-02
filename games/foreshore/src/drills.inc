@@ -7,11 +7,11 @@ static void drillReport(void) {
   }
   const Race *r = &drill.run;
   bool ok = drill.state == COMPLETED;
-  const char *title = !ok                             ? "TRY AGAIN"
-                      : drill.cut && drill.cut < CUTS ? "THROUGH"
-                      : drill.guide == LEFT_PASS      ? "PASS CLEAR"
-                      : solo(r)                       ? "FINISHED"
-                                                      : "FIRST HOME";
+  const char *title = !ok                                                     ? "TRY AGAIN"
+                      : drill.cut && drill.cut < CUTS                         ? "THROUGH"
+                      : drill.guide == LEFT_PASS || drill.guide == SLING_PASS ? "PASS CLEAR"
+                      : solo(r)                                               ? "FINISHED"
+                                                                              : "FIRST HOME";
   const char *tip = r->phase == SHOULDER  ? "Ease off the turn before you reach the verge."
                     : r->phase == TRAFFIC ? "Cross the centre line before the headlights reach you."
                     : r->phase == BEATEN && inPack(r) ? "Draft behind a board and slip out before it brakes."
@@ -20,6 +20,15 @@ static void drillReport(void) {
                     : drill.guide == LEFT_PASS        ? "You held the inside line past the car."
                     : drill.guide                     ? "You beat the blue rider to the harbour."
                                                       : "Your original result and records are unchanged.";
+  if (drill.guide == SLING_PASS) {
+    tip = ok                                  ? "Clean pass on Mint. Try the same line at race speed."
+          : r->sling.fault == SLING_TOO_SOON  ? "Hold until the bar turns cyan."
+          : r->sling.fault == SLING_TOO_CLOSE ? "Release sooner. Give your board room to turn."
+          : r->sling.fault == SLING_STOPPED   ? "Wait until you move left of Mint before the slide."
+          : r->sling.fault == SLING_SLOW_EXIT ? "Slide right as you reach Mint. Tuck to finish the pass."
+          : r->sling.phase == FREE_AIR        ? "Hold the left trigger or Up behind Mint at the start."
+                                              : "Tap left as you release, then slide into the right bend.";
+  }
   char line[118];
   fade(0, 0, 1329, 1080, C(0x080c19fa), C(0x080c1900), false);
   ribbon(86, 136, 284);
@@ -41,7 +50,8 @@ static void drillReport(void) {
              r->trial.clock / 60.f, r->trial.gate - r->trial.missed, r->trial.missed);
     textLeft(sans, line, 90, 594, 31, 0, CREAM);
   }
-  action(drill.guide == LEFT_PASS && ok    ? "{tuck}   Next corner"
+  action(drill.guide == SLING_PASS && ok   ? "{tuck}   Race Pack"
+         : drill.guide == LEFT_PASS && ok  ? "{tuck}   Next corner"
          : drill.guide == FINAL_BEND && ok ? "{tuck}   Race Open"
                                            : "{tuck}   Try again",
          91, 730, 36);
@@ -69,9 +79,10 @@ static void drillOverlay(void) {
     textLeft(heavy, line, 89, 111, 26, 2, AQUA);
   } else
     textLeft(heavy,
-             drill.guide == LEFT_PASS ? "1 / 2   PASS LEFT"
-             : drill.guide            ? "2 / 2   FINAL BEND"
-                                      : "UNRANKED",
+             drill.guide == SLING_PASS  ? "PASS MINT    /    HALF SPEED"
+             : drill.guide == LEFT_PASS ? "1 / 2   PASS LEFT"
+             : drill.guide              ? "2 / 2   FINAL BEND"
+                                        : "UNRANKED",
              89, 111, 26, 2, AQUA);
   snprintf(line, sizeof line, "%3d km/h    /    %d m", (int)(r->speed * 3.6f + .5f), covered(r));
   textLeft(heavy, line, 1517, 65, 36, 0, CW_WHITE);
@@ -90,6 +101,10 @@ static void drillOverlay(void) {
     label(heavy, "GO", 961, 145, 57, 2, AQUA);
   } else if (!drill.guide || slideLesson(drill.guide)) {
     advisory(r);
+  }
+  if (drill.guide == SLING_PASS) {
+    passLesson(r, 972);
+    return;
   }
   const char *cue;
   if (drill.cut && drill.cut > r->ko.safe) {
@@ -112,6 +127,8 @@ static void drillOverlay(void) {
       cue = "Ease {right} and hold {tuck}";
     else
       cue = "Centre the stick and hold {tuck}";
+  } else if (slingStrip(r)) {
+    return;
   } else if (r->mode == SLIDE_JAM) {
     cue = "{slide}   Slide      {air_brake} + {slide}    Stand up";
   } else if (r->mode == SLALOM && r->notice && r->event >= THROUGH) {

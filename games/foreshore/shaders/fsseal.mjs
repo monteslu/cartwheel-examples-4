@@ -3,6 +3,7 @@ import { image, random, air } from './fsair.mjs';
 import { lamps, lowBeams } from './fslamps.mjs';
 import { wetSeal } from './fsrunoff.mjs';
 import { highRoad } from './fskestrel.mjs';
+import { freight } from './fsfreight.mjs';
 import { chalk } from './fschalk.mjs';
 export const name = 'fsseal';
 export const params = {
@@ -142,7 +143,7 @@ export function surface(ctx) {
   const broken = stripe(dash,.19);
   const twin = stripe(abs(abs(roller).sub(.112)),.054);
   const middle = mix(stripe(abs(roller),.063).mul(broken),twin,geometry.w);
-  const paint = mix(vec3(.817,.774,.706),vec3(.907,.423,.056),middle)
+  const paint = mix(vec3(.779,.761,.693),vec3(.863,.394,.051),middle)
     .mul(tread.x.mul(.173).add(beds.a.mul(.149)).add(.978));
   const stencil = max(edge,middle).mul(scuff).mul(wear.oneMinus()).mul(wash.mul(.417).oneMinus())
     .mul(dust.mul(.822).oneMinus()).mul(newStone.mul(.213).oneMinus());
@@ -166,7 +167,12 @@ export function surface(ctx) {
   })();
   const fleck = clamp(rough.y.mul(.47).add(micro.r.mul(.41)).add(fines.x.mul(.34))
     .add(stone.mul(.48)).add(.22),0,.825).mul(wear.oneMinus());
-  const painted = mix(asphalt,paint.mul(stone.mul(1.48).add(.61)),stencil);
+  const traffic=freight(TSL,{q,bend,field,pixel,beds,tread,courses,fines,rough,rubber,
+    stone,newStone,stencil,shoulder,wash});
+  const tarred=mix(asphalt,paint.mul(stone.mul(1.48).add(.61)),stencil);
+  const shoulderStone=mix(tarred,traffic.terra,traffic.stones.mul(.84));
+  const gritSalt=vec3(.062,.059,.052).mul(traffic.sparkle);
+  const painted=shoulderStone.mul(traffic.shade.oneMinus()).add(gritSalt);
   const pass=highRoad(TSL,{q,paint:painted,tread,beds,fines,rough,stone,courses,shoulder,rubber,
     stripe:stencil,field});
   // Dry wheels deposit urethane dust. A sliding wheel in the rain
@@ -180,12 +186,15 @@ export function surface(ctx) {
   const N = normalize(normal.add(vec3(ripple.x,0,ripple.y).mul(damp.mul(.67).oneMinus())));
   const H = normalize(p.sun.add(view));
   const smooth = clamp(rubber.mul(.68).add(newStone.mul(.24)).add(tar.mul(.69)).add(fill).add(line.mul(.94))
-    .add(beds.b.mul(.42)).add(damp.mul(1.23)).add(stencil.mul(.254)).add(pass.sheen),0,1);
+    .add(beds.b.mul(.42)).add(damp.mul(1.23)).add(stencil.mul(.254)).add(pass.sheen).add(traffic.wheel.mul(.243)).sub(traffic.dust.mul(.498)),0,1);
   const sky = mix(vec3(.214,.232,.349),vec3(.789,.332,.194),pow(max(0,dot(p.sun,view.negate())),8));
-  const reflected = sky.mul(pow(face.oneMinus(),4).mul(.36).add(.032)).mul(damp.mul(1.71).add(1));
+  const bounce=traffic.matt.mul(.78).oneMinus().mul(clamp(tread.r.mul(.247)
+    .add(beds.z.mul(.148)).add(fines.g.mul(.227)).add(.941),.481,1.184));
+  const reflected = sky.mul(pow(face.oneMinus(),4).mul(.312).add(.028))
+    .mul(damp.mul(1.71).add(1)).mul(bounce);
   const glint = pow(max(0,dot(N,H)),smooth.mul(132).add(25)).mul(smooth.mul(.31).add(.082).add(damp.mul(.863)));
   const diffuse = vec3(.502,.576,.821).add(vec3(1,.53,.279).mul(max(0,dot(N,p.sun))).mul(2.57));
-  const sun = vec3(1,.457,.188).mul(glint);
+  const sun = vec3(1,.457,.188).mul(glint).mul(bounce);
   const direct = sunlight(ctx,.028,true).mul(seal.z);
   const light = mix(vec3(.279,.341,.469),diffuse,direct);
   const cloth = albedo.mul(light).add(reflected.mul(smooth.mul(.92).add(.5)).mul(direct.mul(.714).add(.286))).add(sun.mul(direct));
@@ -237,7 +246,7 @@ export function surface(ctx) {
   const occlusion = clamp(rolling.add(mat).add(tyres),0,1);
   const throwLight = lowBeams(ctx,N,view,albedo,smooth.mul(.117).add(.025));
   const ghost = q.sub(p.echo.xy).div(vec2(.413,.619));
-  const halo = smoothstep(.04,1,length(ghost)).oneMinus().mul(p.echo.z);
+  const halo = smoothstep(.04,1,length(ghost)).oneMinus().mul(max(p.echo.z,0));
   const tide = vec3(.009,.172,.278).mul(halo);
   const wet = wetSeal(ctx,q,bend,face,albedo,stone,stencil,tread,throwLight,
     pow(max(0,dot(p.sun,view.negate())),8),light,slide,pixel);

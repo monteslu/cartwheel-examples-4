@@ -385,6 +385,7 @@ static void place(t3_object *o, float s, float x, float angle) {
 #include "timing.inc"
 #include "markers.inc"
 #include "beams.inc"
+#include "wheel_dust.inc"
 #include "chippings.inc"
 #include "tracks.inc"
 
@@ -410,6 +411,10 @@ static float rollOut(Race *r, int ticks) {
   r->carve.crouch *= 1 - ease(seconds / .481f);
   r->carve.pitch *= 1 - rise;
   r->carve.pump *= 1 - rise;
+  r->carve.fold *= 1 - rise;
+  r->carve.reach *= 1 - rise;
+  r->sling.fold *= 1 - rise;
+  r->sling.rush *= 1 - rise;
   r->slide *= 1 - rise;
   r->plant *= 1 - rise;
   r->tuck *= 1 - ease(seconds / .481f);
@@ -500,7 +505,7 @@ static void view(const Race *run, int title) {
     salute = rollOut(&coast, saluteTicks);
     run = &coast;
     time += saluteTicks / 60.f;
-    if (saluteTicks && (grit.count || marksPresent()))
+    if (saluteTicks && (grit.count || dust.count || marksPresent()))
       wipeMarks();
   }
   bool rain = run->mode == SQUALL;
@@ -512,7 +517,7 @@ static void view(const Race *run, int title) {
   bool frontPass = title >= 0 && title / 426 % 3 == 0 &&
                    (motorRoad(run) || inPack(run) || run->mode == CRUISE || run->mode == SLIDE_JAM);
   setWeather(rain, time);
-  shower.count = 0;
+  shower.count = shower.droplets = 0;
   shower.mesh->base.visible = false;
   drawGrit();
   timing(run);
@@ -621,13 +626,15 @@ static void view(const Race *run, int title) {
     footprint(patch[j], x, echo ? -1000 : distance, -line.angle);
   }
   float echo = run == &g && run->mode == SLALOM && ghost.shown ? ghost.opacity : 0;
-  // Jam and Knockout do not need Slalom's ghost marker. Negative w
-  // is the last elimination line, with the first two in x and y.
+  // The 32 road parameters are all in use. Jam and Knockout never
+  // have a Slalom ghost. Negative z selects the three timing beams.
+  // The magnitude of w is the gantry station, its sign selects Jam.
   _Static_assert(CUTS == 4, "Keep all three timing beams on the pavement");
+  float strip = onPass ? PASS_FINISH : sectors[gate].line;
   cw_surface_set(seal, "fsseal", "echo",
                  run->mode == KNOCKOUT
-                     ? (float[]){beams[0], beams[1], 0, -beams[2]}
-                     : (float[]){ghost.rider.x, ghost.rider.s, echo, run->mode == SLIDE_JAM},
+                     ? (float[]){beams[0], beams[1], -beams[2], strip}
+                     : (float[]){ghost.rider.x, ghost.rider.s, echo, run->mode == SLIDE_JAM ? -strip : strip},
                  4);
   float yaw = heading(s + 2.55f) + .032f * run->lean;
   float chase = lensWeight[0], truck = lensWeight[1], high = lensWeight[2];
@@ -649,6 +656,13 @@ static void view(const Race *run, int title) {
   float pitch = (.021f + .053f * low + .131f * down) * truck + .244f * high + .122f * chase +
                 .5f * (grade(s - 1) - grade(s + 1));
   float span = 58 + 4 * truck + .232f * (run->speed - 13);
+  // Settle with the loaded knee in the wake. Follow the new line
+  // with the lens as the rider unfolds in the open air.
+  float shelter = run->sling.fold * (truck + .85f * chase);
+  float burst = run->sling.rush * (truck + chase + .5f * high);
+  rise -= .129f * shelter;
+  back -= .135f * shelter;
+  span += 2.86f * burst - 1.37f * shelter;
   float pan = -.653f * atan2f(side, back);
   if (run == &g && run->mode == SLALOM && run->phase == RIDING && ghost.view > .0001f) {
     // Separate the two silhouettes as the pacer passes. Bring the low
@@ -937,7 +951,9 @@ static void view(const Race *run, int title) {
   // headlight axis. Use the neutral axles if all cars are out of view.
   groundWheels(leadCar, cars[leadCar]->visible);
   reflectSea(PT(x, y, z), yaw + pan);
+  primeVisor(s);
   reflectTraffic(run, leadCar);
+  reflectVisor(s, PT(x, y, z), unit(PT(sinf(yaw + pan), -pitch, -cosf(yaw + pan))), inside);
   if (rain) {
     P forward = unit(PT(sinf(yaw + pan), -pitch, -cosf(yaw + pan)));
     wetMirror(run, PT(x, y, z), forward);
@@ -945,6 +961,8 @@ static void view(const Race *run, int title) {
     // the decelerating wheels during the runout.
     float motion = winner ? 1.571f * .201f * expf(-.201f * saluteTicks / 60.f) : 1;
     drawSpray(run, leadCar, PT(x, y, z), forward, time, rail, motion);
+  } else if (dust.count) {
+    drawDust(run, PT(x, y, z), unit(PT(sinf(yaw + pan), -pitch, -cosf(yaw + pan))));
   }
   cw_render3d_window_target(render);
   float speed = run->phase == RIDING && title < 0 ? run->speed : 0;
@@ -989,6 +1007,7 @@ static void shutdownGame(void *u) {
       cw_surface_remove(rigs[i].finish, "fsboard");
       t3_release(rigs[i].finish);
     }
+    cw_surface_set_global_texture("fsleathers", "courseView", NULL);
     clearLens();
     clearSunset();
     t3_release(world);

@@ -1,8 +1,9 @@
 import { image, random } from './fsair.mjs';
+import { swellFronts, windSea } from './fsswell.mjs';
 import { inversion } from './fsinversion.mjs';
 export const name = 'fscoast';
 export const params = { panorama:image, grain:random, sun:'vec3', seconds:'float', squall:'vec2',
-  reflection:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false}, horizon:'vec2', packet:'vec2',
+  reflection:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false}, horizon:'vec2', packet:'vec2', launch:'vec4',
   chart:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false} };
 
 // The sea is a horizontal plane 138 m below the summit. Intersect it
@@ -69,7 +70,9 @@ export function surface({ TSL, p, caster }) {
     smoothstep(-.003,.076,ray.y.add(squallShade.mul(.122))));
   const sky = mix(orange,scowl,p.squall.x);
   const range = min(8400, cameraPosition.y.add(138).div(max(.002,ray.y.negate())));
-  const q = cameraPosition.xz.add(ray.xz.mul(range)).toVar();
+  const plain = cameraPosition.xz.add(ray.xz.mul(range)).toVar();
+  const groundSea=swellFronts(TSL,p,plain,ray,field);
+  const q = groundSea.point;
   const drift = vec2(t.mul(.81),t.mul(-.37));
 
   // Broad patches of sheltered current and catspaws lie on the surface in
@@ -98,7 +101,7 @@ export function surface({ TSL, p, caster }) {
   const crosswind = slick.mul(.469).add(.747);
   const slope = wake.xw.mul(.223).add(ripple.yz.mul(.231)).add(chop.yx.mul(.189))
     .add(rip.xw.mul(.173)).add(capillary.zw.mul(.111))
-    .mul(crosswind).add(swell.zy.mul(.079)).add(backwash.rg.mul(.092));
+    .mul(crosswind).add(swell.zy.mul(.079)).add(backwash.rg.mul(.092)).add(groundSea.normal);
   const N = normalize(vec3(slope.x,1,slope.y)).toVar();
   const half = normalize(p.sun.sub(ray));
   const spec = max(0,dot(N,half)).toVar();
@@ -147,7 +150,8 @@ export function surface({ TSL, p, caster }) {
     .add(vec3(.396,.324,.251).mul(sheen).mul(shortWave.add(.233)));
   const comb=smoothstep(.34,.724,crest).mul(cap).mul(.687);
   const gale=mix(open,vec3(.371,.49,.531),clamp(comb.add(froth),0,1));
-  const water=mix(mix(body,breaking,froth),gale,p.squall.x);
+  const surface=mix(mix(body,breaking,froth),gale,p.squall.x);
+  const water=windSea(TSL,p,groundSea,range,field,cap,crest,wake,golden,surface);
 
 
   // A camera at the mirrored eye projects the actual town, breakwater
@@ -160,13 +164,18 @@ export function surface({ TSL, p, caster }) {
   const plane=vec2(east.mul(.331761),up.mul(.663522)).div(max(.028,along)).toVar();
   const limit=smoothstep(.381,.499,max(abs(plane.x),abs(plane.y))).oneMinus();
   const clip=limit.mul(smoothstep(.19,.31,along)).mul(smoothstep(-.026,-.002,ray.y).oneMinus());
-  const wave = slope.mul(vec2(.013,.061)).add(wake.xz.mul(vec2(.0017,.009))).mul(smoothstep(.023,.176,abs(ray.y)).mul(.61).add(.39));
+  const offing=groundSea.offing;
+  const offshore=smoothstep(.036,.196,abs(ray.y)).oneMinus();
+  const driftAngle=swell.yx.add(groundSea.normal.mul(2.717))
+    .add(offing.xy.mul(.391)).mul(offshore).mul(vec2(.004,.017));
+  const wave = slope.mul(vec2(.013,.061)).add(wake.xz.mul(vec2(.0017,.009)))
+    .mul(smoothstep(.023,.176,abs(ray.y)).mul(.61).add(.39)).add(driftAngle);
   const uv = plane.add(.5).add(wave).toVar();
   const returnLight = texture(p.reflection,uv).mul(.656)
     .add(texture(p.reflection,uv.add(vec2(.00091,.00316))).mul(.18))
     .add(texture(p.reflection,uv.sub(vec2(.00088,.00293))).mul(.164)).toVar();
   const silver = returnLight.rgb.mul(vec3(.902,.823,.827));
-  const strength=clip.mul(.719);
+  const strength=clip.mul(.704).mul(clamp(groundSea.height.mul(.368).add(wake.r.mul(.529)).add(.969),.42,1.239));
   const harbour=water.mul(strength.mul(returnLight.a).oneMinus()).add(silver.mul(strength));
   const mist=inversion(TSL,p,ray,golden,sky,field,angle,cameraPosition.y.add(138));
   // Low haze silhouettes the islands. Continue the wind pattern past
@@ -177,7 +186,7 @@ export function surface({ TSL, p, caster }) {
   // Bending swell fronts shoal against the very same triangles as
   // the headland and the outer islands. Break up the long wave with
   // intersecting shorter seas, leaving lace and backwash in the lee.
-  const chartUV=q.add(vec2(240,1788)).div(vec2(1536,3072)).toVar();
+  const chartUV=plain.add(vec2(240,1788)).div(vec2(1536,3072)).toVar();
   const bed=texture(p.chart,chartUV).toVar();
   const distance=bed.r.mul(42).toVar();
   const onChart=smoothstep(.001,.018,min(min(chartUV.x,chartUV.y),
@@ -189,11 +198,11 @@ export function surface({ TSL, p, caster }) {
   const force=windward.mul(.51).add(.44).add(p.squall.x.mul(.497));
   const set=field(q.mul(.024).add(vec2(t.mul(.191),t.mul(.093))).add(bays.rg.mul(.92)));
   const runUp=distance.add(bays.r.mul(4.36)).add(set.z.mul(5.32)).add(swell.w.mul(1.75));
-  const incoming=runUp.add(sweep.g.mul(6.73)).add(bends.g.mul(3.64));
+  const incoming=runUp.add(sweep.g.mul(6.73)).add(bends.g.mul(3.64)).add(groundSea.height.mul(4.17));
   const pulse=field(vec2(axis.y.mul(.052).add(bays.r),
     incoming.mul(.113).add(t.mul(.361)).add(set.b.mul(.41))));
   const breaker=smoothstep(-.13,.332,pulse.g.add(pulse.a.mul(.324)).add(wake.w.mul(.251)));
-  const aeration=breaker.mul(13.9).add(6.14).mul(force);
+  const aeration=breaker.mul(14.3).add(7.37).mul(force).mul(groundSea.crest.mul(.341).add(1));
   const swash=smoothstep(0,1,runUp.div(aeration)).oneMinus();
   const foamLine=abs(runUp.sub(aeration.mul(.819)).add(wake.z.mul(2.869)));
   const curl=smoothstep(.46,3.28,foamLine).oneMinus().mul(breaker);
@@ -204,7 +213,30 @@ export function surface({ TSL, p, caster }) {
   const bubbles=mix(mix(vec3(.32,.363,.449),vec3(.824,.586,.413),golden),vec3(.551,.653,.726),p.squall.x);
   const washTint=mix(vec3(.062,.109,.128),vec3(.093,.216,.249),force.mul(.579));
   const surf=mix(harbour, washTint, inSea.mul(smoothstep(2,32,runUp).oneMinus()).mul(.457));
-  const waterline=mix(mix(surf,bubbles,lace.mul(inSea)),seaMist,far);
+  const ledge=smoothstep(.041,.381,groundSea.crest.add(swell.g.mul(.315)));
+  const clear=smoothstep(7,21,runUp).mul(smoothstep(17,39,runUp).oneMinus()).mul(inSea);
+  const shallow=mix(surf,vec3(.029,.186,.206),clear.mul(ledge.mul(.491).add(.234)));
+  const whitewater=clamp(lace.mul(1.194).add(curl.mul(ledge).mul(.413)),0,1);
+  // A pair of spreading bow waves break astern of the moving pilot
+  // boat. Darker churn expands behind its screw and dissipates under
+  // the shorter returning wind sea, independently of camera position.
+  const travel=plain.sub(p.launch.xy);
+  const behind=dot(travel,p.launch.zw).negate();
+  const aft=behind.add(9.16);
+  const away=length(p.launch.xy.sub(cameraPosition.xz));
+  const fade=smoothstep(249,475,away).oneMinus().mul(smoothstep(-.63,5.53,aft))
+    .mul(smoothstep(16,84,aft).oneMinus());
+  const athwart=travel.y.mul(p.launch.z).sub(travel.x.mul(p.launch.w))
+    .add(groundSea.height.mul(1.51)).add(backwash.b.mul(.849));
+  const widthAt=max(.848,aft.mul(.038).add(.74));
+  const delta=abs(athwart).sub(aft.mul(.294)).add(wake.x.mul(.691));
+  const bow=smoothstep(.115,widthAt,abs(delta)).oneMinus().mul(.86);
+  const prop=smoothstep(.087,widthAt.mul(1.71),abs(athwart)).oneMinus()
+    .mul(smoothstep(5.89,10.14,behind)).mul(.934);
+  const turbidity=clamp(crest.mul(.912).add(flicker.mul(.981)).add(strands.r.mul(.731)).add(.663),.113,1);
+  const spray=max(prop,bow).mul(turbidity).mul(fade);
+  const breakingLight=mix(shallow,bubbles,whitewater.mul(inSea));
+  const waterline=mix(mix(breakingLight,bubbles.mul(1.12),spray),seaMist,far);
   const low=smoothstep(-.026,.009,mist.h.add(mist.scatter.mul(.017)));
   return { output:vec4(mix(waterline,mist.air,low),1) };
 }

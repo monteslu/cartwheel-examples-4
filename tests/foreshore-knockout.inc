@@ -30,6 +30,29 @@ static void cutIntegrity(const Race *r) {
   bad.ko.cut = 2;
   assert(!cleanKnockout(&bad));
 }
+// Take Mint on the opening right, then drive the original Knockout
+// line. Full slide pressure reuses the trigger bit during a slide.
+// All four cuts must still be legal, with no second pass invented.
+static void passBeforeCut(const Recording *line) {
+  Race r;
+  raceClass(&r, KNOCKOUT);
+  for (int t = 0; r.phase == RIDING && t < line->length; ++t) {
+    uint8_t keys = line->buttons[t];
+    if (t < 40)
+      keys |= PULL_IN;
+    else if (keys & HAND_SLIDE)
+      keys = jamKeys(HOLD_TUCK, 1);
+    float steer = t >= 40 && t < 52 ? -1 : line->steer[t];
+    rideKeys(&r, steer, keys);
+    if (r.sling.rider >= 0 && r.sling.phase == FREE_AIR)
+      assert(!(r.ko.retired & (1 << r.sling.rider)));
+    if (r.ticks == 130)
+      assert(r.sling.phase == CLEAR_PASS && r.sling.bonus == 750);
+  }
+  assert(r.sling.won == 1 && r.sling.swept == 8 && r.sling.driven == 8);
+  assert(r.ticks == 2552 && r.points == 8800 && cleanKnockout(&r));
+}
+
 static void cutLine(int n, bool print, int *out, int *wins) {
   static Recording tape;
   Race r;
@@ -109,6 +132,7 @@ static void cutLine(int n, bool print, int *out, int *wins) {
           changes, r.ko.margin[0], r.ko.margin[1], r.ko.margin[2], r.ko.margin[3]);
   assert(taps >= 10 && taps < 38);
   cutIntegrity(&r);
+  passBeforeCut(&tape);
   assert(r.ticks == 2553 && changes >= 12 && r.ko.margin[3] < .05f);
   for (int k = 0; k < CUTS; k++) {
     int tick = r.ko.decision[k];

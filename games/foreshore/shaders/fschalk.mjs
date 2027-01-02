@@ -7,9 +7,8 @@ export function chalk({TSL,p},road,q,pixel,tread,beds,fines,rough,stone,wear) {
   const area=clamp(pixel.mul(.4),.003,.32).toVar();
   return TSL.Fn(()=>{
   const colour=road.toVar();
-  // The fourth ghost component is the event switch. Ghosts and
-  // competition markings belong to mutually exclusive disciplines.
-  TSL.If(p.echo.w.greaterThan(.5),()=>{
+  // Only Slide Jam sends a negative finish distance.
+  TSL.If(p.echo.w.lessThan(0),()=>{
     const chip=fines.g.mul(.029).add(rough.b.mul(.021)).add(tread.z.mul(.042));
     const along=abs(q.x).add(chip);
     const bars=d=>smoothstep(area.negate(),area,d.add(chip)).oneMinus();
@@ -41,8 +40,8 @@ export function chalk({TSL,p},road,q,pixel,tread,beds,fines,rough,stone,wear) {
   // Feed the stations from the race so a speed check always happens
   // on the stripe. White edges and the orange safety triangles are
   // abraded by the same stones as the existing road paint.
-  TSL.If(p.echo.w.lessThan(0),()=>{
-    const rel=q.y.sub(vec3(p.echo.xy,p.echo.w.negate())).toVar();
+  TSL.If(p.echo.z.lessThan(0),()=>{
+    const rel=q.y.sub(vec3(p.echo.xy,p.echo.z.negate())).toVar();
     const d=TSL.select(abs(rel.x).lessThan(abs(rel.y)),rel.x,rel.y);
     const mark=TSL.select(abs(rel.z).lessThan(abs(d)),rel.z,d).toVar();
     const chip=rough.r.mul(.031).add(fines.w.mul(.027)).add(tread.x.mul(.017));
@@ -56,6 +55,28 @@ export function chalk({TSL,p},road,q,pixel,tread,beds,fines,rough,stone,wear) {
     const flake=smoothstep(-.437,-.052,rough.r.add(fines.w.mul(.418)).add(beds.g.mul(.282)));
     const fresh=max(stripe,max(edge,flags)).mul(bars(side)).mul(wear.mul(.742).oneMinus()).mul(flake.mul(.68).add(.206));
     colour.assign(mix(colour,ink.mul(sand),clamp(fresh,0,1)));
+  });
+  // Two rows of 45 cm checks start at the scoring beam. The same
+  // stone chips cut both edges of each brush stroke. Fade the
+  // pattern into its average colour before it can alias at distance.
+  const dy=q.y.sub(abs(p.echo.w)).sub(.45);
+  TSL.If(abs(dy).lessThan(.94),()=>{
+    const ragged=fines.x.mul(.016).add(rough.g.mul(.018)).add(tread.z.mul(.008));
+    const tip=area.negate();
+    const side=abs(q.x).sub(4.05);
+    const mask=smoothstep(tip,area,max(abs(dy).sub(.45),side).add(ragged)).oneMinus();
+    const u=TSL.fract(q.x.add(ragged).div(.9).add(.25));
+    const notch=abs(u.sub(.5)).sub(.25).mul(.9);
+    const column=smoothstep(tip,area,notch);
+    const row=smoothstep(tip,area,dy.add(ragged));
+    const flag=mix(column.oneMinus(),column,row);
+    const tone=mix(flag,.5,smoothstep(.14,.36,pixel));
+    const ivory=mix(vec3(.014,.019,.027),vec3(.852,.81,.706),tone);
+    const sand=stone.mul(1.216).add(.665).add(tread.y.mul(.139)).add(fines.z.mul(.143));
+    const loss=rough.b.add(fines.w.mul(.667)).add(beds.y.mul(.246)).sub(wear.mul(.618));
+    const pigment=smoothstep(-.58,-.173,loss).mul(.232).add(.723);
+    const paint=ivory.mul(sand).mul(wear.mul(.427).oneMinus());
+    colour.assign(mix(colour,paint,pigment.mul(mask)));
   });
   return colour;
   })();
