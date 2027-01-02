@@ -12,7 +12,7 @@ still sprint-look-24-2 finish-rider
 still sprint-plain-24 finish-side
 still shoulder shoulder
 still chase-wide chase-wide
-mkdir -p "$game/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$source_dir/finish-line-webgpu.mp4" \
   -c:v libx264 -crf 20 -maxrate 28M -bufsize 28M -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$game/preview/finish.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/finish.mp4"

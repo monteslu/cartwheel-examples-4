@@ -15,8 +15,8 @@ shot ridgewalk/fork-gl fork
 shot ridgewalk/rut-webgpu rut
 shot berm/clean-chase-487-gl air
 if [[ -f $src/hud-tour-webgpu.mp4 ]]; then
-  mkdir -p "$dst/preview"
+  mkdir -p "out/skybreak-preview"
   ffmpeg -nostdin -loglevel error -y -i "$src/hud-tour-webgpu.mp4" \
     -c:v libx264 -crf 19 -maxrate 14000k -bufsize 17900k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/berm.mp4"
+    -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/berm.mp4"
 fi

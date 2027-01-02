@@ -13,7 +13,7 @@ shot helmet-1452 direct-pump
 shot shoulder-1002 direct-bank
 shot shoulder-1212 direct-hop
 shot shoulder-1362 shoulder
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/direct-helmet-webgpu.mp4" \
   -c:v libx264 -crf 21 -maxrate 25M -bufsize 28M -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/direct.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/direct.mp4"

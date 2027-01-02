@@ -13,7 +13,7 @@ shot 2855 turn
 for view in up0-orbit up1-shoulder; do
   magick "$src/trail-helmet-${view%-*}-webgpu.png" -sampling-factor 4:4:4 -quality 95 "$dst/art/grove-${view#*-}.jpg"
 done
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/trail-grove-helmet-webgpu.mp4" \
   -c:v libx264 -crf 21 -maxrate 25M -bufsize 28M -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/grove.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/grove.mp4"

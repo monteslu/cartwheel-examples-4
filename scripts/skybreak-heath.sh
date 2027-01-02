@@ -14,8 +14,8 @@ shot heath/helmet-look-1865-gl spruce
 shot trackside/pan-2460-guide-gl guide
 shot trackside/pan-2460-2475-gl pan
 if [[ -f $src/tour-webgpu.mp4 ]]; then
-  mkdir -p "$dst/preview"
+  mkdir -p "out/skybreak-preview"
   ffmpeg -nostdin -loglevel error -y -i "$src/tour-webgpu.mp4" \
     -c:v libx264 -crf 19 -maxrate 14000k -bufsize 17900k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/heath.mp4"
+    -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/heath.mp4"
 fi

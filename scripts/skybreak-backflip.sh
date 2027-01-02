@@ -14,8 +14,8 @@ still flip-inverted flip-release
 still flip-pump flip-pump
 still flip-guide guide
 if [[ ${1:-} != --stills ]]; then
-  mkdir -p "$game/preview"
+  mkdir -p "out/skybreak-preview"
   ffmpeg -nostdin -loglevel error -y -i "$captures/flight-line-webgpu.mp4" \
     -c:v libx264 -crf 20 -maxrate 28M -bufsize 28M -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart "$game/preview/backflip.mp4"
+    -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/backflip.mp4"
 fi

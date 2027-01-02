@@ -15,7 +15,7 @@ shot double-shoulder-6266 stadium
 shot meadow-helmet-1173 skyline
 shot river-helmet-9093 crossing
 shot river-helmet-9388 river
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/trail-chain-helmet-webgpu.mp4" \
   -c:v libx264 -crf 21 -maxrate 26M -bufsize 28M -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/links.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/links.mp4"

@@ -12,7 +12,7 @@ shot orbit-clean-helmet-629-webgpu edge
 shot orbit-clean-helmet-496-webgpu flight
 shot link-hold-helmet-721-gl combo
 shot orbit-clean-shoulder-836-webgpu bank
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/orbit-clean-helmet-webgpu.mp4" \
   -c:v libx264 -crf 21 -maxrate 25M -bufsize 28M -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/balance.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/balance.mp4"

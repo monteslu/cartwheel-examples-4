@@ -4,6 +4,7 @@
 # the clip with the same command plus --video.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mkdir -p out/skybreak-preview
 source=out/gate/skybreak/ghost-crown-webgpu
 art=games/skybreak/art
 for pair in '487 ghost-pass' '531 ghost-merge' '618 ghost-jump'; do
@@ -17,4 +18,4 @@ if [ "${1:-}" = --full ]; then
   capture=(-ss 5.766666667 -i out/gate/skybreak/personal-webgpu.mp4 -t 9.8)
 fi
 ffmpeg -nostdin -y -loglevel error "${capture[@]}" -c:v libx264 -preset medium -crf 24 \
-  -threads 5 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart games/skybreak/preview/ghost.mp4
+  -threads 5 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart out/skybreak-preview/ghost.mp4

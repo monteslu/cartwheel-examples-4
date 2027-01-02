@@ -2,6 +2,7 @@
 # Use skybreak-routes.mjs webgpu, plus skybreak-play.mjs webgpu --attract.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mkdir -p out/skybreak-preview
 src=out/gate/skybreak
 art=games/skybreak/art
 photo() {
@@ -17,5 +18,5 @@ photo demo demo
 if [[ ${1:-} != --photos ]]; then
   ffmpeg -nostdin -loglevel error -y -i "$src/attract-webgpu.mp4" \
     -c:v libx264 -crf 22 -preset fast -threads 5 -pix_fmt yuv420p -c:a copy -movflags +faststart \
-    games/skybreak/preview/attract.mp4
+    out/skybreak-preview/attract.mp4
 fi

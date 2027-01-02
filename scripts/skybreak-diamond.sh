@@ -20,8 +20,8 @@ shot somersault/clean-helmet-447-webgpu flight
 
 src=out/skybreak-diamond/flip-24-shoulder-clean-webgpu.mp4
 if [[ -f $src ]]; then
-  mkdir -p "$dst/preview"
+  mkdir -p "out/skybreak-preview"
   ffmpeg -nostdin -loglevel error -y -i "$src" \
     -c:v libx264 -crf 19 -maxrate 14000k -bufsize 17900k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/diamond.mp4"
+    -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/diamond.mp4"
 fi

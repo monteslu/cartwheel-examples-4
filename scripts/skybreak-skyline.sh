@@ -12,7 +12,7 @@ shot clean-tour-531-webgpu turn
 shot clean-tour-1246-webgpu bars
 shot hud-shoulder-593-gl manual
 shot hud-shoulder-866-gl bank
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/clean-tour-webgpu.mp4" \
   -c:v libx264 -crf 20 -maxrate 21100k -bufsize 26500k -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/skyline.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/skyline.mp4"

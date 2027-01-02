@@ -16,8 +16,8 @@ shot 18-tour-board-gl spots
 shot 18-tour-225-gl cue
 shot 18-tour-side174-gl gold
 if [[ -f $src/18-tour-webgpu.mp4 ]]; then
-  mkdir -p "$dst/preview"
+  mkdir -p "out/skybreak-preview"
   ffmpeg -nostdin -loglevel error -y -i "$src/18-tour-webgpu.mp4" \
     -c:v libx264 -crf 19 -maxrate 14000k -bufsize 17900k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/bigair.mp4"
+    -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/bigair.mp4"
 fi

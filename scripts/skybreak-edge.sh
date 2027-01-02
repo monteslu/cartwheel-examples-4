@@ -21,8 +21,8 @@ shot clean-chase-687-webgpu valley
 
 src=out/skybreak-edge/clean-helmet-webgpu.mp4
 if [[ -f $src ]]; then
-  mkdir -p "$dst/preview"
+  mkdir -p "out/skybreak-preview"
   ffmpeg -nostdin -loglevel error -y -i "$src" \
     -c:v libx264 -crf 16 -maxrate 21200k -bufsize 28700k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/edge.mp4"
+    -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/edge.mp4"
 fi

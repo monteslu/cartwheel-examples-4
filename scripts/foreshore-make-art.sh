@@ -42,56 +42,56 @@ magick "$src/coast-webgpu.png" -crop 570x855+665+70 +repage -resize 800x1200 \
 magick "$src/coast-webgpu.png" -crop 570x570+660+296 +repage -resize 512x512 "$art/icon.png"
 
 if [[ -f "$src/learn-to-ride-webgpu.mp4" ]]; then
-  mkdir -p games/foreshore/preview
+  mkdir -p out/foreshore-preview
   ffmpeg -nostdin -loglevel error -y -threads 5 -i "$src/learn-to-ride-webgpu.mp4" \
     -c:v libx264 -crf 18 -maxrate 10800k -bufsize 16700k -preset medium -threads 7 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart games/foreshore/preview/learn-to-ride.mp4
+    -pix_fmt yuv420p -c:a copy -movflags +faststart out/foreshore-preview/learn-to-ride.mp4
 fi
 
 if [[ -f "$src/slalom-webgpu.mp4" ]]; then
-  mkdir -p games/foreshore/preview
+  mkdir -p out/foreshore-preview
   ffmpeg -nostdin -loglevel error -y -threads 4 -ss 3 -i "$src/slalom-webgpu.mp4" \
     -t 24 -c:v libx264 -crf 18 -maxrate 12700k -bufsize 17000k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a aac -b:a 196k -movflags +faststart games/foreshore/preview/slalom.mp4
+    -pix_fmt yuv420p -c:a aac -b:a 196k -movflags +faststart out/foreshore-preview/slalom.mp4
 fi
 
 if [[ -f "$src/personal-best-webgpu.mp4" ]]; then
-  mkdir -p games/foreshore/preview
+  mkdir -p out/foreshore-preview
   ffmpeg -nostdin -loglevel error -y -threads 4 -ss 9 -i "$src/personal-best-webgpu.mp4" \
     -t 24 -c:v libx264 -crf 17 -maxrate 13400k -bufsize 17200k -preset slow -threads 8 \
-    -pix_fmt yuv420p -c:a aac -b:a 196k -movflags +faststart games/foreshore/preview/personal-best.mp4
+    -pix_fmt yuv420p -c:a aac -b:a 196k -movflags +faststart out/foreshore-preview/personal-best.mp4
 fi
 
 if [[ -f "$src/instant-replay-webgpu.mp4" ]]; then
-  mkdir -p games/foreshore/preview
+  mkdir -p out/foreshore-preview
   ffmpeg -nostdin -loglevel error -y -threads 4 -i "$src/instant-replay-webgpu.mp4" \
     -t 24 -c:v libx264 -crf 16 -maxrate 13100k -bufsize 16M -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart games/foreshore/preview/instant-replay.mp4
+    -pix_fmt yuv420p -c:a copy -movflags +faststart out/foreshore-preview/instant-replay.mp4
 fi
 
 # The missed pass, second attempt and sprint. Cut before the bend so
 # the practice inputs, the finish and the coast run uninterrupted.
 if [[ -f "$src/corner-drills-webgpu.mp4" ]]; then
-  mkdir -p games/foreshore/preview
+  mkdir -p out/foreshore-preview
   ffmpeg -nostdin -loglevel error -y -threads 4 -ss 25 -i "$src/corner-drills-webgpu.mp4" \
     -c:v libx264 -crf 16 -maxrate 12000k -bufsize 17200k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart games/foreshore/preview/corner-drills.mp4
+    -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart out/foreshore-preview/corner-drills.mp4
 fi
 
 # node tests/foreshore-play.mjs webgpu --film
 # The unbroken second half of the race, including the final pass.
 if [[ -f "$src/gull-point-webgpu.mp4" ]]; then
-  mkdir -p games/foreshore/preview
+  mkdir -p out/foreshore-preview
   ffmpeg -nostdin -loglevel error -y -threads 4 -ss 23 -i "$src/gull-point-webgpu.mp4" \
     -c:v libx264 -crf 16 -maxrate 13500k -bufsize 17500k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart games/foreshore/preview/pursuit.mp4
+    -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart out/foreshore-preview/pursuit.mp4
 fi
 
 # node tests/foreshore-sprints.mjs webgpu --film
 # All three heats from the same run with the finish review.
 if [[ -f "$src/sprint-match-webgpu.mp4" ]]; then
-  mkdir -p games/foreshore/preview
+  mkdir -p out/foreshore-preview
   ffmpeg -nostdin -loglevel error -y -threads 4 -i "$src/sprint-match-webgpu.mp4" \
     -c:v libx264 -crf 16 -maxrate 9200k -bufsize 12000k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart games/foreshore/preview/sprints.mp4
+    -pix_fmt yuv420p -c:a copy -movflags +faststart out/foreshore-preview/sprints.mp4
 fi

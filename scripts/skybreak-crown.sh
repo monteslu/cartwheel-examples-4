@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 src=out/gate/skybreak/crown-helmet
 art=games/skybreak/art
-clip=games/skybreak/preview/crownline.mp4
-mkdir -p games/skybreak/preview
+clip=out/skybreak-preview/crownline.mp4
+mkdir -p out/skybreak-preview
 for pair in '215 crownline' '188 crown-spin' '57 crown-bowl' '478 crown-river' '1785 crown-cliffs'; do
   read -r frame name <<< "$pair"
   ffmpeg -nostdin -y -loglevel error -i "$src-$frame-gl.png" -frames:v 1 -q:v 2 "$art/$name.jpg"

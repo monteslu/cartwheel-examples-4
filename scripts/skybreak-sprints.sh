@@ -11,7 +11,7 @@ photo start select
 photo air lip
 photo arch line
 photo finish gold
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/sprint-24-webgpu.mp4" \
   -c:v libx264 -crf 22 -maxrate 25M -bufsize 36M -preset medium -threads 6 -pix_fmt yuv420p -c:a copy -movflags +faststart \
-  "$dst/preview/sprint.mp4"
+  "out/skybreak-preview/sprint.mp4"

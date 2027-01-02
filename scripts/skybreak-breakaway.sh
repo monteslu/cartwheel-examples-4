@@ -13,7 +13,7 @@ shot clean-helmet-410 glance
 shot pass-shoulder-582 win
 shot pass-shoulder-champion gold
 shot pass-helmet-worn red
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/pass-shoulder-webgpu.mp4" \
   -c:v libx264 -crf 21 -maxrate 25M -bufsize 28M -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/breakaway.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/breakaway.mp4"

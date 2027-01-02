@@ -14,12 +14,12 @@ still 3-2-angle1 tidefall
 still 4-1-72 cathedral
 still 5-1-72 icefall
 if [[ ${1:-} != --stills ]]; then
-  mkdir -p "$game/preview"
+  mkdir -p "out/skybreak-preview"
   for clip in retry recovery rewind; do
     file=$clip
     if [[ $clip == retry ]]; then file=drop-retry; fi
     ffmpeg -nostdin -loglevel error -y -i "$src/$file-webgpu.mp4" \
       -c:v libx264 -crf 20 -maxrate 27M -bufsize 27M -preset medium -threads 6 \
-      -pix_fmt yuv420p -c:a copy -movflags +faststart "$game/preview/$clip.mp4"
+      -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/$clip.mp4"
   done
 fi

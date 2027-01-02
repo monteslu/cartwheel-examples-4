@@ -24,7 +24,7 @@ frame volt/flight-webgpu frame
 frame volt/board-webgpu record
 # Add --video to the first three captures for the movie.
 [[ "${1:-}" == --stills ]] && exit 0
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y \
   -threads 3 -i "out/skybreak-$bowl-webgpu.mp4" \
   -threads 3 -i "out/skybreak-$gap-gl.mp4" \
@@ -38,4 +38,4 @@ ffmpeg -nostdin -loglevel error -y \
     [2:a]atrim=end=9.80,asetpts=PTS-STARTPTS,afade=t=in:d=0.04,afade=t=out:st=9.74:d=0.06[a2];
     [v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]' \
   -map '[v]' -map '[a]' -c:v libx264 -crf 16 -maxrate 15400k -bufsize 16800k \
-  -preset medium -threads 6 -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart "$dst/preview/volt.mp4"
+  -preset medium -threads 6 -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart "out/skybreak-preview/volt.mp4"

@@ -8,3 +8,6 @@
 .claude
 build-fetch.log
 /soak
+
+# Old capture scripts used to put gameplay previews here.
+/games/*/preview/*.mp4

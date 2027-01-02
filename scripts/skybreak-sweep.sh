@@ -13,7 +13,7 @@ shot hud-shoulder-866-webgpu climb
 shot hud-shoulder-1766-webgpu pass
 shot hud-shoulder-1986-webgpu win
 shot hud-shoulder-reward-guide-webgpu guide
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/hud-tour-webgpu.mp4" \
   -c:v libx264 -crf 19 -maxrate 12500k -bufsize 18200k -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/sweep.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/sweep.mp4"

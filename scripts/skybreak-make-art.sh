@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mkdir -p out/skybreak-preview
 src=out/gate/skybreak
 art=games/skybreak/art
 font=games/skybreak/assets/fonts/Lato-BlackItalic.ttf
@@ -19,4 +20,4 @@ magick "$hero" -gravity center -crop 720x1080+24+0 +repage -resize 800x1200 \
   -sampling-factor 4:4:4 -quality 96 "$art/cover.jpg"
 magick "$hero" -gravity center -crop 664x664+24+89 +repage -resize 512x512 "$art/icon.png"
 ffmpeg -nostdin -loglevel error -y -i "$src/cameras.mp4" -c:v libx264 -crf 22 -preset fast \
-  -threads 4 -pix_fmt yuv420p -c:a copy -movflags +faststart games/skybreak/preview/cameras.mp4
+  -threads 4 -pix_fmt yuv420p -c:a copy -movflags +faststart out/skybreak-preview/cameras.mp4

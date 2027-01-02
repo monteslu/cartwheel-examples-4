@@ -2,6 +2,7 @@
 # Use the second segment of the continuous --full race for the lower turns.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mkdir -p out/skybreak-preview
 src=out/gate/skybreak
 art=games/skybreak/art
 ffmpeg -nostdin -loglevel error -y -i "$src/run-webgpu-1.mp4" \
@@ -13,4 +14,4 @@ ffmpeg -nostdin -loglevel error -y -ss 9.5 -i "$src/run-webgpu-2.mp4" \
   -frames:v 1 -q:v 2 "$art/chase-lower.jpg"
 ffmpeg -nostdin -loglevel error -y -i "$src/run-webgpu-1.mp4" -map 0:v:0 -map 0:a:0 \
   -c:v libx264 -threads 4 -pix_fmt yuv420p -crf 24 -preset medium -c:a copy \
-  -movflags +faststart games/skybreak/preview/shoulder.mp4
+  -movflags +faststart out/skybreak-preview/shoulder.mp4

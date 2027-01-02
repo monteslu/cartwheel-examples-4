@@ -23,10 +23,10 @@ shot late-26-shoulder-clean-250-webgpu bowl
 # webgpu --spot=25 --midday --shoulder --clean --video
 src=out/skybreak-notches/day-25-shoulder-clean-webgpu.mp4
 if [[ -f "$src" ]]; then
-  mkdir -p "$dst/preview"
+  mkdir -p "out/skybreak-preview"
   ffmpeg -nostdin -loglevel error -y -i "$src" \
     -c:v libx264 -crf 16 -maxrate 23500k -bufsize 28700k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/cliffs.mp4"
+    -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/cliffs.mp4"
 fi
 
 # node tests/skybreak-seven.mjs gl --tour --midday

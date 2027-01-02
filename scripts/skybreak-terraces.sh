@@ -21,8 +21,8 @@ frame ridgewalk/city-market-gl market
 # node tests/skybreak-seven.mjs gl --finale --clean --video
 src=out/skybreak-seven/late-finale-clean-gl.mp4
 if [[ -f "$src" && "${1:-}" != --stills ]]; then
-  mkdir -p "$dst/preview"
+  mkdir -p "out/skybreak-preview"
   ffmpeg -nostdin -loglevel error -y -threads 4 -ss 23 -i "$src" \
     -c:v libx264 -crf 16 -maxrate 15400k -bufsize 17400k -preset medium -threads 6 \
-    -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart "$dst/preview/terraces.mp4"
+    -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart "out/skybreak-preview/terraces.mp4"
 fi

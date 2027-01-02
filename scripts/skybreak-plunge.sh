@@ -10,7 +10,7 @@ shot() {
 shot 4810 takeoff
 shot 4967 station
 shot 5235 face
-mkdir -p "$dst/preview"
+mkdir -p "out/skybreak-preview"
 ffmpeg -nostdin -loglevel error -y -i "$src/trail-plunge-helmet-webgpu.mp4" \
   -c:v libx264 -crf 21 -maxrate 25M -bufsize 28M -preset medium -threads 6 \
-  -pix_fmt yuv420p -c:a copy -movflags +faststart "$dst/preview/plunge.mp4"
+  -pix_fmt yuv420p -c:a copy -movflags +faststart "out/skybreak-preview/plunge.mp4"
