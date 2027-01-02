@@ -191,7 +191,13 @@ static void jumpGuide(int k) {
     timingBar(1 - remaining / (34 - half), 1 - fmaxf(0, window) / (34 - half), false);
   }
 }
+// Inspect after loading a district and after switching routes. The
+// count is a high-water mark in 64 KiB WebAssembly pages.
+static int memoryPages;
 static void draw(void *u, double dt) {
+#if defined(__wasm__)
+  memoryPages = (int)__builtin_wasm_memory_size(0);
+#endif
   (void)u;
   (void)dt;
   int raceCamera = cameraMode, raceHidden = hideDisplay;
@@ -1142,6 +1148,9 @@ static void init(void *u) {
   cw_debug_i32("game.tricks", &g.tricks);
   cw_debug_i32("game.spin", &g.spin);
   cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.cityCorners", &cityCorners);
+  cw_debug_i32("game.cityUnique", &cityUnique);
+  cw_debug_i32("game.memoryPages", &memoryPages);
   cw_debug_i32("game.tick", &g.tick);
   cw_debug_i32("game.route", &g.route);
   cw_debug_i32("game.cleared", &g.cleared);
@@ -1165,6 +1174,8 @@ cw_app_desc cw_main(int argc, char **argv) {
                           .fixed_update = fixed,
                           .render = draw};
   cw_project_apply_app(&a);
+  // Preserve the order of surfaces on the valley floor 1.5 km below.
+  a.reversed_depth = true;
   a.save = cw_shell_save_region();
   a.save_size = cw_shell_save_region_size();
   return cw_scene_app("scenes/main.cwscene", &a);

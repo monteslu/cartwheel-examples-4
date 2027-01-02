@@ -16,6 +16,33 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Over the rooftops at The Finish on Crownline](games/skybreak/art/terraces-finish.jpg)
+
+[Watch the last two jumps, 22 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.54.0/skybreak-preview-terraces.mp4)
+
+**Ride above the city.** Choose **Crownline → Trail**, tap Jump and
+then Brake for **Big Air**. Pick **The Finish** and switch to
+**Shoulder**. Pedal down the run-in, steer left and jump where
+the outer rut breaks away. Pull Up for the flip. As the rooftops
+swing past, release Up on the click and steer back to the dirt.
+
+| Takeoff | Looking for the catch |
+| --- | --- |
+| ![Lining up the last jump](games/skybreak/art/terraces-lip.jpg) | ![Picking out the landing above the valley](games/skybreak/art/terraces-catch.jpg) |
+
+![Following the guide above the river at Low Water](games/skybreak/art/terraces-approach.jpg)
+
+**Look closer.** Brake to a stop on the first crest, keep Brake held
+and tap Jump. Tap Pedal twice to reach 7×. Follow a bus across the
+bridge, look for the roof gardens west of the river, or turn back
+towards the station to catch a train.
+
+| At the river | Above the gardens |
+| --- | --- |
+| ![The clock tower, the bridge and the hillside streets](games/skybreak/art/terraces-quay.jpg) | ![The stepped green roofs on the west bank](games/skybreak/art/terraces-gardens.jpg) |
+
+![The city in evening light](games/skybreak/art/terraces-market.jpg)
+
 ![Lifting the front wheel over Saddle at the edge of Crownline](games/skybreak/art/helmet-saddle.jpg)
 
 [Watch a helmet backflip and the trackside replay, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.53.0/skybreak-preview-ride-along.mp4)

@@ -5,6 +5,7 @@ import { districtLight, ridgeShadow, valleySun, valleyAir, streetMaps } from './
 export const name = 'sbsky';
 const page = { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true, srgb: true };
 export const params = {
+  aggregate: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
   air: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   estuary: page, lowlands: page, quays: page, county: page, valley: page,
   boulevards: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
@@ -214,8 +215,10 @@ export function surface({ TSL, p, base, caster }) {
   // The same height survey feeds window reflections and the occlusion
   // under a building. Narrow contact at the sill, wider obstruction of
   // skylight by the block, then the opposite side of the street.
-  const coreWeight = smoothstep(.452,.498,edge).oneMinus().toVar();
-  const roofAt = scale => texture(p.rooftops,grid).level(scale).r;
+  // The roof plan covers twice the span of the harbour survey.
+  const roofGrid = uv.mul(.5).add(.5).toVar();
+  const coreWeight = smoothstep(.904,.996,edge).oneMinus().toVar();
+  const roofAt = scale => texture(p.rooftops,roofGrid).level(scale).r;
   const footing = smoothstep(.001,.061,roofAt(.67)).mul(coreWeight).toVar();
   const street = smoothstep(.001,.055,roofAt(2.27)).mul(coreWeight).toVar();
   const block = smoothstep(.012,.097,roofAt(4.21)).mul(coreWeight).toVar();
@@ -277,8 +280,8 @@ export function surface({ TSL, p, base, caster }) {
       const chop = noise(short.add(drift.mul(2.1))).toVar();
       ripple.assign(chop.mul(smoothstep(1050, 4050, distance).oneMinus()).mul(2.35)
         .add(drift.mul(.69)).mul(smoothstep(2390, 6610, distance).oneMinus()));
-      const start = grid.toVar();
-      const direction = ray.xz.add(vec2(ripple.mul(.024), ripple.mul(-.011))).div(p.mapBox.w).toVar();
+      const start = roofGrid;
+      const direction = ray.xz.add(vec2(ripple.mul(.024), ripple.mul(-.011))).div(p.mapBox.w.mul(2)).toVar();
       const at = float(7).toVar();
       const stride = float(5).toVar();
       Loop(16, () => {
@@ -308,10 +311,46 @@ export function surface({ TSL, p, base, caster }) {
   // Subdue the larger islands of photographed roof colour under
   // the actual buildings. Small changes in paving and rock remain.
   const closeUp = smoothstep(.94, 6.35, footprint).oneMinus();
-  const grout = clamp(core.g.sub(low.g).mul(2.71),-.28,.36).mul(closeUp);
-  const paving = floor.mul(vec3(.35,.41,.5)).add(vec3(.064,.062,.055)).mul(grout.add(1));
-  const dressed = vec3(.368,.351,.312).mul(roads.r).mul(grout.mul(.23).add(1));
-  const back = mix(floor.mul(.943), paving, street.mul(.82));
+  const grout = clamp(core.g.sub(low.g).mul(2.71),-.28,.36).mul(closeUp).mul(smoothstep(.42,.49,edge).oneMinus());
+  // Reconstruct a surface below the roofs. In the source survey a
+  // driveway or an entire crown can be smaller than a single sample.
+  // Work in metres on the same plane as the bridge abutments.
+  const strata = (coord) => texture(p.aggregate, coord.div(256)).sub(.5).toVar();
+  const diag = vec2(dot(point,vec2(.438,.899)),dot(point,vec2(-.899,.438)));
+  const stands = strata(diag.mul(vec2(.0241,.0318)));
+  const clumps = strata(point.mul(vec2(.1871,.2145)).add(stands.xy.mul(1.19)));
+  const chips = strata(diag.mul(vec2(-.487,.624)).add(clumps.wy.mul(.546)));
+  const grains = strata(point.mul(vec2(1.93,-2.16)).add(chips.zw.mul(.46)));
+  const canopy = clumps.r.mul(.97).add(chips.z.mul(.63)).add(grains.w.mul(.45));
+  const health = smoothstep(-.51,.25,stands.b.add(clumps.w.mul(.71)).sub(chips.w.mul(.41)));
+  const tree = mix(vec3(.034,.067,.012), vec3(.115,.158,.041),health)
+    .mul(smoothstep(-.35,.28,canopy).mul(1.13).add(.367)).mul(grains.z.mul(.89).add(1));
+  const lush = floor.g.sub(floor.r.mul(.77)).sub(floor.b.mul(.33));
+  const lawn = smoothstep(.008,.039,lush.add(stands.w.mul(.019)).add(canopy.mul(.027)));
+  const leaf = mix(floor.mul(.74), tree, smoothstep(-.32,.24,clumps.y.add(stands.z.mul(.77))).mul(.84));
+  const slabs = grains.g.mul(.51).add(chips.r.mul(.62)).add(clumps.z.mul(.43))
+    .add(stands.w.mul(.342)).add(grout.mul(.46)).add(.858).max(.38);
+  const quarry = mix(vec3(.059,.064,.054),vec3(.147,.124,.107),
+    smoothstep(-.236,.32,stands.x.add(clumps.z.mul(.28))));
+  const paving = floor.mul(vec3(.154,.179,.241)).add(quarry).mul(slabs);
+  const blacktop = grains.b.mul(.39).add(chips.w.mul(.354)).add(clumps.w.mul(.21)).add(.927);
+  const dressed = vec3(.339,.329,.291).mul(roads.r).mul(blacktop);
+  const mixed = mix(floor.mul(slabs.add(.031)),paving,
+    street.mul(.53).add(block.mul(.26)).add(.236).min(1));
+  const built = mix(mixed,leaf,lawn.mul(footing.mul(.54).oneMinus()));
+  // In the district seen through the telescope, pitched roofs are
+  // geometry. Use the plan for material variation, not a second set
+  // of soft red roofs between the actual houses. The fourth channel
+  // of the street plan gives signed distance to the nearest gutter.
+  const plot = vec3(.078,.114,.036).mul(slabs).mul(health.mul(.83).add(.47));
+  const planted = smoothstep(-.31,.14,stands.b.add(stands.r.mul(.53))
+    .add(lawn.mul(.69)).sub(block.mul(.55)).add(.12));
+  const yards = mix(paving,plot,planted);
+  const shelter = smoothstep(.05,.71,roads.a);
+  const parks = mix(yards,tree,clamp(canopy.mul(.51).add(.37),0,1)
+    .mul(shelter.mul(.73).oneMinus()).mul(planted));
+  const parcels = mix(built,parks,reach.mul(smoothstep(.81,5.71,footprint).oneMinus()).mul(.847));
+  const back = mix(floor.mul(.943), parcels, closeUp.mul(.59).add(.41));
   const blocksAndRoads = back.mul(reach.mul(roads.b).oneMinus()).add(dressed.mul(reach));
   const surface = mix(blocksAndRoads.mul(tint), reflection(), water);
   const houses = valleyAir(TSL, p, p.shadow, surface, distance, cosine, point, float(0));

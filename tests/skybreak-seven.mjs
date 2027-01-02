@@ -17,16 +17,23 @@ const route = [
 const gpu = process.argv[2] || 'webgpu';
 const has = s => process.argv.includes('--' + s);
 const film = has('video'),
+  finale = has('finale'),
   noon = has('midday'),
   tour = has('tour'),
   plain = has('clean');
 // The WASI math library reaches the line a tick before the
 // Linux build. Read each result five ticks after the rollout.
 const last = 13431;
+// Ride all seven, recording only the final 45 seconds. Start in Chase,
+// go over the bars at Lower Bowl and land the last one in Shoulder.
+const before = finale ? last + 156 - 45 * 60 : 0;
 const base = ROOT + '/out/skybreak-seven/';
 mkdirSync(base, { recursive: true });
 const prefix =
-  base + [noon ? 'day' : 'late', tour ? 'tour' : 'helmet', plain ? 'clean' : 'hud', gpu].join('-');
+  base +
+  [noon ? 'day' : 'late', finale ? 'finale' : tour ? 'tour' : 'helmet', plain ? 'clean' : 'hud', gpu].join(
+    '-',
+  );
 const cart = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak-seven' });
 const play = async (n, pad = {}) => {
   await call('input', { op: 'set', ports: [pad] }, cart.session);
@@ -59,8 +66,10 @@ function controls(t) {
     if (t >= pump && t < pump + 3) pad.down = true;
   }
   if (
-    tour &&
-    [720, 1995, 2720, 3570, 4770, 5430, 6970, 7830, 8460, 9500, 10320, 11000, 12020, 12800].includes(t)
+    finale
+      ? [10700, 10760, 11902, 12722].includes(t)
+      : tour &&
+        [720, 1995, 2720, 3570, 4770, 5430, 6970, 7830, 8460, 9500, 10320, 11000, 12020, 12800].includes(t)
   )
     pad.r = true;
   return pad;
@@ -68,12 +77,14 @@ function controls(t) {
 try {
   await play(18);
   for (const k of ['south', 'left', 'up', 'up']) await tap(k);
+  if (finale) for (const key of ['west', 'up', 'west']) await tap(key);
   if (noon) {
     await tap('west');
     await tap('left');
   }
   const menu = await read();
   assert.equal(menu.route, 6);
+  if (finale) assert.equal(menu.helmetFlips, 1);
   assert.equal(menu.sunset, +!noon);
   for (let i = 0; i < (3 - menu.camera) % 3; i++) await tap('r');
   if (!!menu.hidden !== plain) await tap('l');
@@ -100,6 +111,25 @@ try {
   for (const [hop, , , , , , , apex, save] of route) {
     for (const t of [hop - 9, apex, save - 46, save + 31]) shots.add(t);
   }
+  if (finale) {
+    for (const t of [
+      before,
+      11100,
+      11545,
+      11651,
+      12164,
+      12467,
+      12529,
+      12585,
+      12849,
+      13081,
+      13117,
+      13138,
+      13168,
+      13278,
+    ])
+      shots.add(t);
+  }
   const script = [];
   let low = 1;
   for (let t = 1; t <= last + 156; t++) {
@@ -107,17 +137,24 @@ try {
     const i = route.findIndex(r => r[8] === t);
     if (
       t !== last + 156 &&
+      t !== before &&
       (film || (!shots.has(t) && i < 0 && t !== last)) &&
       JSON.stringify(pad) === JSON.stringify(controls(t + 1))
     )
       continue;
     const frames = t + 1 - low;
     low = t + 1;
-    if (film) {
+    if (film && t > before) {
       script.push({ frames, input: { ports: [pad] } });
       continue;
     }
     await play(frames, pad);
+    if (t === before) {
+      const lead = await read();
+      assert.deepEqual([lead.tick, lead.phase, lead.camera, lead.flips, lead.gapRuns], [before, 1, 2, 4, 4]);
+      console.log('lead in', lead.tick, lead.gapRuns, lead.camera);
+    }
+    if (film || t < before) continue;
     if (shots.has(t) || i >= 0 || t === last) {
       const s = await read();
       console.log(
@@ -148,7 +185,7 @@ try {
         video: { crf: 17, preset: 'fast', audioKbps: 224 },
         maxSeconds: 1650,
         steps: script,
-        frames: last + 156,
+        frames: last + 156 - before,
         path: prefix + '.mp4',
       },
       cart.session,

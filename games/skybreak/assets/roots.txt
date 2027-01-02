@@ -38,4 +38,5 @@ county.png
 valley.png
 outskirts.bin
 blocks.bin
+courts.bin
 villages.bin

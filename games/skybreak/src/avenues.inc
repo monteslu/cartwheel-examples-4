@@ -388,6 +388,7 @@ static void soundings(void) {
     }
   }
 }
+#include "courts.inc"
 static void paveStreets(void) {
   boulevards = t3_data_texture_new(PORT_SIZE, PORT_SIZE, NULL);
   memset(boulevards->pixels, 0, PORT_SIZE * PORT_SIZE * 4);
@@ -406,6 +407,7 @@ static void paveStreets(void) {
       chain += sqrtf(dot(v, v));
     }
   }
+  serviceRoads();
   soundings();
   cw_surface_set_texture(citySky, "sbsky", "boulevards", boulevards);
 }

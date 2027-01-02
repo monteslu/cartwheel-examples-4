@@ -46,6 +46,29 @@ try {
   await tap('down');
   await tap('left');
   await look('cup', 6, 3);
+  if (process.argv.includes('--relight')) {
+    // Keep the same heap across changes to the city plan, shadows,
+    // route, washouts and time of day. Include a full return to Trail.
+    for (let i = 0; i < 4; ++i) {
+      await tap('west');
+      await tap('right');
+      await tap('right');
+      await tap('left');
+      await tap('down');
+      await tap('down');
+      await look('relight-' + i, 6, 5);
+      const s = await h.state();
+      console.log('City', i, s['game.cityUnique'], s['game.cityCorners'], s['game.memoryPages']);
+      assert.equal(s['game.sunset'], i % 2);
+      assert.ok(s['game.cityUnique'] > 0 && s['game.cityUnique'] < s['game.cityCorners']);
+      assert.ok(s['game.memoryPages'] > 0 && s['game.memoryPages'] < 16384);
+      await play(95, { south: true });
+      await tap('east');
+      await tap('up');
+      await tap('up');
+      await look('reload-' + i, 6, 3);
+    }
+  }
   if (!quick) {
     for (let i = 5; i > 0; i--) {
       await tap('left');

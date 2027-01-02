@@ -31,6 +31,11 @@ const file = k => root + k + '-' + gpu + '.png';
 async function view(k, scope, s) {
   const a = await read();
   console.log(k, a.tick, a.distance.toFixed(4), a.scope, a.pan.toFixed(3), a.tilt.toFixed(3));
+  if (k.endsWith('crest')) {
+    console.log('City', a.cityUnique, 'vertices for', a.cityCorners, 'corners,', a.memoryPages, 'pages');
+    assert.ok(a.cityUnique > 0 && a.cityUnique < a.cityCorners);
+    assert.equal(a.cityCorners % 3, 0);
+  }
   assert.equal(a.phase, 1);
   assert.equal(a.route, 6);
   assert.equal(a.trail, 1);

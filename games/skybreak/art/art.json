@@ -5,8 +5,8 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
+    { "path": "terraces-finish.jpg", "label": "Flip over the rooftops at The Finish" },
     { "path": "helmet-saddle.jpg", "label": "Leave the cliff in Helmet view at Saddle" },
-    { "path": "gap-bowl.jpg", "label": "Over the drop at Lower Bowl" },
     { "path": "earth-eagle.jpg", "label": "Ride beside the eagle on the first drop" },
     { "path": "edge-brink.jpg", "label": "Tuck and carve back from the brink" },
     { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },

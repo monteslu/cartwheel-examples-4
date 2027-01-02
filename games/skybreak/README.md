@@ -1,5 +1,32 @@
 # Skybreak
 
+![Over the rooftops at The Finish on Crownline](art/terraces-finish.jpg)
+
+[Watch the last two jumps, 22 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.54.0/skybreak-preview-terraces.mp4)
+
+**Ride above the city.** Choose **Crownline → Trail**, tap Jump and
+then Brake for **Big Air**. Pick **The Finish** and switch to
+**Shoulder**. Pedal down the run-in, steer left and jump where
+the outer rut breaks away. Pull Up for the flip. As the rooftops
+swing past, release Up on the click and steer back to the dirt.
+
+| Takeoff | Looking for the catch |
+| --- | --- |
+| ![Lining up the last jump](art/terraces-lip.jpg) | ![Picking out the landing above the valley](art/terraces-catch.jpg) |
+
+![Following the guide above the river at Low Water](art/terraces-approach.jpg)
+
+**Look closer.** Brake to a stop on the first crest, keep Brake held
+and tap Jump. Tap Pedal twice to reach 7×. Follow a bus across the
+bridge, look for the roof gardens west of the river, or turn back
+towards the station to catch a train.
+
+| At the river | Above the gardens |
+| --- | --- |
+| ![The clock tower, the bridge and the hillside streets](art/terraces-quay.jpg) | ![The stepped green roofs on the west bank](art/terraces-gardens.jpg) |
+
+![The city in evening light](art/terraces-market.jpg)
+
 ![Lifting the front wheel over Saddle at the edge of Crownline](art/helmet-saddle.jpg)
 
 [Watch a helmet backflip and the trackside replay, 13 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.53.0/skybreak-preview-ride-along.mp4)
@@ -1449,6 +1476,32 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+The last three cliff jumps are the end of a continuous descent of
+Crownline. The finale test rides the first 10,887 ticks on the same
+controller script, checks four successful gaps and then records
+45 seconds through the finish. It checks all seven flips, seven pumps
+and seven gaps at the line. Capture the gallery in romdev on a GPU lane.
+
+```sh
+node tests/skybreak-seven.mjs gl --finale --clean --video
+node tests/skybreak-notches.mjs webgpu --spot=27 --shoulder --clean
+node tests/skybreak-notches.mjs gl --spot=25 --ride-along --midday --clean
+node tests/skybreak-ridgewalk.mjs gl --city
+node tests/skybreak-ridgewalk.mjs webgpu --city --midday
+bash scripts/skybreak-terraces.sh
+```
+
+Run `node tests/skybreak-routes.mjs webgpu --relight` and repeat on
+`gl` to change daylight and routes four times without unloading the
+cart. Each run logs the size of the city mesh and the WebAssembly heap.
+The solar map follows the current light on both the hillside and the roofs.
+
+`node scripts/skybreak-courts.mjs` rebuilds the local streets after a
+change to the river crossings, station or tower sites. Pass `--check`
+to compare the plan with the packed file. The block placement test
+in `tests/skybreak-rules.sh` checks the plot index against an independent
+polygon intersection test.
 
 Capture the two light settings and the Shoulder run from the opening
 edge challenge with the same controls as the riverfront gallery.

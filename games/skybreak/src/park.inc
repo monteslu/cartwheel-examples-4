@@ -129,9 +129,11 @@ static void makePark(void) {
 #undef WALK
     walkways->anisotropy = 8;
     parkMaterial = landMaterial("sbcrown", ROCK, soilNoise, walkways);
-    cw_surface_set_texture(parkMaterial, "sbcrown", "shade", cityShade);
     cw_surface_set(parkMaterial, "sbcrown", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
     walkways->version++;
   }
+  // A daylight change keeps the trails but replaces the solar map.
+  // Rebind even when the material and the path network were cached.
+  cw_surface_set_texture(parkMaterial, "sbcrown", "shade", cityShade);
   lightLand("sbcrown");
 }

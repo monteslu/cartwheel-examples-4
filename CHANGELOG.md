@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.54.0
+
+**Skybreak** follows the last three cliff gaps above a more detailed
+valley. Try Shoulder on The Finish, or stop on the first crest and
+use the 7× lookout. Follow the traffic past planted courtyards, roof
+gardens and terraced houses. The residential streets meet the same
+avenues as the five river bridges.
+
+Changing daylight now refreshes the hillside shadows as well as
+the city. The cart shares vertices across buildings and trees and
+loads the skyline for the selected course. WebGPU uses reversed depth
+to keep distant roofs and streets from showing through one another.
+
+**Foreshore** puts the blue rider in the race for the harbour.
+Watch which line they take through traffic. Listen for their wheels
+on either side of you and feel the controller pulse when you draw
+level. Both riders leave their own marks through a slide.
+
 ## 0.53.0
 
 **Skybreak** can now keep you behind the bars for a full backflip.

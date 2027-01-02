@@ -87,12 +87,52 @@ typedef struct {
 static Band bands[512];
 static unsigned bandCount, signsBegin, signsEnd;
 static bool staticCourse;
+// A roof, balcony or leaf fan visits the same few corners many
+// times. Keep the submitted triangle order. Share only complete,
+// identical vertices so hard edges and separate materials survive.
+// Preserve the original mesh boundaries too. The renderer sorts
+// opaque objects using their bounds, including overlapping aprons.
+static uint16_t streetFaces[MAXV];
+static uint32_t bigStreetFaces[MAXV];
+static int cityCorners, cityUnique;
+static int indexStreet(void) {
+  int count = 0;
+  for (int i = 0; i < n; i++) {
+    int j = count - 1, first = count > 12 ? count - 12 : 0;
+    while (j >= first && (memcmp(&xyz[j], &xyz[i], sizeof(P)) || memcmp(&rgb[j], &rgb[i], sizeof(Tint)) ||
+                          memcmp(&uv[j], &uv[i], sizeof(*uv))))
+      --j;
+    if (j < first) {
+      j = count++;
+      xyz[j] = xyz[i];
+      rgb[j] = rgb[i];
+      uv[j] = uv[i];
+    }
+    bigStreetFaces[i] = j;
+  }
+  cityCorners += n;
+  cityUnique += count;
+  return count;
+}
 static t3_object *batchMesh(const uint16_t *index, int size) {
   if (!n)
     return NULL;
   t3_geometry *geo = t3_geometry_new();
+  t3_attribute *faces = NULL;
+  if (staticCourse && tex == METRO && !size) {
+    size = n;
+    n = indexStreet();
+    if (n > 65535)
+      faces = t3_attribute_new(T3_UINT32, bigStreetFaces, size, 1);
+    else {
+      for (int i = 0; i < size; i++)
+        streetFaces[i] = (uint16_t)bigStreetFaces[i];
+      index = streetFaces;
+    }
+  }
   if (size) {
-    t3_attribute *faces = t3_attribute_new(T3_UINT16, index, size, 1);
+    if (!faces)
+      faces = t3_attribute_new(T3_UINT16, index, size, 1);
     t3_geometry_set_index(geo, faces);
     t3_release(faces);
   }
@@ -1418,6 +1458,28 @@ static void opponent(int j) {
   pedal(rig, phase, wheelDistance(t));
   relight(rig, phase, t, true, arc > 0 ? inversion : 0, uncut ? rotation : 0);
 }
+// Each route needs its own skyline. Saint Vertigo combines a far
+// horizon with a separate view of the river. Do not retain six large
+// unused panoramas behind the city and its shadow maps.
+static const char *const images[PLAIN] = {"vista.png", "meadow.png",  "soil.png",   "firs.png",   "puff.png",
+                                          "dawn.png",  "ember.png",   "gneiss.png", "tide.png",   "mesa.png",
+                                          "frost.png", "cyclist.png", "mtb.png",    "jersey.png", "rival.png",
+                                          "tidal.png", "amber.png"};
+static bool panoramic(int i) { return i == VISTA || i == DAWN || i == EMBER || (i >= REEF && i <= FROST); }
+static const int skies[] = {DAWN, EMBER, VISTA, REEF, MESA, FROST};
+static void panorama(int course) {
+  for (int i = 0; i < PLAIN; ++i) {
+    if (!panoramic(i))
+      continue;
+    bool needed = course != CROWNLINE && (i == skies[course] || (course == VERTIGO && i == DAWN));
+    if (needed && CW_HANDLE_IS_NULL(surface[i]))
+      surface[i] = cw_res_load(images[i], CW_RES_TEXTURE);
+    else if (!needed && !CW_HANDLE_IS_NULL(surface[i])) {
+      cw_res_release(surface[i]);
+      surface[i] = (cw_res){0};
+    }
+  }
+}
 static void view(void) {
   int w, h;
   cw_drawable_size(&w, &h);
@@ -1437,13 +1499,11 @@ static void view(void) {
     // Keep the far side of the river in depth order. The near
     // plane remains inside the arc of the grips at full lock.
     eye = t3_perspective_camera_new(69, 1920.f / 1080, .117f, 11200);
-    const char *names[] = {"vista.png", "meadow.png", "soil.png",  "firs.png",  "puff.png",  "dawn.png",
-                           "ember.png", "gneiss.png", "tide.png",  "mesa.png",  "frost.png", "cyclist.png",
-                           "mtb.png",   "jersey.png", "rival.png", "tidal.png", "amber.png"};
     kit = cw_res_load("ride.bin", CW_RES_BINARY);
     for (int i = 0; i < PLAIN; i++) {
-      cw_res_texture_set_srgb(names[i], true);
-      surface[i] = cw_res_load(names[i], CW_RES_TEXTURE);
+      cw_res_texture_set_srgb(images[i], true);
+      if (!panoramic(i))
+        surface[i] = cw_res_load(images[i], CW_RES_TEXTURE);
     }
     makeLand();
     makeBlades();
@@ -1463,6 +1523,8 @@ static void view(void) {
       releaseKit();
       t3_release(world);
     }
+    if (route != g.route)
+      panorama(g.route);
     if (relightCity) {
       freeDistrict();
       builtForSunset = !!lateLight;
@@ -1484,7 +1546,7 @@ static void view(void) {
     if (route == CROWNLINE) {
       skyline();
     } else {
-      material(((int[]){DAWN, EMBER, VISTA, REEF, MESA, FROST})[route]);
+      material(skies[route]);
       if (route == VERTIGO)
         highPanorama();
       else if (route == CLOUDSPIRE)
@@ -1504,6 +1566,7 @@ static void view(void) {
       t3_object_set_rotation(sky, -1.04f, 0, 0);
     }
     int end = length(route) + 60;
+    cityCorners = cityUnique = 0;
     staticCourse = true;
     bandCount = 0;
     traceCourse();
@@ -1823,7 +1886,11 @@ static void view(void) {
     pitch = atan2f(-ray.y, hypotf(ray.x, ray.z));
     bank = 0;
   }
-  if (eye->zoom != zoom) {
+  // The binoculars hide the grips, leaving room to move the near
+  // plane out. Keep extra precision on GL as well as WebGPU.
+  float nearClip = observing ? .713f : .117f;
+  if (eye->zoom != zoom || eye->near != nearClip) {
+    eye->near = nearClip;
     eye->zoom = zoom;
     t3_camera_update_projection_matrix(eye);
   }

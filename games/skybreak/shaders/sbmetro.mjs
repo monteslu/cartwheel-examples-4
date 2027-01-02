@@ -6,6 +6,7 @@ export const params = {
   air: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
   sun: 'vec3',
   mapBox: 'vec4',
+  leaves: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
   grit: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true, srgb: true },
   plan: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true, srgb: true },
   rooftops: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: true },
@@ -53,6 +54,55 @@ function railColour(TSL, p, uv, grid, position, normal, eye, open, light) {
     .mul(scatter)
     .mul(light);
   return mix(track, bank, smoothstep(90, 95, x));
+}
+// Angled views can resolve a lane across its width long after foreshortening
+// has merged the individual dashes. Integrate the two axes independently.
+function streetColour(TSL, uv, paint, filter, wear, grain, direct) {
+  const { vec3, float, abs, max, min, fract, smoothstep, mix, clamp } = TSL;
+  const width = max(1, paint.r.sub(16));
+  const x = abs(uv.x);
+  const d = width.sub(x);
+  const s = uv.y;
+  const stop = paint.g;
+  const divided = smoothstep(8.1, 10.1, width);
+  const along = filter.y;
+  const across = filter.x;
+  const band = (v, r, pixel) => {
+    const half = max(r,pixel);
+    return smoothstep(half.sub(pixel),half.add(pixel),abs(v)).oneMinus().mul(min(1,float(r).div(pixel)));
+  };
+  const boundary = smoothstep(across.negate(), across, d.negate());
+  const flare = smoothstep(-1.57, .91, stop);
+  const road = smoothstep(3.94,7.91,stop);
+  const broken = (along, length, on) => mix(
+    band(fract(s.div(length)).sub(.5).mul(length),on*.5,along),
+    on/length, smoothstep(length*.19,length*.5,along));
+  const turn = smoothstep(9,23,stop).oneMinus();
+  const dash = broken(along,12.7,4.53);
+  const stripe = mix(dash, 1, turn);
+  const centre = mix(band(x,.167,across).mul(stripe),
+    band(x.sub(1.41),.188,across),divided);
+  const outside = band(d.sub(.66),.174,across);
+  const divider = band(x.sub(6.48),.128,across).mul(stripe).mul(divided);
+  const endLine = band(stop.sub(4.58),.316,along).mul(smoothstep(-.23,.63,uv.x));
+  const crossing = band(stop.sub(1.59),1.31,along).mul(mix(
+    band(fract(uv.x.div(1.29)).sub(.5).mul(1.29),.32,across),.47,smoothstep(.29,.71,across)));
+  const white = centre.add(divider).add(outside).mul(road)
+    .add(crossing.mul(.68)).add(endLine);
+  const wheels = abs(x.sub(mix(2.72,4.7,divided)));
+  const rut = band(wheels.sub(.917),.396,across);
+  const black = vec3(.939,.945,.978).mul(abs(paint.b)).mul(rut.mul(.23).oneMinus());
+  const yellow = vec3(.63,.57,.401);
+  const tarmac = mix(black,yellow,clamp(white,0,.93).mul(smoothstep(0,.06,paint.b)));
+  const hedge = band(x,1.14,across).mul(divided).mul(road);
+  const green = vec3(.037,.062,.018).mul(grain.mul(7).add(.457));
+  const carriageway = mix(tarmac, green, hedge);
+  const paving = vec3(.234,.221,.198).mul(grain.mul(1.43).add(.87));
+  const kerb = band(d.add(.24),.291,across).mul(.223);
+  const gutter = band(d.sub(.233),.186,across).mul(.417);
+  const top = mix(carriageway, paving, boundary.mul(flare))
+      .mul(gutter.mul(flare).oneMinus()).add(kerb.mul(flare));
+  return top.mul(wear.mul(.79).add(.19)).mul(direct);
 }
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
@@ -121,7 +171,7 @@ export function surface({ TSL, p, base, caster }) {
     [0.73, 1.21],
     [-0.74, -1.06],
   ]) {
-    const d = texture(p.shade, nearShadow.add(vec2(x / 2048, y / 2048))).level(0).a;
+    const d = texture(p.shade, nearShadow.add(vec2(x / 4096, y / 4096))).level(0).a;
     penumbra = penumbra.add(visible(d.mul(d).mul((255 * 255) / 32)));
   }
   const clear = mix(shade, penumbra.mul(0.125), sunWidth);
@@ -130,14 +180,15 @@ export function surface({ TSL, p, base, caster }) {
   // Coarser levels measure the average skyline between the towers.
   const site = positionWorld.xz.sub(p.mapBox.xy).toVar();
   const grid = site.div(p.mapBox.w).add(0.5).toVar();
-  const uvEdge = abs(grid.sub(0.5));
+  const roofUV = (q) => q.mul(.5).add(.25);
+  const uvEdge = abs(roofUV(grid).sub(0.5));
   const survey = smoothstep(0.392, 0.487, max(uvEdge.x, uvEdge.y)).oneMinus();
   const front = normal.xz.div(p.mapBox.w);
   const altitude = tap => tap.r.mul(tap.r).mul((255 * 255) / 32);
-  const near = texture(p.rooftops, grid.add(front.mul(16)))
+  const near = texture(p.rooftops, roofUV(grid.add(front.mul(16))))
     .level(1.6)
     .toVar();
-  const far = texture(p.rooftops, grid.add(front.mul(76)))
+  const far = texture(p.rooftops, roofUV(grid.add(front.mul(76))))
     .level(3.7)
     .toVar();
   const skyline = smoothstep(3, 39, altitude(near).sub(height))
@@ -175,29 +226,46 @@ export function surface({ TSL, p, base, caster }) {
   const coverage = mix(glass.x.mul(glass.y), lights.x.mul(lights.y).mul(4),
     smoothstep(.41,1.04,max(filter.x, filter.y)));
   const detail = smoothstep(0.2, 0.72, max(filter.x, filter.y)).oneMinus();
-  const blind = sin(dot(floor(uv), vec2(257.37, 77.79)).add(paint.b.mul(256))).mul(detail);
-  const through = coverage.mul(blind.mul(0.24).add(0.77)).mul(smoothstep(-0.02, 0, uv.y));
+  // Give each bank of rooms a material, then each room an occupancy
+  // and a blind height. A wraparound office can occupy several bays.
+  // Lose the partitions before a floor shrinks to a pixel.
+  const hash = (cell) => {
+    const a = fract(cell.xyx.mul(vec3(.1713, .2437, .1369)).add(plan.mul(12.023))).toVar();
+    const b = a.add(dot(a, a.zyx.add(19.327))).toVar();
+    return fract(b.xx.add(b.yz).mul(b.zy)).toVar();
+  };
+  const flatNo = floor(uv);
+  const room = hash(flatNo.add(vec2(1,173)));
+  const suite = hash(floor(uv.mul(vec2(.31,.762))).add(vec2(93,1)));
+  const blind = smoothstep(.12,.8,room.x.mul(.71).add(suite.y.mul(.29))).mul(detail);
+  const edgeOfShade = fract(uv.y).add(blind.mul(.72)).sub(.87);
+  const strip = smoothstep(filter.y.negate(),filter.y,edgeOfShade).mul(detail);
+  const masked = strip.mul(.666).mul(room.y.mul(.74).add(.26));
+  const paneArea = coverage.mul(smoothstep(-.02,0,uv.y));
+  const through = paneArea.mul(mix(.747,suite.x.mul(.27).add(room.y.mul(.12)).add(.62), detail))
+    .mul(masked.oneMinus());
+  const lintel = smoothstep(.16,.38,fract(uv.y)).mul(.064).add(.936);
   // On a near-vertical facade, the view from the ridge usually
   // reflects another roof. Trace out to the street intersection and
   // shorten the ray where it encounters the block across the road.
   const run = clamp(height.div(max(0.149, reflected.y.negate())), 4, 730).toVar();
   const delta = reflected.xz.mul(run).div(p.mapBox.w).toVar();
-  const mid = texture(p.rooftops, grid.add(delta.mul(0.36)))
+  const mid = texture(p.rooftops, roofUV(grid.add(delta.mul(0.36))))
     .level(0.8)
     .toVar();
-  const next = texture(p.rooftops, grid.add(delta.mul(0.7)))
+  const next = texture(p.rooftops, roofUV(grid.add(delta.mul(0.7))))
     .level(1.02)
     .toVar();
   const hit = smoothstep(-3, 8, altitude(mid).sub(height.add(reflected.y.mul(run).mul(0.36))));
   const farther = smoothstep(-3, 8, altitude(next).sub(height.add(reflected.y.mul(run).mul(0.7))));
   const portion = mix(mix(1, 0.7, farther), 0.36, hit);
-  const tile = texture(p.rooftops, grid.add(delta.mul(portion)))
+  const tile = texture(p.rooftops, roofUV(grid.add(delta.mul(portion))))
     .level(1.17)
     .toVar();
   const aim = site.add(delta.mul(portion).mul(p.mapBox.w));
   const cast = aim.sub(p.sun.xz.mul(altitude(tile).div(p.sun.y)));
-  const shadeAtRoof = texture(p.shade, cast.div(p.mapBox.w).add(0.5)).level(0.6).a;
-  const warm = smoothstep(-5, 14, altitude(tile).sub(shadeAtRoof.mul(shadeAtRoof).mul((255 * 255) / 32)));
+  const shadeAtRoof = districtLight(TSL, p.shade, cast.div(p.mapBox.w)).ceiling;
+  const warm = smoothstep(-5, 14, altitude(tile).sub(shadeAtRoof));
   const stone = tile.gba.mul(warm.mul(0.95).add(0.154)).add(vec3(0.036, 0.05, 0.078));
   const reflectedCity = mix(vec3(0.055, 0.083, 0.121), stone, survey);
   const horizon = reflected.y.add(sin(dot(reflected.xz, vec2(29, 53))).mul(0.047));
@@ -225,13 +293,26 @@ export function surface({ TSL, p, base, caster }) {
     0.094,
     detail.oneMinus(),
   ).mul(smoothstep(0, 0.16, uv.y));
-  const rim = vec3(1.21,.98,.71).mul(sill).mul(open).mul(sun.mul(.59).add(.41));
+  const eaves = mix(.084,.361,office.mul(plan));
+  const rim = vec3(1.19,1.017,.783).mul(sill).mul(open).mul(sun.mul(.59).add(.41))
+    .mul(eaves.mul(.73).add(.24));
   const fin = max(0,dot(vec2(normal.z,normal.x.negate()),p.sun.xz));
   const flank = smoothstep(.36,.481,cells.x).mul(detail);
   const mullion = mix(.138,flank,detail).mul(fin).mul(open)
     .mul(smoothstep(.1,.86,uv.y)).mul(office.mul(.58).add(.22));
   const ribs = vec3(.95,.829,.626).mul(mullion);
-  const facade = mix(paint.mul(direct).mul(patina),glassColor,clamp(through,0,1)).add(rim).add(ribs);
+  const occupancy = room.y.mul(.27).add(suite.y.mul(.73));
+  const occupied = smoothstep(.845,.94,occupancy).mul(detail).mul(paneArea);
+  const lobby = smoothstep(.07,.87,uv.y).mul(.173).add(.827);
+  const reflections = mix(1,suite.y.mul(.77).add(room.x.mul(.47)).add(.438),detail);
+  const night = occupied.mul(evening.mul(.27).add(.183)).mul(open.mul(.77).oneMinus());
+  const shutters = masked.mul(paneArea);
+  const recessed = mix(vec3(1),vec3(.747,.62,.52),shutters);
+  const wearLevel = mix(1,lintel.mul(suite.x.mul(.183).add(.896)),detail.mul(paneArea));
+  const render = paint.mul(direct).mul(patina).mul(recessed).mul(wearLevel).mul(lobby);
+  const unlit = glassColor.mul(reflections);
+  const facade = mix(render,unlit,clamp(through,0,1)).add(rim).add(ribs.mul(.49))
+    .add(vec3(1,.671,.341).mul(night));
   // Vary the pavement albedo over worn areas, vehicle tracks and
   // aggregate. Sample the hillside grit on oblique, incommensurate
   // planes for the dapple on leaves. Filter before applying contrast.
@@ -248,13 +329,45 @@ export function surface({ TSL, p, base, caster }) {
     .mul(0.12);
   const joint = smoothstep(0.025, 0.124, abs(fract(uv.x.mul(0.486)).sub(0.5)));
   const lane = paint.mul(direct).mul(wear).mul(joint.mul(0.053).add(0.91).sub(track));
-  const leafNoise = grain.mul(3.58).add(flake.mul(5.15)).add(pavement.mul(3.73));
-  const leaves = smoothstep(0.813, 1.73, leafNoise).mul(1.18).add(0.214);
-  const leaf = paint.mul(direct.add(vec3(0.17, 0.178, 0.063).mul(open))).mul(leaves);
-  const dry = mix(facade, facade.mul(wear), roof.mul(0.37));
+  // Reconstruct a 3D noise field from two neighbouring slices. Use
+  // coprime offsets between layers and rotate at each octave so a
+  // distant crown cannot collapse into slanted stripes at grazing angles.
+  const crownNoise = q => {
+    const axis = q.y;
+    const step = vec2(37, 113);
+    const uv = q.xz.add(step.mul(floor(axis))).add(.5).div(256).toVar();
+    const a = texture(p.leaves,uv).level(0);
+    const b = texture(p.leaves,uv.add(step.div(256))).level(0);
+    const t = smoothstep(0,1,fract(axis));
+    return mix(a,b,t).sub(.5).toVar();
+  };
+  const size = max(length(dFdx(positionWorld)),length(dFdy(positionWorld)));
+  const branch = crownNoise(positionWorld.mul(.489)).mul(smoothstep(.89,4.01,size).oneMinus());
+  const twigs = crownNoise(positionWorld.zxy.mul(1.21).add(branch.zyx.mul(.92)))
+    .mul(smoothstep(.49,1.67,size).oneMinus());
+  const buds = crownNoise(positionWorld.yzx.mul(2.67).add(twigs.xwy.mul(1.26)))
+    .mul(smoothstep(.203,.841,size).oneMinus());
+  const holes = smoothstep(-.39,.18,branch.r.mul(.61).add(twigs.g).add(buds.r.mul(.59)));
+  const budLight = clamp(dot(p.sun,normal.add(branch.gba.mul(.26)).add(twigs.zwy.mul(.31))),0,1);
+  const branchLight = mix(vec3(.16,.21,.267),vec3(2.39,2.13,1.17),open.mul(budLight));
+  const lobeLight = smoothstep(.07,.81,normal.y).mul(.61).add(.31);
+  const mass = holes.mul(.71).add(.296).mul(lobeLight);
+  const leaf = paint.mul(branchLight.add(indirect.mul(.66))).mul(mass)
+    .mul(branch.z.mul(.68).add(twigs.x.mul(.54)).add(buds.r.mul(.741)).add(1));
+  // A pitched roof and a bare flat roof weather very differently.
+  // The seams on rolled zinc are visible only across a sunlit slope.
+  const fall = smoothstep(.015,.087,normal.y.oneMinus());
+  const roofTilt = dot(positionWorld.xz,vec2(normal.z,normal.x.negate()));
+  const dust = clamp(wear.mul(.65).add(grain.mul(1.74)).add(.212),.52,1.33);
+  const runoff = smoothstep(.42,.48,abs(fract(roofTilt.mul(2.94)).sub(.5))).mul(fall)
+    .mul(smoothstep(.081,.33,abs(dFdx(roofTilt)).add(abs(dFdy(roofTilt)))).oneMinus());
+  const oxidized = mix(vec3(.63,.71,.82),vec3(1.15,1.05,.896),plan);
+  const dry = mix(facade,facade.mul(dust).mul(oxidized).add(runoff.mul(open).mul(.11)),roof);
   const wall = select(canopy, leaf, select(uv.y.lessThan(-5.55), lane, dry));
   const cosine = max(0, dot(normalize(eye).negate(), p.sun));
   const rails = railColour(TSL, p, uv, grid, positionWorld, normal, eyeRay.negate(), open, direct);
-  const color = valleyAir(TSL, p, p.shade, select(uv.y.lessThan(-8), rails, wall), length(eye), cosine, site, height);
+  const street = streetColour(TSL, uv, paint, filter, wear, grain, direct);
+  const quarters = select(paint.r.greaterThan(16),street,select(uv.y.lessThan(-8),rails,wall));
+  const color = valleyAir(TSL, p, p.shade, quarters, length(eye), cosine, site, height);
   return { output: vec4(color.mul(base.color.rgb).add(base.emissive), 1) };
 }
