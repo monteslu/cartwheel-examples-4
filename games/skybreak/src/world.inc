@@ -792,7 +792,7 @@ enum { PATCHES = 14, METRES = 3 };
 static bool showRival(void) {
   if (!demo && cw_shell_screen_now() == CW_SHELL_TITLE)
     return false;
-  return !(g.sprint || g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
+  return !(g.trap.id || g.sprint || g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
 }
 #include "contact.inc"
 #include "tyre.inc"
@@ -1650,6 +1650,7 @@ static void view(void) {
       buildExpress();
     }
     shortFinishes();
+    registerPosts();
     makeAir();
     riderCount = 2;
     bike(0);
@@ -1728,7 +1729,7 @@ static void view(void) {
         float loft = turnProgress(g.guide.height / 1.6f);
         float horizon = atanf((grade + g.height / (run(s + look) - run(s))) * .85f) + .112f;
         float early = 1 - turnProgress((g.bike.airTicks - 12) / 28.f);
-        float focus = chase * (.35f + loft * early * .27f);
+        float focus = g.trap.id ? 0 : chase * (.35f + loft * early * .27f);
         float target = horizon + focus * fminf(.61f, fmaxf(-.61f, gaze + .083f - horizon));
         pitch += u * (target - pitch);
       }
@@ -1891,6 +1892,8 @@ static void view(void) {
                : replay && replayShot == TELEPHOTO ? 1.58f
                : flipView()                        ? 1.43f
                                                    : 1;
+  if (g.trap.id && !falling && !resultView && !replay && g.phase == RACING)
+    zoom -= (cameraMode == HELMET ? .075f : .045f) * turnProgress((g.bike.speed - 22) / 24.f);
   if (falling) {
     P lens = fallCamera(&facing, &pitch);
     x = lens.x;

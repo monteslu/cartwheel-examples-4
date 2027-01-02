@@ -1,3 +1,11 @@
+static void raceControls(void) {
+  skyBand(0, 1920, 845, 1080, C(0x08142147), C(0x0814218a));
+  startButton();
+  keyLine(g.direct ? "{brake}   Direct" : "{brake}   Assisted", 426, 956, 34, MIST);
+  keyLine(lateLight ? "{left|right}   Evening" : "{left|right}   Midday", 774, 956, 34, MIST);
+  keyLine("{camera}   View", 1158, 956, 34, MIST);
+  keyLine("{back}   Routes", 1533, 956, 34, MIST);
+}
 // The River Run fits on one descent. Keep the approach visible even
 // when the steering reminder and the landing gauge are up together.
 static void riverIntro(void) {
@@ -22,12 +30,7 @@ static void riverIntro(void) {
     snprintf(text, sizeof text, "BEST WIN    %.3f s", riverBest * .001);
     railTitle(heavy, text, 94, 737, 32, 1, APRICOT);
   }
-  skyBand(0, 1920, 845, 1080, C(0x08142147), C(0x0814218a));
-  startButton();
-  keyLine(g.direct ? "{brake}   Direct" : "{brake}   Assisted", 426, 956, 34, MIST);
-  keyLine(lateLight ? "{left|right}   Evening" : "{left|right}   Midday", 774, 956, 34, MIST);
-  keyLine("{camera}   View", 1158, 956, 34, MIST);
-  keyLine("{back}   Routes", 1533, 956, 34, MIST);
+  raceControls();
 }
 
 static void riverHud(void) {

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.60.0
+
+**Skybreak** adds Speed Trap. Hold Down to tuck through High Dive,
+Bell Tower and Cascade. Weave through all three gates to save a speed.
+Flags bend as the bike brushes past. The last gate measures speed
+between frames, with separate records for each steering mode.
+
+The skyline beyond Crownline follows a 70 km survey of the North
+Cascades. Look down through broken cloud banks as you dive into
+the valley. The rider folds lower over the bars at speed.
+
+**Foreshore** adds Kestrel Pass. Press the left shoulder button at
+the title for a 912 m descent through the pines. Draft Blue, manage
+grip through the bends and read the windsocks on the bridge. Follow
+the trucks across the joints in the Rail replay.
+
+[Race all three drops](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/skybreak-speed-trap-0.60.0.mp4) · [Watch the bridge pass and replay](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/foreshore-pass-0.60.0.mp4)
+
 ## 0.59.0
 
 **Skybreak** adds High Wire. Select River Run and tap Jump on the

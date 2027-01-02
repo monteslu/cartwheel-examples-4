@@ -39,7 +39,10 @@ export function surface(ctx) {
   const tide = y.add(sin(u.mul(5.1).add(seed.mul(.413))).mul(.22));
   const breaker = mix(mix(pip, trim, inside(abs(tide.add(.16)).sub(.49))), accent,
     inside(abs(tide.add(.366)).sub(.074)));
-  const graphic = select(uv.w.lessThan(.5), sunrise, select(uv.w.lessThan(1.5), wing, breaker));
+  const rings = inside(min(abs(u.sub(.28)).sub(.101),abs(u.sub(.716)).sub(.106)));
+  const warning = mix(mix(base,trim,rings),accent,inside(u.sub(.063)));
+  const graphic = select(uv.w.lessThan(.5), sunrise,
+    select(uv.w.lessThan(1.5), wing, select(uv.w.lessThan(2.5),breaker,warning)));
 
   const border = min(min(u, u.oneMinus()), min(v,v.oneMinus()).mul(3.1));
   const hem = inside(border.sub(.019));

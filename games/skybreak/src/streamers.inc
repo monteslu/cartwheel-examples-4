@@ -4,10 +4,19 @@ enum { FLAG_ROWS = 32, FLAG_COLS = 12, FLAG_VERTS = 6 * FLAG_ROWS * FLAG_COLS };
 typedef struct {
   P top, axis, out, wind;
   float phase, light;
-  int start;
+  int start, split;
 } TimingPole;
 static TimingPole timing[2][2];
 static t3_mesh *riverGate[2];
+static t3_mesh *speedPosts[TRAPS];
+// Each tapered pole has an aluminium sleeve and two reflective cuffs.
+// Retain its unbent section so a scrub through replay is reversible.
+enum { POLE_POINTS = (8 + 9 + 8 + 8) * 12 };
+typedef struct {
+  P foot, base[POLE_POINTS];
+} Spring;
+static Spring shafts[TRAPS][2 * TRAP_BEAMS];
+static TimingPole slalom[TRAPS][2 * TRAP_BEAMS];
 
 static void billow(TimingPole p, int tick, P *position, Tint *colour) {
   float t = tick / 60.f;
@@ -16,7 +25,7 @@ static void billow(TimingPole p, int tick, P *position, Tint *colour) {
   // sideways. The length of the fabric stays fixed as a fold passes.
   for (int y = 0; y <= FLAG_ROWS; y++) {
     float v = (float)y / FLAG_ROWS;
-    P knot = add(p.top, mul(p.axis, -.162f - 2.416f * v));
+    P knot = add(p.top, mul(p.axis, -.162f - (p.split ? 1.74f : 2.416f) * v));
     cloth[y][0] = knot;
     float gust = .31f + .17f * sinf(3.77f * t + p.phase - v);
     for (int x = 1; x <= FLAG_COLS; x++) {
@@ -26,8 +35,19 @@ static void billow(TimingPole p, int tick, P *position, Tint *colour) {
       float yaw = gust + .71f * wave * u + .18f * fold;
       float sag = -.236f * u + .084f * fold;
       P seam = add(add(p.out, mul(p.wind, yaw)), mul(p.axis, sag));
-      knot = add(knot, mul(unit(seam), .637f / FLAG_COLS));
+      knot = add(knot, mul(unit(seam), (p.split ? .493f : .637f) / FLAG_COLS));
       cloth[y][x] = knot;
+    }
+  }
+  if (p.split) {
+    // Bend the actual courses of cloth along the white chevrons.
+    // Both dyes use the very same edge even at arm's length.
+    for (int y = 0; y <= FLAG_ROWS; y++) {
+      float crease = fminf(1, fminf(y / 9.f, (FLAG_ROWS - y) / 10.f));
+      for (int x = 0; x <= FLAG_COLS; x++) {
+        float rise = .169f * crease * (1 - fabsf(2.f * x / FLAG_COLS - 1));
+        cloth[y][x] = add(cloth[y][x], mul(p.axis, rise));
+      }
     }
   }
   for (int y = 0; y < FLAG_ROWS; y++) {
@@ -38,8 +58,16 @@ static void billow(TimingPole p, int tick, P *position, Tint *colour) {
       unsigned dye = x == 0 || x == FLAG_COLS - 1  ? 0xea5114
                      : ((y / 4 + (x - 1) / 5) & 1) ? 0xf5f3ec
                                                    : 0x101725;
+      if (p.split) {
+        dye = (y >= 12 && y < 15) || (y >= 19 && y < 22) ? 0xfffbeb
+              : y < 2 || y >= FLAG_ROWS - 2              ? 0x111d29
+              : x == 0 || x == FLAG_COLS - 1             ? 0xb73417
+                                                         : 0xfc4a19;
+      }
       // Diffuse transmission through the weave lights the reverse side.
+      float thread = 1 + .025f * sinf(x * 11.4f + y * 7.6f) + .018f * cosf(3.56f * y);
       Tint col = irradiance(t3_color_hex(dye), (.12f + .61f * shine) * p.light, .29f);
+      col = lit(col, thread);
       const P face[] = {a, b, c, c, d, a};
       for (int i = 0; i < 6; i++) {
         *position++ = face[i];
@@ -68,11 +96,45 @@ static void raceFlags(int wire, float station) {
     if (n + FLAG_VERTS > MAXV)
       CW_FATAL("Timing poles exceed the course batch");
     timing[wire][i] =
-        (TimingPole){tip, axis, out, unit(cross(axis, out)), i ? 1.2f : 5.34f, cloudCover(tip), n};
+        (TimingPole){tip, axis, out, unit(cross(axis, out)), i ? 1.2f : 5.34f, cloudCover(tip), n, 0};
     billow(timing[wire][i], 0, xyz + n, rgb + n);
     n += FLAG_VERTS;
   }
   riverGate[wire] = (t3_mesh *)flush();
+}
+static void speedFlags(int index) {
+  const Drop *run = &speedTraps[index];
+  for (int j = 0; j < TRAP_BEAMS; ++j) {
+    Beam gate = run->beams[j];
+    bool split = j + 1 < TRAP_BEAMS;
+    float angle = bearing(gate.s);
+    P up = uphillNormal(gate.s, incline(gate.s));
+    for (int step = 0; step < 2; step++) {
+      int side = step * 2 - 1;
+      P foot = ground(gate.s, gate.line + side * (gate.radius + .052f));
+      P out = lateral(angle, side);
+      P axis = unit(add(up, mul(out, .155f)));
+      P tip = add(foot, mul(axis, split ? 2.83f : 3.64f));
+      int start = n;
+      rod(add(foot, mul(axis, -.35f)), tip, .051f, .028f, 0x16252c, 8);
+      rod(add(foot, mul(axis, -.12f)), add(foot, mul(axis, .31f)), .071f, .06f, 0xfa5816, 9);
+      rod(add(foot, mul(axis, .32f)), add(foot, mul(axis, .41f)), .052f, .049f, 0xfbf4e2, 8);
+      rod(add(tip, mul(axis, -.13f)), tip, .038f, .037f, 0xff5c13, 8);
+      if (n + FLAG_VERTS > MAXV)
+        CW_FATAL("Speed Trap flags exceed course batch");
+      Spring *pole = &shafts[index][j * 2 + step];
+      if (n - start != POLE_POINTS)
+        CW_FATAL("Speed Trap shaft geometry changed");
+      pole->foot = foot;
+      memcpy(pole->base, xyz + start, sizeof pole->base);
+      TimingPole *flag = &slalom[index][j * 2 + step];
+      *flag = (TimingPole){
+          tip, axis, out, unit(cross(axis, out)), .19f * gate.s + side * 1.38f, cloudCover(tip), n, split};
+      billow(*flag, 0, xyz + n, rgb + n);
+      n += FLAG_VERTS;
+    }
+  }
+  speedPosts[index] = (t3_mesh *)flush();
 }
 static void riverFinish(void) {
   riverGate[0] = riverGate[1] = NULL;
@@ -80,6 +142,38 @@ static void riverFinish(void) {
     return;
   raceFlags(0, RIVER_FINISH);
   raceFlags(1, WIRE_FINISH);
+  for (int i = 0; i < TRAPS; ++i)
+    speedFlags(i);
+}
+// A slalom post hinges at the base when the bar comes past. The
+// wake travels with the wheel, then dies out behind it. Evaluate at
+// replay distance so pause and rewind do not add energy to the spring.
+static void deflectPost(TimingPole *p, int index, P *positions) {
+  int id = g.trap.id - 1;
+  Spring *shaft = &shafts[id][index];
+  Beam gate = speedTraps[id].beams[index / 2];
+  float side = index % 2 ? 1 : -1;
+  float d = wheelDistance(g.s) - wheelDistance(gate.s);
+  float gap = gate.radius - (g.x - gate.line) * side;
+  float caught = turnProgress((.41f - gap) / .43f) * turnProgress((gap + .62f) / .54f);
+  float age = fmaxf(0, d + .16f) / fmaxf(4, g.bike.speed);
+  float flutter = age > .9f ? 0 : cosf(age * 19) * expf(-age * 6.3f);
+  float load = turnProgress((d + 1.65f) / 1.41f) * flutter * (.035f + .56f * caught);
+  P *first = positions + p->start - POLE_POINTS;
+  if (fabsf(load) < .0003f) {
+    memcpy(first, shaft->base, sizeof shaft->base);
+    return;
+  }
+  P turn = unit(add(p->out, mul(p->wind, -.43f * side)));
+  P axis = unit(add(p->axis, mul(turn, load)));
+  P shift = t3_vec3_sub(axis, p->axis);
+  for (int k = 0; k < POLE_POINTS; k++) {
+    P vertex = shaft->base[k];
+    first[k] = add(vertex, mul(shift, dot(t3_vec3_sub(vertex, shaft->foot), p->axis)));
+  }
+  p->top = add(p->top, mul(shift, p->split ? 2.83f : 3.64f));
+  p->axis = axis;
+  p->out = unit(add(p->out, mul(axis, -dot(axis, p->out))));
 }
 static void timeRiver(void) {
   if (!riverGate[0])
@@ -88,12 +182,22 @@ static void timeRiver(void) {
   riverGate[!wire]->base.visible = false;
   t3_mesh *gate = riverGate[wire];
   gate->base.visible = g.river.active;
-  if (!g.river.active || g.s < raceLine(&g) - 96)
+  for (int i = 0; i < TRAPS; ++i)
+    speedPosts[i]->base.visible = i + 1 == g.trap.id;
+  TimingPole *poles = timing[wire];
+  int count = 2;
+  if (g.trap.id) {
+    gate = speedPosts[g.trap.id - 1];
+    poles = slalom[g.trap.id - 1];
+    count = 2 * TRAP_BEAMS;
+  } else if (!g.river.active || g.s < raceLine(&g) - 96)
     return;
   t3_attribute *pos = gate->geometry->attributes[T3_ATTR_POSITION];
   t3_attribute *color = gate->geometry->attributes[T3_ATTR_COLOR];
-  for (int i = 0; i < 2; i++) {
-    TimingPole p = timing[wire][i];
+  for (int i = 0; i < count; i++) {
+    TimingPole p = poles[i];
+    if (g.trap.id)
+      deflectPost(&p, i, (P *)pos->array);
     billow(p, g.tick, (P *)pos->array + p.start, (Tint *)color->array + p.start);
   }
   pos->version++;

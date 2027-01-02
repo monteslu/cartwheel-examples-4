@@ -41,13 +41,13 @@ static void wetMirror(const Race *r, P origin, P forward) {
   P look = add(eyePoint, F);
   t3_object_look_at(runoffEye, look.x, look.y, look.z);
   t3_object_set_position(sky, eyePoint.x, eyePoint.y, eyePoint.z);
-  for (int part = 0; part < COUNT; part++)
+  for (int part = builtFrom; part < COUNT; part++)
     pavement[part]->visible = false;
   t3_renderer_set_render_target(render, runoffView);
   t3_renderer_render(render, world, runoffEye);
   t3_renderer_set_render_target(render, NULL);
   t3_renderer_reset_bindings(render);
-  for (int part = 0; part < COUNT; part++)
+  for (int part = builtFrom; part < COUNT; part++)
     pavement[part]->visible = true;
   t3_object_set_position(sky, origin.x, origin.y, origin.z);
   cw_surface_set_texture(seal, "fsseal", "puddle", runoffView->texture);

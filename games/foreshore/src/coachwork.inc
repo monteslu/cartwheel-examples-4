@@ -273,7 +273,7 @@ static void reflectTraffic(const Race *run, int car) {
   float t = traffic(car, run->ticks), d = t - run->s;
   P p = at(t, lane(car), 1.13f);
   p.z += .843f;
-  float mix = solo(run) ? 0 : ease((53 - d) / 22) * ease((d + 14) / 8);
+  float mix = !motorRoad(run) ? 0 : ease((53 - d) / 22) * ease((d + 14) / 8);
   cw_surface_set_global("fstraffic", "probeEye", (float[]){p.x, p.y, p.z, mix}, 4);
   if (mix <= 0)
     return;
@@ -282,10 +282,10 @@ static void reflectTraffic(const Race *run, int car) {
     shown[i] = cars[i]->visible;
     cars[i]->visible = false;
   }
-  for (int i = 0; i < COUNT; i++) {
+  for (int i = builtFrom; i < COUNT; i++) {
     save[i] = sections[i]->visible;
     float ahead = FIRST + i * SECTION - t;
-    sections[i]->visible = ahead < 75 && ahead + SECTION > -178;
+    sections[i]->visible = i >= GULL && ahead < 75 && ahead + SECTION > -178;
   }
   t3_object_set_position(oncoming, p.x, p.y, p.z);
   t3_object_look_at(oncoming, p.x, p.y + .563f, p.z + 1);
@@ -295,6 +295,6 @@ static void reflectTraffic(const Race *run, int car) {
   t3_renderer_reset_bindings(render);
   for (int i = 0; i < CARS; i++)
     cars[i]->visible = shown[i];
-  for (int i = 0; i < COUNT; i++)
+  for (int i = builtFrom; i < COUNT; i++)
     sections[i]->visible = save[i];
 }

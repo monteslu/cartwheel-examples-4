@@ -10,6 +10,7 @@ export const params = {
   slopes: { ...page, srgb: false, wrap: 'repeat' },
   valley: page,
   beds: { ...page, wrap: 'repeat' },
+  field: { ...page, wrap: 'repeat', srgb: false },
 };
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
@@ -71,15 +72,33 @@ export function surface({ TSL, p, base, caster }) {
   // samples include their own sun angle and occlusion by the facing ridge.
   const evening = smoothstep(0.344, 0.574, p.sun.y).oneMinus().toVar();
   const grain = chips.mul(0.46);
+  // A clump of trees covers several survey texels. Resolve the
+  // broken edges of each stand in metres, keeping an independent
+  // projection along the fall line on steeper slopes.
+  const clump = texture(p.field, a.add(vein.rg.mul(208)).mul(0.0000298))
+    .sub(0.5)
+    .toVar();
+  const hollow = texture(p.field, f.add(clump.xy.mul(93)).mul(0.000108))
+    .sub(0.5)
+    .toVar();
+  const crowns = texture(p.field, ground.add(hollow.zw.mul(23)).mul(0.000397))
+    .sub(0.5)
+    .toVar();
+  const trees = clump.x.mul(0.132).add(hollow.a.mul(0.132)).add(crowns.g.mul(0.143));
   const low = survey.a.add(grain.mul(0.11));
-  const field = smoothstep(0.23, 0.482, low);
-  const stone = smoothstep(0.48, 0.644, low);
-  const snow = smoothstep(0.74, 0.97, low);
+  const field = smoothstep(0.268, 0.432, low.add(trees));
+  const scree = low.add(clump.z.mul(0.061)).add(hollow.r.mul(0.052)).add(crowns.b.mul(0.046));
+  const stone = smoothstep(0.51, 0.674, scree);
+  // Snow settles on shelves. Exposed granite interrupts the ice
+  // across steep chutes, even along a distant white outline.
+  const drift = scree.add(hollow.g.mul(0.121)).add(crowns.r.mul(0.058));
+  const snow = smoothstep(0.693, 0.834, drift);
   const lake = smoothstep(0.026, 0.125, survey.a).oneMinus();
-  const fir = vec3(0.041, 0.076, 0.054);
-  const pasture = vec3(0.198, 0.223, 0.088);
-  const rock = vec3(0.245, 0.228, 0.216);
-  const ice = vec3(0.899, 0.924, 0.953);
+  const bark = crowns.x.mul(0.98).add(hollow.z.mul(0.7)).add(clump.y.mul(0.54)).add(0.86);
+  const fir = vec3(0.022, 0.067, 0.057).mul(max(0.31, bark));
+  const pasture = vec3(0.151, 0.209, 0.065).mul(crowns.g.mul(0.35).add(clump.y.mul(0.48)).add(1));
+  const rock = mix(vec3(0.124, 0.127, 0.139), vec3(0.239, 0.218, 0.188), clump.y.add(0.5));
+  const ice = vec3(0.859, 0.913, 0.989);
   const biome = mix(mix(mix(fir, pasture, field), rock, stone), ice, snow);
   const cloud = cloudLight(TSL, ground.mul(0.215).add(layer.rg.mul(593)))
     .mul(0.74)
@@ -88,9 +107,10 @@ export function surface({ TSL, p, base, caster }) {
   const intensity = mix(survey.r, survey.g, evening).mul(mix(cloud, 1, clear));
   const morning = vec3(2.28, 1.946, 1.541);
   const late = vec3(3.02, 1.977, 1.059);
-  const fill = mix(vec3(0.233, 0.319, 0.48), vec3(0.196, 0.255, 0.419), evening);
+  const fill = mix(vec3(0.156, 0.251, 0.422), vec3(0.164, 0.212, 0.386), evening);
   const diffuse = mix(morning, late, evening).mul(intensity).add(fill.mul(survey.b));
-  const ridge = biome.mul(grain.mul(0.87).add(1)).mul(diffuse);
+  const relief = grain.mul(0.77).add(hollow.z.mul(0.219)).add(crowns.b.mul(0.18));
+  const ridge = biome.mul(relief.mul(snow.mul(-0.61).add(1)).add(1)).mul(diffuse);
   // Wind breaks the reflection into patches of smooth and rough water
   // in the lee of the many islands. The reflection lightens toward the sky.
   const glass = mix(vec3(0.044, 0.113, 0.162), vec3(0.253, 0.421, 0.568), fresnel)
@@ -105,10 +125,10 @@ export function surface({ TSL, p, base, caster }) {
     .add(density(h))
     .add(density(eye.add(h).mul(0.5)).mul(4))
     .div(6);
-  const thickness = bank.mul(mix(0.000043, 0.000051, evening)).add(0.000012);
+  const thickness = bank.mul(mix(0.000036, 0.000046, evening)).add(0.0000081);
   const transmission = exp(d.mul(thickness).negate());
   const range = smoothstep(8200, 42300, d);
-  const blue = mix(vec3(0.104, 0.166, 0.237), vec3(0.22, 0.344, 0.506), range);
+  const blue = mix(vec3(0.057, 0.106, 0.187), vec3(0.147, 0.289, 0.519), range);
   const forward = pow(cosine, 5).mul(0.272);
   const veil = mix(blue, blue.mul(vec3(1.073, 0.907, 0.839)), evening);
   const haze = veil.add(mix(vec3(0.73, 0.642, 0.48), vec3(1.43, 0.77, 0.402), evening).mul(forward));

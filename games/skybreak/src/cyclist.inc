@@ -247,6 +247,15 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
     tuck = fmaxf(tuck, .19f * drop);
   }
   float fold = 0;
+  if (rig == &rigs[1] && g.trail && !g.flip) {
+    // Load the outside leg, then hinge at the hips. Unfold the
+    // elbows under braking. The hands stay on the authored grips.
+    float speed = turnProgress((g.bike.speed - 9.4f) / 16.8f);
+    float racing =
+        speed * g.tuck * (1 - turnProgress(g.brakePull * 1.7f)) * (1 - turnProgress(g.frontLift / .16f));
+    brace += (1 - brace) * turnProgress(racing / .26f);
+    fold = .81f * turnProgress((racing - .26f) / .74f) * (1 - .31f * fabsf(g.lean));
+  }
   if (inversion > 0) {
     // Draw the heels and shoulders back on takeoff, tuck through
     // inversion, then extend the arms to absorb the landing.

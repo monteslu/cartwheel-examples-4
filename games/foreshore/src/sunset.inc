@@ -10,14 +10,18 @@ static t3_camera *oncoming;
 static t3_render_target *depths;
 static t3_camera *solar;
 static t3_scene *casters;
+static t3_scene *distantCasters;
+static t3_camera *distantSun;
+static t3_render_target *skyline;
+static t3_material *distantFoliage, *distantSolid;
 static t3_texture *grain, *tracks, *packFilm;
 enum { MARK_W = 640, MARK_H = 512, PAD_W = 160, PACK_W = MARK_W + PAD_W };
 static t3_texture *newTracks(int width);
 static P sun, across, below;
 typedef struct {
-  t3_mesh *mesh, *shade;
+  t3_mesh *mesh, *shade, *distant;
 } Projection;
-static Projection projections[768];
+static Projection projections[1536];
 static int projectionCount;
 
 static t3_material *layer(const char *name, const cw_surface_param *params, int count) {
@@ -38,14 +42,29 @@ static void beam(const char *name, t3_material *material) {
   direction(name, "crossU", mul(across, 1.f / 27));
   direction(name, "crossV", mul(below, 1.f / 12));
   cw_surface_set_texture(material, name, "depths", depths->texture);
+  cw_surface_set_texture(material, name, "skyline", skyline->texture);
 }
 #define LAMP_PARAMS                                                                                          \
   {"bulb", CW_SURFACE_VEC4}, {"forward", CW_SURFACE_VEC3}, { "lateral", CW_SURFACE_VEC3 }
-#define BEAM_PARAMS                                                                                          \
+#define PORT_PARAMS                                                                                          \
   {"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}, {"crossU", CW_SURFACE_VEC3},                       \
       {"crossV", CW_SURFACE_VEC3}, {"depths", CW_SURFACE_TEXTURE}, {                                         \
     "squall", CW_SURFACE_VEC2                                                                                \
   }
+#define BEAM_PARAMS                                                                                          \
+  PORT_PARAMS, { "skyline", CW_SURFACE_TEXTURE }
+// Both volumes share a centre and the same geometry. This material
+// encodes depth over the full 320 m of the wider sun camera.
+static t3_material *distantShade(const char *name) {
+  t3_material *m = t3_mesh_lambert_material_new(0xffffff);
+  m->side = T3_DOUBLE_SIDE;
+  m->fog = false;
+  if (!cw_surface_apply(m, name))
+    CW_FATAL("Foreshore wide shadow unavailable");
+  P light = mul(sun, 96.f / 320);
+  cw_surface_set(m, name, "sun", (float[]){light.x, light.y, light.z}, 3);
+  return m;
+}
 static void sunset(void) {
   sun = unit(PT(.555f, .08f, -.83f));
   across = unit(cross(PT(0, 1, 0), sun));
@@ -54,6 +73,9 @@ static void sunset(void) {
   solar = t3_orthographic_camera_new(-13.5f, 13.5f, 6, -6, .01f, 96);
   t3_render_target_options options = t3_render_target_options_default();
   depths = t3_render_target_new(3072, 1536, &options);
+  distantCasters = t3_scene_new();
+  distantSun = t3_orthographic_camera_new(-67.5f, 67.5f, 30, -30, .01f, 320);
+  skyline = t3_render_target_new(3072, 1536, &options);
   static const cw_surface_param shadowParams[] = {{"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}};
   silhouette = layer("fsshadow", shadowParams, 2);
   direction("fsshadow", "sun", sun);
@@ -92,7 +114,7 @@ static void sunset(void) {
                                                 {"rival", CW_SURFACE_VEC4},
                                                 {"frontPair", CW_SURFACE_VEC4},
                                                 {"backPair", CW_SURFACE_VEC4},
-                                                {"palm", CW_SURFACE_VEC2},
+                                                {"palms", CW_SURFACE_VEC4},
                                                 {"blueFront", CW_SURFACE_VEC4},
                                                 {"blueRear", CW_SURFACE_VEC4},
                                                 {"tracks", CW_SURFACE_TEXTURE},
@@ -101,12 +123,13 @@ static void sunset(void) {
                                                 {"violet", CW_SURFACE_VEC4},
                                                 {"mint", CW_SURFACE_VEC4},
                                                 {"echo", CW_SURFACE_VEC4},
-                                                {"bluePalm", CW_SURFACE_VEC2},
                                                 {"puddleEye", CW_SURFACE_VEC4},
                                                 {"puddleR", CW_SURFACE_VEC3},
                                                 {"puddleU", CW_SURFACE_VEC3},
                                                 {"puddleF", CW_SURFACE_VEC3},
                                                 {"puddle", CW_SURFACE_TEXTURE}};
+  _Static_assert(sizeof roadParams / sizeof *roadParams <= 32,
+                 "Road exceeds the cart surface parameter limit");
   seal = layer("fsseal", roadParams, sizeof roadParams / sizeof *roadParams);
   cw_res_texture(surface[ROAD])->anisotropy = 12;
   cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));
@@ -151,6 +174,9 @@ static void sunset(void) {
   dapple = layer("fsdapple", leafParams, 3);
   cw_surface_set_texture(dapple, "fsdapple", "atlas", cw_res_texture(surface[FLORA]));
   direction("fsdapple", "sun", sun);
+  distantFoliage = distantShade("fsdapple");
+  distantSolid = distantShade("fsshadow");
+  cw_surface_set_texture(distantFoliage, "fsdapple", "atlas", cw_res_texture(surface[FLORA]));
   static const cw_surface_param carParams[] = {BEAM_PARAMS,
                                                {"panorama", CW_SURFACE_TEXTURE},
                                                {"grain", CW_SURFACE_TEXTURE},
@@ -182,7 +208,10 @@ static void cast(t3_mesh *mesh) {
   t3_mesh *shade = t3_mesh_new(mesh->geometry, mesh->materials[0] == foliage ? dapple : silhouette);
   t3_object_add((t3_object *)casters, shade);
   t3_release(shade);
-  projections[projectionCount++] = (Projection){mesh, shade};
+  t3_mesh *wide = t3_mesh_new(mesh->geometry, mesh->materials[0] == foliage ? distantFoliage : distantSolid);
+  t3_object_add((t3_object *)distantCasters, wide);
+  t3_release(wide);
+  projections[projectionCount++] = (Projection){mesh, shade, wide};
 }
 static void footprint(const char *name, float x, float s, float yaw) {
   cw_surface_set(seal, "fsseal", name, (float[]){x, s, cosf(yaw), sinf(yaw)}, 4);
@@ -190,9 +219,9 @@ static void footprint(const char *name, float x, float s, float yaw) {
 static void projectSun(P origin) {
   // Snap to texel centres to stabilise the grid as the rider crosses
   // the whole kilometre, especially along the narrow edge of a rail.
-  float u = dot(origin, across) * 3072 / 27.f, v = dot(origin, below) * 1536 / 12.f;
+  float u = dot(origin, across) * 3072 / 135.f, v = dot(origin, below) * 1536 / 60.f;
   origin =
-      add(origin, add(mul(across, (roundf(u) - u) * 27 / 3072), mul(below, (roundf(v) - v) * 12 / 1536)));
+      add(origin, add(mul(across, (roundf(u) - u) * 135 / 3072), mul(below, (roundf(v) - v) * 60 / 1536)));
   direction("fsseal", "lightAt", origin);
   direction("fszinc", "lightAt", origin);
   direction("fsboard", "lightAt", origin);
@@ -209,8 +238,11 @@ static void projectSun(P origin) {
     pair.shade->base.visible = !pair.mesh->materials[0]->transparent;
     for (const t3_object *o = &pair.mesh->base; o && pair.shade->base.visible; o = o->parent)
       pair.shade->base.visible = o->visible;
-    if (pair.shade->base.visible)
+    pair.distant->base.visible = pair.shade->base.visible;
+    if (pair.shade->base.visible) {
       t3_object_set_matrix_world(pair.shade, &pair.mesh->base.matrix_world);
+      t3_object_set_matrix_world(pair.distant, &pair.mesh->base.matrix_world);
+    }
   }
   P source = add(origin, mul(sun, 48));
   solar->base.up = mul(below, -1);
@@ -219,9 +251,22 @@ static void projectSun(P origin) {
   t3_renderer_set_clear_color(render, 0, 0);
   t3_renderer_set_render_target(render, depths);
   t3_renderer_render(render, casters, solar);
+  source = add(origin, mul(sun, 160));
+  distantSun->base.up = solar->base.up;
+  t3_object_set_position(distantSun, source.x, source.y, source.z);
+  t3_object_look_at(distantSun, origin.x, origin.y, origin.z);
+  t3_renderer_set_render_target(render, skyline);
+  t3_renderer_render(render, distantCasters, distantSun);
   t3_renderer_set_render_target(render, NULL);
 }
 static void clearSunset(void) {
+  cw_surface_remove(distantFoliage, "fsdapple");
+  cw_surface_remove(distantSolid, "fsshadow");
+  t3_release(distantCasters);
+  t3_release(distantFoliage);
+  t3_release(distantSolid);
+  t3_release(distantSun);
+  t3_release(skyline);
   cw_surface_remove(steel, "fszinc");
   t3_release(steel);
   cw_surface_remove(seal, "fsseal");

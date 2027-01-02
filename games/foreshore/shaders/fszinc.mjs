@@ -14,8 +14,16 @@ export function surface(ctx) {
     normalize,abs,max,select,pow,smoothstep,mix,clamp }=TSL;
   const alloy=attribute('alloy','vec4');
   const normal=attribute('webNormal','vec3');
-  const section=attribute('section','vec2');
-  const station=section.x, level=section.y;
+  const profile=attribute('section','vec2');
+  // Keep calibrated streak heights on the curved rail. The broad end
+  // plates of the towers and their caps need two independent axes,
+  // including on faces exactly perpendicular to the centre line.
+  const level=profile.y;
+  const front=abs(normal.z).greaterThan(max(abs(normal.x),abs(normal.y)));
+  const horizontal=abs(normal.y).greaterThan(max(abs(normal.x),abs(normal.z)));
+  const station=select(front,positionWorld.x,profile.x);
+  const elevation=select(horizontal,positionWorld.x,level);
+  const section=vec2(station,elevation);
   const zone=i=>smoothstep(.06,.68,abs(alloy.a.sub(i))).oneMinus();
   const web=zone(0), channel=zone(1), bolt=zone(2), lap=zone(3), spacer=zone(4), lens=zone(5);
   const wave=web.add(lap);
@@ -26,15 +34,16 @@ export function surface(ctx) {
   // Zinc spangles, sheltered dirt, broken tide marks and darker scuffs
   // are sampled at different scales. Neither road section nor post is
   // a texture origin. Streaks bridge the galvanized lap joints.
-  const stretch=field(vec2(station.mul(.087),level.mul(1.19)));
+  const stretch=field(vec2(station.mul(.087),elevation.mul(1.19)));
   const spray=field(section.mul(vec2(.491,4.87)).add(stretch.rg.mul(.834)));
-  const rust=field(vec2(station.mul(16.87).add(level.mul(1.29)),level.mul(6.18).sub(station.mul(3.53)))
+  const rust=field(vec2(station.mul(16.87).add(elevation.mul(1.29)),elevation.mul(6.18).sub(station.mul(3.53)))
     .add(stretch.ba.mul(2.87)).add(spray.gb.mul(.918)));
-  const crystal=field(vec2(station.mul(144.79).add(level.mul(56.41)),level.mul(95.31).sub(station.mul(26.2)))
+  const crystal=field(vec2(station.mul(144.79).add(elevation.mul(56.41)),elevation.mul(95.31).sub(station.mul(26.2)))
     .add(rust.zy.mul(.893)));
-  const scour=field(vec2(station.mul(1.82),level.mul(57.12).add(station.mul(.0441))).add(spray.rg.mul(.739)));
+  const scour=field(vec2(station.mul(1.82),elevation.mul(57.12).add(station.mul(.0441))).add(spray.rg.mul(.739)));
   const sand=field(section.mul(vec2(14.1,143.71)).add(rust.zw.mul(.514)));
-  const rough=crystal.r.mul(.314).add(crystal.b.mul(.376)).add(sand.a.mul(.175)).add(scour.r.mul(.179));
+  const rough=crystal.r.mul(.314).add(crystal.b.mul(.376)).add(sand.a.mul(.175))
+    .add(scour.r.mul(.179).mul(wave));
   const lead=spray.r.add(stretch.a.mul(.932)).add(rust.g.mul(.523));
   const gouge=smoothstep(.111,.436,scour.a.add(sand.g.mul(.85)))
     .mul(smoothstep(-.034,.371,spray.g.add(stretch.r.mul(.666))));
@@ -50,7 +59,11 @@ export function surface(ctx) {
   const mud=smoothstep(.051,.387,level.add(rough.mul(.115))).oneMinus().mul(channel);
   const streak=clamp(flow.mul(.574).add(lap.mul(.167)).add(salt.mul(.743)).add(mud),0,.957);
   const under=vec3(.072,.032,.018).mul(rough.mul(1.14).add(1));
-  const raw=alloy.rgb.mul(rough.add(1)).mul(spray.g.mul(.362).add(stretch.r.mul(.26)).add(1));
+  const intact=alloy.rgb.mul(rough.add(1)).mul(spray.g.mul(.362).add(stretch.r.mul(.26)).add(1));
+  const tarnish=field(section.mul(vec2(4.721,1.476)).add(spray.rb.mul(.601)));
+  const peel=smoothstep(.336,.658,tarnish.g.add(rust.w.mul(.618)).add(rough.mul(.45)))
+    .mul(channel).mul(smoothstep(.01,.286,stretch.w.add(spray.x.mul(.91))));
+  const raw=mix(intact,vec3(.133,.049,.024).mul(tarnish.r.add(.714)),peel);
   const dull=mix(raw,under,streak).add(vec3(.399,.446,.465).mul(scale));
   const steel=mix(dull,vec3(.009,.011,.017),scrape);
 
@@ -74,5 +87,16 @@ export function surface(ctx) {
   const environment=horizon.mul(shine).add(beam.mul(flash).mul(shine.mul(1.24)));
   const emission=alloy.rgb.mul(lens).mul(1.41);
   const flat=steel.mul(illum).add(environment.mul(spacer.oneMinus())).add(emission);
-  return air(ctx,flat,lowBeams(ctx,N,eye,steel,shine));
+  // Poured abutments collect rust under the cable shoes. Project the
+  // cement aggregate over all faces, including the sloping end faces.
+  const footprint=vec2(positionWorld.z.mul(.586).add(positionWorld.x),
+    positionWorld.y.sub(positionWorld.z.mul(.672)));
+  const broken=field(footprint.mul(6.27));
+  const pores=field(footprint.mul(136).add(broken.zx));
+  const streaks=field(footprint.mul(vec2(2.517,.86)).add(broken.xy.mul(.32)));
+  const stains=smoothstep(.027,.441,streaks.r.add(broken.g.mul(.61)).add(pores.x.mul(.329)));
+  const grain=pores.z.mul(.841).add(broken.w.mul(.426)).add(streaks.w.mul(.41)).add(1);
+  const cement=alloy.rgb.mul(grain).mul(illum)
+    .mul(mix(vec3(1),vec3(.553,.362,.237),stains));
+  return air(ctx,mix(flat,cement,zone(6)),lowBeams(ctx,N,eye,steel,shine));
 }

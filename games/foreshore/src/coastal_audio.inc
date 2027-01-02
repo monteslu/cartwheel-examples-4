@@ -1,6 +1,23 @@
 // Road contact, the rush of the air, a passing engine and the growl
 // of a wheel moving sideways have separate speed and pan controls.
-enum { WHEELS, AIRFLOW, SLIP, MOTOR, PASSBY, SURF, KICK, HIT, SNAP, TIMER, RAIN_L, RAIN_R, WASH, SOURCES };
+enum {
+  WHEELS,
+  AIRFLOW,
+  SLIP,
+  MOTOR,
+  PASSBY,
+  SURF,
+  KICK,
+  HIT,
+  SNAP,
+  TIMER,
+  RAIN_L,
+  RAIN_R,
+  WASH,
+  JOINT,
+  SOURCES
+};
+static bool continuousSound(int source) { return source < KICK || (source >= RAIN_L && source <= WASH); }
 static cw_voice sound[SOURCES];
 static cw_voice rivalWheels[PACK_RIVALS], rivalSlip[PACK_RIVALS];
 static float riderPan, riderGain;
@@ -8,7 +25,7 @@ static cw_sound sample[SOURCES];
 static float motorPitch;
 static cw_sound sampleFoley(int source) {
   enum { RATE = 24000, JOIN = 1200 };
-  bool loop = source < KICK || source >= RAIN_L;
+  bool loop = continuousSound(source);
   int n = loop ? RATE * 3 + source * 2311 : source == HIT ? 18132 : 6529;
   float *pcm = malloc(n * sizeof *pcm);
   if (!pcm)
@@ -61,6 +78,18 @@ static cw_sound sampleFoley(int source) {
     case KICK:
       v = (.39f * r + .54f * sinf(phase * (181 - 271 * t))) * expf(-28 * t) + .47f * air * expf(-12 * t);
       break;
+    case JOINT:
+      // Short, slightly hollow double knock as the two trucks cross
+      // the bridge joint. Pitch controls the spacing at riding speed.
+      for (int truck = 0; truck < 2; truck++) {
+        float a = t - truck * .0271f;
+        if (a < 0)
+          continue;
+        float attack = (.371f * r + .519f * air) * expf(-197 * a);
+        float ring = .252f * sinf(1072 * a) * expf(-32 * a) + .179f * sinf(3118 * a) * expf(-97 * a);
+        v += (attack + ring) * (truck ? .831f : 1);
+      }
+      break;
     case TIMER:
       // Photocell confirmation, brief enough to hear the wheels over it.
       v = (.38f * sinf(phase * 1124) + .127f * sinf(phase * 2216)) * expf(-22 * t) +
@@ -109,7 +138,7 @@ static void setupAudio(void) {
   for (int k = 0; k < SOURCES; k++) {
     if (k != WHEELS)
       sample[k] = sampleFoley(k);
-    if (k < KICK || k >= RAIN_L) {
+    if (continuousSound(k)) {
       sound[k] = cw_audio_play(sample[k], &(cw_play_desc){.loop = true, .volume = .001f});
       cw_voice_set_volume(sound[k], 0);
     }
@@ -175,6 +204,7 @@ static void foley(bool active) {
                 (!drill.state || drill.state == IN_CONTROL ||
                  (drill.state == COUNTDOWN && drill.countdown <= drill.mark));
   float v = run->speed, wind = ease((v - 5) / 26);
+  float gust = run->mode == HIGH_PASS ? passWind(run->s, run->ticks) : 0;
   pursuitSound(run, riding, rate);
   int elapsed = drill.state ? practiceFinish : finishTicks;
   float rollOutGain =
@@ -183,14 +213,16 @@ static void foley(bool active) {
   if (rollOutGain > 0)
     rate = .338f + .326f * expf(-elapsed * .009f);
   cw_voice_set_pitch(sound[WHEELS], rate * (.32f + .037f * v));
-  cw_voice_set_volume(sound[SLIP],
-                      riding ? (.449f * run->slide + .136f * run->penalty + .255f * run->pack.pressure) : 0);
+  cw_voice_set_volume(sound[SLIP], riding ? (.449f * run->slide + .136f * run->penalty +
+                                             .255f * run->pack.pressure + .316f * run->scrub)
+                                          : 0);
   cw_voice_set_pitch(sound[SLIP], rate * (.66f + v * .019f));
   cw_voice_set_pan(sound[SLIP], run->plant * .311f);
-  cw_voice_set_volume(sound[AIRFLOW], riding ? (.094f + .496f * wind) * (1 - .44f * run->tow) *
+  cw_voice_set_pan(sound[AIRFLOW], gust * .086f);
+  cw_voice_set_volume(sound[AIRFLOW], riding ? (.094f + .496f * wind + .043f * gust) * (1 - .44f * run->tow) *
                                                    (1 - .187f * run->tuck + .382f * run->airBrake)
                                              : 0);
-  cw_voice_set_pitch(sound[AIRFLOW], rate * (.756f + .48f * wind - .137f * run->airBrake));
+  cw_voice_set_pitch(sound[AIRFLOW], rate * (.756f + .48f * wind - .137f * run->airBrake + .051f * gust));
   cw_voice_set_volume(sound[SURF], !active               ? 0
                                    : run->phase == TITLE ? .201f
                                                          : .047f + .15f * ease((run->s - 836) / 247));

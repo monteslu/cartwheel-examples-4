@@ -37,6 +37,8 @@ static void guardGeometry(t3_geometry *geo);
 // Solid amber pairs through blind bends, single dashed lines where
 // there is a clear view along the next stretch of open road.
 static bool doubleLine(float s) {
+  if (s < -160)
+    return (s >= -871 && s < -224) || s >= -194;
   return (s >= 37 && s < 178) || (s >= 206 && s < 288) || (s >= 336 && s < 409) || (s >= 472 && s < 624) ||
          (s >= 683 && s < 797) || (s >= 849 && s < 972) || (s >= 1004 && s < 1081);
 }
@@ -197,6 +199,9 @@ static P slope(float s, float x) {
 static void groundPoint(float s, float x) {
   float entrance = .837f + .163f * sinf(.061f * s + 1.19f * x);
   float open = 1 - fminf(1, fmaxf(0, -x * .42f - .52f - .71f * cosf(.11f * s))) * entrance;
+  // The bridge is open to the late sun on both sides. Its shadows
+  // belong to the cables and towers, not to the cliff beyond the lip.
+  open += (1 - open) * ease((s + 606) / 6) * ease((-434 - s) / 6);
   P N = slope(s, x);
   vertex(at(s, x, 0), (Tint){x, s, open * (1 - .13f * fmaxf(fabsf(x) - 3.55f, 0))}, N.x, N.z);
 }
@@ -208,17 +213,46 @@ static void groundStrip(float s, float x, float b) {
   groundPoint(s + 1, b);
   groundPoint(s + 1, x);
 }
-enum { FIRST = -160, SECTION = 40, COUNT = (FINISH + 90 - FIRST + SECTION - 1) / SECTION };
+enum {
+  FIRST = -1200,
+  SECTION = 40,
+  COUNT = (FINISH + 90 - FIRST + SECTION - 1) / SECTION,
+  GULL = (-160 - FIRST) / SECTION,
+  NEAR_BANK = -600,
+  FAR_BANK = -440
+};
+static int builtFrom;
+static t3_object *passGate, *spanGroup;
 static t3_object *sections[COUNT];
 static t3_object *pavement[COUNT];
 static t3_object *gantry[SPRINTS];
 #include "headland.inc"
 #include "barrier.inc"
-static void course(void) {
-  for (int i = 0; i < COUNT * SECTION + 3; i++)
-    guardBase[i] = surfaceHeight(FIRST + i - 1, 4.256f);
-  seed = 0x1c749bc3u;
-  for (int part = 0; part < COUNT; part++) {
+static void drawBank(const uint32_t *indices, int count) {
+  enum { POINTS = (ROWS + 1) * COLS };
+  _Static_assert(POINTS <= MAXV, "Raise staging for larger terrain pieces");
+  if (!count)
+    return;
+  t3_geometry *geo = t3_geometry_new();
+  t3_attribute *map = t3_attribute_new(T3_UINT32, indices, count, 1);
+  t3_geometry_set_index(geo, map);
+  t3_release(map);
+  t3_attribute *points = t3_attribute_new(T3_FLOAT32, shelf, POINTS, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_POSITION, points);
+  t3_release(points);
+  named(geo, "bank", slopeNormals, POINTS, 3);
+  for (int i = 0; i <= ROWS; i++)
+    for (int j = 0; j < COLS; j++)
+      uv[i * COLS + j] = (t3_vec2){profile[j], skylight[i][j]};
+  named(geo, "ledge", uv, POINTS, 2);
+  t3_mesh *mesh = t3_mesh_new(geo, terrainPaint);
+  t3_object_add(parent, mesh);
+  cast(mesh);
+  t3_release(mesh);
+  t3_release(geo);
+}
+static void courseSections(int begin, int end) {
+  for (int part = begin; part < end; part++) {
     int m = FIRST + part * SECTION;
     // Keep the original forest on the race course. The three extra
     // sections uphill of the start only come into view looking back.
@@ -230,6 +264,8 @@ static void course(void) {
       for (int j = -5; j < 5; j++)
         groundStrip(i, j * .86f, (j + 1) * .86f);
     pavement[part] = flush();
+    if (m >= NEAR_BANK && m < FAR_BANK)
+      continue;
     crag(m, -1);
     crag(m, 1);
     material(PLAIN);
@@ -242,6 +278,13 @@ static void course(void) {
     coating = 0;
     flush();
   }
+}
+static void course(void) {
+  for (int i = 0; i < COUNT * SECTION + 3; i++)
+    guardBase[i] = surfaceHeight(FIRST + i - 1, 4.256f);
+  seed = 0x1c749bc3u;
+  builtFrom = GULL;
+  courseSections(GULL, COUNT);
   material(PLAIN);
   for (int i = 0; i < SPRINTS; i++) {
     parent = gantry[i] = mount((t3_object *)world, 0, 0, 0);
@@ -262,6 +305,7 @@ static void block(float x, float y, float z, float w, float h, float d, unsigned
 #include "coachwork.inc"
 #include "harbour.inc"
 #include "event.inc"
+#include "crossing.inc"
 #include "squall.inc"
 #include "spray.inc"
 static t3_quat boardFrame(float s, float x, float angle) {
@@ -371,6 +415,9 @@ static void view(const Race *run, int title) {
       sedan(i);
     buildEvent();
   }
+  bool onPass = run->mode == HIGH_PASS;
+  if (onPass && builtFrom)
+    openPass();
   if (trace.run != run || run->ticks != trace.tick)
     wipeMarks();
   Race coast;
@@ -408,18 +455,25 @@ static void view(const Race *run, int title) {
     }
   }
   float s = run->s;
-  tide(s, time);
+  tide(s, time, onPass);
   eventView(run, time);
   int reviewCamera = finishCam.active ? finishCam.camera : replay.active ? replay.camera : -1;
   bool rail = reviewCamera == 3;
   int gate = match.heat ? match.sector : SPRINTS - 1;
   for (int j = 0; j < SPRINTS; j++) {
     float away = sectors[j].line - s;
-    gantry[j]->visible = j == gate && away < 492 && away > (rail || rear ? -407 : -10);
+    gantry[j]->visible = !onPass && j == gate && away < 492 && away > (rail || rear ? -407 : -10);
   }
-  for (int part = 0; part < COUNT; part++)
-    sections[part]->visible =
-        FIRST + part * SECTION + SECTION > s - (rail || rear ? 407 : 10) && FIRST + part * SECTION < s + 492;
+  if (!builtFrom) {
+    passGate->visible = onPass && s > -492 && s < (rear || rail ? 407 : 10);
+    spanGroup->visible = onPass && (s < FAR_BANK + (rail || rear ? 475 : 83));
+    if (spanGroup->visible)
+      indicateWind(run->ticks);
+  }
+  for (int part = builtFrom; part < COUNT; part++)
+    sections[part]->visible = (onPass || part >= GULL) &&
+                              FIRST + part * SECTION + SECTION > s - (rail || rear ? 407 : 10) &&
+                              FIRST + part * SECTION < s + 492;
   bool pack = run->mode == PACK;
   static const char *patch[RIDERS] = {"rival", "racer", "gold", "violet", "mint"};
   for (int j = 0; j < RIDERS; j++) {
@@ -549,7 +603,7 @@ static void view(const Race *run, int title) {
       float pass = ease((-lead + .13f) / 1.67f) * ease((6 + lead) / 3.68f);
       float near = .683f * truck * tanhf((run->rivalX - run->x) * 1.26f);
       side += (near - side) * pass;
-      for (int i = 0; i < CARS; i++) {
+      for (int i = 0; i < CARS && !onPass; i++) {
         float gap = traffic(i, run->ticks) - s;
         float approach = ease((32 - fabsf(gap + 3)) / 23.f);
         float offset = .534f * tanhf((run->x - lane(i)) * 1.48f);
@@ -578,8 +632,9 @@ static void view(const Race *run, int title) {
     pan = -.279f - atan2f(side, back);
   } else if (winner) {
     // Keep the lantern in the shot as the board follows the bend.
-    yaw = match.heat && sectors[match.sector].line < FINISH ? heading(s + 6)
-                                                            : atan2f(94 - road(s) - run->x, 1229 - s) - .246f;
+    yaw = onPass || (match.heat && sectors[match.sector].line < FINISH)
+              ? heading(s + 6)
+              : atan2f(94 - road(s) - run->x, 1229 - s) - .246f;
     back = 3.39f + .79f * ease(saluteTicks / 182.f);
     // A close runner-up can fill a low chase view after the beam.
     // Swing away from their inside shoulder until the boards separate.
@@ -618,7 +673,7 @@ static void view(const Race *run, int title) {
         lift = fmaxf(lift, ease((3.32f - other) / 2.68f) * ease((1.95f - lateral) / 1.32f));
       }
     } else if (!solo(run)) {
-      for (int i = 0; i < CARS; i++)
+      for (int i = 0; i < CARS && !onPass; i++)
         if (lane(i) < 0)
           lift = fmaxf(lift, ease((33 - fabsf(traffic(i, run->ticks) - move)) / 24.f));
       float other = fabsf(run->rival - s - .5f * ahead);
@@ -628,15 +683,23 @@ static void view(const Race *run, int title) {
     if (run->mode == SLALOM)
       for (int i = 0; i < GATES; i++)
         lift = fmaxf(lift, .64f * ease((14 - fabsf(gates[i].station - move)) / 10.f));
-    x = road(move) - 4.016f;
+    // Clear both stays before swinging out above the gorge. On the
+    // return, dive inside the cables before passing the second tower.
+    float climb = onPass ? ease((s + 590) / 37) * ease((-456 - s) / 37) : 0;
+    float sweep = onPass ? ease((s + 553) / 28) * ease((-484 - s) / 26) : 0;
+    ahead += climb * (6.171f + 2.131f * sweep);
+    move = s + ahead;
+    x = road(move) - 4.016f * (1 - climb) - 28.142f * sweep;
     z = -move;
     y = surfaceHeight(move, -4.016f) + 1.37f + lift * 1.973f;
+    y += climb * (12.634f + 2.14f * sweep - lift * 1.973f);
     float dx = road(s) + run->x - x;
     yaw = atan2f(dx, -ahead);
     float range = hypotf(dx, ahead);
     float support = fmaxf(range, 1.37f);
     span = 2 * atanf(1.52f / support) * 57.29578f + 6;
-    pan = -.063f;
+    span += (35.2f - 4.2f * sweep - span) * climb;
+    pan = -.063f * (1 - climb);
     float aim = surfaceHeight(s, run->x) + .885f - .26f * run->tuck - .323f * fabsf(run->plant);
     pitch = (y - aim) / fmaxf(.24f, range);
     roll = 0;
@@ -646,7 +709,8 @@ static void view(const Race *run, int title) {
     // leading shoulder, keeping enough clearance for an overtaking
     // board, a car roof, or the gate on either side.
     float gapToBlue = run->rival - s;
-    float pair = motorRoad(run) ? ease((gapToBlue - .811f) / 1.543f) * ease((5.88f - gapToBlue) / 2.27f) : 0;
+    float pair =
+        motorRoad(run) || onPass ? ease((gapToBlue - .811f) / 1.543f) * ease((5.88f - gapToBlue) / 2.27f) : 0;
     float extent = 3.79f + 1.296f * pair;
     float move = s + extent;
     float lateral = fmaxf(-3.46f, fminf(3.46f, run->x + .601f));

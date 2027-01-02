@@ -14,7 +14,7 @@ static P bay;
 
 static void waterlinePaint(void) {
   static const cw_surface_param params[] = {
-      BEAM_PARAMS, {"grain", CW_SURFACE_TEXTURE}, {"haze", CW_SURFACE_FLOAT}, {"seconds", CW_SURFACE_FLOAT}};
+      PORT_PARAMS, {"grain", CW_SURFACE_TEXTURE}, {"haze", CW_SURFACE_FLOAT}, {"seconds", CW_SURFACE_FLOAT}};
   portPaint = layer("fsdock", params, sizeof params / sizeof *params);
   direction("fsdock", "sun", sun);
   direction("fsdock", "crossU", mul(across, 1.f / 358));
@@ -166,7 +166,7 @@ static void reflectGroup(t3_object *o) {
     t3_mesh *copy = t3_mesh_new(m->geometry, m->materials[0]);
     t3_object_add((t3_object *)marina, copy);
     t3_release(copy);
-    reflectors[reflectionCount++] = (Projection){m, copy};
+    reflectors[reflectionCount++] = (Projection){m, copy, NULL};
     if (o == port && m->materials[0] == portPaint) {
       t3_mesh *shadow = t3_mesh_new(m->geometry, roofShade);
       t3_object_add((t3_object *)portShade, shadow);
@@ -301,8 +301,8 @@ static void nauticalHaze(t3_object *group, float range) {
       }
     }
 }
-static void tide(float s, float time) {
-  packetPosition(time);
+static void tide(float s, float time, bool upper) {
+  packetPosition(time, upper);
   cw_surface_set_global("fsdock", "seconds", &time, 1);
   nauticalHaze(port, hypotf(road(s) - 94, 1212 - s));
   for (int i = 0; i < FLEET; i++) {

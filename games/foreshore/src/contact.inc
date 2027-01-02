@@ -181,7 +181,7 @@ static void packContact(int channel, const PackRider *m, P point, bool glove) {
     }
   }
 }
-static void truckShadows(Rig *r, bool blue, const PackRider *member) {
+static P truckShadows(Rig *r, bool blue, const PackRider *member) {
   int channel = (int)(r - rigs) - 2;
   bool active = r->body->visible && !r->paint->transparent;
   for (int k = 0; k < 2; k++) {
@@ -210,12 +210,12 @@ static void truckShadows(Rig *r, bool blue, const PackRider *member) {
   P patch = active ? r->puck : PT(-1200, 0, 0);
   if (member)
     packContact(channel, member, patch, true);
-  else
-    cw_surface_set(seal, "fsseal", blue ? "bluePalm" : "palm", (float[]){patch.x, patch.z}, 2);
+  return patch;
 }
 static void roadShadows(const Race *run) {
-  truckShadows(&rigs[0], true, NULL);
-  truckShadows(&rigs[1], false, NULL);
+  P blue = truckShadows(&rigs[0], true, NULL);
+  P local = truckShadows(&rigs[1], false, NULL);
+  cw_surface_set(seal, "fsseal", "palms", (float[]){local.x, local.z, blue.x, blue.z}, 4);
   if (run->mode != PACK)
     return;
   for (int i = 0; i < PAD_W; i++)

@@ -16,6 +16,14 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Lining up the next gate on Crownline](games/skybreak/art/speed-trap.jpg)
+
+Select **Speed Trap** on the title screen. Hold **Down** to tuck and
+steer through three pairs of flags. **Jump** on the grid switches
+between High Dive, Bell Tower and Cascade.
+
+[Race all three drops](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/skybreak-speed-trap-0.60.0.mp4) · [Reading the gates](games/skybreak/README.md#speed-trap)
+
 ![Two riders on the exposed shoulder of High Wire](games/skybreak/art/high-wire.jpg)
 
 To race **High Wire**, choose **River Run** and tap **Jump** on the grid.
@@ -46,6 +54,13 @@ the tyres meet the slope.
 [Watch the doubles and triple](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/skybreak-preview-volt.mp4) · [Courses, cameras and replays](games/skybreak/README.md) · [Earlier gallery](https://github.com/monteslu/cartwheel-examples-4/tree/v0.55.0#skybreak)
 
 ## Foreshore
+
+![Crossing the gorge in the draft on Kestrel Pass](games/foreshore/art/kestrel.jpg)
+
+Press the **left shoulder** on the title screen to race **Kestrel Pass**.
+Draft Blue through the pines, check the windsock and tuck across the bridge.
+
+[Watch the bridge pass and replay](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/foreshore-pass-0.60.0.mp4) · [Keeping your grip](games/foreshore/README.md#cross-kestrel-pass)
 
 ![Racing for the Coast Cup in the pursuit](games/foreshore/art/cup.jpg)
 

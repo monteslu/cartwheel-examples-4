@@ -51,11 +51,13 @@ typedef struct {
   int packBest, packScore, packWins;
   Posture posture;
   CupBook cup;
+  int passBest, passScore, passWins;
 } Records;
 _Static_assert(offsetof(Records, rainBest) == 5728, "Keep the pre-Squall save layout intact");
 _Static_assert(offsetof(Records, packBest) == 5740, "Keep Squall records in their original position");
 _Static_assert(offsetof(Records, posture) == 5752, "Keep Pack records in their original position");
 _Static_assert(offsetof(Records, cup) == 6104, "Keep Slalom posture in the original position");
+_Static_assert(offsetof(Records, passBest) == 6128, "Keep the saved Cup checkpoint in its original position");
 _Static_assert(sizeof(Records) <= CW_SHELL_GAME_SAVE_MAX, "Foreshore saved line exceeds the save slot");
 static RunLine attempt;
 static Posture attemptPosture;
@@ -95,6 +97,8 @@ static void paceGhost(void) {
   ghost.view += .092f * (target - ghost.view);
 }
 static int bestTime(int mode) {
+  if (mode == HIGH_PASS)
+    return book->passBest;
   if (mode == PACK)
     return book->packBest;
   return mode == SLALOM ? book->time : mode == SQUALL ? book->rainBest : book->best[mode];
@@ -114,6 +118,12 @@ static void saveResult(void) {
     if (g.points > book->high)
       book->high = g.points;
     book->runs++;
+  } else if (g.mode == HIGH_PASS) {
+    if (!oldBest || g.ticks < oldBest)
+      book->passBest = g.ticks;
+    if (g.points > book->passScore)
+      book->passScore = g.points;
+    book->passWins++;
   } else if (g.mode == PACK) {
     if (!oldBest || g.ticks < oldBest)
       book->packBest = g.ticks;
@@ -163,6 +173,7 @@ static void resetDemo(void) {
   raceClass(&attract, chosen);
   titleTicks = 0;
   int opening = cup.state == CUP_SELECT && cup.entry.round == CUP_FINAL ? 2211
+                : chosen == HIGH_PASS                                   ? 693
                 : chosen == SLALOM                                      ? 1015
                 : chosen == PACK                                        ? 45
                                                                         : 253;
@@ -271,6 +282,12 @@ static void readControls(void) {
   }
   if (cupInput())
     return;
+  if (g.phase == TITLE && !practice.lesson && cw_action_just_pressed(0, buttons[8])) {
+    chosen = chosen == HIGH_PASS ? OPEN : HIGH_PASS;
+    begin(1, NULL);
+    cw_input_rumble(0, .054f, .131f, 42);
+    return;
+  }
   if (cw_action_just_pressed(0, buttons[4])) {
     cw_input_rumble_stop(0);
     if (g.phase == TITLE && !practice.lesson && (chosen == OPEN || chosen == PACK))
@@ -309,8 +326,8 @@ static void readControls(void) {
     int dir = (raw > .564f) - (raw < -.564f);
     if (!menuAxis && dir) {
       // Leave the shortcuts to Pro (right) and Cruise (left) intact.
-      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO, CRUISE, CRUISE},
-                                           {PRO, SLALOM, OPEN, CRUISE, PRO, PRO}};
+      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO, CRUISE, CRUISE, CRUISE},
+                                           {PRO, SLALOM, OPEN, CRUISE, PRO, PRO, OPEN}};
       chosen = turn[dir > 0][chosen];
       menuAxis = dir;
       resetDemo();
@@ -393,7 +410,10 @@ static void readControls(void) {
   }
   // A centre stud or loose gravel cannot cancel a timing cue.
   bool timingPulse = g.mode == SLALOM && g.event >= THROUGH && (75 - g.notice < (g.event == WIDE ? 9 : 5));
-  int station = (int)g.s;
+  int station = (int)floorf(g.s);
+  bool joint = g.mode == HIGH_PASS && previousStation < station && (station == UPHILL || station == DOWNHILL);
+  if (joint)
+    impact(JOINT, .411f, fmaxf(.53f, g.speed / 27));
   bool tapped = !timingPulse && previousStation < station && fabsf(g.x) < .191f && hasStud(station);
   if (tapped)
     impact(SNAP, .167f, .754f);
@@ -413,7 +433,7 @@ static void readControls(void) {
     if (!match.heat && !cup.state)
       saveResult();
     cw_input_rumble(0, .31f, .48f, 191);
-  } else if ((match.heat || g.mode == PACK) && g.phase == BEATEN) {
+  } else if ((match.heat || g.mode == PACK || g.mode == HIGH_PASS) && g.phase == BEATEN) {
     cw_input_rumble(0, .28f, .185f, 143);
   } else if (g.phase == TRAFFIC || g.phase == SHOULDER)
     cw_input_rumble(0, .71f, .4f, 260);
@@ -423,6 +443,8 @@ static void readControls(void) {
     cw_input_rumble(0, .154f, .284f, 71);
   else if (timingPulse)
     return;
+  else if (joint)
+    cw_input_rumble(0, .182f, .35f, 67);
   else if (g.penalty > .34f && g.ticks % 9 == 0)
     cw_input_rumble(0, .396f, .11f, 92);
   else if (tapped)
@@ -433,6 +455,8 @@ static void readControls(void) {
     cw_input_rumble(0, .134f, .081f, 52);
   else if (g.slide > .71f && g.ticks % 9 == 0 && (g.drift < 8 || g.drift > 19))
     cw_input_rumble(0, .055f, .14f, 43);
+  else if (g.mode == HIGH_PASS && g.ticks % 7 == 0 && g.scrub > .163f)
+    cw_input_rumble(0, .082f * g.scrub, .256f * g.scrub, 86);
   else if (g.mode == PACK && g.ticks % 7 == 0 && g.pack.pressure > .16f)
     cw_input_rumble(0, .23f * g.pack.pressure, .39f * g.pack.pressure, 69);
   else if (g.mode == SQUALL && g.ticks % 8 == 0 && runoff(g.s, g.x) > .57f)
@@ -575,6 +599,11 @@ static void init(void *u) {
   cw_debug_i32("game.wins", &book->wins[0]);
   cw_debug_i32("game.rainBest", &book->rainBest);
   cw_debug_i32("game.packBest", &book->packBest);
+  cw_debug_i32("game.passBest", &book->passBest);
+  cw_debug_i32("game.passScore", &book->passScore);
+  cw_debug_i32("game.passWins", &book->passWins);
+  cw_debug_f32("game.scrub", &g.scrub);
+  cw_debug_f32("game.passMargin", &g.passMargin);
   cw_debug_i32("game.packScore", &book->packScore);
   cw_debug_i32("game.packWins", &book->packWins);
   cw_debug_i32("game.packRank", &g.pack.rank);

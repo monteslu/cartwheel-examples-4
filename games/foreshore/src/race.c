@@ -2,11 +2,7 @@
 #include <math.h>
 #include <stddef.h>
 
-// A coastal descent with long sweepers and tighter, linked bends.
-float road(float s) {
-  return 18 * sinf(.017f * s + .38f) + 7.8f * sinf(.041f * s - 1.8f) + 5 * sinf(.029f * s + 1);
-}
-float grade(float s) { return -.102f * s + 1.65f * cosf(.033f * s); }
+#include "profile.inc"
 float heading(float s) { return atanf(.5f * (road(s + 1) - road(s - 1))); }
 float curve(float s) { return (heading(s + 3) - heading(s - 3)) / 6; }
 float lane(int i) { return ((i == 2 || i == 5) ? 1 : -1) * 1.93f; }
@@ -63,6 +59,10 @@ void raceClass(Race *r, int mode) {
               .side = 1};
   if (mode == PACK)
     launchPack(r);
+  if (mode == HIGH_PASS) {
+    r->s = r->awardAt = PASS_START;
+    r->rival += PASS_START;
+  }
 }
 void start(Race *r) { raceClass(r, OPEN); }
 int coming(const Race *r, float *metres) {
@@ -134,8 +134,14 @@ static void crossGate(Race *r, float from, float left) {
 // Their pace is independent of the player's progress.
 static void opponent(Race *r) {
   float speed = r->rivalSpeed;
-  float bend = curve(r->rival + speed * .524f);
+  float ahead = r->rival + speed * .524f;
+  float bend = curve(ahead);
+  float forward = r->mode == HIGH_PASS ? descent(r->rival) : 1;
+  if (r->mode == HIGH_PASS)
+    bend *= descent(ahead);
   float target = .46f + 1.14f * tanhf(bend * 58);
+  if (r->mode == HIGH_PASS)
+    target -= passWind(r->rival, r->ticks) * .136f;
   bool rain = r->mode == SQUALL;
   float water = rain ? runoff(r->rival, r->rivalX) : 0;
   if (rain) {
@@ -144,7 +150,7 @@ static void opponent(Race *r) {
     float scan = r->rival + speed * .639f;
     target += .67f * (runoff(scan, target - .61f) - runoff(scan, target + .61f));
   }
-  for (int i = 0; i < CARS; i++) {
+  for (int i = 0; i < CARS && r->mode != HIGH_PASS; i++) {
     float distance = traffic(i, r->ticks) - r->rival;
     float t = easeIn((61 - distance) / 43) * easeIn((distance + 29) / 19);
     target += (-.756f * lane(i) - target) * t;
@@ -153,26 +159,29 @@ static void opponent(Race *r) {
   // during an overtake moves the board before the slipstream.
   r->blue.line = target;
   r->blue.wake += clamp((target - r->blue.wake) * .065f, -.068f, .068f);
-  float limit = sqrtf((r->mode == PRO ? 11.48f : 9.87f) / fmaxf(.0001f, fabsf(bend)));
+  float limit = sqrtf((r->mode == HIGH_PASS ? 10.01f
+                       : r->mode == PRO     ? 11.48f
+                                            : 9.87f) /
+                      fmaxf(.0001f, fabsf(bend)));
   if (rain)
     limit *= .975f - .059f * water;
   float brake = clamp((speed - limit) * 1.54f, 0, 7);
   float gravity = 1.45f + 5 * (grade(r->rival) - grade(r->rival + 1));
-  float drag = speed * speed * (r->mode == PRO ? .00189f : .00253f);
+  float drag = speed * speed * (r->mode == HIGH_PASS ? .0025f : r->mode == PRO ? .00189f : .00253f);
   if (rain)
     drag = speed * speed * (.00219f + .00113f * water * water);
   r->blue.brake = brake;
   r->rivalSpeed = clamp(speed + (gravity - drag - brake) / 60, 9, 34);
-  r->rival += r->rivalSpeed / 60;
+  r->rival += r->rivalSpeed * forward / 60;
 }
 // Read the road early enough to go around the other rider. Gradually
 // reserve the oncoming lane as it fills with a car. Once the boards
 // are alongside, hold the chosen side until there is space to cross.
-static void steerRival(Race *r, float playerFrom) {
+static void steerRival(Race *r, float playerFrom, float otherFrom) {
   float gap = r->rival - r->s;
   float t = fabsf(gap), warning = 3.63f;
   float left = -3.46f, right = 3.46f, planned = 0;
-  for (int i = 0; i < CARS; i++) {
+  for (int i = 0; i < CARS && r->mode != HIGH_PASS; i++) {
     float d = traffic(i, r->ticks) - r->rival;
     if (d > -6 && d < 85)
       planned = lane(i) < 0 ? 1 : -1;
@@ -234,6 +243,8 @@ static void steerRival(Race *r, float playerFrom) {
   float speed = r->rivalSpeed;
   float bend = curve(r->rival + speed * .231f);
   float load = bend * speed * speed;
+  if (r->mode == HIGH_PASS)
+    load = load * descent(r->rival) + .68f * passWind(r->rival, r->ticks);
   // Pull in the balancing arm before coming shoulder to shoulder.
   // A clear gap between the decks alone can put a glove through the
   // other rider's elbow on the uphill side of the last right-hander.
@@ -248,12 +259,18 @@ static void steerRival(Race *r, float playerFrom) {
   float scrub = easeIn((blue->brake - .2f) / 1.64f) * easeIn((space - .96f) / .79f);
   blue->slide += clamp((scrub > blue->slide ? .139f : .173f) * (scrub - blue->slide), -.096f, .082f);
   blue->tuck += .108f * (tuck * (1 - scrub) - blue->tuck);
-  float previous = r->rival - speed / 60;
+  float previous = r->mode == HIGH_PASS ? otherFrom : r->rival - speed / 60;
   float shift = road(r->rival) - road(previous);
   float travel = shift + next - from;
   float headingChange = atanf(shift * 60 / speed) - atanf(travel * 60 / speed);
+  float distance = hypotf(speed / 60, travel);
+  if (r->mode == HIGH_PASS) {
+    float advance = r->rival - previous;
+    headingChange = atanf(shift / advance) - atanf(travel / advance);
+    distance = hypotf(hypotf(advance, travel), grade(r->rival) - grade(previous));
+  }
   blue->yaw += .213f * (headingChange - blue->yaw);
-  blue->rolling += hypotf(speed / 60, travel) * (1 - .911f * blue->slide);
+  blue->rolling += distance * (1 - .911f * blue->slide);
 }
 bool canRelease(const Race *r) {
   return r->drift >= 12 && r->drift <= 45 && r->s >= r->awardAt && r->entry > 14;
@@ -323,6 +340,7 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     return;
   bool slide = keys & HAND_SLIDE;
   bool stand = (keys & AIR_BRAKE) && !slide;
+  float otherFrom = r->rival;
   bool tuck = (keys & HOLD_TUCK) && !stand;
   r->lookBack = keys & LOOK_BACK;
   r->glance += ((float)r->lookBack - r->glance) * (r->lookBack ? .153f : .193f);
@@ -361,10 +379,22 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     r->brushed = 0;
   }
   float friction = 8 * r->slide + 5.58f * edge;
-  float bend = curve(r->s) * v * v;
+  float longitudinal = r->mode == HIGH_PASS ? descent(r->s) : 1;
+  float bend = curve(r->s) * v * v * longitudinal;
+  if (r->mode == HIGH_PASS)
+    bend += passWind(r->s, r->ticks) * (1 + r->airBrake - .485f * r->tuck);
   bool rain = r->mode == SQUALL;
   float water = rain ? runoff(r->s, r->x) : 0;
   float slip = 0;
+  if (r->mode == HIGH_PASS) {
+    // Loss of grip on unloaded wheels builds over a few board lengths.
+    // A deliberate slide changes the contact patch and lines the wheels
+    // up for a much quicker recovery than running wide under load.
+    float load = easeIn((fabsf(bend) - 9.2f) / 4.23f) * (1 - r->slide);
+    r->scrub += (load - r->scrub) * (load > r->scrub ? .096f : r->slide > .21f ? .112f : .018f);
+    slip = r->scrub;
+    friction += 4.6f * slip;
+  }
   if (r->mode == PACK) {
     float chatter = easeIn((fabsf(bend) - 8.11f) / 4.56f);
     float load = chatter * (1 - r->slide);
@@ -386,6 +416,10 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   float assist = r->mode == PRO ? 0 : r->mode == CRUISE ? .67f : r->mode == SLALOM ? .48f : .255f;
   float grip = 12.6f + 7.9f * r->slide;
   float damping = 2.87f + .62f * edge;
+  if (r->mode == HIGH_PASS) {
+    grip *= 1 - .61f * slip;
+    damping -= .91f * slip;
+  }
   if (r->mode == PACK) {
     grip *= 1 - .43f * r->pack.pressure;
     damping -= .826f * r->pack.pressure;
@@ -400,15 +434,18 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   r->vx += (r->steer * grip - bend * (1 - assist) - r->vx * damping) / 60;
   float from = r->s, previousX = r->x;
   r->x += r->vx / 60;
-  r->s += r->speed / 60;
+  r->s += r->speed * longitudinal / 60;
   if (r->mode == PACK)
     racePack(r, from, previousX);
   else if (!solo(r))
-    steerRival(r, previousX);
+    steerRival(r, previousX, otherFrom);
   // The wheels slow during a sideways slide and resume rolling as
   // the truck comes back into line with the direction of travel.
   float travel = road(r->s) - road(from) + r->x - previousX;
-  r->rolling += hypotf(travel, r->s - from) * (1 - .911f * r->slide);
+  float rolling = hypotf(travel, r->s - from);
+  if (r->mode == HIGH_PASS)
+    rolling = hypotf(rolling, grade(r->s) - grade(from));
+  r->rolling += rolling * (1 - .911f * r->slide);
   if (fabsf(r->x) > 4.018f) {
     if (solo(r)) {
       r->x = copysignf(3.98f, r->x);
@@ -447,6 +484,16 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
         r->pack.rank++;
     }
     r->phase = r->pack.rank == 1 ? WON : BEATEN;
+  }
+  if (r->mode == HIGH_PASS && r->phase == RIDING && (r->s >= PASS_FINISH || r->rival >= PASS_FINISH)) {
+    // Blue may catch a slower board between the beam and the end of
+    // this tick. Measure the gap when the first rider breaks the beam.
+    float a = r->s - from, b = r->rival - otherFrom;
+    float when = fminf((PASS_FINISH - from) / a, (PASS_FINISH - otherFrom) / b);
+    float gap = from - otherFrom + (a - b) * when;
+    float margin = passMetres(PASS_FINISH) - passMetres(PASS_FINISH - fabsf(gap));
+    r->passMargin = copysignf(margin, gap);
+    r->phase = gap >= 0 ? WON : BEATEN;
   }
   if (r->phase == RIDING && (r->s >= FINISH || (!solo(r) && r->rival >= FINISH)))
     r->phase = solo(r) || r->s >= r->rival ? WON : BEATEN;
@@ -553,7 +600,7 @@ static void demonstrate(Race *r, Recording *tape) {
     return;
   }
   float aim = .36f + .72f * tanhf(54 * curve(r->s + 8));
-  for (int j = 0; j < CARS; j++) {
+  for (int j = 0; j < CARS && r->mode != HIGH_PASS; j++) {
     float gap = traffic(j, r->ticks) - r->s;
     if (gap > -8 && gap < 72)
       aim = -.92f * lane(j);

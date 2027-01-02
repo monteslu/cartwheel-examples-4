@@ -228,6 +228,22 @@ _Static_assert(SKIM_FIRST + 2 <= FLIP_STAMPS, "Reserve the slide and manual slot
 // Red crosses well inside a minute even with the longer approach.
 enum { RIVER_FIRST = SKIM_FIRST + 2 };
 _Static_assert(RIVER_FIRST + 4 <= FLIP_STAMPS, "Keep both head-to-heads outside the race recording");
+// Cathedral ends at gate 36. A speed reading in hundredths of km/h
+// fits in one unoccupied timing word per descent and steering option.
+enum { TRAP_FIRST = 55 };
+_Static_assert(TRAP_FIRST > 1620 / 45 && TRAP_FIRST + TRAPS * 2 <= FLIP_STAMPS,
+               "Speed Trap overlaps another record");
+static int trapSlot(const Ride *r) { return TRAP_FIRST + 2 * (r->trap.id - 1) + !!r->direct; }
+static int trapRecord(const RecordBook *book, const Ride *r) {
+  return r->trap.id >= 1 && r->trap.id <= TRAPS ? book->flips[CATHEDRAL][trapSlot(r)] : 0;
+}
+static bool storeTrap(RecordBook *book, const Ride *r) {
+  if (!cleanTrap(r) || r->trap.id > TRAPS || r->trap.id < 1 || r->phase != FIRST || r->practice ||
+      r->trap.exitSpeed > UINT16_MAX || r->trap.exitSpeed <= trapRecord(book, r))
+    return false;
+  book->flips[CATHEDRAL][trapSlot(r)] = (uint16_t)r->trap.exitSpeed;
+  return true;
+}
 static int riverRecord(const RecordBook *book, int direct) {
   return book->flips[NARROWS][RIVER_FIRST + !!direct];
 }
@@ -375,7 +391,7 @@ static int trailRecord(const RecordBook *book, const Ride *bike) {
   return bike->direct ? (int)(book->direct[k] >> DIRECT_BITS) : book->trailStreak[k];
 }
 static bool storeTrail(RecordBook *book, const Ride *bike) {
-  if (bike->river.active)
+  if (bike->trap.id || bike->river.active)
     return false;
   if (!bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
     return false;
@@ -391,7 +407,8 @@ static bool storeTrail(RecordBook *book, const Ride *bike) {
   return true;
 }
 static bool storeTrailStreak(RecordBook *book, const Ride *bike) {
-  if (bike->river.active || !bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
+  if (bike->trap.id || bike->river.active || !bike->trail || bike->practice || bike->phase != FIRST ||
+      bike->tick <= 0)
     return false;
   int k = bike->route;
   if (bike->longest <= trailRecord(book, bike))

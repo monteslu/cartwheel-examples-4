@@ -19,7 +19,7 @@ static int pursuitTick(const Race *r, const Race *before) {
   assert(fabsf(r->plant - before->plant) < .092f);
   assert(fabsf(r->blue.yaw) < .40f);
   assert(r->blue.rolling > before->blue.rolling);
-  for (int i = 0; i < CARS; i++)
+  for (int i = 0; i < CARS && motorRoad(r); i++)
     if (fabsf(traffic(i, r->ticks) - r->rival) < 2.382f)
       assert(fabsf(r->rivalX - lane(i)) > 1.37f);
   if (fabsf(ds) >= 1.13f)
@@ -34,7 +34,7 @@ static int pursuitTick(const Race *r, const Race *before) {
 // the rival's chosen line as soon as there's room.
 static float raceAim(const Race *r, float aim, float jitter, bool stick, bool *slide) {
   bool pro = r->mode == PRO;
-  for (int i = 0; i < CARS; i++) {
+  for (int i = 0; i < CARS && r->mode != HIGH_PASS; i++) {
     float d = traffic(i, r->ticks) - r->s;
     if (d > -9 && d < 50 && lane(i) > 0)
       aim = pro ? -1.1f : -1.4f;
@@ -363,6 +363,7 @@ static void sameRun(const Race *a, const Race *b) {
   assert(a->speed == b->speed && a->s == b->s && a->x == b->x && a->vx == b->vx);
   assert(a->rolling == b->rolling && a->lean == b->lean && a->tuck == b->tuck && a->slide == b->slide);
   assert(a->airBrake == b->airBrake && a->glance == b->glance && a->lookBack == b->lookBack);
+  assert(a->scrub == b->scrub && a->passMargin == b->passMargin);
   assert(a->rival == b->rival && a->rivalX == b->rivalX && a->rivalSpeed == b->rivalSpeed);
   assert(a->plant == b->plant && a->side == b->side);
   assert(a->blue.vx == b->blue.vx && a->blue.passing == b->blue.passing && a->blue.yaw == b->blue.yaw);
@@ -384,13 +385,29 @@ static void traced(const Race *a) {
     assert(traceEnd + 1 == a->ticks);
   traceEnd = a->ticks;
 }
-static void watchRace(int mode) {
+static float passChoice(const Race *r, int i, bool *slide) {
+  float steer = raceAim(r, .51f, .18f * sinf(r->s * .235f), i >= 79, slide);
+  if (i == 1)
+    *slide = false;
+  else if (i >= 3) {
+    int duration = 6 * (2 + i % 6);
+    float threshold = 7 + .5f * (i / 6);
+    float aim = r->s + r->speed * .09f;
+    float bend = curve(aim) * r->speed * r->speed;
+    *slide =
+        r->drift > 0 ? r->drift < duration : fabsf(bend) > threshold && r->s >= r->awardAt && r->speed > 21;
+  }
+  return steer;
+}
+static void watchRace(int mode, bool fullPass) {
   static Recording tape;
   static Race poses[REPLAY_LIMIT + 1];
   Race r, copy;
   raceClass(&r, mode);
   tape.length = 0;
   poses[0] = r;
+  float turn = 0;
+  bool carve = false;
   while (r.phase == RIDING) {
     int tick = r.ticks;
     assert(tick < REPLAY_LIMIT);
@@ -404,12 +421,22 @@ static void watchRace(int mode) {
       keys |= AIR_BRAKE;
     if (tick % 131 < 27)
       keys |= LOOK_BACK;
+    // Follow the same six-tick windows as the gamepad run. Reach the
+    // gust, both passes and the finish, then seek and take over there.
+    if (fullPass) {
+      if (tick % 6 == 0)
+        turn = passChoice(&r, 7, &carve);
+      axis = turn;
+      keys = riderKeys(true, carve);
+    }
     recordRide(&tape, &r, axis, keys);
     assert(tape.buttons[tick] == keys);
     assert(tape.event[tick] == (r.notice == 75 ? r.event : NONE));
     poses[r.ticks] = r;
   }
   assert(r.ticks == tape.length && tape.length > 0);
+  if (fullPass)
+    assert(r.phase == WON && r.ticks == 2228 && r.points == 6200 && r.exits == 8);
   if (mode == CRUISE)
     assert(r.ticks > 9400);
   seekRide(&tape, &copy, -19, NULL);
@@ -1017,7 +1044,127 @@ static void cupTests(bool record) {
   assert(!cupResume(&h));
 }
 
+static void passTests(bool record) {
+  float length = passMetres(PASS_FINISH), drop = grade(PASS_START) - grade(PASS_FINISH);
+  assert(fabsf(length - 912.49f) < .06f && fabsf(drop - 102.01f) < .04f);
+  assert(!passMetres(PASS_START - 1) && passMetres(1) == length && passMetres(-.000001f) <= length);
+  int left = 0, right = 0, sign = 0;
+  float previous = 0;
+  for (int i = 0; i <= (PASS_FINISH - PASS_START) * 8; i++) {
+    float s = PASS_START + i / 8.f;
+    float m = passMetres(s);
+    if (i)
+      assert(m - previous > .124f && m - previous < .16f);
+    previous = m;
+    float bend = curve(s);
+    assert(isfinite(bend) && fabsf(bend) < .023f);
+    if (bend > .005f && sign != 1) {
+      right++;
+      sign = 1;
+    }
+    if (bend < -.005f && sign != -1) {
+      left++;
+      sign = -1;
+    }
+    float dy = grade(s) - grade(s + 1);
+    assert(dy > .034f && dy < .21f);
+    if (s < -604 || s > -446)
+      assert(!passWind(s, i));
+  }
+  assert(left >= 4 && right >= 4);
+  Race a, b;
+  raceClass(&a, HIGH_PASS);
+  assert(!motorRoad(&a) && !solo(&a));
+  a.s = -535;
+  a.x = 0;
+  a.speed = 30;
+  a.ticks = 960;
+  a.rival = a.s + 19;
+  a.rivalSpeed = 29;
+  b = a;
+  for (int i = 0; i < 30; i++) {
+    rideKeys(&a, 0, HOLD_TUCK);
+    rideKeys(&b, 0, AIR_BRAKE);
+  }
+  assert(a.speed > b.speed + 2 && b.x < 2 * a.x && b.vx < 2 * a.vx && a.x < 0);
+  raceClass(&a, HIGH_PASS);
+  a.s = -366;
+  a.speed = 31;
+  a.rival = a.s + 12;
+  a.rivalSpeed = 26;
+  b = a;
+  for (int i = 0; i < 32; i++) {
+    ride(&a, 1, true, false);
+    ride(&b, 1, true, true);
+  }
+  assert(a.scrub > .4f && a.scrub > b.scrub + .21f);
+  for (int lead = 0; lead <= 1; ++lead) {
+    raceClass(&a, HIGH_PASS);
+    a.x = -1.7f;
+    a.rivalX = 1.4f;
+    a.s = lead ? -.028f : -.16f;
+    a.speed = lead ? 12 : 31;
+    a.rival = lead ? -.16f : -.028f;
+    a.rivalSpeed = lead ? 31 : 12;
+    ride(&a, 0, true, false);
+    assert(a.s >= PASS_FINISH && a.rival >= PASS_FINISH);
+    assert((a.phase == WON) == lead && (a.passMargin > 0) == lead);
+    assert((a.s < a.rival) == lead);
+  }
+  for (int dir = -1; dir <= 1; dir += 2) {
+    raceClass(&a, HIGH_PASS);
+    while (a.phase == RIDING && a.ticks < 600)
+      ride(&a, dir, true, false);
+    assert(a.phase == SHOULDER);
+    raceClass(&a, HIGH_PASS);
+    assert(!a.scrub && a.s == PASS_START && !a.ticks);
+  }
+  // Sweep a range of controller lines. The same six-tick steering
+  // pattern can win or lose, depending on the timing of the slide.
+  int wins = 0, losses = 0, close = 0, swaps = 0;
+  for (int i = 0; i < 99; i++) {
+    Race r;
+    raceClass(&r, HIGH_PASS);
+    int changes = 0;
+    float closest = 100;
+    while (r.phase == RIDING) {
+      bool slide = false;
+      float steer = passChoice(&r, i, &slide);
+      if (record && i == 7)
+        printf("%d %d\n", (int)steer, slide);
+      for (int j = 0; j < 6 && r.phase == RIDING; j++) {
+        Race before = r;
+        if (i == 0)
+          exhibition(&r);
+        else
+          ride(&r, steer, true, slide);
+        close += pursuitTick(&r, &before);
+        assert(r.scrub >= 0 && r.scrub <= 1 && r.ticks < REPLAY_LIMIT);
+        assert(r.s > before.s && r.rival > before.rival && !r.passes);
+        changes += (r.s >= r.rival) != (before.s >= before.rival);
+        closest = fminf(closest, hypotf(r.s - r.rival, r.x - r.rivalX));
+      }
+    }
+    assert(r.phase == WON || r.phase == BEATEN);
+    assert((r.passMargin >= 0) == (r.phase == WON));
+    if (i == 1)
+      assert(r.phase == BEATEN);
+    if (i == 7) {
+      assert(r.phase == WON && r.ticks == 2228 && r.points == 6200 && r.exits == 8);
+      assert(closest < 1.45f && changes == 3);
+    }
+    wins += r.phase == WON;
+    losses += r.phase == BEATEN;
+    swaps += changes > 1;
+  }
+  assert(wins > 20 && losses > 10 && swaps > 10 && close > 500);
+  fprintf(stderr,
+          "pass %.2f m, %.2f m descent, %d wins %d losses, %d with multiple lead changes, %d close samples\n",
+          length, drop, wins, losses, swaps, close);
+}
+
 int main(int argc, char **argv) {
+  passTests(argc > 1 && !strcmp(argv[1], "pass"));
   cupTests(argc > 1 && !strcmp(argv[1], "cup"));
   shoulderControls(argc > 1 && !strcmp(argv[1], "stance"));
   packRuns(argc > 1 && !strcmp(argv[1], "pack"));
@@ -1027,7 +1174,8 @@ int main(int argc, char **argv) {
   cornerDrills();
   reviewClearance();
   for (int mode = 0; mode < CLASSES; mode++)
-    watchRace(mode);
+    watchRace(mode, false);
+  watchRace(HIGH_PASS, true);
   slalom(argc > 1 && !strcmp(argv[1], "slalom"), argc > 1 && !strcmp(argv[1], "ghost"));
   longRun();
   coach();

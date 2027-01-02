@@ -6,7 +6,7 @@ static float separation(const Ride *r) {
   return copysignf(hypotf(run, rise), r->rival - r->s);
 }
 bool canChallenge(const Ride *r) {
-  if (!r->trail || r->river.active || r->phase != RACING || r->duel.time || r->duel.notice ||
+  if (!r->trail || r->trap.id || r->river.active || r->phase != RACING || r->duel.time || r->duel.notice ||
       r->bike.speed < 4 || r->bike.airTicks)
     return false;
   float lead = separation(r);

@@ -2,7 +2,7 @@
 // turbulent air mass, each row a horizontal slice through that mass.
 // At most 2700 m with at least 43 m between centres. All fields fit
 // in one 6336-pixel-wide texture, including the end of the longest ride.
-enum { MAX_WISPS = (2700 + 120) / 43 + 1, LEVELS = 7, TILE = 96 };
+enum { MAX_WISPS = (2700 + 120) / 43 + 1, LEVELS = 11, TILE = 96 };
 typedef struct {
   P center;
   float width, height, depth, slant;
@@ -45,7 +45,7 @@ static t3_texture *mistAtlas(int count, const Wisp *wisps) {
     for (int l = 0; l < LEVELS; l++)
       for (int j = 0; j < TILE; j++)
         for (int i = 0; i < TILE; i++) {
-          float u = 2.f * i / (TILE - 1) - 1, v = 2.f * j / (TILE - 1) - 1, h = (l - 3) / 3.f;
+          float u = 2.f * i / (TILE - 1) - 1, v = 2.f * j / (TILE - 1) - 1, h = 2.f * l / (LEVELS - 1) - 1;
           float x = x0 + 2.8f * u + .44f * h, y = y0 + h, z = z0 + 2.15f * v;
           // Billows lean away from the slope and thin at different
           // heights across the plume. Warp all octaves together.
@@ -68,6 +68,10 @@ static t3_texture *mistAtlas(int count, const Wisp *wisps) {
           uint8_t *p = column + 4 * ((l * TILE + j) * stride + i);
           p[3] = (unsigned char)(density * 255);
         }
+    // The shading ray travels further between layers at sunset.
+    // Use the same extinction per metre as sbmist and include
+    // the sunward half of the cell containing the sample.
+    float opticalStep = .0155f * 2 * w.height / ((LEVELS - 1) * day.direction.y);
     // Reconstruct broken light and the ridge penumbra within each wisp.
     // Neighbouring texels share the same distant skyline.
     enum { GRID = 12 };
@@ -77,7 +81,7 @@ static t3_texture *mistAtlas(int count, const Wisp *wisps) {
         for (int x = 0; x <= GRID; ++x) {
           float dx = signX * w.width * (2.f * x / GRID - 1);
           float dz = signZ * w.depth * (2.f * z / GRID - 1) + w.slant * dx;
-          P sample = add(w.center, PT(dx, w.height * (l / 3.f - 1), dz));
+          P sample = add(w.center, PT(dx, w.height * (2.f * l / (LEVELS - 1) - 1), dz));
           visible[z][x] = cloudCover(sample);
         }
       }
@@ -89,14 +93,18 @@ static t3_texture *mistAtlas(int count, const Wisp *wisps) {
           float a0 = mixMist(visible[z][x], visible[z][x + 1], u - x);
           float a1 = mixMist(visible[z + 1][x], visible[z + 1][x + 1], u - x);
           float sun = mixMist(a0, a1, v - z);
-          float depth = 0;
+          float depth = p[3] / 510.f;
           for (int k = l + 1; k < LEVELS; k++) {
             int a = i + (int)roundf((k - l) * du);
             int b = j + (int)roundf((k - l) * dv);
             if ((unsigned)a < TILE && (unsigned)b < TILE)
               depth += column[4 * ((k * TILE + b) * stride + a) + 3] / 255.f;
           }
-          float direct = .40f * sun / (1 + w.height * .028f * depth);
+          float tau = opticalStep * depth;
+          // Keep multiple-scattered light in the core. Let the low sun
+          // colour the rim before storing the result in the 8-bit atlas.
+          float transmission = 1 / (1 + tau * (1 + .65f * tau));
+          float direct = (.272f + .122f * day.direction.y) * sun * (.14f + .86f * transmission);
           p[0] = 255 * fminf(1, day.sky.r + direct * day.beam.r);
           p[1] = 255 * fminf(1, day.sky.g + direct * day.beam.g);
           p[2] = 255 * fminf(1, day.sky.b + direct * day.beam.b);
@@ -109,8 +117,9 @@ static t3_texture *mistAtlas(int count, const Wisp *wisps) {
 static t3_texture *mistVolume;
 static t3_material *condensation;
 static void prepareMist(void) {
-  static const cw_surface_param inputs[] = {{"layers", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC4}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = "sbmist", .params = inputs, .param_count = 2}))
+  static const cw_surface_param inputs[] = {
+      {"layers", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC4}, {"wind", CW_SURFACE_FLOAT}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = "sbmist", .params = inputs, .param_count = 3}))
     CW_FATAL("Cannot register valley mist");
 }
 static void releaseMist(void) {
@@ -154,6 +163,25 @@ static void vapour(P center, float width, float height, float depth, float slant
   t3_release(geo);
   t3_release(mesh);
 }
+// Broken banks of scud trace the outside of Crownline. The high shreds
+// hang below the lips, with deeper, thicker clouds down over the valley.
+// These are world coordinates. Keep the trail clear even in the troughs.
+static int inversion(Wisp *to, int count) {
+  const Wisp banks[] = {
+      {PT(-132, -247, -322), 108, 23, 88, -.37f, 1},   {PT(-428, -632, -721), 327, 81, 212, .25f, 3},
+      {PT(188, -386, -681), 94, 19, 124, .49f, 2},     {PT(374, -801, -1236), 410, 76, 186, -.56f, 0},
+      {PT(699, -397, -881), 109, 36, 63, -.52f, 1},    {PT(882, -595, -981), 168, 48, 125, .04f, 2},
+      {PT(1230, -1044, -1428), 389, 95, 298, .13f, 1}, {PT(1392, -741, -720), 92, 26, 71, .41f, 0},
+      {PT(1672, -953, -692), 182, 55, 100, -.16f, 1},  {PT(2123, -1185, -351), 237, 61, 284, .59f, 2},
+      {PT(1816, -1103, -11), 86, 31, 118, -.68f, 3},   {PT(1986, -1288, 137), 146, 39, 194, .33f, 0},
+      {PT(1772, -1325, 578), 69, 21, 129, .74f, 2},    {PT(2020, -1391, 1032), 253, 47, 191, -.64f, 1},
+  };
+  int n = (int)(sizeof banks / sizeof banks[0]);
+  if (count + n > MAX_WISPS)
+    CW_FATAL("Crownline inversion exceeds atlas size");
+  memcpy(to + count, banks, sizeof banks);
+  return count + n;
+}
 static void clouds(int end) {
   Wisp wisps[MAX_WISPS];
   seed = 348821 + route;
@@ -173,6 +201,8 @@ static void clouds(int end) {
     float slant = rnd() - .5f;
     wisps[count++] = (Wisp){center, width, thickness * 3.2f, depth, slant, (seed >> 12) & 3};
   }
+  if (route == CROWNLINE)
+    count = inversion(wisps, count);
   condensation = t3_mesh_lambert_material_new(0xffffff);
   condensation->transparent = true;
   condensation->depth_write = condensation->fog = false;

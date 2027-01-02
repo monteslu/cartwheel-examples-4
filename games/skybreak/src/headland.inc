@@ -5,12 +5,12 @@ typedef struct {
   float x, z, y, rim;
 } Divide;
 static const Divide promontory[] = {
-    {281, -476, -228, 29},    {276, -539, -194, 51},    {261, -588, -192, 57},   {235, -672, -201, 61},
-    {192, -793, -217, 57},    {135, -921, -243, 50},    {101, -1083, -258, 61},  {70, -1241, -277, 52},
-    {56, -1498, -309, 57},     {21, -1836, -351, 67},    {-154, -2246, -390, 52},  {-411, -2735, -431, 83},
-    {-720, -3538, -425, 102},  {-881, -4531, -399, 121}, {-886, -5616, -378, 108}, {-568, -6774, -328, 97},
-    {44, -7847, -301, 119},    {1110, -8650, -253, 138}, {2398, -9017, -287, 112}, {3770, -8840, -344, 85},
-    {5047, -8205, -401, 116},  {6236, -7282, -593, 118}, {7047, -6301, -948, 165}, {7721, -5762, -1610, 148},
+    {281, -476, -228, 29},    {276, -539, -194, 51},     {261, -588, -192, 57},     {235, -672, -201, 61},
+    {192, -793, -217, 57},    {135, -921, -243, 50},     {101, -1083, -258, 61},    {70, -1241, -277, 52},
+    {56, -1498, -317, 64},    {21, -1836, -432, 85},     {-154, -2246, -564, 81},   {-411, -2735, -489, 138},
+    {-720, -3538, -879, 172}, {-881, -4531, -1076, 126}, {-886, -5616, -815, 192},  {-568, -6774, -953, 235},
+    {44, -7847, -1314, 162},  {1110, -8650, -977, 214},  {2398, -9017, -737, 293},  {3770, -8840, -452, 144},
+    {5047, -8205, -865, 261}, {6236, -7282, -718, 185},  {7047, -6301, -1116, 214}, {7721, -5762, -1610, 148},
 };
 enum {
   NORTH_DETAIL = 2,
@@ -97,6 +97,15 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float exposed = turnProgress(.73f * step + .44f * scar + .38f * stratum + .31f * cap);
   p.y += (1.21f + 4 * stony) * (step + .42f * cap - .55f + .32f * stratum);
   p.y += plateau * 9 * chain + stony * (14 * summit * crags + 2.2f * bed - 3.9f * scar);
+  // Three former glacier outlets cut the divide. Incise the saddles
+  // across the crest rather than extruding each wall up to a level rim.
+  float eroded = turnProgress((arc - 1280) / 2670);
+  float drainage = tuftField(.00119f * arc + .00083f * flankU, .00199f * flankU + .14f * spur);
+  float peak = tuftField(.00265f * arc - .00214f * flankU, .00243f * flankU + .51f * drainage);
+  float spurLine = turnProgress(.47f + 1.14f * drainage + .69f * peak);
+  float lipRise = 136 * drainage + 78 * peak + 34 * spur + 25 * hollow;
+  float saddle = fmaxf(.06f, fminf(1, (at.y - TOWN_Y) / 450.f));
+  p.y += eroded * saddle * (lipRise + heart * (51 + 77 * spurLine) - 31);
   float alt = fmaxf(p.y - TOWN_Y, 1);
   float floor = fminf(alt * .46f, 73 + 24 * tuftField(arc * .0045f, side * .45f));
   float depth = v * v * (.314f + .686f * v) * (alt - floor);
@@ -182,6 +191,16 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float terrace = 74*swell + 25*rill + 28*(bank-.5f) + 19*resistant + 32*layer;
   float plain = .192f * depth + terrace * apron + fan * .71f + base * extent;
   reach += farSide * (.68f + .18f * bench) * (plain - reach);
+  // Follow the long axes of the eroded spurs into the valley.
+  // A narrow rock blade on the upper face spreads into a long fan.
+  // Vary the slope between drainages, leaving sharp ribs in between.
+  float fanAxis = .00146f * along + .00043f * depth + .14f * drainage;
+  float ravine = tuftField(fanAxis, .00117f * depth + .27f * peak);
+  float toe = turnProgress(.53f + 1.46f * ravine + .37f * swell + .22f * rill);
+  float skirt = .39f + .35f * toe + .24f * v + .36f * talus;
+  float runout = .51f * terrace + 132 * ravine + 51 * swell + 36 * rill;
+  float slumped = .25f * reach + depth * skirt + runout * apron + base * (1.14f * extent + 71);
+  reach += eroded * (slumped - reach);
   p = add(p, mul(right, side * reach));
   p.y -= depth + base * (1.61f - .61f * base) * (floor + 5) - delta * (29 * debris + 14 * runoff);
   float pasture = turnProgress((1 - u) * 6.4f + .63f + .51f * bed - .17f * depth);
@@ -191,7 +210,12 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float brush = fmaxf(.71f * scrub, heath * .57f);
   pasture = fmaxf(pasture, brush);
   pasture = fmaxf(pasture, turnProgress(base * (2.67f + 1.97f * debris + 1.04f * runoff)));
+  float groves = turnProgress(.29f + .76f * toe + .82f * talus - .34f * gash + .38f * swell + .21f * fault);
+  float brushLine = turnProgress(.24f + .68f * groves + .2f * pocket + .28f * shelf + .21f * ledge);
+  float mature = eroded * apron;
+  pasture = fmaxf(pasture, mature * brushLine);
   Tint grass = {1.27f, 1.12f, .93f};
+  grass = blendSun(grass, (Tint){.35f, .61f, .7f}, mature * (.44f + .45f * brushLine));
   Tint rock = {1.08f, 1.12f, 1.16f};
   Tint hue = blendSun(rock, grass, pasture);
   float fissure = tuftField(.008f * along + .35f * line, dip * .027f + .51f * fault);
@@ -208,6 +232,7 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float lightBed = .62f + .44f*resistant + .19f*layer - .26f*streak + .14f*bank;
   mineral += farSide * apron * (1 - talus) * (.74f * lightBed - .77f * mineral);
   mineral *= 1 - farSide * apron * (.09f + .22f * streak - .08f * bank);
+  mineral = mineral * (1 - .36f * mature) + mature * (.31f + .24f * ravine + .19f * swell);
   return (Hillside){p, lit(hue, mineral), pasture};
 }
 // Keep the spur in the unused strip west of the climbing route on

@@ -118,6 +118,7 @@ static float approach(int k, float s, Gradient g) {
 static float trailDrive(const Ride *, Gradient, bool, bool, float);
 #include "breakaway.inc"
 #include "riverrun.inc"
+#include "speedtrap.inc"
 static void guideTrail(Ride *r, float travel) {
   int k = r->route;
   float s = r->rival;
@@ -231,6 +232,8 @@ static void trailSlide(Ride *r, float steer, bool brake, bool offGround) {
 static float trailDrive(const Ride *r, Gradient g, bool pedal, bool brake, float rough) {
   int k = r->route;
   float v = r->bike.speed;
+  if (r->trap.id)
+    return trapDrive(r, g, pedal, brake, rough);
   float look = 1 + r->speed * .47f;
   float bend = fabsf(courseHeading(k, r->s + look) - courseHeading(k, r->s));
   float curve = bend / (look * g.metres);
@@ -302,7 +305,7 @@ bool startTrailFlip(Ride *r, float steer) {
 
 static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   int k = r->route, uphill = bankSide(k);
-  float s = r->s, approachX = r->x;
+  float s = r->s, approachX = r->x, entrySpeed = r->bike.speed;
   Gradient slope = trailSlope(k, s);
   Wheels *w = &r->bike;
   if (r->pumped)
@@ -346,7 +349,12 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   float tuck = r->crouch && !brake && !air && !r->rear ? 1 : 0;
   r->tuck += (tuck - r->tuck) * .11f;
   r->lean += (steer - r->lean) * .129f;
-  if (!air && pedal && !brake && !r->rear)
+  // Once the gearing runs out the freehub takes over. Settle the
+  // feet onto level cranks instead of spinning through the descent.
+  if (w->speed > 17.7f || (r->crouch && w->speed > 12.4f) || air) {
+    float level = 3.14159265f * floorf(r->crank / 3.14159265f + .5f);
+    r->crank += .107f * (level - r->crank);
+  } else if (pedal && !brake && !r->rear)
     r->crank += fminf(.156f, .015f * w->speed);
   // With assist a neutral stick follows the rut. Either setting can
   // leave it, including onto the slope above or over the outer edge.
@@ -500,12 +508,18 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->bankRoll += .14f * (roll - r->bankRoll);
   r->marker = 1 + (int)(r->s / 45);
   float red = r->rival;
-  guideTrail(r, 60 * distance);
+  if (!r->trap.id)
+    guideTrail(r, 60 * distance);
   float clearance = trailEdge(k, r->s) + uphill * r->x;
   if (clearance < 0 && !w->airTicks)
     r->phase = FALL;
   else if (r->s >= length(k))
     r->phase = FIRST;
+  if (r->trap.id) {
+    crossBeam(r, s, approachX, entrySpeed);
+    r->fastest = fmaxf(r->fastest, w->speed);
+    return;
+  }
   crossNotch(r, s, approachX, air, cleanTouch);
   rideOut(r, uphill * steer, brake, cleanTouch);
   skimFord(r, brake);

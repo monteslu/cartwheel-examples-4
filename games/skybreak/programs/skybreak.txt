@@ -20,6 +20,8 @@ lambert+ds+l0000+xsbtread
 lambert+ds+l0000+xsbcrag
 # extend: ../shaders/sbcanopy.mjs
 lambert+ds+l0000+xsbcanopy
+# extend: ../shaders/sbpost.mjs
+lambert+ds+l0000+xsbpost
 # extend: ../shaders/sbblade.mjs
 lambert+ds+l0000+xsbblade
 # extend: ../shaders/sbsward.mjs

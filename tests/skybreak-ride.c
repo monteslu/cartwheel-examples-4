@@ -185,6 +185,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-transfer.inc"
 #include "skybreak-skim.inc"
 #include "skybreak-river-run.inc"
+#include "skybreak-speed-trap.inc"
 #include "skybreak-edge.inc"
 #include "skybreak-notches.inc"
 #include "skybreak-bigair.inc"
@@ -211,6 +212,7 @@ int main(int argc, char **argv) {
     checkSkim();
     checkRiver();
     checkWire();
+    checkTraps();
     checkEdge();
     checkNotches();
     checkBigAir();

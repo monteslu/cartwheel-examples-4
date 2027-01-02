@@ -53,6 +53,7 @@ static void bole(P a, P b, float r, float t, int count, float shine) {
 }
 
 static void fir(P foot, float height, bool pine) {
+  bool upper = foot.z > 160;
   int tiers = (pine ? 7 : 11) + (int)(4 * rnd());
   float bearing = rnd() * 6.283185f, spread = (.153f + .092f * rnd()) * height;
   float bare = (pine ? .293f : .045f) + .277f * rnd();
@@ -65,6 +66,20 @@ static void fir(P foot, float height, bool pine) {
   P bow = PT((rnd() - .5f) * height * .101f, 0, (rnd() - .5f) * height * .132f);
   P lower = add(foot, PT(0, -.164f * height, 0));
   float previous = radius * 1.64f;
+  if (upper) {
+    // Fluted root buttresses disappear into the soil. Vary their
+    // exposure with each tree, even within a single shaded grove.
+    int count = 4 + (int)(3 * rnd());
+    for (int j = 0; j < count; j++) {
+      float phi = bearing + 6.283185f * (j + .431f * rnd()) / count;
+      float dx = cosf(phi), dz = sinf(phi), span = radius * (2.1f + 1.88f * rnd());
+      P top = add(foot, PT(radius * dx * .539f, radius * (1.88f + 1.43f * rnd()), radius * dz * .539f));
+      P knee = add(foot, PT(span * .739f * dx, radius * (.549f * rnd() - .174f), span * .739f * dz));
+      P base = add(foot, PT(span * dx, -.559f, span * dz));
+      bole(top, knee, radius * .76f, radius * .51f, 6, light * .38f);
+      bole(knee, base, radius * .51f, .018f, 5, light * .31f);
+    }
+  }
   for (int i = -3; i < tiers; i++) {
     float f = i < 0 ? bare * (i + 3) / 3 : bare + (1 - bare) * (i + .681f * rnd()) / tiers;
     P axis = add(foot, add(mul(drift, f), mul(bow, sinf(3.1415927f * f))));
@@ -83,7 +98,7 @@ static void fir(P foot, float height, bool pine) {
       continue;
     }
     float reach = (1 - f) / (1 - bare);
-    int limbs = (pine ? 3 : 4) + (int)(3 * rnd());
+    int limbs = (pine ? 3 : 4) + (int)(3 * rnd()) + (upper ? 1 : 0);
     float crown = spread * (.096f + .924f * powf(reach, pine ? .413f : .621f));
     for (int k = 0; k < limbs; k++) {
       float a = bearing + 6.283185f * (k + .392f * rnd()) / limbs;
@@ -92,7 +107,7 @@ static void fir(P foot, float height, bool pine) {
       float up = (pine ? .24f : -.056f) + tilt + .628f * (f - rnd());
       P from = add(at, PT(0, (rnd() - .5f) * height * .038f, 0));
       P tip = add(from, mul(add(u, PT(.041f, up, 0)), len));
-      float broad = len * (.628f + .651f * rnd());
+      float broad = len * (.628f + .651f * rnd()) * (upper ? .711f : 1);
       float shade = light * (.682f + .348f * f + .146f * dot(u, sun)) * (.773f + .418f * rnd());
       int type = pine ? 6 + (int)(2 * rnd()) : (int)(3 * rnd());
       P fan = unit(add(v, PT(0, (rnd() - .5f) * 1.24f, 0)));
@@ -100,6 +115,26 @@ static void fir(P foot, float height, bool pine) {
       P over = unit(add(PT(0, 1, 0), mul(v, (rnd() - .5f) * 1.237f)));
       bough(from, tip, over, broad * (pine ? .892f : 1.092f), pine ? type : 3 + (int)(3 * rnd()),
             shade * .873f, warmth);
+      if (upper && len > .461f) {
+        // Smaller sprays attach to a fork, each with its own attitude,
+        // edge lighting and span. Older exposed branches sag further.
+        P stem = t3_vec3_sub(tip, from);
+        P fork = add(from, mul(stem, .46f + .273f * rnd()));
+        if (len > .891f && k % 2 == 0)
+          bole(at, fork, fminf(.037f, .26f * r), .007f, 4, shade * .471f);
+        int sprays = 1 + (int)(3 * rnd());
+        for (int j = 0; j < sprays; j++) {
+          float side = (j + k) % 2 ? 1 : -1;
+          P start = add(from, mul(stem, .29f + .512f * rnd()));
+          P twig = add(mul(v, side * (.22f + .316f * rnd())), mul(u, .164f + .236f * rnd()));
+          twig.y = (pine ? .127f : -.431f) + .673f * rnd() - .154f * (1 - f);
+          P end = add(start, mul(twig, len));
+          P plane = unit(add(mul(u, rnd() - .5f), add(mul(v, rnd() - .5f), PT(0, .397f, 0))));
+          int slot = pine ? 6 + (int)(2 * rnd()) : (int)(6 * rnd());
+          bough(start, end, plane, broad * (.349f + .364f * rnd()), slot, shade * (.669f + .464f * rnd()),
+                warmth);
+        }
+      }
       // Sprays hang independently on the two sides of heavy older limbs.
       if (len > .47f && (i + k) % 4 != 1) {
         float turn = (k & 1 ? 1 : -1);
@@ -200,10 +235,11 @@ static void forest(int first, int side) {
   seed = 0x54252411u + (unsigned)first * 313127u + (uint32_t)side * 79013u;
   P trunks[38];
   int count = 0;
-  for (int i = 0; i < (side < 0 ? 34 : 7); i++) {
+  bool wood = side > 0 && woodland(first + SECTION * .5f) > .134f;
+  for (int i = 0; i < (side < 0 ? 34 : wood ? 29 : 7); i++) {
     float t = rnd() * SECTION, d = 1.801f + 9.884f * rnd();
     if (side > 0)
-      d += 4.58f;
+      d += wood ? 1.69f : 4.58f;
     P root = footing(t, d);
     float shelter = terrain((t + first) * .048f, d * .121f);
     if (shelter < -.466f || groundNormal(t, d).y < .398f || root.y < -133)
@@ -221,7 +257,7 @@ static void forest(int first, int side) {
     trunks[count++] = root;
     float size = (4.369f + 8.51f * rnd()) * (.893f + .316f * shelter);
     if (side > 0)
-      size *= .576f;
+      size *= .576f + .423f * woodland(first + t);
     if (d < 3.352f)
       size *= .715f;
     uint32_t save = seed;

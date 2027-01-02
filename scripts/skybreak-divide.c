@@ -48,7 +48,7 @@ static float floodplain(float x, float z) {
   return hypotf((x - mid) / sqrtf(1 + dx * dx), fminf(0, k));
 }
 // USGS tiles have six gutter samples on each side. Mosaic in geographic
-// coordinates before projecting so the 46/47 and 122 joins are seamless.
+// coordinates before projecting so the 48 N and 121 W joins are seamless.
 enum { ARC = 3600, PAIR = ARC * 2, BORDER = 6, TILE = 512 };
 static float mosaic[PAIR][PAIR];
 // Register GeoTIFF and GDAL fields before reading the first directory.
@@ -116,7 +116,7 @@ static int importDEM(const char *directory, int lat, int lon) {
             TIFFClose(t);
             return 0;
           }
-          mosaic[(48 - lat) * ARC + j][(123 - lon) * ARC + i] = p;
+          mosaic[(49 - lat) * ARC + j][(122 - lon) * ARC + i] = p;
         }
       }
     }
@@ -132,13 +132,14 @@ static float bilinear(float u, float v) {
   float b = mix(mosaic[y + 1][x], mosaic[y + 1][x + 1], u - x);
   return mix(a, b, v - y);
 }
-// Adapt the eastern Sound and the western Cascades to the fictional
-// city. Orient the view into the valley, keep the massif at the head
-// of the run and ease the inner floodplain into the existing river.
+// Aim the descent between two glaciated spurs. Rotate the *whole*
+// mosaic together to preserve the valleys across all four tile joins.
 static float inland(float x, float z) {
-  float latitude = 47.31f + z / 111187.f;
-  float u = ARC * (.987f + x / (111510.f * cosf(latitude * tau / 360.f))) - .5f;
-  float v = ARC * (.69f - z / 111187.f) - .5f;
+  float east = .91354546f * x + .40673664f * z;
+  float north = .91354546f * z - .40673664f * x;
+  float latitude = 48.345f + north / 111187.f;
+  float u = ARC * (1 + east / (111510.f * cosf(latitude * tau / 360.f))) - .5f;
+  float v = ARC * (.655f - north / 111187.f) - .5f;
   float h = bilinear(u, v);
   // Preserve flat reservoirs and water on the contour map. Derive
   // coverage at the survey resolution, before the coarser mesh.
@@ -155,7 +156,12 @@ static float inland(float x, float z) {
   float weight = range(8200 + 1240 * bank, 16000 + 1360 * bank, d);
   float river = 1 - range(13600, 23500, d);
   float bend = mix(1, range(118, 1490, channel), river);
-  float land = fmaxf(0, h) * weight * bend;
+  // The city lies in a fictional glacial basin. Keep foothills at
+  // survey scale and lift the high country behind them. Use the same
+  // relief for silhouettes, ice, solar occlusion and the two sun paths.
+  float rise = range(14500 + 2200 * bank, 33100 + 3100 * bank, d);
+  float relief = mix(1.012f, 1.723f, rise);
+  float land = fmaxf(0, h) * weight * bend * relief;
   // Encode lakes below zero for classification. Their surface height
   // remains positive when reconstructing slopes, horizons and normals.
   return lake && weight > .97f && bend > .96f ? -land - .01f : land;
@@ -215,10 +221,10 @@ static void paint(float x, float z, float h, uint8_t *rgba) {
   float needles = value(.000151f * x, .00021f * z);
   float open = range(-.09f, .59f, broad + .41f * stone + .26f * needles);
   float meadow = open * range(.73f, .956f, up);
-  float tree = range(1030, 1590, h + 1004 * (1 - up) + 253 * stone + 304 * needles);
+  float tree = range(1580, 2350, h + 1424 * (1 - up) + 253 * stone + 304 * needles);
   // Snowline is independent of the time of day. Deep cut faces and
   // southerly exposures shed much more than glacial accumulation bowls.
-  float snow = range(1740, 2180, h + 270 * needles + 239 * stone + 172 * dz * up - 1460 * (1 - up));
+  float snow = range(2480, 3110, h + 320 * needles + 247 * stone + 251 * dz * up - 1980 * (1 - up));
   snow *= range(.34f, .72f, up + .17f * stone);
   float biome = .218f + .083f * stone + .045f * needles + .234f * meadow;
   biome = mix(biome, .674f + .044f * stone, tree);
@@ -251,8 +257,8 @@ int main(int argc, char **argv) {
   if (argc != 4)
     return 1;
   TIFFSetTagExtender(registerGeo);
-  for (int north = 47; north <= 48; north++)
-    for (int west = 122; west <= 123; west++)
+  for (int north = 48; north <= 49; north++)
+    for (int west = 121; west <= 122; west++)
       if (!importDEM(argv[3], north, west))
         return 1;
   init();

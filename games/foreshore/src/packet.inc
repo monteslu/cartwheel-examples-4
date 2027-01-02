@@ -74,9 +74,11 @@ static void buildPacket(void) {
   reflectGroup(ferry);
   t3_release(portPaint);
 }
-static void packetPosition(float time) {
-  // Replay and the takeover countdown both use the source run clock.
-  const float x = 1174.5f, z = 117.3f - time * 7.19f;
+static void packetPosition(float time, bool upper) {
+  // The upper race looks down on the shorter crossing inside the
+  // islands. The harbour run uses the deep channel beyond them.
+  // Replay and the takeover countdown use the source run clock.
+  const float x = upper ? 592.f : 1174.5f, z = (upper ? 804.7f : 117.3f) - time * 7.19f;
   float phase = time * .978f - .71f;
   t3_object_set_position(ferry, x, -137.97f + .112f * sinf(phase), z);
   t3_object_set_rotation(ferry, .00617f * cosf(phase), 0, .0123f * sinf(.66f * phase));

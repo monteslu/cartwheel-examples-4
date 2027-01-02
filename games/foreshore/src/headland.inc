@@ -18,6 +18,11 @@ static float terrain(float x, float y) {
   return m * (1 - b) + n * b;
 }
 
+// Two sheltered saddles hold pockets of deeper soil on the seaward
+// flank. Leave a clear view of the water at the bridge and the cape.
+static float woodland(float s) {
+  return ease((s + 911) / 65) * ease((-681 - s) / 52) + ease((s + 421) / 37) * ease((-272 - s) / 47);
+}
 static float height(float s, float x) {
   float d = fmaxf(0, fabsf(x) - 4.3f);
   float base = surfaceHeight(s, x);
@@ -61,7 +66,24 @@ static float height(float s, float x) {
   float ridgeHeight = terrain(s * .0121f + 2, d * .048f) * (.82f + fminf(8, d * .39f));
   float fall = -d * (pitch + .211f * (1 + ridge)) - .28f * scar + ridgeHeight;
   float y = base + drain + gravel * ease(d / .318f) + slope * fall;
-  return fmaxf(-138.f, y);
+  if (s < -272) {
+    float rock = woodland(s) * ease(d / 3.06f) * ease((104 - d) / 74);
+    float shelf =
+        base + drain + gravel + slope * (.427f * scar + 1.326f * ridge + (.153f + .291f * broad) * d);
+    y += rock * (shelf - y);
+  }
+  // Retain a short submerged skirt so the sea cuts through triangles
+  // instead of following the nearest rows of vertices down the cliff.
+  if (s < -160 && d > 18) {
+    float apron = ease((d - 18) / 31) * ease((-160 - s) / 27);
+    apron *= 1 - .879f * woodland(s) * ease((82 - d) / 38);
+    float vein = terrain(.061f * s - .079f * d, .047f * d);
+    float chute = terrain(.014f * s + .0191f * d, .013f * d);
+    float crown = terrain(s * .217f - d * .036f, .216f * d);
+    float fault = terrain(.123f * s - .154f * d, .076f * d - .038f * s);
+    y += apron * (11.2f * vein + 26.4f * chute + 4.7f * crown + 8.3f * fault);
+  }
+  return fmaxf(-156.f, y);
 }
 
 static const float profile[] = {
@@ -112,10 +134,10 @@ static void sampleNormal(int i, int j) {
     ridge = add(ridge, add(unit(t3_vec3_sub(b, a)), unit(t3_vec3_sub(c, a))));
   skylight[i][j] = 1 - .483f * ease(dot(ridge, normal) * .745f);
 }
-static void shelfPoint(int i, int j) {
-  P normal = slopeNormals[i][j];
-  vertex(shelf[i][j], (Tint){normal.x, normal.y, normal.z}, profile[j], skylight[i][j]);
-}
+// The same solid surface is used for shadows and for planting. Share
+// every corner across the original triangles, including both sides
+// of the diagonal, to make room for the upper course.
+static void drawBank(const uint32_t *indices, int count);
 static void banks(int first, int side) {
   for (int j = 0; j < COLS; j++) {
     halo[0][j] = bankVertex(first - .5f, side, j);
@@ -126,18 +148,19 @@ static void banks(int first, int side) {
   for (int i = 0; i <= ROWS; i++)
     for (int j = 0; j < COLS; j++)
       sampleNormal(i, j);
+  static uint32_t indices[ROWS * (COLS - 1) * 6];
+  int count = 0;
   for (int i = 0; i < ROWS; i++)
     for (int j = 0; j < COLS - 1; j++) {
       if (shelf[i][j].y <= -138 && shelf[i + 1][j].y <= -138 && shelf[i][j + 1].y <= -138 &&
           shelf[i + 1][j + 1].y <= -138)
         continue;
-      shelfPoint(i, j);
-      shelfPoint(i, j + 1);
-      shelfPoint(i + 1, j + 1);
-      shelfPoint(i + 1, j + 1);
-      shelfPoint(i + 1, j);
-      shelfPoint(i, j);
+      int a = i * COLS + j;
+      const uint32_t corners[] = {a, a + 1, a + COLS + 1, a + COLS + 1, a + COLS, a};
+      memcpy(indices + count, corners, sizeof corners);
+      count += 6;
     }
+  drawBank(indices, count);
 }
 // Follow the actual triangle under each root, including the diagonal.
 static P footing(float station, float distance) {

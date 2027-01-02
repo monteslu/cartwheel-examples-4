@@ -1,5 +1,13 @@
 # Skybreak
 
+![Lining up the next gate on Crownline](art/speed-trap.jpg)
+
+Select **Speed Trap** on the title screen. Hold **Down** to tuck and
+steer through three pairs of flags. **Jump** on the grid switches
+between High Dive, Bell Tower and Cascade.
+
+[Race all three drops](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/skybreak-speed-trap-0.60.0.mp4) · [Reading the gates](#speed-trap) · [Controls](#riding)
+
 ![Racing side by side along the High Wire ridge](art/high-wire.jpg)
 
 Start **River Run** from the title screen and tap **Jump** on the
@@ -1467,6 +1475,30 @@ bike an extra burst. Combine it with a spin for 700 points before multipliers.
 
 ![Silver on Cloudspire](art/style-finish.jpg)
 
+## Speed Trap
+
+Move down twice from **Play** and confirm. On the grid, **Jump** selects
+the next drop, **Camera** changes the view, **Left** or **Right** changes
+the light and **Brake** toggles Assisted and Direct steering. Press
+**Pedal** to roll in at 72 km/h.
+
+| Drop | Gate sequence | Target |
+| --- | --- | --- |
+| High Dive | Left, right, left | 160 km/h |
+| Bell Tower | Right, left, right | 145 km/h |
+| Cascade | Left, right, left | 145 km/h |
+
+Watch the bar at the top left as the slope falls away. The white
+mark follows the bike. Line it up with the coloured gap before the flags
+come into view. The gap turns turquoise when you're on line. Hold **Down**
+to tuck. Ease out of the tuck to slow down for a late correction.
+
+The last gate measures your rolling speed at the instant you cross.
+Clear all three gates to set a record, even below target. A missed gate
+shows the gap in centimetres. You can finish the run and see the reading.
+Assisted and Direct each keep a best for every drop. Practice runs leave
+them alone. Press **Pedal** for another try or **Jump** for the next drop.
+
 ## High Wire
 
 Red approaches from three metres behind on this rolling start.
@@ -1513,8 +1545,8 @@ instant along the slope.
 
 ![Skybreak title overlooking Cloudspire](art/launch.jpg)
 
-Choose **Play** to pick a route, **River Run** for a short head-to-head
-or **Settings** to adjust options. Leave the title idle for
+Choose **Play** to pick a route, **River Run** to race Red,
+**Speed Trap** to chase an exit speed or **Settings** to adjust options. Leave the title idle for
 five seconds and the game rides Crownline in Trail for 18 seconds. Watch for
 the switch from Chase to Helmet on the climb and Shoulder after the landing.
 The Cloudspire race is next, then a four-rider Cup on Crownline.
@@ -1643,6 +1675,19 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 For remote GPU pool runs, set `CW_GPU_FETCH_GATE=0` to fetch only
 files written during the run. This avoids copying older captures from
 `out/gate` on every check.
+
+The Speed Trap test steers through three gates on one drop. Add
+`--full` for a missed line, separate steering records and a cold load.
+The tour rides all three drops. The film records the same inputs.
+
+```sh
+node tests/skybreak-speed-trap.mjs webgpu --midday --full
+node tests/skybreak-speed-trap.mjs gl --tower --shoulder --full
+node tests/skybreak-speed-trap.mjs gl --cascade --chase --midday
+node tests/skybreak-speed-trap.mjs webgpu --tour
+bash scripts/skybreak-speed-trap.sh
+node tests/skybreak-speed-trap.mjs webgpu --film
+```
 
 High Wire uses the River Run test with `--wire`. The full run checks
 a four-pass win, switching races, a crash, a loss and a cold load.
@@ -1867,10 +1912,10 @@ bash scripts/skybreak-divide.sh
 
 The horizon uses elevation data from the
 [USGS 3D Elevation Program, one arc-second survey](https://data.usgs.gov/datacatalog/data/USGS%3A35f9c4d4-b113-4c8d-8691-47c428c29a5b).
-The landscape adapts the eastern Puget Sound lowlands and the western
-Cascades to a fictional city. The course, its looping ridge and the
-central valley are original. Four tiles supply the relief beyond the
-outer districts. The projection joins the river to that terrain before
+Four tiles of the North Cascades supply the relief beyond the outer
+districts. The fictional landscape rotates the survey 24 degrees and
+increases the vertical relief, with the highest summit at 5,225 m.
+The course, its looping ridge and the central valley are original. The projection joins the river to that terrain before
 tracing shadows and measuring how much sky each slope can see.
 
 The cart contains 1,478,400 heights in 48 sections out to about 70 km.
@@ -1882,8 +1927,8 @@ To reproduce both assets run `bash scripts/skybreak-survey.sh` from
 the repository root with a C11 compiler, OpenMP, libpng, libtiff, curl and
 sha256sum. It downloads the four pinned editions into a temporary
 directory and checks the digests. To use local tiles, pass a directory of
-`USGS_1_n47w122.tif`, `USGS_1_n47w123.tif`, `USGS_1_n48w122.tif` and
-`USGS_1_n48w123.tif`. Normal builds use only the checked-in maps.
+`USGS_1_n48w121.tif`, `USGS_1_n48w122.tif`, `USGS_1_n49w121.tif` and
+`USGS_1_n49w122.tif`. Normal builds use only the checked-in maps.
 
 Run these commands from the repository root.
 
@@ -2309,8 +2354,11 @@ Dirt clings to the recesses between tread blocks as the fork compresses and rebo
 Each valley uses its own aerial backdrop beneath banks of clouds placed in 3D.
 On Cloudspire the panorama wraps a 3D mesh. The river, foothills and snow line
 sit at different depths, so the near slopes pass more quickly in a turn.
-Seven horizontal slices sample a turbulent density field for each cloud bank. The game traces sunlight through
-the slices at route load so thin wisps catch light above the denser folds.
+Fourteen extra banks of low cloud hang below the exposed turns of Crownline.
+Each bank has eleven layers. At load time, rays travel through those layers
+towards the sun to find the lit edges and the shade underneath. During a ride,
+the camera samples the drifting volume 24 times along each view ray.
+The wind follows the replay clock, including pauses and rewinds.
 Clumps of bent grass and seed heads follow the prevailing wind.
 At the edge of the rut, ferns and wildflowers grow in sheltered patches.
 The track shader cuts a shallow groove into the clay and shades
@@ -2334,6 +2382,8 @@ The game smooths isolated spikes above the trail as it builds the upper slopes.
 The renderer groups static geometry by height so distant stretches can be skipped.
 A moving belt of fourteen three-metre sections keeps individual grass blades and
 loose gravel near the rider. Each section uses its course position as a seed.
+The verge and hillside grass share four 12-bit values for colour and bend.
+Both use full-precision vertex positions, including the roots of each blade.
 The trail narrows where patches of grass grow back. Fractured blocks and loose fragments follow the slope along the edges. Short bent blades
 lean into the wheel rut, with taller grass on the slopes above the rock. Both rear tires kick up
 dust and grit at the point of contact. Braking, sliding and landing increase the spray.

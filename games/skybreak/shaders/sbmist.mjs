@@ -1,8 +1,9 @@
 // Integrate through a sheared ellipsoid. Sampling its interior instead
-// of drawing the seven density slices keeps a grazing view continuous.
+// of drawing the density slices keeps a grazing view continuous.
 export const name = 'sbmist';
 export const params = {
   layers: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
+  wind: 'float',
   sun: 'vec4', // Direction to the sun and reciprocal atlas column count.
 };
 
@@ -30,6 +31,7 @@ export function surface({ TSL, p, caster }) {
     floor,
     exp,
     sqrt,
+    sin,
     length,
   } = TSL;
   const heart = attribute('plume', 'vec4');
@@ -48,7 +50,11 @@ export function surface({ TSL, p, caster }) {
       Discard();
     });
     const half = sqrt(max(0, chord)).toVar();
-    const steps = 16;
+    // The eddies use the same clock as the moving grass, so pausing
+    // or winding the replay backwards also stops or reverses the flow.
+    const gust = vec3(0.123, -0.209, 0.147).mul(p.wind).add(heart.w.mul(7.85)).toVar();
+    const steps = 24;
+    const levels = 11; // LEVELS in mist.inc
     const stride = half.mul(2 / steps).toVar();
     const extinction = stride.mul(-0.0155).div(length(velocity)).toVar();
     const direction = axis.mul(stride).toVar();
@@ -58,17 +64,21 @@ export function surface({ TSL, p, caster }) {
     Loop(steps, () => {
       // Bilinear in the slice, linear in height. Half-texel insets stop
       // light leaking between adjacent atlas tiles at grazing angles.
-      const layer = point.y.mul(3).add(3).toVar();
-      const low = min(5, floor(layer)).toVar();
-      const uv = point.xz
+      // Pin the warp to zero at the shell to keep samples inside their column.
+      const falloff = max(0, dot(point, point).oneMinus()).toVar();
+      const drift = sin(point.zxy.mul(4.4).add(point.yzx.mul(2.2)).add(gust));
+      const flow = point.add(drift.mul(vec3(0.052, 0.12, 0.064)).mul(falloff)).toVar();
+      const layer = flow.y.add(1).mul((levels - 1) / 2).toVar();
+      const low = min(levels - 2, floor(layer)).toVar();
+      const uv = flow.xz
         .mul(47.5)
         .add(48)
         .div(96)
         .add(vec2(heart.w, low))
-        .mul(vec2(p.sun.w, 1 / 7))
+        .mul(vec2(p.sun.w, 1 / levels))
         .toVar();
       const a = texture(p.layers, uv).level(0);
-      const b = texture(p.layers, uv.add(vec2(0, 1 / 7))).level(0);
+      const b = texture(p.layers, uv.add(vec2(0, 1 / levels))).level(0);
       const sample = mix(a, b, layer.sub(low)).toVar();
       const visibility = exp(extinction.mul(sample.a)).toVar();
       light.addAssign(sample.rgb.mul(transmission).mul(visibility.oneMinus()));

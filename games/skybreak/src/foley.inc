@@ -160,6 +160,9 @@ static void mountainSound(float speed, float gain, bool coast) {
   // after the tread and pawls stop, even under a held brake.
   float rollingGain = turnProgress(speed / 3.8f);
   float wind = fminf(1, speed / (g.trail ? 31.f : 55.f));
+  float blast = g.trail ? turnProgress((speed - 28) / 23.f) : 0;
+  if (g.trail && (speed > 17.7f || (g.crouch && speed > 12.4f)))
+    coast = true;
   float lift = turnProgress(g.height * 3.3f);
   float close = cameraMode == HELMET ? 1 : cameraMode == SHOULDER ? .88f : .77f;
   float wake = 1 - .61f * g.draft - .17f * g.tuck;
@@ -177,14 +180,14 @@ static void mountainSound(float speed, float gain, bool coast) {
     float gust = tuftField(g.s * .133f, g.tick * .0023f + g.x * .071f);
     wake *= 1 + .22f * gust;
   }
-  float rush = (.065f + .48f * wind * wind + .14f * lift) * wake * close;
+  float rush = (.065f + .48f * wind * wind + .128f * blast + .14f * lift) * wake * close;
   float hub = (.018f + .14f * (coast || lift > .4f)) * (.51f + .49f * wind) * (1 - .72f * g.brakePull);
   rushGain += .121f * (gain * rush - rushGain);
   hubGain += .24f * (gain * hub * rollingGain - hubGain);
-  cw_voice_set_pitch(headwind, .73f + .46f * wind - .15f * g.draft);
+  cw_voice_set_pitch(headwind, .73f + .46f * wind + .19f * blast - .15f * g.draft);
   cw_voice_set_volume(headwind, rushGain);
   cw_voice_set_pan(headwind, -.15f * g.lean + .14f * g.lookX);
-  cw_voice_set_pitch(freewheel, .61f + .79f * wind);
+  cw_voice_set_pitch(freewheel, .61f + .79f * wind + .41f * blast);
   cw_voice_set_volume(freewheel, hubGain);
   cw_voice_set_pan(freewheel, .15f * g.lean);
   // Loaded gravel rasps behind the swingarm, on the side opposite
@@ -277,6 +280,8 @@ static void respondToTrick(float oldHeight) {
 }
 static void finishCrowd(void) {
   int end = g.sprint ? sprintStart(g.route, g.sprint) + SPRINT_LENGTH : length(g.route);
+  if (g.trap.id)
+    end = (int)speedTraps[g.trap.id - 1].beams[TRAP_BEAMS - 1].s;
   float remaining = (end - g.s) / fmaxf(g.trail ? .1f : 8.f, g.speed);
   if (g.trail && g.speed < .1f)
     return;

@@ -1,6 +1,6 @@
 // The W section shadows its own lower lip. Build each new splice on top
 // of the adjoining beams, including the lap seam, nuts and spacers.
-enum { WAVE, POST, CAP_SCREW, LAP, TIMBER_SPACER, REFLECTOR };
+enum { WAVE, POST, CAP_SCREW, LAP, TIMBER_SPACER, REFLECTOR, FOOTING };
 static float guardBase[COUNT * SECTION + 3];
 static void guardGeometry(t3_geometry *geo) {
   facets(geo, "alloy", "webNormal");
@@ -115,6 +115,8 @@ static bool fenced(int step) {
   return (step < 208 || step >= 256) && (step < 512 || step >= 576) && step < 924;
 }
 static bool hasStud(int station) {
+  if (station >= NEAR_BANK && station < FAR_BANK)
+    return false;
   return station % 12 == 0 && doubleLine(station) && terrain(station * .71f, .287f) > -.731f;
 }
 static void amberStud(float s) {

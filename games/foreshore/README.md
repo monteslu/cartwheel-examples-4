@@ -1,5 +1,7 @@
 # Foreshore
 
+[Watch the bridge pass and replay](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/foreshore-pass-0.60.0.mp4) · [Cross Kestrel Pass](#cross-kestrel-pass)
+
 [Watch a full Coast Cup](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/foreshore-cup-0.59.0.mp4) · [Enter Coast Cup](#enter-coast-cup)
 
 [Watch a wet race decided by 55 cm](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.58.0/foreshore-stance-0.58.0.mp4) · [Air braking and looking back](#set-up-a-pass)
@@ -40,11 +42,12 @@ Clear the pass and press **South** for the sprint to the lighthouse. A short nud
 
 ## Choose your run
 
-Use left or right on the title screen to pick a class. In Open, press **North** for Squall or **East** for Pack. The demonstration changes with your selection. Each class keeps its own best time and best score.
+Use left or right on the title screen to pick a class. In Open, press **North** for Squall, **East** for Pack or **Left shoulder** for Kestrel Pass. The demonstration changes with your selection. Each class keeps its own best time and best score.
 
 | Class | What to expect |
 |---|---|
 | Open | Race 1.12 km along the cliff road with some steering help. |
+| Kestrel Pass | Descend 102 m through the pines and race Blue across the bridge to Gull Point. |
 | Pack | Start fifth on a closed road and work your way through the field over the last 560 m. |
 | Squall | Read the runoff in the headlights and beat Blue to the lighthouse in the rain. |
 | Pro | Take on a quicker rival with full control of your line through the bends. |
@@ -60,13 +63,25 @@ Use left or right on the title screen to pick a class. In Open, press **North** 
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
 | North face button | Toggle Open and Squall on the title screen. During a run, switch between Chase, Trucks and High. |
 | East face button | Switch between Open and Pack on the title screen. During a run, return to the title. |
-| Left shoulder | Stand into the wind to slow down on a straight |
+| Left shoulder | Switch between Kestrel Pass and Gull Point on the title screen. During a run, stand into the wind to slow down. |
 | Right shoulder | Open Coast Cup from the title. During a run, hold to look back up the road. |
 | Start | Pause |
 
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
+
+## Cross Kestrel Pass
+
+Press **Left shoulder** on the title screen, then **South**. The 912 m upper road drops to Gull Point through a string of tight bends. Blue starts just ahead. Follow the draft and watch the grip bar. A long, loaded turn leaves the wheels slipping into the next bend. Steer into a short **West** slide and tuck again on the exit to get your grip back.
+
+![Chasing the orange windsock across Kestrel Pass](art/kestrel.jpg)
+
+The first windsock shows the crosswind before it reaches you. Hold **South** to stay low, make small corrections to the right and ease off as the wind drops at the second tower. Standing up to brake lets the gust push you farther left. The two quick knocks at each bridge joint come from your front and rear trucks.
+
+The gap switches to centimetres when the boards draw level. The first board to break the beam wins, even when both arrive in the same frame.
+
+At the finish, press **West** to watch the crossing from above. **D-pad up** hides the timeline. Pause with **South** and press **D-pad down** to try a different line from that moment. Your time, score and win count are separate from the coastal races.
 
 ## Enter Coast Cup
 
@@ -220,6 +235,7 @@ tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
 node tests/foreshore-pack.mjs
+node tests/foreshore-pass.mjs --review --crash
 node tests/foreshore-stance.mjs
 node tests/foreshore-stance.mjs --pack
 node tests/foreshore-stance.mjs --slalom
@@ -238,12 +254,15 @@ node tests/foreshore-ghost.mjs
 node tests/foreshore-review.mjs
 node tests/foreshore-drills.mjs
 scripts/foreshore-make-art.sh
+scripts/foreshore-make-art.sh --pass
 scripts/build.sh foreshore
 node tests/cart-art.mjs foreshore
 node tests/cart-version.mjs foreshore
 ```
 
-The simulation test rides all six classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+The Kestrel test checks a 37.13 s run with eight clean exits, steps the replay backwards and forwards through a gust and practises from both the bridge and a crash. Add `--from-cart=/path/to/older/foreshore.wasc` with a Coast Cup build to carry a Pack record and a saved second round through an upgrade. Regenerate the line with `tests/foreshore-rules.sh pass > tests/foreshore-pass.inputs`. Run `node tests/foreshore-pass.mjs webgpu --film` to capture the entire run and the Rail replay over the gorge in `out/gate/foreshore/pass-webgpu.mp4`.
+
+The simulation test rides all seven classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
 The Cup checks cover all eight starting gaps, four routes, saving and resuming both checkpoints, a spent retry, elimination and the finish camera. Stepping back then forward must restore the identical frame, including wind and timing. Use `--comeback` to win after losing the first pursuit. Add `--from-cart=/path/to/previous/foreshore.wasc` to carry a Squall record into the new cart.
 

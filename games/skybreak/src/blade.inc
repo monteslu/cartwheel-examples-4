@@ -63,6 +63,7 @@ static void shadeMeadow(void) {
   float seconds = (g.tick + g.fallTicks + titleTicks) / 60.f;
   if (route == CROWNLINE)
     cw_surface_set_float(citySky, "sbsky", "wind", seconds);
+  cw_surface_set_float(condensation, "sbmist", "wind", seconds);
   cw_surface_set_float(blades, "sbblade", "wind", seconds);
   cw_surface_set_float(trailMaterial, "sbtread", "wind", seconds);
   cw_surface_set_float(cragMaterial, "sbcrag", "wind", seconds);
@@ -87,6 +88,10 @@ static void leaf(P a, Tint c, float flex) {
 // channels. Square-root coding preserves detail in the shaded roots and
 // still carries linear highlights up to 9. Decode before interpolation.
 static float grassValue(float x) { return roundf(fminf(4095, 1365 * sqrtf(fmaxf(0, x)))); }
+static t3_vec2 packSprig(Tint c, float bendMetres) {
+  float flex = roundf(fminf(4095, fmaxf(0, bendMetres * 2048)));
+  return (t3_vec2){4096 * grassValue(c.r) + grassValue(c.g), 4096 * grassValue(c.b) + flex};
+}
 static void storeMeadow(t3_mesh **mesh, int capacity) {
   if (n > capacity)
     CW_FATAL("Grass patch exceeds its vertex buffer");
@@ -114,10 +119,8 @@ static void storeMeadow(t3_mesh **mesh, int capacity) {
   memcpy(pos->array, xyz, n * sizeof *xyz);
   t3_vec2 *plumes = tint->array;
   for (int k = 0; k < n; ++k) {
-    float flex = roundf(fminf(4095, fmaxf(0, bend[k] * 2048)));
-    float rg = 4096 * grassValue(rgb[k].r) + grassValue(rgb[k].g);
-    float bh = 4096 * grassValue(rgb[k].b) + flex;
-    plumes[k] = (t3_vec2){bladeEdge[k] & 1 ? -fmaxf(1, rg) : rg, bladeEdge[k] & 2 ? -fmaxf(1, bh) : bh};
+    t3_vec2 p = packSprig(rgb[k], bend[k]);
+    plumes[k] = (t3_vec2){bladeEdge[k] & 1 ? -fmaxf(1, p.x) : p.x, bladeEdge[k] & 2 ? -fmaxf(1, p.y) : p.y};
   }
   memset(bend, 0, n * sizeof *bend);
   memset(bladeEdge, 0, n);

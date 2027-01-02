@@ -2,7 +2,7 @@
 // the runout for the finish cameras. The rider can still retry on the
 // first frame or go straight back into the original input history.
 static void coastThrough(void) {
-  if (g.s < length(g.route) && !g.sprint)
+  if (g.s < length(g.route) && !g.sprint && !g.trap.id)
     return; // The other rider reached the line first.
   if (g.height > 0 || g.lift > 0)
     return;

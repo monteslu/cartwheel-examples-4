@@ -25,11 +25,9 @@ static DivideSector divide[DIVIDE_SECTORS];
 static t3_material *country;
 static cw_res ridges;
 static void registerDivide(void) {
-  static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},
-                                            {"mapBox", CW_SURFACE_VEC4},
-                                            {"slopes", CW_SURFACE_TEXTURE},
-                                            {"valley", CW_SURFACE_TEXTURE},
-                                            {"beds", CW_SURFACE_TEXTURE}};
+  static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},       {"mapBox", CW_SURFACE_VEC4},
+                                            {"slopes", CW_SURFACE_TEXTURE}, {"valley", CW_SURFACE_TEXTURE},
+                                            {"beds", CW_SURFACE_TEXTURE},   {"field", CW_SURFACE_TEXTURE}};
   if (!cw_surface_register(&(cw_surface_desc){
           .name = "sbdivide", .params = params, .param_count = sizeof params / sizeof params[0]}))
     CW_FATAL("Cannot register the distant ridges");
@@ -112,6 +110,7 @@ static void buildDivide(void) {
     cw_surface_set_texture(mat, "sbdivide", "beds", cw_res_texture(surface[ROCK]));
     cw_surface_set(mat, "sbdivide", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
     cw_surface_set(mat, "sbdivide", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, 1.f / countryScale}, 4);
+    cw_surface_set_texture(mat, "sbdivide", "field", soilNoise);
     country = mat;
     float radii[DIVIDE_ROWS];
     for (int j = 0; j < DIVIDE_ROWS; j++)

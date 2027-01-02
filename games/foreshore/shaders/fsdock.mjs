@@ -1,5 +1,5 @@
 import { air, random } from './fsair.mjs';
-import { sunlight, lighting } from './fsshadow.mjs';
+import { sunlight, localLight as lighting } from './fsshadow.mjs';
 
 export const name = 'fsdock';
 export const params = { ...lighting, grain:random, haze:'float', seconds:'float' };

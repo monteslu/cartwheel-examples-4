@@ -1,8 +1,11 @@
 export const name = 'fsshadow';
 export const params = { sun: 'vec3', lightAt: 'vec3' };
-export const lighting = {
+export const localLight = {
   ...params, crossU: 'vec3', crossV: 'vec3', squall: 'vec2',
   depths: { texture: true, wrap:'clamp', filter:'linear', mipmaps:false },
+};
+export const lighting = {
+  ...localLight, skyline: { texture: true, wrap:'clamp', filter:'linear', mipmaps:false },
 };
 
 // Linear depth in two colour channels keeps sub-centimetre detail on
@@ -56,6 +59,29 @@ export function sunlight({ TSL, p }, bias, penumbra = false, reach = 96, height 
     blocked=shade(-.47,-.31).amount.add(shade(.47,.31).amount)
       .add(shade(.31,-.47).amount).add(shade(-.31,.47).amount).mul(.25);
   }
-  const fade = smoothstep(.383,.498,max(abs(x),abs(y))).oneMinus();
+  const edge = max(abs(x),abs(y));
+  const fade = smoothstep(.383,.498,edge).oneMinus();
+  // The harbour has a fixed light volume. On the road, keep contact
+  // detail in the near map and blend into a second map that reaches
+  // the tops of the suspension towers and the opposite cut face.
+  if (reach === 96) {
+    const z = dot(w,p.sun).div(320).add(.5);
+    const coord = vec2(x,y).div(5).add(.5).toVar();
+    const taps=[[-.63,.2],[.59,-.23],[.16,.68],[-.18,-.71],
+      [1.22,.5],[-1.28,-.55],[-.52,1.26],[.56,-1.25]];
+    let soft=TSL.float(0),distant=TSL.float(0);
+    for(const [a,b] of taps) {
+      const tap=texture(p.skyline,coord.add(vec2(a/3072,b/1536))).toVar();
+      const d=tap.r.add(tap.g.div(255)).div(max(.001,tap.a)).sub(z).mul(320).toVar();
+      soft=soft.add(smoothstep(.159,.326,d).mul(tap.a));
+      distant=distant.add(smoothstep(39,47,d).mul(tap.a));
+    }
+    const horizon=smoothstep(1.87,2.48,edge).oneMinus()
+      .mul(smoothstep(.411,.492,abs(z.sub(.5))).oneMinus()).div(taps.length);
+    const centre=fade.mul(smoothstep(.394,.492,abs(depth.sub(.5))).oneMinus());
+    const near=max(blocked,distant.mul(horizon));
+    const shadow=TSL.mix(soft.mul(horizon),near,centre);
+    return shadow.oneMinus().mul(p.squall.x.mul(.811).oneMinus());
+  }
   return blocked.mul(fade).oneMinus().mul(p.squall.x.mul(.811).oneMinus());
 }

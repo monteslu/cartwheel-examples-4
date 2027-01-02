@@ -80,5 +80,31 @@ export function surface(ctx) {
   const spray = vec3(1,.512,.28).mul(sheen).mul(beam);
   const lit = earth.mul(sky.add(vec3(1.641,.821,.397).mul(sun)))
     .mul(shade.mul(.362).add(.638)).mul(ledge.y);
-  return air(ctx,lit.mul(sea.mul(.581).add(.419)).add(spray));
+  // Below the bridge, laps of cooled rock are exposed in an eroded
+  // cross section. Broad seams stay legible at the far side of the gap.
+  const gorge = smoothstep(192,206,ledge.x);
+  const slabs = field(vec2(q.y.mul(.317).add(q.x.mul(.073)).add(q.z.mul(.051))
+    .add(zone.b.mul(1.8)).add(shelf.r.mul(.52)),q.x.mul(.053).sub(q.z.mul(.086))));
+  const cut = field(vec2(q.x.mul(.216).add(q.z.mul(.171)).add(q.y.mul(.044)),
+    q.y.mul(.083).add(slabs.a.mul(.117))));
+  const tintRock = mix(vec3(.46,.562,.647),vec3(1.611,1.23,.944),
+    smoothstep(-.309,.361,slabs.b.add(cut.z.mul(.71))));
+  const rim = smoothstep(-.18,.348,cut.b.add(slabs.g.mul(.47))).mul(.58).add(.697);
+  const gorgeWall = lit.mul(tintRock).mul(rim);
+  const rockLight=mix(lit,gorgeWall,gorge).mul(sea.mul(.581).add(.419)).add(spray);
+  // The waterline is independent of the distant terrain tessellation.
+  // A broken band of surf surges up the rock with each successive wave.
+  const heave=TSL.sin(p.squall.y.mul(1.63).add(q.x.mul(.114)).add(q.z.mul(.238))
+    .add(zone.x.mul(5.83)).add(shelf.w.mul(1.294)));
+  const crest=heave.mul(.593).add(folds.b.mul(.692)).add(.19);
+  const height=q.y.add(138).sub(crest);
+  const white=smoothstep(-.193,.315,folds.x.add(cuts.w.mul(.587)).add(shelf.r.mul(.507)));
+  const foam=vec3(.293,.451,.477).mul(white.mul(.79).add(.531));
+  const wash=smoothstep(.083,2.68,height.add(shelf.a.mul(1.311)).add(folds.g.mul(.754))).oneMinus();
+  const finish=TSL.Fn(()=>{
+    const color=air(ctx,mix(rockLight,foam,wash)).output.toVar();
+    TSL.If(height.lessThan(0),()=>{ TSL.Discard(); });
+    return color;
+  });
+  return {output:finish()};
 }

@@ -93,6 +93,20 @@ typedef struct {
   int active, time, passes, lead, wire;
   float margin;
 } RiverRun;
+enum { TRAPS = 3, TRAP_BEAMS = 3, TRAP_FEEDBACK = 52 };
+typedef struct {
+  float s, line, radius;
+} Beam;
+typedef struct {
+  const char *name;
+  int start, target;
+  Beam beams[TRAP_BEAMS];
+} Drop;
+extern const Drop speedTraps[TRAPS];
+typedef struct {
+  int id, passed, hits, flash, exitSpeed;
+  float offset, miss;
+} SpeedTrap;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
@@ -108,6 +122,7 @@ typedef struct {
   CliffGap gap;
   BigAir jump;
   RiverRun river;
+  SpeedTrap trap;
   int paint, eagleTick;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route
@@ -194,6 +209,8 @@ void startCup(Ride *r);
 void startTrail(Ride *r);
 void startRiverRun(Ride *r);
 void startHighWire(Ride *r);
+void startTrap(Ride *r, int id);
+bool cleanTrap(const Ride *r);
 bool trailFlipWindow(const Ride *r);
 bool startTrailFlip(Ride *r, float steer);
 bool canChallenge(const Ride *r);

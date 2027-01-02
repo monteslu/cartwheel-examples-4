@@ -25,7 +25,7 @@ static void makeSward(void) {
 static t3_mesh *hayMesh(void) {
   t3_geometry *geo = t3_geometry_new();
   const char *names[] = {NULL, "plume", "shoot"};
-  int count[] = {3, 4, 2};
+  int count[] = {3, 2, 2};
   for (int j = 0; j < 3; j++) {
     t3_attribute *a = t3_attribute_new(T3_FLOAT32, NULL, HAY_LIMIT, count[j]);
     a->usage = T3_DYNAMIC_DRAW;
@@ -53,7 +53,7 @@ static void seedSward(int id) {
   t3_attribute *a[] = {geo->attributes[T3_ATTR_POSITION], t3_geometry_get_named_attribute(geo, "plume"),
                        t3_geometry_get_named_attribute(geo, "shoot")};
   P *pts = a[0]->array;
-  t3_vec4 *shade = a[1]->array;
+  t3_vec2 *shade = a[1]->array;
   t3_vec2 *stem = a[2]->array;
   int count = 0;
   // Mesh construction uses its own buffers. Do not disturb the next
@@ -149,8 +149,8 @@ static void seedSward(int id) {
       pts[count + 1] = t3_vec3_sub(base, edge);
       pts[count + 2] = add(base, mul(axis, height));
       Tint c = lit(sun, .81f + .52f * rnd());
-      shade[count] = shade[count + 1] = (t3_vec4){c.r * .136f, c.g * .185f, c.b * .25f, 0};
-      shade[count + 2] = (t3_vec4){c.r, c.g, c.b, height};
+      shade[count] = shade[count + 1] = packSprig((Tint){c.r * .136f, c.g * .185f, c.b * .25f}, 0);
+      shade[count + 2] = packSprig(c, height);
       stem[count] = stem[count + 1] = stem[count + 2] = (t3_vec2){t, light};
       count += 3;
     }

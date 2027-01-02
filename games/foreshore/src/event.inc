@@ -75,6 +75,29 @@ static void flyFlags(float t, bool wet) {
   meet.points->version++;
   meet.folds->version++;
 }
+static void hangCloth(t3_object *group, t3_attribute **positions, t3_attribute **normals, uint32_t *faces,
+                      int count, int points, t3_vec4 *print, Tint *base, Tint *trim, Tint *pip) {
+  t3_geometry *mesh = t3_geometry_new();
+  t3_attribute *indices = t3_attribute_new(T3_UINT32, faces, count, 1);
+  t3_geometry_set_index(mesh, indices);
+  t3_release(indices);
+  (*positions) = t3_attribute_new(T3_FLOAT32, xyz, points, 3);
+  (*normals) = t3_attribute_new(T3_FLOAT32, xyz, points, 3);
+  (*positions)->usage = (*normals)->usage = T3_DYNAMIC_DRAW;
+  t3_geometry_set_attribute(mesh, T3_ATTR_POSITION, (*positions));
+  t3_geometry_set_named_attribute(mesh, "fold", (*normals));
+  named(mesh, "pattern", print, points, 4);
+  named(mesh, "inkBase", base, points, 3);
+  named(mesh, "inkTrim", trim, points, 3);
+  named(mesh, "inkPip", pip, points, 3);
+  t3_mesh *silk = t3_mesh_new(mesh, meet.fabric);
+  t3_object_add(group, silk);
+  cast(silk);
+  t3_release((*positions));
+  t3_release((*normals));
+  t3_release(mesh);
+  t3_release(silk);
+}
 static void makeFlags(void) {
   for (int i = 0; i < FLAGS; i++) {
     float s = colours[i].s, x = colours[i].x;
@@ -109,31 +132,13 @@ static void makeFlags(void) {
         }
       }
   _Static_assert(FLAG_POINTS <= MAXV, "Raise the staging buffer for more flags");
-  t3_geometry *mesh = t3_geometry_new();
-  t3_attribute *indices = t3_attribute_new(T3_UINT32, faces, count, 1);
-  t3_geometry_set_index(mesh, indices);
-  t3_release(indices);
-  meet.points = t3_attribute_new(T3_FLOAT32, xyz, FLAG_POINTS, 3);
-  meet.folds = t3_attribute_new(T3_FLOAT32, xyz, FLAG_POINTS, 3);
-  meet.points->usage = meet.folds->usage = T3_DYNAMIC_DRAW;
-  t3_geometry_set_attribute(mesh, T3_ATTR_POSITION, meet.points);
-  t3_geometry_set_named_attribute(mesh, "fold", meet.folds);
-  named(mesh, "pattern", print, FLAG_POINTS, 4);
-  named(mesh, "inkBase", base, FLAG_POINTS, 3);
-  named(mesh, "inkTrim", trim, FLAG_POINTS, 3);
-  named(mesh, "inkPip", pip, FLAG_POINTS, 3);
-  flyFlags(0, false);
+
   static const cw_surface_param params[] = {BEAM_PARAMS, {"grain", CW_SURFACE_TEXTURE}};
   meet.fabric = layer("fssilk", params, sizeof params / sizeof *params);
   beam("fssilk", meet.fabric);
   cw_surface_set_texture(meet.fabric, "fssilk", "grain", grain);
-  t3_mesh *silk = t3_mesh_new(mesh, meet.fabric);
-  t3_object_add(meet.rig, silk);
-  cast(silk);
-  t3_release(meet.points);
-  t3_release(meet.folds);
-  t3_release(mesh);
-  t3_release(silk);
+  hangCloth(meet.rig, &meet.points, &meet.folds, faces, count, FLAG_POINTS, print, base, trim, pip);
+  flyFlags(0, false);
 }
 static P dial(float x, float y, float z) { return add(at(FINISH, 0, 6.107f), PT(x, y, z)); }
 // Tapered ends leave the separation between neighbouring bars visible.
