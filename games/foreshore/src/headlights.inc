@@ -52,31 +52,74 @@ static void projector(P pos, float size, unsigned glow) {
 static P optical(int sign, float x, float y, float depth) {
   return PT(x * sign, y, 2.137f + depth - .171f * fmaxf(0, x - .42f));
 }
+// Each wraparound lens follows its reflector cups at the front, then
+// turns into the wing with a tapered amber marker inside the return.
+static P fairing(int sign, float y, int style, float u, float v, float depth) {
+  float tip = ease((u - .71f) / .29f);
+  float wrap = fmaxf(0, (u - .731f) / .269f);
+  float rake = style == 1 ? .009f : style == 2 ? .046f : .027f;
+  float h = (.095f - .054f * tip) * (1 - .17f * ease((.135f - u) / .135f));
+  float x = .365f + .505f * u - .024f * wrap * wrap + .018f * v * (1 - u) * (1 - u) + .017f * v * tip;
+  float up = v * h + rake * tip + .005f * u;
+  float lip = .004f * v - .005f * v * v;
+  float bulge = .007f * sinf(3.14159265f * u);
+  float z = depth + lip + bulge - .237f * wrap * wrap;
+  return optical(sign, x, y + up, z);
+}
+static void glazing(int sign, float y, int style, bool glass) {
+  Tint smoke = t3_color_hex(0x102637);
+  Tint backing = t3_color_hex(0x0c0d14);
+  enum { COLUMNS = 28, ROWS = 5 };
+  for (int k = 0; k < COLUMNS; k++) {
+    float u = k / (float)COLUMNS, w = (k + 1) / (float)COLUMNS;
+    for (int l = 0; l < ROWS; l++) {
+      float a = 2.f * l / ROWS - 1, b = 2.f * (l + 1) / ROWS - 1;
+      float d = glass ? .074f : .001f;
+      coating = glass ? GLASS : TYRE;
+      panel(fairing(sign, y, style, u, a, d), fairing(sign, y, style, u, b, d),
+            fairing(sign, y, style, w, b, d), fairing(sign, y, style, w, a, d), glass ? smoke : backing);
+      if (!glass && (k == 0 || k + 1 == COLUMNS)) {
+        float t = k == 0 ? u : w;
+        panel(fairing(sign, y, style, t, a, .003f), fairing(sign, y, style, t, b, .003f),
+              fairing(sign, y, style, t, b, .067f), fairing(sign, y, style, t, a, .067f), backing);
+      }
+    }
+    if (glass)
+      continue;
+    for (int j = -1; j <= 1; j += 2) {
+      P a = fairing(sign, y, style, u, j, .067f), b = fairing(sign, y, style, w, j, .067f);
+      panel(fairing(sign, y, style, u, j, -.037f), fairing(sign, y, style, w, j, -.037f), b, a, backing);
+      coating = CHROME;
+      rod(a, b, .0047f, .0047f, j > 0 ? 0xb8a998 : 0x6b6c6b, 6);
+      coating = TYRE;
+      rod(fairing(sign, y, style, u, j * 1.06f, .037f), fairing(sign, y, style, w, j * 1.06f, .037f), .008f,
+          .008f, 0x232027, 6);
+    }
+    coating = LAMP;
+    if (k > 0 && k < 23)
+      rod(fairing(sign, y, style, u, .859f, .053f), fairing(sign, y, style, w, .859f, .053f), .0041f, .0041f,
+          k > 18 ? 0x985524 : 0x957f62, 6);
+    if (k >= 20 && k < 27) {
+      coating = LINING;
+      panel(fairing(sign, y, style, u, -.71f, .046f), fairing(sign, y, style, u, .76f, .046f),
+            fairing(sign, y, style, w, .76f, .046f), fairing(sign, y, style, w, -.71f, .046f),
+            t3_color_hex(0xd66f13));
+      coating = LAMP;
+      float a = ease((u - .69f) / .28f), b = ease((w - .69f) / .28f);
+      panel(fairing(sign, y, style, u, .61f - .45f * a, .057f), fairing(sign, y, style, u, .746f, .057f),
+            fairing(sign, y, style, w, .746f, .057f), fairing(sign, y, style, w, .61f - .45f * b, .057f),
+            t3_color_hex(0xdb630f));
+      rod(fairing(sign, y, style, u, -.613f + .75f * a, .056f),
+          fairing(sign, y, style, w, -.613f + .75f * b, .056f), .006f, .006f, 0xaf4c0a, 6);
+    }
+  }
+}
 static void lamps(const Car *car, int sign, float lift, bool glass) {
   float y = .601f + lift;
   bool dual = car->style == 0;
-  if (glass) {
-    coating = GLASS;
-    for (int k = 0; k < 12; k++) {
-      float x = .381f + k * .029f, edge = x + .029f;
-      float d = .068f + .008f * sinf(k * .261799f), e = .068f + .008f * sinf((k + 1) * .261799f);
-      panel(optical(sign, x, y - .081f, d - .008f), optical(sign, x, y + .082f, d),
-            optical(sign, edge, y + .082f, e), optical(sign, edge, y - .081f, e - .008f),
-            t3_color_hex(0x92a8bf));
-    }
+  glazing(sign, y, car->style, glass);
+  if (glass)
     return;
-  }
-  coating = TYRE;
-  P centre = optical(sign, .559f, y, -.011f);
-  cushion(centre, PT(.231f, .115f, .022f), 0x0c0c10, 8, 16);
-  for (int j = -1; j <= 1; j += 2) {
-    float y0 = y + .086f * j;
-    P a = optical(sign, .358f, y0, .002f), b = optical(sign, .72f, y0, .007f);
-    rod(a, b, .015f, .016f, 0x131115, 7);
-    coating = CHROME;
-    rod(add(a, PT(0, 0, .011f)), add(b, PT(0, 0, .011f)), .005f, .005f, 0xafa08e, 5);
-    coating = TYRE;
-  }
   if (car->style == 1) {
     coating = CHROME;
     block(sign * .535f, y, 2.142f, .139f, .068f, .019f, 0xb5b4ab);
@@ -96,16 +139,6 @@ static void lamps(const Car *car, int sign, float lift, bool glass) {
     coating = LAMP;
     for (int k = 0; k < 4; k++)
       block(.611f * sign, y - .044f + k * .027f, 2.131f, .069f, .005f, .005f, k > 2 ? 0xf6d57e : 0xca8554);
-  }
-  coating = LAMP;
-  P a = optical(sign, .383f, y + .078f, .028f), b = optical(sign, .723f, y + .076f, .029f);
-  rod(a, b, .005f, .007f, 0xa57d58, 6);
-  rod(b, optical(sign, .731f, y - .047f, .027f), .007f, .009f, 0xfe6b16, 7);
-  // An amber side repeater visible as the car flashes past.
-  for (int k = 0; k < 3; k++) {
-    float x = sign * (.733f + k * .011f);
-    rod(PT(x, y - .032f, 2.083f - k * .009f), PT(x, y + .05f, 2.087f - k * .009f), .007f, .007f,
-        k == 1 ? 0xec7010 : 0x894114, 6);
   }
 }
 static void bumper(const Car *car, int side) {

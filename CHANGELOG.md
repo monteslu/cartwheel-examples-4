@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.61.0
+
+**Skybreak** adds After Rain. Select Head to Head, then press Up
+to race 718 m down two wet faces of Crownline. Follow Red through
+the spray. Keep low in the slipstream and pick a dry edge to pass.
+A flooded rut costs speed and braking grip. Water rolls off the
+goggles and the tyres throw mud onto the bikes and jerseys.
+
+Finish within 2.25 m in any Head to Head race and tap Camera for
+Photo Finish. Rotate and zoom around both riders at the moment
+the winner crossed the line. Wins on Assisted and Direct steering
+have separate records.
+
+**Foreshore** brings wind-bent pines and scrub to the road above
+the harbour. Watch the ridges pass each other in the Rail replay.
+Cloud and breaking surf trace the islands. Passing cars reflect
+the road markings and sunset on their doors and curved glass.
+The suspension follows the bank and the brake discs turn inside
+the calipers.
+
+[Watch the 15 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/skybreak-after-rain-0.61.0.mp4) · [Watch the opening 20 seconds on the coast road](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/foreshore-coast-0.61.0.mp4)
+
 ## 0.60.0
 
 **Skybreak** adds Speed Trap. Hold Down to tuck through High Dive,

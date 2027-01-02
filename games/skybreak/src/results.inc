@@ -22,7 +22,9 @@ static void resultHeader(const char *outcome, cw_color ink) {
   static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT", "TRAIL"};
   label(heavy,
         g.trap.id        ? "SPEED TRAP"
-        : g.river.active ? (g.river.wire ? "HIGH WIRE" : "RIVER RUN")
+        : g.river.active ? (g.river.rain   ? "AFTER RAIN"
+                            : g.river.wire ? "HIGH WIRE"
+                                           : "RIVER RUN")
         : g.copycat      ? "COPYCAT"
                          : events[mode],
         1722, 99, 32, 3, APRICOT);
@@ -47,7 +49,7 @@ static void resultActions(void) {
   resultLine(818);
   if (g.sprint || g.cup || g.river.active || g.trap.id) {
     const char *next = g.trap.id        ? "{jump}  Next drop"
-                       : g.river.active ? (g.river.wire ? "{jump}  River Run" : "{jump}  High Wire")
+                       : g.river.active ? "{jump}  Next race"
                        : g.sprint       ? "{jump}  Next sprint"
                                         : "{jump}  Next round";
     keyLine(next, 1194, 887, 34, CW_WHITE);
@@ -57,7 +59,9 @@ static void resultActions(void) {
     keyLine("{pedal}  Retry", 1194, 887, 37, CW_WHITE);
     keyLine("{back}  Routes", 1489, 887, 37, CW_WHITE);
   }
-  keyLine("{camera}  Angle     {display}  Stats     Hold {display}  Replay", 1194, 974, 30, MIST);
+  keyLine(!finishShot && closeDuel() ? "{camera}  Photo     {display}  Stats     Hold {display}  Replay"
+                                     : "{camera}  Angle     {display}  Stats     Hold {display}  Replay",
+          1194, 974, 30, MIST);
 }
 static void sprintResult(void) {
   char text[88];
@@ -253,6 +257,10 @@ static void rideResult(void) {
 static void resultPanel(void) {
   if (finishHidden)
     return;
+  if (finishShot == PHOTO) {
+    photoResult();
+    return;
+  }
   if (g.trap.id)
     trapResult();
   else if (g.river.active)

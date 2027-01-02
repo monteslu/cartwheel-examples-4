@@ -6,6 +6,8 @@ export const params = {
   film: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
   exposure: 'float',
   aperture: 'float',
+  visor: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
+  splash: 'float',
 };
 
 // Focus on a patch under the centre of the lens. Several rays favour
@@ -59,6 +61,31 @@ function longFocus(TSL, film, uv, centre, range, rgb) {
     return result;
   })();
 }
+// A near drop on the goggles is outside the eye's focal plane.
+// Sample the ground and the bright sky through the curved surface
+// before the exposure shoulder, so a bright reflection rolls off too.
+function wetGlass(TSL, p, uv, radiance) {
+  const { Fn, If, dot, vec2, vec3, texture, mix } = TSL;
+  return Fn(() => {
+    const result = radiance.toVar();
+    If(p.splash.greaterThan(0), () => {
+      const bead = texture(p.visor,uv).level(0).toVar();
+      If(bead.a.greaterThan(0), () => {
+        const direction = bead.rg.mul(255).sub(128).div(96).toVar();
+        const rim = TSL.clamp(dot(direction,direction),0,1);
+        const warp = direction.mul(vec2(.031,.055)).mul(rim.mul(.71).add(.52));
+        const at = uv.sub(warp);
+        const sample = (u,v) => texture(p.film,at.add(vec2(u/1920,v/1080))).level(0).rgb;
+        const blurred = sample(-2,-5).add(sample(3,6)).add(sample(-4,3)).add(sample(5,-2))
+          .mul(p.exposure).mul(.25);
+        const cap = blurred.mul(rim.mul(-.37).add(.92)).mul(vec3(.91,.97,1.023));
+        const reflected = vec3(.94,.966,1).mul(bead.b.mul(.625).add(rim.mul(.047)));
+        result.assign(mix(radiance,cap.add(reflected),bead.a.mul(.91)));
+      });
+    });
+    return result;
+  })();
+}
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
   const { attribute, vec2, vec3, vec4, texture, mix, max, dot, smoothstep } = TSL;
@@ -91,7 +118,7 @@ export function surface({ TSL, p, base, caster }) {
     .add(scatter(3, 0))
     .add(scatter(0, 3))
     .add(scatter(-6, -6).add(scatter(-6, 6)).add(scatter(6, -6)).add(scatter(6, 6)).mul(0.48));
-  const light = exposed.add(halo.mul(0.018)).toVar();
+  const light = wetGlass(TSL, p, uv, exposed.add(halo.mul(0.018))).toVar();
   // Preserve the blue of open shade and the warmer direct sun.
   const luma = dot(light, vec3(0.213, 0.715, 0.072));
   const sun = smoothstep(0.019, 0.16, luma);

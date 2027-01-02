@@ -85,13 +85,23 @@ typedef struct {
   int id, launch, apex, landing, rolled, peak, pump, whip, rank, missed, trick;
   float station, offset;
 } BigAir;
-// A short head-to-head from the summit to the far bank of the stream.
+// Short head-to-head races on different sections of Crownline.
+enum { RIVER_RUN, HIGH_WIRE, AFTER_RAIN, DUELS };
+enum { BURSTS = 14, BEAD_LIFE = 96 };
+typedef struct {
+  int tick;
+  float side, weight;
+} Splash;
 #define RIVER_FINISH 122.f
+#define RAIN_START 506.f
+#define RAIN_FINISH 721.f
 #define WIRE_START 202.f
 #define WIRE_FINISH 381.f
 typedef struct {
-  int active, time, passes, lead, wire;
+  int active, time, passes, lead, wire, rain;
   float margin;
+  float clay[2]; // Exposure on Red and player over the whole run.
+  Splash spray[BURSTS];
 } RiverRun;
 enum { TRAPS = 3, TRAP_BEAMS = 3, TRAP_FEEDBACK = 52 };
 typedef struct {
@@ -154,7 +164,12 @@ typedef struct {
   float bankHeight, bankRoll, compression, forkVelocity;
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
-static inline float raceLine(const Ride *r) { return r->river.wire ? WIRE_FINISH : RIVER_FINISH; }
+static inline int duelID(const Ride *r) {
+  return r->river.rain ? AFTER_RAIN : r->river.wire ? HIGH_WIRE : RIVER_RUN;
+}
+static inline float raceLine(const Ride *r) {
+  return r->river.rain ? RAIN_FINISH : r->river.wire ? WIRE_FINISH : RIVER_FINISH;
+}
 int firstTakeoff(int route);
 void startJump(Ride *r, int spot, bool direct);
 float lipDistance(const Ride *r);
@@ -209,6 +224,13 @@ void startCup(Ride *r);
 void startTrail(Ride *r);
 void startRiverRun(Ride *r);
 void startHighWire(Ride *r);
+void startRain(Ride *r);
+typedef struct {
+  float center, depth;
+} Rut;
+Rut rainRut(float s);
+float rainWater(float s, float x);
+float rainTuck(float s);
 void startTrap(Ride *r, int id);
 bool cleanTrap(const Ride *r);
 bool trailFlipWindow(const Ride *r);

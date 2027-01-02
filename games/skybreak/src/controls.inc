@@ -7,7 +7,8 @@ static t3_object *controls;
 static void makeControls(void) {
   static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},      {"sky", CW_SURFACE_VEC3},
                                             {"beam", CW_SURFACE_VEC3},     {"pressure", CW_SURFACE_VEC4},
-                                            {"grain", CW_SURFACE_TEXTURE}, {"lacquer", CW_SURFACE_FLOAT}};
+                                            {"grain", CW_SURFACE_TEXTURE}, {"lacquer", CW_SURFACE_FLOAT},
+                                            {"clay", CW_SURFACE_FLOAT}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbpilot",
                                               .params = params,
                                               .param_count = sizeof params / sizeof params[0],
@@ -87,6 +88,7 @@ static void pullLevers(float turn, float roll, float lift) {
   cw_surface_set(controlsMaterial, "sbpilot", "beam",
                  (float[]){day.beam.r * sun, day.beam.g * sun, day.beam.b * sun}, 3);
   cw_surface_set_float(controlsMaterial, "sbpilot", "lacquer", g.paint);
+  cw_surface_set_float(controlsMaterial, "sbpilot", "clay", g.river.clay[1]);
   cw_surface_set(controlsMaterial, "sbpilot", "pressure",
                  (float[]){pull * (g.height ? 0 : .78f), pull,
                            compress - .45f * g.frontLift - .56f * fminf(1, g.height),

@@ -9,6 +9,6 @@ export.windows-x64.platform = "windows-x64"
 export.macos-arm64.platform = "macos"
 export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
-description = "Chase 160 km/h in Speed Trap, race Red on High Wire or River Run, and ride seven mountain trails from the helmet, shoulder or chase camera."
+description = "Draft Red through the spray in After Rain, chase 160 km/h in Speed Trap and ride seven mountain trails in Helmet, Shoulder or Chase view."
 art = art
 players = 1

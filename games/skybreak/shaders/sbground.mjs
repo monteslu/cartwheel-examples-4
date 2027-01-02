@@ -9,14 +9,14 @@ export const params = {
   field: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
   sun: 'vec3',
   grass: 'vec3',
-  haze: 'vec4', focus: 'float', wind: 'float',
+  haze: 'vec4', focus: 'float', wind: 'float', moisture: 'float',
   axisU:'vec3',axisV:'vec3',...leaves,
 };
 
 // Convert a displacement in metres into a gradient on the actual
 // triangle. The derivative footprint softens the relief at a distance.
 // Orient towards the lens on both backends regardless of screen origin.
-export function relief({ TSL, p, base }, albedo, height, specular, ledges = null, damp = null) {
+export function relief({ TSL, p, base }, albedo, height, specular, ledges = null, damp = null, coating = null) {
   const { attribute, cameraPosition, positionWorld, dot, cross, normalize, length, dFdx, dFdy,
     vec4, mix, abs, smoothstep, clamp, max, pow, select } = TSL;
   const light = covered(TSL, attribute('sunfall', 'vec3'));
@@ -66,6 +66,7 @@ export function relief({ TSL, p, base }, albedo, height, specular, ledges = null
     const sparkle = damp.mul(sheen).mul(detail).mul(clamp(light.g.mul(.89).add(.16),.35,1));
     color = color.mul(bounce).add(horizon.mul(sparkle));
   }
+  if (coating) color = coating(color, N, normal, view, sunlit, distance);
   // Slight aerial perspective on the far wall, before the cloud banks.
   const depth = distance.mul(p.haze.w);
   const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));

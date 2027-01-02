@@ -129,7 +129,7 @@ static void releaseMist(void) {
 }
 // Render only the entry face of each bounding box. Separate bounds let
 // the renderer cull distant cells and composite the remainder back to front.
-static void vapour(P center, float width, float height, float depth, float slant, int field, int flip) {
+static t3_object *vapour(P center, float width, float height, float depth, float slant, int field, int flip) {
   static const unsigned char order[] = {0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 4, 6, 0, 6, 2,
                                         1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3};
   P corners[36];
@@ -162,6 +162,7 @@ static void vapour(P center, float width, float height, float depth, float slant
   t3_object_add((t3_object *)world, (t3_object *)mesh);
   t3_release(geo);
   t3_release(mesh);
+  return (t3_object *)mesh; // Retained by the scene.
 }
 // Broken banks of scud trace the outside of Crownline. The high shreds
 // hang below the lips, with deeper, thicker clouds down over the valley.
@@ -182,6 +183,15 @@ static int inversion(Wisp *to, int count) {
   memcpy(to + count, banks, sizeof banks);
   return count + n;
 }
+// A broken front left on the headwall after the shower. Keep the
+// near edges outside the racing line and the external camera rig.
+static const Wisp scud[] = {
+    {{724, -329, -930}, 176, 45, 128, -.24f, 2}, {{674, -267, -795}, 62, 13, 43, -.33f, 1},
+    {{880, -490, -827}, 101, 31, 81, .39f, 3},   {{1038, -543, -944}, 188, 59, 175, .21f, 2},
+    {{1128, -578, -776}, 78, 18, 49, .51f, 0},
+};
+enum { SCUD = sizeof scud / sizeof scud[0] };
+static t3_object *showers[SCUD];
 static void clouds(int end) {
   Wisp wisps[MAX_WISPS];
   seed = 348821 + route;
@@ -201,8 +211,14 @@ static void clouds(int end) {
     float slant = rnd() - .5f;
     wisps[count++] = (Wisp){center, width, thickness * 3.2f, depth, slant, (seed >> 12) & 3};
   }
-  if (route == CROWNLINE)
-    count = inversion(wisps, count);
+  int front = MAX_WISPS;
+  if (route == CROWNLINE) {
+    front = count = inversion(wisps, count);
+    if (count + SCUD > MAX_WISPS)
+      CW_FATAL("Spent shower exceeds atlas size");
+    memcpy(wisps + count, scud, sizeof scud);
+    count += SCUD;
+  }
   condensation = t3_mesh_lambert_material_new(0xffffff);
   condensation->transparent = true;
   condensation->depth_write = condensation->fog = false;
@@ -217,6 +233,8 @@ static void clouds(int end) {
                  (float[]){day.direction.x, day.direction.y, day.direction.z, 1.f / count}, 4);
   for (int i = 0; i < count; i++) {
     Wisp w = wisps[i];
-    vapour(w.center, w.width, w.height, w.depth, w.slant, i, w.flip);
+    t3_object *cloud = vapour(w.center, w.width, w.height, w.depth, w.slant, i, w.flip);
+    if (i >= front)
+      showers[i - front] = cloud;
   }
 }

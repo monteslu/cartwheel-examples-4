@@ -26,9 +26,14 @@ static void trafficGeometry(t3_geometry *geo) {
     P N = PT(0, 0, 0);
     for (int j = table[cell]; j >= 0; j = next[j]) {
       P diff = t3_vec3_sub(xyz[i], xyz[j]);
-      if (uv[i].x == uv[j].x && dot(diff, diff) < 1.e-8f && dot(flat[i], flat[j]) > .779f)
+      float crease = uv[i].x == 0 ? .653f : .779f;
+      if (uv[i].x == uv[j].x && dot(diff, diff) < 1.e-8f && dot(flat[i], flat[j]) > crease)
         N = add(N, flat[j]);
     }
+    // Each half is submitted separately. Match the normal along the
+    // centre seam on the bonnet, deck lid and folded bumper.
+    if (uv[i].x == 0 && fabsf(xyz[i].x) < .00001f && N.y * N.y + N.z * N.z > .01f)
+      N.x = 0;
     normals[i] = unit(N);
   }
   named(geo, "finish", paint, n, 4);
@@ -45,7 +50,7 @@ static const Car fleet[CARS] = {
     {0xb57921, 1.432f, -1.56f, .43f, 1.344f, .096f, 1}, {0x1d314e, 1.404f, -1.07f, .512f, 1.353f, .072f, 2},
     {0x7597a9, 1.342f, -.93f, .31f, 1.284f, .081f, 0},
 };
-enum { METALLIC, GLASS, TYRE, CHROME, LAMP, LINING };
+enum { METALLIC, GLASS, TYRE, CHROME, LAMP, LINING, SIDEWALL };
 #include "cabin.inc"
 enum { LIP = 10, RIBS = 17 };
 static void coach(const Car *car, int side, float z, P *ring) {
@@ -54,26 +59,27 @@ static void coach(const Car *car, int side, float z, P *ring) {
   float flare = expf(-8.34f * arch * arch);
   float w = .855f + .067f * flare - width * car->flare;
   float h = .833f + .056f * flare - .127f * ease((z - 1.1f) / 1.f) + .02f * car->style;
-  float opening = fabsf(arch) < .374f ? .321f + sqrtf(.374f * .374f - arch * arch) : .17f;
+  float opening =
+      .17f + ease((.407f - fabsf(arch)) / .039f) * (.154f + sqrtf(fmaxf(0, .376f * .376f - arch * arch)));
   float waist = h - opening;
-  float shroud = .052f * ease((z - 1.157f) / .353f) * ease((2.148f - z) / .427f);
+  float shroud = (car->style == 0 ? .067f : .045f) * ease((z - .916f) / .445f) * ease((2.148f - z) / .414f);
   ring[0] = PT(side * (w - .093f), opening, z);
   ring[1] = PT(side * (w - .022f), opening + .006f, z);
   ring[2] = PT(side * (w - .013f), opening + .019f, z);
-  ring[3] = PT(side * (w - .024f), opening + waist * .231f, z);
-  ring[4] = PT(side * (w - .021f), opening + waist * .365f, z);
-  ring[5] = PT(side * (w - .014f), opening + waist * .482f, z);
+  ring[3] = PT(side * (w - .039f), opening + waist * .186f, z);
+  ring[4] = PT(side * (w - .029f), opening + waist * .342f, z);
+  ring[5] = PT(side * (w - .024f), opening + waist * .496f, z);
   ring[6] = PT(side * w, opening + waist * .717f, z);
-  ring[7] = PT(side * (w + .009f), opening + waist * .868f, z);
-  ring[8] = PT(side * (w + .006f), h - .023f, z);
-  ring[9] = PT(side * (w - .009f), h + .015f, z);
-  ring[10] = PT(side * (w - .049f), h + .034f, z);
-  ring[11] = PT(side * (w - .096f), h + .041f, z);
-  ring[12] = PT(side * .612f, h + .033f, z);
+  ring[7] = PT(side * (w + .011f), opening + waist * .866f, z);
+  ring[8] = PT(side * (w + .004f), h - .029f, z);
+  ring[9] = PT(side * (w - .012f), h + .016f, z);
+  ring[10] = PT(side * (w - .049f), h + .037f, z);
+  ring[11] = PT(side * (w - .092f), h + .043f + .172f * shroud, z);
+  ring[12] = PT(side * .612f, h + .036f, z);
   ring[13] = PT(side * .534f, h + .018f, z);
-  ring[14] = PT(side * .422f, h + .021f + .21f * shroud, z);
-  ring[15] = PT(side * .307f, h + .024f + .5f * shroud, z);
-  ring[16] = PT(0, h + .028f + .49f * shroud, z);
+  ring[14] = PT(side * .422f, h + .023f + .277f * shroud, z);
+  ring[15] = PT(side * .307f, h + .028f + .691f * shroud, z);
+  ring[16] = PT(0, h + .033f + .871f * shroud, z);
   for (int k = 0; k < RIBS; k++) {
     float x = ring[k].x;
     float curve = x * x;
@@ -119,6 +125,28 @@ static void doors(const Car *car, int side) {
     slot.z -= .034f;
   }
 }
+// Loft a rounded section through the wheel flare and the swage line.
+// Chord length limits the handles at the tight lip of the wheel arch.
+static P profileSample(const P *ring, int j, int piece, int steps) {
+  if (!piece)
+    return ring[j - 1];
+  if (piece == steps)
+    return ring[j];
+  P a = ring[j - 1], b = ring[j];
+  P chord = t3_vec3_sub(b, a);
+  P left = j > 1 ? unit(t3_vec3_sub(b, ring[j - 2])) : unit(chord);
+  P right = j + 1 < RIBS ? unit(t3_vec3_sub(ring[j + 1], a)) : unit(chord);
+  float length = sqrtf(dot(chord, chord));
+  float t = piece / (float)steps, k = 1 - t;
+  return add(add(a, mul(chord, ease(t))), mul(t3_vec3_sub(mul(left, k), mul(right, t)), length * t * k));
+}
+// The leading and trailing edges fold through a quarter circle into the
+// recess behind the lamp housings. Taper to zero against the side panel.
+static P foldedLip(P p, float end, float fold, float seam) {
+  float edge = ease((p.y - seam) / .066f);
+  float radius = (.027f + .014f * p.x * p.x) * edge;
+  return PT(p.x, p.y - radius * (1 - cosf(fold)), p.z + copysignf(radius * sinf(fold), end));
+}
 static void bodywork(const Car *car) {
   for (int side = -1; side <= 1; side += 2) {
     P old[RIBS], ring[RIBS];
@@ -131,8 +159,15 @@ static void bodywork(const Car *car) {
             continue;
           coating = j == 1 ? TYRE : METALLIC;
           Tint color = t3_color_hex(j == 1 ? 0x211c24 : car->paint);
-          float light = j <= 3 ? .754f : j == 7 ? 1.152f : j == 13 ? .868f : 1;
-          panel(old[j - 1], old[j], ring[j], ring[j - 1], lit(color, light));
+          float light = j <= 2 ? .736f : j == 3 ? .886f : 1;
+          int steps = j < 3 ? 1 : j < 7 ? 2 : 3;
+          P a = old[j - 1], b = ring[j - 1];
+          for (int m = 1; m <= steps; m++) {
+            P c = profileSample(old, j, m, steps), d = profileSample(ring, j, m, steps);
+            panel(a, c, d, b, lit(color, light));
+            a = c;
+            b = d;
+          }
         }
       }
       if (k == 0 || k == 126) {
@@ -143,25 +178,58 @@ static void bodywork(const Car *car) {
           panel(a, b, PT(0, b.y, z), PT(0, a.y, z), t3_color_hex(car->paint));
         }
         P anchor = PT(0, ring[7].y, z);
-        for (int j = 8; j < RIBS; j++)
-          tri(anchor, ring[j - 1], ring[j], t3_color_hex(car->paint));
+        Tint enamel = t3_color_hex(car->paint);
+        for (int j = 8; j < RIBS; j++) {
+          for (int m = 0; m < 3; m++) {
+            P p = profileSample(ring, j, m, 3), q = profileSample(ring, j, m + 1, 3);
+            P a = p, b = q;
+            for (int l = 1; l <= 5; l++) {
+              float angle = .31415927f * l;
+              P c = foldedLip(p, z, angle, anchor.y), d = foldedLip(q, z, angle, anchor.y);
+              if (z > 0)
+                panel(a, b, d, c, enamel);
+              else
+                panel(c, d, b, a, enamel);
+              a = c;
+              b = d;
+            }
+            if (z > 0)
+              tri(anchor, a, b, enamel);
+            else
+              tri(anchor, b, a, enamel);
+          }
+        }
       }
       memcpy(old, ring, sizeof old);
     }
     doors(car, side);
+    flush();
   }
   coating = TYRE;
   block(0, .27f, 0, .725f, .092f, 1.982f, 0x111119);
   block(0, .591f, 0, .709f, .112f, 1.924f, 0x121119);
 }
 static P roofPoint(const Car *car, int side, float z, float x) {
-  float cap = car->height;
+  float middle = .5f * (car->cabin + car->nose);
+  float u = fminf(1, fabsf((z - middle) / (middle - car->cabin)));
+  float cap = car->height - .019f * u * u;
   float rear = 1 - ease((z + 1.837f) / (1.837f + car->cabin));
   float rise = fminf(1, fmaxf(0, (z - car->nose) / .74f));
-  float front = .727f * rise + .273f * ease(rise);
+  float front = rise * rise / (.185f + .815f * rise);
   float t = fmaxf(rear, front);
-  return PT(x * side * (.655f + .153f * t), cap - (cap - .856f - .017f * car->style) * t - .043f * x * x,
-            z - .081f * x * x * front);
+  float width = .646f + .161f * t + .012f * (1 - u * u);
+  float f = x * x;
+  float shoulder = (.033f * f + .049f * f * f * f * f) * (1 - .686f * t);
+  return PT(x * side * width, cap - (cap - .856f - .017f * car->style) * t - shoulder,
+            z - .117f * f * front + .068f * f * rear);
+}
+
+static P windowBow(P header, P sill, int side, int k) {
+  float f = k * .2f;
+  P p = add(header, mul(t3_vec3_sub(sill, header), f));
+  float weight = ease((header.y - sill.y) / .286f);
+  p.x += side * f * (1 - f) * weight * .116f;
+  return p;
 }
 
 #include "trim.inc"
@@ -180,11 +248,18 @@ static void roof(const Car *car, bool glass) {
       if (glass != pillar) {
         if (!glass && cabin)
           coating = TYRE;
-        panel(a, b, c, d, t3_color_hex(pillar ? (cabin ? 0x211e21 : car->paint) : 0x192536));
+        Tint colour = t3_color_hex(pillar ? (cabin ? 0x211e21 : car->paint) : 0x192536);
+        P topA = a, topB = b;
+        for (int strip = 1; strip <= 5; strip++) {
+          P m = windowBow(a, d, side, strip), n = windowBow(b, c, side, strip);
+          panel(topA, topB, n, m, colour);
+          topA = m;
+          topB = n;
+        }
       }
-      for (int j = 0; j < 10; j++) {
-        float u = j * .1f, v = u + .1f;
-        bool paint = cabin || j == 9 || z > car->nose + .678f || z < car->cabin - .74f;
+      for (int j = 0; j < 20; j++) {
+        float u = j * .05f, v = (j + 1) * .05f;
+        bool paint = cabin || j >= 18 || z > car->nose + .678f || z < car->cabin - .74f;
         if (paint == glass)
           continue;
         coating = paint ? METALLIC : GLASS;
@@ -230,7 +305,9 @@ static void mountBlades(int car) {
   coating = TYRE;
   for (int side = 0; side < 2; side++)
     for (int piece = 0; piece < 3; piece++) {
-      rod(PT(0, 0, 0), PT(0, 1, 0), piece == 2 ? .013f : .009f, .008f, piece == 2 ? 0x141419 : 0x101115, 6);
+      rod(PT(0, 0, 0), PT(0, 1, 0), piece == 2 ? .009f : .005f, .005f, piece == 2 ? 0x2b2a31 : 0x15151a, 7);
+      if (piece == 2)
+        rod(PT(0, .85f, 0), PT(0, 1, 0), .008f, .011f, 0x3d3b3b, 8);
       blade[car][side][piece] = flush();
     }
 }
@@ -274,7 +351,8 @@ static void reflectTraffic(const Race *run, int car) {
   P p = at(t, lane(car), 1.13f);
   p.z += .843f;
   float mix = !motorRoad(run) ? 0 : ease((53 - d) / 22) * ease((d + 14) / 8);
-  cw_surface_set_global("fstraffic", "probeEye", (float[]){p.x, p.y, p.z, mix}, 4);
+  float side = lane(car) < 0 ? 1 : -1;
+  cw_surface_set_global("fstraffic", "probeEye", (float[]){p.x, p.y, p.z, side * mix}, 4);
   if (mix <= 0)
     return;
   bool save[COUNT], shown[CARS];
@@ -290,6 +368,11 @@ static void reflectTraffic(const Race *run, int car) {
   t3_object_set_position(oncoming, p.x, p.y, p.z);
   t3_object_look_at(oncoming, p.x, p.y + .563f, p.z + 1);
   t3_renderer_set_render_target(render, surround);
+  t3_renderer_render(render, world, oncoming);
+  // An oblique view down the hill supplies the side panels and glass
+  // as the board draws alongside. Reuse the exact same probe centre.
+  t3_object_look_at(oncoming, p.x + side, p.y + .159f, p.z - .617f);
+  t3_renderer_set_render_target(render, flank);
   t3_renderer_render(render, world, oncoming);
   t3_renderer_set_render_target(render, NULL);
   t3_renderer_reset_bindings(render);

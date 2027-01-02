@@ -8,7 +8,9 @@ export const frames = {
   pedal: 'vec4', neck: 'vec3', lean: 'vec4',
 };
 export const light = { sun: 'vec3', origin: 'vec3' };
+import { spatter } from './sbspatter.mjs';
 export const paint = {
+  clay: 'float',
   ...light,
   sky: 'vec3', beam: 'vec3', crossU: 'vec3', crossV: 'vec3',
   finish: 'vec4',
@@ -165,5 +167,10 @@ export function material(ctx, moving, shade) {
     .mul(smoothstep(-.24,.36,cosine)).mul(.146));
   const coated = basePaint.mul(nap.add(1)).add(glancing).add(spec).add(dust)
     .add(spill.mul(fibres));
-  return { position: rig.position, output: vec4(mix(coated, lens, glass), 1) };
+  // Shoes and the frame catch most of the dirt. Keep the jersey
+  // number visible, even in the spray behind another bike.
+  const reach = moving ? smoothstep(.42,1.4,bind.y).mul(-.93).add(1.34) : 1.13;
+  const moisture = environment.mul(.68).add(glint.mul(p.beam));
+  const wet = spatter(TSL, p, bind, coated, light, moisture, reach);
+  return { position: rig.position, output: vec4(mix(wet, lens, glass), 1) };
 }

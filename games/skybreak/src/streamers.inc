@@ -6,8 +6,8 @@ typedef struct {
   float phase, light;
   int start, split;
 } TimingPole;
-static TimingPole timing[2][2];
-static t3_mesh *riverGate[2];
+static TimingPole timing[DUELS][2];
+static t3_mesh *riverGate[DUELS];
 static t3_mesh *speedPosts[TRAPS];
 // Each tapered pole has an aluminium sleeve and two reflective cuffs.
 // Retain its unbent section so a scrub through replay is reversible.
@@ -137,11 +137,13 @@ static void speedFlags(int index) {
   speedPosts[index] = (t3_mesh *)flush();
 }
 static void riverFinish(void) {
-  riverGate[0] = riverGate[1] = NULL;
+  for (int i = 0; i < DUELS; ++i)
+    riverGate[i] = NULL;
   if (route != CROWNLINE || !uncut)
     return;
-  raceFlags(0, RIVER_FINISH);
-  raceFlags(1, WIRE_FINISH);
+  raceFlags(RIVER_RUN, RIVER_FINISH);
+  raceFlags(HIGH_WIRE, WIRE_FINISH);
+  raceFlags(AFTER_RAIN, RAIN_FINISH);
   for (int i = 0; i < TRAPS; ++i)
     speedFlags(i);
 }
@@ -178,13 +180,13 @@ static void deflectPost(TimingPole *p, int index, P *positions) {
 static void timeRiver(void) {
   if (!riverGate[0])
     return;
-  int wire = !!g.river.wire;
-  riverGate[!wire]->base.visible = false;
-  t3_mesh *gate = riverGate[wire];
-  gate->base.visible = g.river.active;
+  int id = duelID(&g);
+  for (int i = 0; i < DUELS; ++i)
+    riverGate[i]->base.visible = g.river.active && i == id && !(resultView && finishShot == PHOTO);
+  t3_mesh *gate = riverGate[id];
   for (int i = 0; i < TRAPS; ++i)
     speedPosts[i]->base.visible = i + 1 == g.trap.id;
-  TimingPole *poles = timing[wire];
+  TimingPole *poles = timing[id];
   int count = 2;
   if (g.trap.id) {
     gate = speedPosts[g.trap.id - 1];

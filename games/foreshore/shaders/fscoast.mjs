@@ -1,4 +1,5 @@
 import { image, random } from './fsair.mjs';
+import { inversion } from './fsinversion.mjs';
 export const name = 'fscoast';
 export const params = { panorama:image, grain:random, sun:'vec3', seconds:'float', squall:'vec2',
   reflection:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false}, horizon:'vec2', packet:'vec2' };
@@ -166,11 +167,13 @@ export function surface({ TSL, p, caster }) {
   const silver = returnLight.rgb.mul(vec3(.902,.823,.827));
   const strength=clip.mul(.719);
   const harbour=water.mul(strength.mul(returnLight.a).oneMinus()).add(silver.mul(strength));
-  const mist = mix(vec3(.241,.164,.214),vec3(.569,.229,.139),golden);
-  // At grazing angles the capped water intersection becomes a curtain
-  // of vertical streaks. All detail merges into the air before the cap.
-  const dry = mix(harbour,mist,smoothstep(840,7430,range));
-  const capHaze = smoothstep(588,7190,range).mul(.842).add(smoothstep(371,1913,range).mul(.158));
-  const ocean=mix(dry,mix(harbour,distant,capHaze),p.squall.x);
-  return { output: vec4(mix(ocean,sky,smoothstep(-.006,0,ray.y)),1) };
+  const mist=inversion(TSL,p,ray,golden,sky,field,angle,cameraPosition.y.add(138));
+  // Low haze silhouettes the islands. Continue the wind pattern past
+  // the last projected wave so no flat strip sits on the horizon.
+  const attenuation=range.mul(mist.scatter.mul(1.17).add(p.squall.x.mul(.327)).add(1));
+  const far=smoothstep(657,7340,attenuation).mul(.807).add(smoothstep(317,2419,range).mul(.193));
+  const seaMist=mist.haze.mul(vec3(.877,.892,.966));
+  const waterline=mix(harbour,seaMist,far);
+  const low=smoothstep(-.026,.009,mist.h.add(mist.scatter.mul(.017)));
+  return { output:vec4(mix(waterline,mist.air,low),1) };
 }

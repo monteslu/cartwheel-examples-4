@@ -8,7 +8,7 @@ static t3_camera *canopyEye;
 static t3_scene *canopyScene;
 static struct {
   t3_mesh *plant, *caster;
-} canopies[PATCHES * 5 + TRAPS + 2];
+} canopies[PATCHES * 5 + TRAPS + DUELS];
 static int canopyCount;
 static void makeCanopy(void) {
   static const cw_surface_param params[] = {
@@ -56,7 +56,7 @@ static void registerPosts(void) {
     return;
   for (int i = 0; i < TRAPS; ++i)
     registerCaster(speedPosts[i], postMaterial);
-  for (int i = 0; i < 2; ++i)
+  for (int i = 0; i < DUELS; ++i)
     registerCaster(riverGate[i], postMaterial);
 }
 static void canopyReceiver(t3_material *m, const char *name, const float *origin) {

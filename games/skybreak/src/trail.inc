@@ -115,7 +115,17 @@ static float approach(int k, float s, Gradient g) {
   }
   return sqrtf(speed2);
 }
+static float pedalDrive(float v, float down, bool pedal, bool brake) {
+  // Wheel torque dominates at a walking pace. In higher gears limit
+  // the drive by the power available to the rear wheel.
+  float push = pedal && !brake ? fminf(3.4f, 6.23f / fmaxf(1, v)) * (1 - ease(v, 13, 18)) : 0;
+  if (pedal && !brake && v < 3.2f)
+    push = fmaxf(push, (2.83f - 9.81f * down) * (1 - ease(v, 1.2f, 3.2f)));
+  return push;
+}
 static float trailDrive(const Ride *, Gradient, bool, bool, float);
+static float separation(const Ride *r);
+#include "rain.inc"
 #include "breakaway.inc"
 #include "riverrun.inc"
 #include "speedtrap.inc"
@@ -164,7 +174,10 @@ static void guideTrail(Ride *r, float travel) {
   rollTrail(&r->guide, k, &r->rival, g, drive, hop);
   r->rivalSpeed = 60 * (r->rival - s);
   float pedal = 1 - ease(g.down, .024f, .43f);
-  if (!r->guide.airTicks)
+  if (r->river.rain && (r->guide.speed > 12.4f || r->guide.airTicks)) {
+    float level = 3.14159265f * floorf(r->rivalCrank / 3.14159265f + .5f);
+    r->rivalCrank += .107f * (level - r->rivalCrank);
+  } else if (!r->guide.airTicks)
     r->rivalCrank += fminf(.153f, .013f * r->guide.speed) * pedal;
 }
 // Rear-brake slides use the tyre's velocity in metres per second.
@@ -232,6 +245,8 @@ static void trailSlide(Ride *r, float steer, bool brake, bool offGround) {
 static float trailDrive(const Ride *r, Gradient g, bool pedal, bool brake, float rough) {
   int k = r->route;
   float v = r->bike.speed;
+  if (r->river.rain)
+    return rainDrive(r, g, pedal, brake, rough);
   if (r->trap.id)
     return trapDrive(r, g, pedal, brake, rough);
   float look = 1 + r->speed * .47f;
@@ -239,11 +254,7 @@ static float trailDrive(const Ride *r, Gradient g, bool pedal, bool brake, float
   float curve = bend / (look * g.metres);
   float limit = 21.6f - 10.4f * ease(curve, .012f, .082f) + 3.8f * r->tuck;
   float trim = 9.25f * ease(v - limit, -2.6f, 2.7f);
-  // Wheel torque dominates at a walking pace. In higher gears limit
-  // the drive by the power available to the rear wheel.
-  float push = pedal && !brake ? fminf(3.4f, 6.23f / fmaxf(1, v)) * (1 - ease(v, 13, 18)) : 0;
-  if (pedal && !brake && v < 3.2f)
-    push = fmaxf(push, (2.83f - 9.81f * g.down) * (1 - ease(v, 1.2f, 3.2f)));
+  float push = pedalDrive(v, g.down, pedal, brake);
   float drag = v * v * (.0047f - .0018f * r->tuck);
   float rolling = g.forward * (.21f + .48f * rough) + rough * .0041f * v * v + .23f * fabsf(r->slide);
   float entry = approach(k, r->s, g);
@@ -375,6 +386,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     slide = steer * 16.4f + (1 - ease(fabsf(steer), 0, .86f)) * 17 * (follow - r->x);
   }
   float lock = fabsf(r->drift);
+  if (r->river.rain)
+    slide *= .96f - .27f * rainWater(s, r->x);
   slide *= 1 - .29f * lock;
   slide -= uphill * bank * 9.81f * face;
   slide -= uphill * 52 * fmaxf(0, offset - fminf(2.17f, edge(k, s) - .43f));
@@ -527,6 +540,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
           air || w->airTicks || brake || jump || r->rear || r->washout || lock > .08f);
   r->fastest = fmaxf(r->fastest, w->speed);
   chaseLine(r);
+  if (r->river.rain)
+    soakKit(r);
   if (r->river.active)
     finishRiver(r, s, red);
   sweepTrail(r, moves);

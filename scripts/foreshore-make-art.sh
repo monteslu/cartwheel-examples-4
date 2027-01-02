@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run the WebGPU practice, Open, Pack, Squall, stance (--pack), pursuit, sprint, Slalom, ghost, review and drill tests first.
 # For --pass, run node tests/foreshore-pass.mjs webgpu without --film.
+# For --coast, run foreshore-play.mjs webgpu --traffic and foreshore-pursuit.mjs webgpu.
 # Stills keep the original framing. The cover and icon crop a coast frame from Open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,6 +11,14 @@ font=games/foreshore/assets/fonts/Lato-BlackItalic.ttf
 capture() {
   magick "$src/$1-webgpu.png" -sampling-factor 4:4:4 -quality "${3:-96}" "$art/${2:-$1}.jpg"
 }
+capture_coast() {
+  capture close pass 87
+  capture pair825 paired-slide 87
+}
+if [[ "${1:-}" == --coast ]]; then
+  capture_coast
+  exit 0
+fi
 if [[ "${1:-}" == --pass ]]; then
   capture kestrelHome title 89
   capture pass789 kestrel 87
@@ -27,7 +36,7 @@ capture group1143 pack 90
 capture packRail611 pack-slide 90
 capture tuck
 capture slide
-capture close pass
+capture_coast
 capture hatch
 capture wet1008 squall
 capture wetPair840 rain-slide
@@ -39,7 +48,6 @@ capture paceTurn ghost
 capture cliff
 capture overtake
 capture duel2588 pursuit
-capture pair825 paired-slide
 capture heat0at390 sprint
 capture photo decision
 capture harbour

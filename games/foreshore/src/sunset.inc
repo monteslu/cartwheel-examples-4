@@ -1,9 +1,10 @@
 // The panorama's sun is 34 degrees east of north and five degrees
 // above the horizon. Keep the shadow, rim light and sea aligned with it.
 #include "cartwheel/surface.h"
+#include "cartwheel/core.h"
 static t3_material *foliage, *grove, *dapple, *steel;
 static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint, *carWindow;
-static t3_render_target *surround, *reflection;
+static t3_render_target *surround, *flank, *reflection;
 static t3_camera *mirrorEye;
 static t3_scene *marina;
 static t3_camera *oncoming;
@@ -21,11 +22,30 @@ static P sun, across, below;
 typedef struct {
   t3_mesh *mesh, *shade, *distant;
 } Projection;
-static Projection projections[1536];
-static int projectionCount;
+// A dense stretch of forest can exceed one vertex batch many times.
+// Store one entry per actual batch for shadows and harbour reflections,
+// including the high pass when it is loaded later in a session.
+typedef struct {
+  Projection *items;
+  int count, capacity;
+} Projections;
+static Projections projections;
+static void addProjection(Projections *list, Projection record) {
+  if (list->count == list->capacity) {
+    list->capacity = list->capacity ? list->capacity * 2 : 128;
+    list->items = cw_realloc(list->items, sizeof *list->items * list->capacity, CW_MEM_GAME);
+  }
+  list->items[list->count++] = record;
+}
+static void clearProjections(Projections *list) {
+  cw_free(list->items);
+  *list = (Projections){0};
+}
 
 static t3_material *layer(const char *name, const cw_surface_param *params, int count) {
-  if (!cw_surface_register(&(cw_surface_desc){.name = name, .params = params, .param_count = count}))
+  bool sways = !strcmp(name, "fsfrond") || !strcmp(name, "fsdapple");
+  if (!cw_surface_register(
+          &(cw_surface_desc){.name = name, .params = params, .param_count = count, .moves_vertices = sways}))
     CW_FATAL("Cannot register Foreshore surface");
   t3_material *m = t3_mesh_lambert_material_new(0xffffff);
   m->side = T3_DOUBLE_SIDE;
@@ -98,7 +118,7 @@ static void sunset(void) {
   reflection = t3_render_target_new(1024, 512, &wave);
   marina = t3_scene_new();
   marina->fog = t3_fog_linear(0x915f66, 23, 481);
-  mirrorEye = t3_perspective_camera_new(74, 2, .38f, 5000);
+  mirrorEye = t3_perspective_camera_new(74, 2, .38f, 6200);
   sea = layer("fscoast", skyParams, sizeof skyParams / sizeof *skyParams);
   cw_surface_set_texture(sea, "fscoast", "reflection", reflection->texture);
   cw_surface_set_texture(sea, "fscoast", "panorama", cw_res_texture(surface[VISTA]));
@@ -169,18 +189,23 @@ static void sunset(void) {
     cw_surface_set_float(trees, "fsfrond", "haze", 1);
     beam("fsfrond", trees);
   }
-  static const cw_surface_param leafParams[] = {
-      {"atlas", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}};
-  dapple = layer("fsdapple", leafParams, 3);
+  static const cw_surface_param leafParams[] = {{"atlas", CW_SURFACE_TEXTURE},
+                                                {"grain", CW_SURFACE_TEXTURE},
+                                                {"sun", CW_SURFACE_VEC3},
+                                                {"lightAt", CW_SURFACE_VEC3},
+                                                {"squall", CW_SURFACE_VEC2}};
+  dapple = layer("fsdapple", leafParams, sizeof leafParams / sizeof *leafParams);
   cw_surface_set_texture(dapple, "fsdapple", "atlas", cw_res_texture(surface[FLORA]));
   direction("fsdapple", "sun", sun);
   distantFoliage = distantShade("fsdapple");
   distantSolid = distantShade("fsshadow");
   cw_surface_set_texture(distantFoliage, "fsdapple", "atlas", cw_res_texture(surface[FLORA]));
+  cw_surface_set_global_texture("fsdapple", "grain", grain);
   static const cw_surface_param carParams[] = {BEAM_PARAMS,
                                                {"panorama", CW_SURFACE_TEXTURE},
                                                {"grain", CW_SURFACE_TEXTURE},
                                                {"surround", CW_SURFACE_TEXTURE},
+                                               {"flank", CW_SURFACE_TEXTURE},
                                                {"probeEye", CW_SURFACE_VEC4}};
   carPaint = layer("fstraffic", carParams, sizeof carParams / sizeof *carParams);
   carWindow = t3_mesh_lambert_material_new(0xffffff);
@@ -192,26 +217,26 @@ static void sunset(void) {
     CW_FATAL("Foreshore glazing material unavailable");
   t3_render_target_options reflective = t3_render_target_options_default();
   reflective.type = T3_HALF_FLOAT_TYPE;
-  surround = t3_render_target_new(448, 280, &reflective);
+  surround = t3_render_target_new(768, 480, &reflective);
+  flank = t3_render_target_new(768, 480, &reflective);
   oncoming = t3_perspective_camera_new(118, 1.6f, .085f, 8500);
   for (int j = 0; j < 2; j++) {
     t3_material *piece = j ? carPaint : carWindow;
     cw_surface_set_texture(piece, "fstraffic", "panorama", cw_res_texture(surface[VISTA]));
     cw_surface_set_texture(piece, "fstraffic", "grain", grain);
     cw_surface_set_texture(piece, "fstraffic", "surround", surround->texture);
+    cw_surface_set_texture(piece, "fstraffic", "flank", flank->texture);
     beam("fstraffic", piece);
   }
 }
 static void cast(t3_mesh *mesh) {
-  if (projectionCount == (int)(sizeof projections / sizeof *projections))
-    CW_FATAL("Too many shadow casters");
   t3_mesh *shade = t3_mesh_new(mesh->geometry, mesh->materials[0] == foliage ? dapple : silhouette);
   t3_object_add((t3_object *)casters, shade);
   t3_release(shade);
   t3_mesh *wide = t3_mesh_new(mesh->geometry, mesh->materials[0] == foliage ? distantFoliage : distantSolid);
   t3_object_add((t3_object *)distantCasters, wide);
   t3_release(wide);
-  projections[projectionCount++] = (Projection){mesh, shade, wide};
+  addProjection(&projections, (Projection){mesh, shade, wide});
 }
 static void footprint(const char *name, float x, float s, float yaw) {
   cw_surface_set(seal, "fsseal", name, (float[]){x, s, cosf(yaw), sinf(yaw)}, 4);
@@ -233,8 +258,8 @@ static void projectSun(P origin) {
   direction("fssilk", "lightAt", origin);
   direction("fsshadow", "lightAt", origin);
   t3_object_update_matrix_world(world, false);
-  for (int i = 0; i < projectionCount; ++i) {
-    Projection pair = projections[i];
+  for (int i = 0; i < projections.count; ++i) {
+    Projection pair = projections.items[i];
     pair.shade->base.visible = !pair.mesh->materials[0]->transparent;
     for (const t3_object *o = &pair.mesh->base; o && pair.shade->base.visible; o = o->parent)
       pair.shade->base.visible = o->visible;
@@ -285,6 +310,7 @@ static void clearSunset(void) {
   cw_surface_remove(carWindow, "fstraffic");
   t3_release(carWindow);
   t3_release(surround);
+  t3_release(flank);
   t3_release(marina);
   t3_release(mirrorEye);
   t3_release(reflection);
@@ -300,5 +326,5 @@ static void clearSunset(void) {
   packFilm = NULL;
   t3_release(depths);
   t3_release(solar);
-  projectionCount = 0;
+  clearProjections(&projections);
 }

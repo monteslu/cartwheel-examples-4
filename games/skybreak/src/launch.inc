@@ -20,6 +20,14 @@ static void skyBand(float x1, float x2, float y1, float y2, cw_color a, cw_color
   const uint32_t idx[] = {0, 1, 2, 0, 2, 3};
   cw_r2d_triangles((cw_texture){0}, v, 4, idx, 6);
 }
+// A fade above and below the photograph leaves the middle of the
+// frame clear for the bikes. Both timing labels have equal contrast.
+static void shadeEdge(float y1, float y2, cw_color a, cw_color b) {
+  const cw_vertex2d v[] = {
+      {V(0, y1), V(0, 0), a}, {V(1920, y1), V(0, 0), a}, {V(1920, y2), V(0, 0), b}, {V(0, y2), V(0, 0), b}};
+  const uint32_t idx[] = {0, 1, 2, 0, 2, 3};
+  cw_r2d_triangles((cw_texture){0}, v, 4, idx, 6);
+}
 static void wordmark(float x, float y) {
   for (int j = 0; j < 3; j++) {
     float u = x + 16 * j;

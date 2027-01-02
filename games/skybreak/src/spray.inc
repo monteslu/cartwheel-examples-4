@@ -5,7 +5,7 @@ typedef struct {
   float x, z, load;
 } Pierce;
 typedef struct {
-  float s, x, force, drift, smear;
+  float s, x, force, drift, smear, speed;
   Pierce wheel[2];
 } ContactSample;
 static ContactSample track[FIELD][TRAIL_TICKS];
@@ -41,12 +41,15 @@ static Pierce streamContact(float s, float x, float amount) {
   P at = t3_vec3_sub(point, springOrigin);
   return (Pierce){dot(at, springBank), dot(at, springRun), load};
 }
+// At the ford Pierce stores the two coordinates on the water plane.
+// On the wet descent it stores a point on the curved trail instead.
+static Pierce rutContact(float s, float x, float load) { return (Pierce){x, s, load * rainWater(s, x)}; }
 static void recordTrail(bool braking, bool landed) {
   int j = g.tick % TRAIL_TICKS;
   for (int rider = 0; rider < racers(); rider++) {
     int id = model(rider);
     ContactSample last = track[id][(j + TRAIL_TICKS - 1) % TRAIL_TICKS];
-    if (g.tick == 1 && !g.cup)
+    if (g.tick == 1 && !g.cup && !g.river.active && !g.trap.id)
       last = (ContactSample){.s = 6.5f, .x = rivalLine(6.5f, 0)};
     float line = lateralLine(rider), now = station(rider);
     for (int i = (int)(4 * last.s) + 1; i <= 4 * now && i < MAX_STATIONS * 4; i++)
@@ -55,7 +58,12 @@ static void recordTrail(bool braking, bool landed) {
     float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
     float amount = fabsf(flight) < 1 || now <= last.s ? 0 : .56f + 1.58f * impact;
     track[id][j] = (ContactSample){.s = now, .x = line, .force = amount};
-    if (atFord(now) && amount > 0 && !(g.freeride || g.sprint)) {
+    if (g.river.rain && amount > 0) {
+      float stride = fmaxf(1, wheelDistance(now + .5f) - wheelDistance(now - .5f));
+      track[id][j].speed = g.guide.speed;
+      track[id][j].wheel[0] = rutContact(now - .433f / stride, line, 1);
+      track[id][j].wheel[1] = rutContact(now + .799f / stride, line, 1);
+    } else if (atFord(now) && amount > 0 && !(g.freeride || g.sprint)) {
       float stride = fmaxf(1, wheelDistance(now + .5f) - wheelDistance(now - .5f));
       track[id][j].wheel[0] = streamContact(now - .433f / stride, line, 1);
       track[id][j].wheel[1] = streamContact(now + .799f / stride, line, .93f);
@@ -78,7 +86,12 @@ static void recordTrail(bool braking, bool landed) {
                            .force = force,
                            .drift = -.47f * g.slide - 1.5f * g.drift - 1.84f * edge * bankSide(route),
                            .smear = fmaxf(edge, fmaxf(fabsf(g.drift), g.sideways / 42.f))};
-  if (atFord(g.s) && force > 0) {
+  if (g.river.rain && force > 0) {
+    tyres->speed = speed;
+    tyres->wheel[0] = rutContact(tyres->s, x, 1 + .42f * landed);
+    tyres->wheel[1] = rutContact(g.s + .799f * cosf(yaw) / stride, g.x + .799f * sinf(yaw),
+                                 1 - turnProgress(g.frontLift / .16f));
+  } else if (atFord(g.s) && force > 0) {
     float load = turnProgress(speed / 16);
     tyres->wheel[0] = streamContact(tyres->s, x, load * (1 + .37f * landed));
     tyres->wheel[1] = streamContact(g.s + .799f * cosf(yaw) / stride, g.x + .799f * sinf(yaw),
@@ -156,7 +169,7 @@ static void scatter(P right, P up) {
       P center = add(start, add(lateral(angle, time * a.drift + spread * (rnd() - .5f)),
                                 mul(normal, .055f + spread * (.48f + .6f * rnd()) + .17f * churn)));
       float size = (.13f + .15f * churn + spread * (1.26f + rnd())) * (.84f + .35f * a.force);
-      m->base.visible = true;
+      m->base.visible = !g.river.rain;
       m->materials[0]->opacity = fminf(.47f, soil * (.19f + .12f * churn) * a.force * fade * fade *
                                                  (.6f + .6f * rnd()) * (.54f + .46f * light));
       t3_object_set_position((t3_object *)m, center.x, center.y, center.z);

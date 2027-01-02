@@ -21,7 +21,7 @@ static void makeBlades(void) {
       {"other", CW_SURFACE_VEC4},     {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE},
       {"third", CW_SURFACE_VEC4},     {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},
       {"gold", CW_SURFACE_TEXTURE},   {"toe", CW_SURFACE_VEC4},     {"heel", CW_SURFACE_VEC4},
-      {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4}};
+      {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4},   {"moisture", CW_SURFACE_FLOAT}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbblade",
                                               .params = params,
                                               .param_count = sizeof params / sizeof params[0],

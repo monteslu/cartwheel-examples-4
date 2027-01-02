@@ -200,25 +200,29 @@ for (const gpu of hosts.length ? hosts : ['gl', 'webgpu']) {
           rail || [848, 921, 958, 984].includes(tick),
         );
       }
-      // Jump back to the crosswind, then branch and check the air brake.
+      // Rewind a wooded corner and the open bridge. All foliage, its
+      // shadows, passing clouds and the water must share the replay clock.
       await play(1, { south: true });
       await play(1, { up: true });
-      await play(920);
+      const seekFrame = async (name, tick) => {
+        const want = { ...result, reviewPaused: 1, reviewHidden: 0, reviewTicks: tick, ...compare.get(tick) };
+        const file = (suffix) => readFileSync(dir + '/' + name + suffix + '-' + gpu + '.png');
+        await tap('south');
+        const frozen = await check(name + 'Pause', want);
+        await tap('left');
+        await check(name + 'Before', { ...result, reviewPaused: 1, reviewTicks: tick - 1 });
+        assert(!file('Pause').equals(file('Before')), name + ' did not move back a frame');
+        await tap('right');
+        await check(name + 'Seek', want);
+        assert(file('Pause').equals(file('Seek')), name + ' changed when stepping back and forward');
+        return frozen;
+      };
+      await play(137);
+      await seekFrame('pines', 138);
       await tap('south');
-      const still = await check(
-        'kestrelPause',
-        { ...result, reviewPaused: 1, reviewHidden: 0, reviewTicks: 921, ...compare.get(921) },
-        true,
-      );
-      await tap('left');
-      await tap('right');
-      await check('kestrelSeek', { ...result, reviewTicks: 921, reviewPaused: 1, ...compare.get(921) }, true);
-      assert(
-        readFileSync(dir + '/kestrelPause-' + gpu + '.png').equals(
-          readFileSync(dir + '/kestrelSeek-' + gpu + '.png'),
-        ),
-        'The crosswind frame changed when stepping back and forward',
-      );
+      await play(921 - 138 - 1);
+      const still = await seekFrame('kestrel', 921);
+      // Branch from the crosswind and check the air brake.
       await play(1, { down: true });
       await play(90);
       await check(

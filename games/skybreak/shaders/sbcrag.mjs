@@ -147,5 +147,16 @@ export function paintCrag(ctx, park) {
     albedo = mix(blocks, field, living).toVar();
   }
   const height = mix(stone.g.mul(0.38).div(cover.y).add(chips.w.mul(0.041)), turfRelief, living);
-  return relief(ctx, albedo, height, 0.023, ledges);
+  // Wet stone and turf share the same exposure as the path. Freshly
+  // exposed edges hold a thin sky reflection, with darker fissures.
+  const darken = mix(vec3(.31,.29,.24),vec3(.38,.223,.125),living);
+  const glaze = (dry, face, normal, eye, sunlit, metres) => {
+    const tint = dry.mul(darken.mul(p.moisture).oneMinus());
+    const incidence = TSL.clamp(dot(normal,eye),0,1);
+    const sky = smoothstep(-.05,.64, normal.y.mul(incidence).mul(2).sub(eye.y));
+    const gloss = TSL.pow(incidence.oneMinus(),4.6).mul(.19).add(.017);
+    const sheen = sky.mul(gloss).mul(smoothstep(46,282,metres).oneMinus()).mul(p.moisture);
+    return tint.add(vec3(.152,.311,.531).mul(sheen));
+  };
+  return relief(ctx, albedo, height, 0.023, ledges, null, glaze);
 }

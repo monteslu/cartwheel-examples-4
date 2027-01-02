@@ -11,12 +11,15 @@ import { readPng } from './lib/png.mjs';
 const gpu = process.argv[2] || 'webgpu';
 const want = k => process.argv.includes('--' + k);
 const wire = want('wire');
+const rain = want('rain');
+const photos = want('photos');
+assert.ok(!(wire && rain));
 const camera = want('shoulder') ? 1 : want('chase') ? 2 : 0;
 const tour = want('tour') || want('film');
-const midday = tour || want('midday'),
+const midday = (tour && !rain) || want('midday'),
   full = want('full'),
   film = want('film');
-const tag = wire ? 'skybreak-high-wire' : 'skybreak-river-run';
+const tag = rain ? 'skybreak-after-rain' : wire ? 'skybreak-high-wire' : 'skybreak-river-run';
 const dir = join(ROOT, 'out', tag);
 mkdirSync(dir, { recursive: true });
 if (tour) assert.equal(camera, 0);
@@ -44,7 +47,7 @@ async function snap(label, expect = {}, capture = true) {
   const s = await read();
   console.log(
     label,
-    wire ? s.highWire : s.river,
+    rain ? s.afterRain : wire ? s.highWire : s.river,
     s.phase,
     s.route,
     s.tick,
@@ -80,6 +83,7 @@ async function launch(cold = false) {
   await tap('down');
   if (!cold) await snap('menu');
   await tap('south');
+  if (rain) await tap('up');
   if (wire) {
     await snap('river', { phase: 0, river: 1, highWire: 0 }, false);
     await tap('west');
@@ -87,6 +91,7 @@ async function launch(cold = false) {
   const start = await snap(cold ? 'restored' : 'intro', {
     river: 1,
     highWire: +wire,
+    afterRain: +rain,
     mode: 5,
     route: 6,
     tick: 0,
@@ -112,10 +117,194 @@ try {
     if (film) steps.push({ frames: n, input: { ports: [keys] } });
     else {
       await play(n, keys);
-      if (label) await snap(label);
+      if (label && !photos) await snap(label);
     }
   }
-  if (wire) {
+  async function checkPhoto(result) {
+    let angle = result.finishShot;
+    while (angle !== 3) {
+      await tap('r');
+      const shot = (await read()).finishShot;
+      assert.equal(shot, angle === 0 ? 3 : (angle + 1) % 3);
+      angle = shot;
+    }
+    const steady = {
+      phase: result.phase,
+      tick: result.tick,
+      riverTime: result.riverTime,
+      riverGap: result.riverGap,
+      riverBest: result.riverBest,
+    };
+    await snap('timing', { ...steady, finishShot: 3, photoZoom: 0 });
+    await play(64, { right: true });
+    await snap('right', { ...steady, finishShot: 3 });
+    await play(43, { left: true });
+    await tap('l');
+    await play(45, { up: true });
+    await snap('tight', { ...steady, finishShot: 3, finishHidden: 1, photoZoom: 1 });
+    await play(45, { left: true, down: true });
+    await snap('overhead', { ...steady, finishShot: 3, photoZoom: 0 });
+    await tap('l');
+    for (const shot of [1, 2, 0]) {
+      await tap('r');
+      await snap('angle' + shot, { ...steady, finishShot: shot, finishHidden: 0 });
+    }
+  }
+  if (rain) {
+    // A short pull to the left lets us pass on the first pitch.
+    // Release the stick and watch Red reclaim the lead on the rise.
+    const loss = want('loss');
+    await go(32, tuck, 'wake');
+    await go(64, tuck, 'spray');
+    await go(114, tuck, 'launch');
+    if (tour) await go(117, { ...tuck, l: true });
+    await go(181, tuck, 'dive');
+    await go(234, tuck, 'drop');
+    await go(395, tuck, 'close');
+    await go(410, loss ? tuck : { ...tuck, left: true }, 'left');
+    if (tour) await go(413, { ...tuck, r: true });
+    await go(475, tuck, 'pair');
+    await go(500, tuck, 'pass');
+    await go(674, tuck, 'chute');
+    await go(761, tuck, 'rut');
+    if (tour) await go(764, { ...tuck, r: true });
+    await go(821, tuck, 'wash');
+    await go(900, tuck, 'level');
+    await go(962, tuck, 'ridge');
+    await go(1070, tuck, 'landing');
+    if (tour) {
+      await go(1156);
+      await go(1159, { ...tuck, r: true });
+      await go(1162, { ...tuck, l: true });
+    }
+    await go(1220, tuck, 'split');
+    await go(1415, tuck, 'turn');
+    await go(1485, tuck, 'line');
+    await go(1530, tuck, 'photo');
+    if (tour) {
+      await go(1578, {});
+      await go(1600, { l: true });
+      await go(1604, {});
+      await go(1608, { l: true });
+      await go(1622, { down: true });
+      await go(1631, { left: true });
+      await go(1684, {}, 'replay');
+      await go(1778, {}, 'duel');
+      await go(1864, {}, 'sprint');
+      await go(1865, { south: true });
+      await go(1891, {}, 'winner');
+      await go(1894, { r: true });
+      await go(1950, {}, 'timing');
+      await go(1990, { right: true }, 'timing-side');
+      await go(1993, { l: true });
+      await go(1997, {});
+      await go(2011, { up: true });
+      await go(2078, { left: true }, 'timing-top');
+      await go(2095, { down: true, left: true });
+      await go(2101, {});
+      await go(2104, { l: true });
+      await go(2128, {}, 'margin');
+      await go(2131, { r: true });
+      await go(2154, {}, 'front');
+      await go(2157, { r: true });
+      await go(2228, {}, 'finish');
+    } else await go(1634, {});
+    if (film)
+      await call(
+        'frame',
+        { op: 'video', steps, frames: tick, path: join(dir, name + '-' + gpu + '.mp4') },
+        cart.session,
+      );
+    const result = await snap('result', {
+      river: 1,
+      highWire: 0,
+      afterRain: 1,
+      phase: loss ? 3 : 2,
+      riverPasses: loss ? 0 : 3,
+      newBest: +!loss,
+    });
+    if (loss) assert.ok(result.riverGap < 0 && !result.riverBest);
+    else {
+      assert.equal(result.riverBest, result.riverTime);
+      assert.ok(result.riverGap > 0 && result.riverGap < 0.25);
+    }
+    if ((photos || full) && !loss && Math.abs(result.riverGap) <= 2.25) await checkPhoto(result);
+    if (full && !loss) {
+      const best = result.riverBest;
+      await tap('west');
+      await snap('river', { phase: 0, river: 1, highWire: 0, afterRain: 0, riverBest: 0 }, false);
+      await tap('west');
+      await snap('wire', { phase: 0, river: 1, highWire: 1, afterRain: 0, riverBest: 0 }, false);
+      await tap('west');
+      await snap(
+        'again',
+        { phase: 0, afterRain: 1, riverBest: best, grime: 0, redGrime: 0, visor: 0 },
+        false,
+      );
+      await play(1, { south: true });
+      await play(64, tuck);
+      const live = await snap('loaded', { phase: 1, tick: 64, practice: 0 });
+      const { tick, distance, velocity, grime, redGrime, visor } = live;
+      assert.ok(grime > 0 && redGrime > 0);
+      if (!live.camera) assert.ok(visor > 0);
+      const match = { tick, distance, velocity, grime, redGrime };
+      // A replay is a view through an external camera. The splatter on the
+      // kit travels with the rider. Droplets on the goggles stay in Helmet.
+      await play(46, tuck);
+      await play(22, { ...tuck, l: true });
+      await play(1);
+      const hold = await snap('hold', { phase: 1, replay: 1, practice: 0, visor: 0 }, false);
+      const back = hold.tick - tick - 1;
+      await play(1 + Math.floor(back / 3), { north: true });
+      for (let i = 0; i < back % 3; ++i) {
+        await play(1);
+        await play(1, { north: true });
+      }
+      await snap('scrub', { ...match, replay: 1, practice: 0, visor: 0 });
+      await play(1, { south: true });
+      await snap('return', { tick: hold.tick, replay: 0, grime: hold.grime }, false);
+      await play(230, { ...tuck, left: true });
+      await snap('fall', { phase: 4, riverBest: best, newBest: 0 });
+      await play(1, { north: true });
+      const rewind = (await read()).tick - tick;
+      assert.ok(rewind > 0);
+      if (rewind >= 3) await play(Math.floor(rewind / 3), { north: true });
+      if (rewind % 3) await play(rewind % 3, { left: true });
+      await snap('back', { ...match, reviewing: 1, practice: 1, visor });
+      await play(1, { south: true });
+      await play(hold.tick - tick, tuck);
+      await snap(
+        'repeat',
+        {
+          tick: hold.tick,
+          practice: 1,
+          distance: hold.distance,
+          grime: hold.grime,
+          redGrime: hold.redGrime,
+          velocity: hold.velocity,
+        },
+        false,
+      );
+      await tap('east');
+      await snap('routes', { phase: 0, afterRain: 0, river: 0 }, false);
+      await cart.close();
+      cart = null;
+      const restored = await launch(true);
+      assert.equal(restored.riverBest, best);
+      await play(1540, tuck);
+      await snap('lose', { phase: 3, afterRain: 1, riverBest: best, newBest: 0 });
+      await tap('west');
+      await tap('up');
+      await tap('north');
+      await snap('direct', { phase: 0, direct: 1, river: 1, afterRain: 1, riverBest: 0 });
+      await play(1, { south: true });
+      await play(365, tuck);
+      await play(30, { ...tuck, right: true });
+      await play(1115, tuck);
+      const direct = await snap('win', { phase: 2, direct: 1, afterRain: 1, riverPasses: 1, newBest: 1 });
+      assert.ok(direct.riverTime === direct.riverBest && direct.riverTime !== best);
+    }
+  } else if (wire) {
     const pedal = { south: true };
     const loss = want('loss');
     const all = want('all');
@@ -181,14 +370,13 @@ try {
       assert.ok(all ? result.riverGap > 3.2 : result.riverGap > 0 && result.riverGap < 0.32);
       assert.equal(result.riverTime, result.riverBest);
     }
+    if ((photos || full) && !loss && Math.abs(result.riverGap) <= 2.25) await checkPhoto(result);
     if (full && !loss) {
       const best = result.riverBest;
-      await tap('r');
-      await snap('podium', { phase: 2, riverBest: best });
-      await tap('r');
-      await snap('front', { phase: 2, riverBest: best });
       await tap('west');
-      await snap('other', { phase: 0, river: 1, highWire: 0, riverBest: 0 });
+      await snap('rain', { phase: 0, river: 1, highWire: 0, afterRain: 1, riverBest: 0 });
+      await tap('west');
+      await snap('other', { phase: 0, river: 1, highWire: 0, afterRain: 0, riverBest: 0 });
       await tap('west');
       await snap('again', { phase: 0, river: 1, highWire: 1, riverBest: best });
       await play(185, { ...tuck, left: true });
@@ -258,10 +446,7 @@ try {
     assert.ok(result.riverGap > 0 && result.riverGap < 0.05);
     assert.equal(result.riverTime, result.riverBest);
     assert.equal(result.trailFastest, 0);
-    for (const shot of [1, 2, 0]) {
-      await tap('r');
-      await snap('angle' + shot, { phase: 2, finishShot: shot });
-    }
+    await checkPhoto(result);
     if (full) {
       const best = result.riverBest;
       await play(22, { l: true });

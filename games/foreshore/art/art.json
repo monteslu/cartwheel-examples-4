@@ -1,15 +1,15 @@
 {
   "icon": "icon.png",
   "cover": "cover.jpg",
-  "background": "duel.jpg",
+  "background": "paired-slide.jpg",
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
     { "path": "kestrel.jpg", "label": "Tuck into the crosswind on Kestrel Pass" },
+    { "path": "pass.jpg", "label": "Slip past the red coupe above Gull Point" },
     { "path": "squall.jpg", "label": "Race in a squall above the harbour" },
     { "path": "look-back.jpg", "label": "Look back over the pack in the final 50 metres" },
     { "path": "ghost.jpg", "label": "Chase your best Slalom line" },
-    { "path": "pack-slide.jpg", "label": "Watch all five riders take the bend" },
     { "path": "cup.jpg", "label": "Race for the Coast Cup in the final pursuit" }
   ]
 }

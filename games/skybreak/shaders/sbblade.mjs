@@ -9,6 +9,7 @@ export const params = {
   sun: 'vec3',
   wind: 'float',
   focus: 'float',
+  moisture: 'float',
   ...silhouettes,
   toe: 'vec4',
   heel: 'vec4',
@@ -79,10 +80,24 @@ export function surface({ TSL, p, base, caster }) {
   const gloss = vec3(0.96, 0.85, 0.61).mul(lobe.mul(0.46).add(vein.mul(0.24)));
   const rimShade = dot(roll, p.sun).sub(dot(facing, p.sun)).mul(0.78).sub(offset.mul(offset).mul(0.23));
   const veinLight = gloss.add(rimShade).mul(near).add(1);
+  // A film of water reduces scattering from the leaf. At a low angle
+  // the reflected sky starts to dominate. Resolve a small hard glint
+  // on a rolling edge only while the blade spans several pixels.
+  const tilt = clamp(dot(roll, eye), 0, 1);
+  const open = smoothstep(-.24, .68, roll.y.mul(tilt).mul(2).sub(eye.y));
+  const sky = TSL.mix(vec3(.022,.044,.017), vec3(.161,.291,.463), open);
+  const fresnel = pow(tilt.oneMinus(), 4.7).mul(.38).add(.041);
+  const tips = smoothstep(.009,.16,blade.w);
+  const dew = tips.mul(.74).add(.26).mul(p.moisture);
+  const sparkle = pow(lobe, 5.3).mul(clear).mul(.94).mul(smoothstep(.018,.24,blade.g));
+  const shine = sky.mul(fresnel).add(vec3(1,.919,.718).mul(sparkle)).mul(dew);
+  const wet = vec3(.38,.223,.125).mul(p.moisture).oneMinus();
   const color = blade.xyz
     .mul(edge)
     .mul(veinLight)
     .add(silk)
+    .mul(wet)
+    .add(shine)
     .mul(shade)
     .mul(scattered)
     .mul(max(0.13, contact.oneMinus()));

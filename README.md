@@ -16,6 +16,15 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Following Red over the shoulder of the first wet drop](games/skybreak/art/after-rain.jpg)
+
+Select **Head to Head** on the title screen and press **Up** for
+**After Rain**. Tuck behind Red through the spray. Pull out of the
+wet rut for a pass down the first headwall. There are 718 metres
+to the flags and another drop where Red can take the lead back.
+
+[Watch the 15 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/skybreak-after-rain-0.61.0.mp4) · [Race controls](games/skybreak/README.md#after-rain)
+
 ![Lining up the next gate on Crownline](games/skybreak/art/speed-trap.jpg)
 
 Select **Speed Trap** on the title screen. Hold **Down** to tuck and
@@ -26,13 +35,13 @@ between High Dive, Bell Tower and Cascade.
 
 ![Two riders on the exposed shoulder of High Wire](games/skybreak/art/high-wire.jpg)
 
-To race **High Wire**, choose **River Run** and tap **Jump** on the grid.
+To race **High Wire**, choose **Head to Head** and tap **Jump** on the grid.
 Red starts three metres back and is already closing. Pump the four
 landings to stay ahead for 361 metres above the city.
 
 [Watch four lead changes on High Wire](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/skybreak-high-wire-0.59.0.mp4) · [How to pump](games/skybreak/README.md#high-wire)
 
-For the original 347 m **River Run**, start directly from its grid.
+Choose **Head to Head** and press **Pedal** for the original 347 m **River Run**.
 Hold Pedal and Down to draft behind red, then move alongside on the
 descent. First across the flags beyond the water wins. Press the
 right shoulder button to change between Helmet, Shoulder and Chase.
@@ -54,6 +63,14 @@ the tyres meet the slope.
 [Watch the doubles and triple](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/skybreak-preview-volt.mp4) · [Courses, cameras and replays](games/skybreak/README.md) · [Earlier gallery](https://github.com/monteslu/cartwheel-examples-4/tree/v0.55.0#skybreak)
 
 ## Foreshore
+
+![Threading past the red coupe on the coast road](games/foreshore/art/pass.jpg)
+
+Select **Open** to race down to the harbour. Follow Blue to gain
+speed, then move clear of the oncoming headlights. The cliff bend
+just beyond the red coupe is your first chance to pull ahead.
+
+[Watch the opening 20 seconds on the coast road](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/foreshore-coast-0.61.0.mp4)
 
 ![Crossing the gorge in the draft on Kestrel Pass](games/foreshore/art/kestrel.jpg)
 

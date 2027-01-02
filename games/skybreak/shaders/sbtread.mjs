@@ -1,10 +1,15 @@
 // One surface for the track and its shoulders. The same lateral and
 // longitudinal distances meet on both sides of a worn edge, even in
 // a switchback. All distances passed by the mesh are in metres.
+import { rainFinish } from './sbrainfilm.mjs';
 export const name = 'sbtread';
 import { meadow, relief } from './sbground.mjs';
 import { params as landParams } from './sbground.mjs';
-export const params = { ...landParams, contact: 'vec4', roll: 'vec4' };
+export const params = {
+  ...landParams, contact: 'vec4', roll: 'vec4', runoff: 'vec3',
+  ponds: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
+  deck: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
+};
 
 export function surface(ctx) {
   const { TSL, p, caster } = ctx;
@@ -204,5 +209,6 @@ export function surface(ctx) {
   const basin = smoothstep(.095,.61,silt.add(press.mul(.27)).sub(lip.mul(.18)));
   const moisture = grass.oneMinus().mul(basin).mul(packed.mul(.57).add(.36));
   return relief(ctx, albedo, mix(microRelief, turf, grass),
-    specular.add(flood.mul(.16)), null, max(moisture, flood));
+    specular.add(flood.mul(.16)), null, max(moisture, flood),
+    rainFinish(ctx, q, grass, microRelief, wash, folds));
 }

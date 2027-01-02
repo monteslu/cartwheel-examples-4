@@ -255,6 +255,15 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
         speed * g.tuck * (1 - turnProgress(g.brakePull * 1.7f)) * (1 - turnProgress(g.frontLift / .16f));
     brace += (1 - brace) * turnProgress(racing / .26f);
     fold = .81f * turnProgress((racing - .26f) / .74f) * (1 - .31f * fabsf(g.lean));
+  } else if (rig == &rigs[0] && g.river.rain) {
+    float speed = turnProgress((g.guide.speed - 9.4f) / 16.8f);
+    float racing = speed * rainTuck(s);
+    brace += (1 - brace) * turnProgress(racing / .26f);
+    // Rise off the saddle over the lip and absorb contact with the
+    // legs. Leave enough room for the shoulders to open in the air.
+    float air = turnProgress(g.guide.height / 1.27f);
+    fold = .81f * turnProgress((racing - .26f) / .74f) * (1 - .64f * air);
+    tuck = .22f * air;
   }
   if (inversion > 0) {
     // Draw the heels and shoulders back on takeoff, tuck through
@@ -311,6 +320,8 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
         cw_surface_set(
             mat, name, "beam",
             (float[]){day.beam.r * transmission, day.beam.g * transmission, day.beam.b * transmission}, 3);
+      if (!shadow)
+        cw_surface_set_float(mat, name, "clay", g.river.clay[rig == &rigs[1]]);
       if (!shadow && !moving && i == 2 && rig == &rigs[1])
         cw_surface_set_float(mat, name, "lacquer", g.paint);
       if (moving) {

@@ -1,7 +1,7 @@
 // Suspension, loose grit and the freehub are independent of the wind bed.
 // Synthesize the short mechanical transients once, then vary pitch and pan
 // from the contact velocity. There is no asset IO in the physics loop.
-enum { TYRES, HUB, GRIT, WHOOSH, PAWL, REAR_TYRE, FORK, CHAIN, WADE, FOLEY_COUNT };
+enum { TYRES, HUB, GRIT, WHOOSH, PAWL, REAR_TYRE, FORK, CHAIN, WADE, SHUTTER, FOLEY_COUNT };
 static cw_sound sounds[FOLEY_COUNT];
 // Keep the rush of air, freewheel and contact noise on independent
 // loops. Backing off the pedals uncovers the ratchet. Dropping into
@@ -167,7 +167,24 @@ static void mountainSound(float speed, float gain, bool coast) {
   float close = cameraMode == HELMET ? 1 : cameraMode == SHOULDER ? .88f : .77f;
   float wake = 1 - .61f * g.draft - .17f * g.tuck;
   float local = 0;
-  if (g.route == CROWNLINE) {
+  if (g.river.rain) {
+    // Tail of the spray follows the bike out of each puddle. Read
+    // recent tyre contacts on the replay clock, including takeoffs.
+    float spray[2] = {0};
+    for (int age = 0; age < 8 && age < g.tick; ++age) {
+      for (int i = 0; i < 2; ++i) {
+        ContactSample a = track[i][(g.tick - age) % TRAIL_TICKS];
+        float flow = .65f * a.wheel[0].load + .35f * a.wheel[1].load;
+        spray[i] += ((8 - age) / 36.f) * flow * turnProgress(a.speed / 23);
+      }
+    }
+    float offset = g.duel.line - g.x;
+    float d2 = offset * offset + g.river.margin * g.river.margin;
+    float other = spray[0] / (1 + .22f * d2);
+    local = fminf(1, .84f * close * spray[1] + .62f * other);
+    cw_voice_set_pan(waterfall, .78f * tanhf(offset) * other / (.11f + other + spray[1]));
+    cw_voice_set_pitch(waterfall, .96f + .46f * turnProgress(speed / 44) + .12f * local);
+  } else if (g.route == CROWNLINE) {
     float metres = courseRun(CROWNLINE, springStation) - courseRun(CROWNLINE, g.s);
     local = turnProgress((51 - fabsf(metres)) / 41) / (1 + .014f * metres * metres);
     cw_voice_set_pan(waterfall, .37f * tanhf(metres * .19f) - .11f * g.lookX);
@@ -182,9 +199,13 @@ static void mountainSound(float speed, float gain, bool coast) {
   }
   float rush = (.065f + .48f * wind * wind + .128f * blast + .14f * lift) * wake * close;
   float hub = (.018f + .14f * (coast || lift > .4f)) * (.51f + .49f * wind) * (1 - .72f * g.brakePull);
-  rushGain += .121f * (gain * rush - rushGain);
+  // The timing camera is stationary. Keep a quiet crosswind between
+  // the crowd dying away and the player returning from a replay.
+  bool finish = g.river.active && atLine() && !replay;
+  float breeze = finish ? .093f + .018f * sinf(.037f * podiumTime) : 0;
+  rushGain += .121f * (gain * rush + breeze - rushGain);
   hubGain += .24f * (gain * hub * rollingGain - hubGain);
-  cw_voice_set_pitch(headwind, .73f + .46f * wind + .19f * blast - .15f * g.draft);
+  cw_voice_set_pitch(headwind, finish ? .77f : .73f + .46f * wind + .19f * blast - .15f * g.draft);
   cw_voice_set_volume(headwind, rushGain);
   cw_voice_set_pan(headwind, -.15f * g.lean + .14f * g.lookX);
   cw_voice_set_pitch(freewheel, .61f + .79f * wind + .41f * blast);
@@ -279,11 +300,15 @@ static void respondToTrick(float oldHeight) {
   callDelay = 239;
 }
 static void finishCrowd(void) {
-  int end = g.sprint ? sprintStart(g.route, g.sprint) + SPRINT_LENGTH : length(g.route);
+  float end = g.sprint ? sprintStart(g.route, g.sprint) + SPRINT_LENGTH : length(g.route);
   if (g.trap.id)
-    end = (int)speedTraps[g.trap.id - 1].beams[TRAP_BEAMS - 1].s;
+    end = speedTraps[g.trap.id - 1].beams[TRAP_BEAMS - 1].s;
+  else if (g.river.active)
+    end = raceLine(&g);
   float remaining = (end - g.s) / fmaxf(g.trail ? .1f : 8.f, g.speed);
-  if (g.trail && g.speed < .1f)
+  if (g.river.active)
+    remaining = fminf(remaining, (end - g.rival) / fmaxf(.1f, g.rivalSpeed));
+  if (g.trail && g.speed < .1f && (!g.river.active || g.rivalSpeed < .1f))
     return;
   if (cheering || remaining > 1.82f || g.practice || g.phase != RACING)
     return;
@@ -365,6 +390,19 @@ static void makeFoley(void) {
         y += (air - dirt) * .16f * (1 - expf(-63 * rebound)) * expf(-16 * rebound);
         break;
       }
+      case SHUTTER: {
+        // Two short curtains, followed by the softer stop of the
+        // return spring inside the camera body.
+        float snap = expf(-187 * t);
+        float close = fmaxf(0, t - .038f);
+        float spring = fmaxf(0, t - .096f);
+        float action =
+            snap + (close > 0) * expf(-112 * close) * .93f + (spring > 0) * expf(-74 * spring) * .32f;
+        dirt += .092f * (air - dirt);
+        y = action * (.55f * (air - dirt) + .176f * r + .23f * sinf(4032 * t));
+        y += .16f * sinf(1240 * t) * snap + .247f * sinf(910 * close) * expf(-65 * close);
+        break;
+      }
       case WADE: {
         float slap = expf(-19.4f * t), tail = expf(-8.1f * t);
         dirt += .057f * (air - dirt);
@@ -395,16 +433,17 @@ static void hitSound(int effect, float gain, float pitch, float pan) {
   cw_audio_play(sounds[effect], &(cw_play_desc){.volume = gain, .pitch = pitch, .pan = pan});
 }
 static void crossWater(float reach, float pitch, bool haptic) {
-  if (!atFord(g.s) || g.tick < 1 || g.phase != RACING)
+  if ((!g.river.rain && !atFord(g.s)) || g.tick < 1 || g.phase != RACING)
     return;
   ContactSample a = track[1][g.tick % TRAIL_TICKS];
   ContactSample last = track[1][(g.tick - 1) % TRAIL_TICKS];
   for (int i = 0; i < 2; ++i) {
-    if (a.wheel[i].load <= .095f || last.wheel[i].load > .095f)
+    float lip = g.river.rain ? .394f : .095f;
+    if (a.wheel[i].load <= lip || last.wheel[i].load > lip || (g.river.rain && a.speed < 3))
       continue;
     float strength = fminf(1, .35f + .78f * a.wheel[i].load);
-    hitSound(WADE, .78f * strength * reach, pitch * (i ? 1.19f : .86f) * (.81f + .21f * strength),
-             i ? .24f : -.21f);
+    hitSound(WADE, (g.river.rain ? .53f : .78f) * strength * reach,
+             pitch * (i ? 1.19f : .86f) * (.81f + .21f * strength), i ? .24f : -.21f);
     if (haptic)
       cw_input_rumble(0, .13f * strength, .26f * strength, i ? 45 : 81);
   }

@@ -156,17 +156,14 @@ static void beacon(void) {
 #include "rigging.inc"
 // Mirror just the boats and the shoreline into a second scene. Meshes
 // share the source geometry and materials. Water never samples itself.
-static Projection reflectors[96];
-static int reflectionCount;
+static Projections reflectors;
 static void reflectGroup(t3_object *o) {
   for (int k = 0; k < o->child_count; k++) {
-    if (reflectionCount >= (int)(sizeof reflectors / sizeof *reflectors))
-      CW_FATAL("Too many harbour batches");
     t3_mesh *m = (t3_mesh *)o->children[k];
     t3_mesh *copy = t3_mesh_new(m->geometry, m->materials[0]);
     t3_object_add((t3_object *)marina, copy);
     t3_release(copy);
-    reflectors[reflectionCount++] = (Projection){m, copy, NULL};
+    addProjection(&reflectors, (Projection){m, copy, NULL});
     if (o == port && m->materials[0] == portPaint) {
       t3_mesh *shadow = t3_mesh_new(m->geometry, roofShade);
       t3_object_add((t3_object *)portShade, shadow);
@@ -187,8 +184,8 @@ static void reflectSea(P eye, float angle) {
   t3_object_set_position(mirrorEye, p.x, p.y, p.z);
   t3_object_look_at(mirrorEye, look.x, look.y, look.z);
   cw_surface_set(sea, "fscoast", "horizon", (float[]){right.x, right.z}, 2);
-  for (int k = 0; k < reflectionCount; k++) {
-    Projection o = reflectors[k];
+  for (int k = 0; k < reflectors.count; k++) {
+    Projection o = reflectors.items[k];
     o.shade->base.visible = o.mesh->base.parent->visible;
     if (o.shade->base.visible)
       t3_object_set_matrix_world(o.shade, &o.mesh->base.matrix_world);
@@ -201,7 +198,6 @@ static void reflectSea(P eye, float angle) {
 }
 
 static void buildHarbour(void) {
-  reflectionCount = 0;
   bay = quay(90, 16, 1246);
   portShade = t3_scene_new();
   portSun = t3_orthographic_camera_new(-179, 179, 48, -48, .01f, 400);
@@ -266,6 +262,7 @@ static void buildHarbour(void) {
   tex = PLAIN;
 }
 static void clearHarbour(void) {
+  clearProjections(&reflectors);
   cw_surface_remove(((t3_mesh *)outerRocks->children[0])->materials[0], "fsshelf");
   cw_surface_remove(((t3_mesh *)ferry->children[0])->materials[0], "fsdock");
   for (int i = -1; i < FLEET; i++) {

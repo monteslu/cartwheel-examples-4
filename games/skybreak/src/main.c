@@ -33,6 +33,9 @@ static float orbitYaw, orbitRange;
 static int podiumTime, finishShot, finishHidden;
 static bool atLine(void) { return g.phase == FIRST || g.phase == SECOND; }
 static bool resultView;
+enum { PHOTO = 3 };
+static float photoTilt, photoZoom;
+static bool closeDuel(void) { return g.river.active && atLine() && fabsf(g.river.margin) <= 2.25f; }
 
 #include "ghost.inc"
 #include "pacer.inc"
@@ -577,17 +580,20 @@ static void begin(int players, void *u) {
   selectRoute(showcase < 0 ? CLOUDSPIRE : preview[showcase].route);
   showcase = -1;
 }
-static void duelGrid(bool wire) {
+static void duelGrid(int id) {
   selectRoute(CROWNLINE);
-  if (wire) {
-    startHighWire(&g);
+  if (id != RIVER_RUN) {
+    if (id == AFTER_RAIN)
+      startRain(&g);
+    else
+      startHighWire(&g);
     g.phase = SELECT;
     g.direct = directSelected;
     g.jersey = jerseyRank(records, g.route, g.direct);
     g.paint = fittedPaint();
   }
   g.river.active = 1;
-  riverBest = duelRecord(records, directSelected, wire);
+  riverBest = duelRecord(records, directSelected, id);
   podiumTime = finishHidden = finishShot = 0;
 }
 static void trapGrid(int id) {
@@ -710,19 +716,20 @@ static void fixed(void *u, double dt) {
       selectRoute(CROWNLINE);
       return;
     }
-    if (tap[3] || tap[4]) {
+    int step = tap[4] || tap[8] ? 1 : tap[9] ? -1 : 0;
+    if (tap[3] || step) {
       if (tap[3])
         directSelected ^= 1;
       if (g.trap.id)
-        trapGrid(1 + (g.trap.id - 1 + tap[4]) % TRAPS);
+        trapGrid(1 + (g.trap.id - 1 + step + TRAPS) % TRAPS);
       else
-        duelGrid(g.river.wire != tap[4]);
+        duelGrid((duelID(&g) + step + DUELS) % DUELS);
     }
     if (tap[0] != tap[1])
       lateLight ^= 1;
     if (tap[6])
       cameraMode = (cameraMode + 1) % VIEWS;
-    if (tap[0] != tap[1] || tap[3] || tap[4] || tap[6])
+    if (tap[0] != tap[1] || tap[3] || step || tap[6])
       hitSound(PAWL, .42f, .97f, 0);
     return;
   }
@@ -766,8 +773,19 @@ static void fixed(void *u, double dt) {
   if (replayHeld)
     tap[6] = false;
   if (atLine() || g.phase == FALL) {
-    if (tap[6])
-      finishShot = (finishShot + 1) % 3;
+    if (tap[6]) {
+      if (!finishShot && closeDuel()) {
+        finishShot = PHOTO;
+        hitSound(SHUTTER, .55f, 1, 0);
+        photoZoom = 0;
+        photoTilt = g.river.rain ? .56f : .32f;
+      } else
+        finishShot = finishShot == PHOTO ? 1 : (finishShot + 1) % 3;
+    }
+    if (finishShot == PHOTO) {
+      photoZoom = fminf(1, fmaxf(0, photoZoom + .023f * (held[9] - held[8])));
+      photoTilt = fminf(1.16f, fmaxf(.015f, photoTilt + .014f * (held[1] - held[0])));
+    }
   } else {
     if (tap[7] && (g.phase == SELECT || waitingToRide || reviewing))
       hideDisplay = !hideDisplay;
@@ -826,7 +844,7 @@ static void fixed(void *u, double dt) {
     if (g.trap.id && atLine() && tap[4]) {
       trapGrid(1 + g.trap.id % TRAPS);
     } else if (g.river.active && atLine() && tap[4]) {
-      duelGrid(!g.river.wire);
+      duelGrid((duelID(&g) + 1) % DUELS);
     } else if (g.sprint && g.phase == FIRST && tap[4]) {
       selectedSprint = selectedSprint % SPRINTS + 1;
       selectRoute((g.route + (selectedSprint == 1)) % ROUTES);
@@ -839,6 +857,8 @@ static void fixed(void *u, double dt) {
       bool river = g.river.active;
       if (g.trap.id)
         startTrap(&g, g.trap.id);
+      else if (river && g.river.rain)
+        startRain(&g);
       else if (river && g.river.wire)
         startHighWire(&g);
       else if (river)
@@ -998,7 +1018,7 @@ static void fixed(void *u, double dt) {
     } else if (g.river.active) {
       if (atLine()) {
         newBest = storeRiver(records, &g);
-        riverBest = duelRecord(records, g.direct, g.river.wire);
+        riverBest = duelRecord(records, g.direct, duelID(&g));
         if (newBest)
           cw_shell_save_commit();
         bool won = g.phase == FIRST;
@@ -1094,7 +1114,7 @@ static void init(void *u) {
                                  .prompts_setting = true,
                                  .game_save_size = sizeof(RecordBook),
                                  .game_save_version = 3,
-                                 .title_items = {"River Run", "Speed Trap"},
+                                 .title_items = {"Head to Head", "Speed Trap"},
                                  .title_item = chooseDescent,
                                  .start = begin,
                                  .menu_update = menu,
@@ -1112,6 +1132,10 @@ static void init(void *u) {
   cw_debug_i32("game.trapBest", &trapBest);
   cw_debug_i32("game.river", &g.river.active);
   cw_debug_i32("game.highWire", &g.river.wire);
+  cw_debug_i32("game.afterRain", &g.river.rain);
+  cw_debug_i32("game.visor", &visorHits);
+  cw_debug_f32("game.grime", &g.river.clay[1]);
+  cw_debug_f32("game.redGrime", &g.river.clay[0]);
   cw_debug_i32("game.riverTime", &g.river.time);
   cw_debug_i32("game.riverBest", &riverBest);
   cw_debug_i32("game.riverPasses", &g.river.passes);
@@ -1257,6 +1281,8 @@ static void init(void *u) {
   cw_debug_i32("game.crownFlow", &best[recordIndex(CROWNLINE, FLOW_MODE)]);
   cw_debug_i32("game.checkpoint", &checkpoint.tick);
   cw_debug_i32("game.podiumTime", &podiumTime);
+  cw_debug_f32("game.photoTilt", &photoTilt);
+  cw_debug_f32("game.photoZoom", &photoZoom);
   cw_debug_i32("game.finishShot", &finishShot);
   cw_debug_i32("game.finishHidden", &finishHidden);
   cw_debug_i32("game.replay", &replay);

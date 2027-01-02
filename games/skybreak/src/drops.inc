@@ -176,10 +176,64 @@ static void sprayMist(Spindrift *spray) {
     waterDrop(spray, root, velocity, age, radius * scale, intensity * (mist ? .042f : .56f), light, mist);
   }
 }
+// Two very different scales of water leave a rolling tyre. A sheet
+// of mud splits around the contact patch. Fine drops detach higher
+// on the rear arc of the tyre and stay in the wake a little longer.
+// All paths start on the original contact normals, even on replay.
+static void wheelSpray(Spindrift *spray) {
+  for (int age = TRAIL_TICKS - 1; age >= 0; --age) {
+    int tick = g.tick + g.fallTicks - age;
+    if (tick < 1 || tick > g.tick)
+      continue;
+    for (int rider = 0; rider < 2; ++rider) {
+      ContactSample a = track[rider][tick % TRAIL_TICKS];
+      if (a.speed < 1 || fabsf(a.s - g.s) > 14)
+        continue;
+      float v = fminf(49, a.speed);
+      float lift = turnProgress(v / 17);
+      for (int front = 0; front < 2; ++front) {
+        Pierce touch = a.wheel[front];
+        if (touch.load < .024f)
+          continue;
+        float s = touch.z;
+        float slope = incline(s), yaw = bearing(s);
+        P normal = uphillNormal(s, slope), side = lateral(yaw, 1);
+        P forward = add(along(yaw, cosf(slope)), PT(0, -sinf(slope), 0));
+        P site = add(ground(s, touch.x), mul(normal, .025f));
+        seed = 0x3dc402fu ^ tick * 0x7a3481bu ^ rider * 0x628ea49u ^ front * 0x1346d9u;
+        float load = sqrtf(touch.load) * lift;
+        float power = (front ? .81f : 1) * load;
+        float fade = turnProgress(1 - (float)age / TRAIL_TICKS);
+        Tint scatter = bubbleTint(site);
+        Tint mud = lit((Tint){.36f, .174f, .072f}, .34f + cloudCover(site));
+        int count = 7 + (int)(28 * fminf(1, load));
+        for (int j = 0; j < count; j++) {
+          float wing = rnd() < .5f ? -1 : 1;
+          bool peel = !front && rnd() < .51f;
+          bool vapor = rnd() < (peel ? .19f : .078f);
+          float time = (age + rnd()) / 60;
+          P origin = add(site, mul(forward, v * (.5f / 60 - (time - age / 60.f))));
+          float lateralSpeed = (.31f + rnd()) * wing * (peel ? .057f : .216f);
+          float flight = rnd();
+          float rise = peel ? .217f + .192f * flight : .044f + .145f * flight;
+          float carry = peel ? .12f + .35f * rnd() : .066f + .124f * rnd();
+          if (peel)
+            origin = add(origin, add(mul(normal, .092f), mul(forward, -.21f)));
+          P impulse = add(mul(side, lateralSpeed * v * (.3f + power)),
+                          add(mul(normal, v * rise * (.27f + power)), mul(forward, carry * v)));
+          float size = vapor ? (.074f + .42f * time) * (.44f + rnd()) : .0018f + .0057f * rnd();
+          float alpha = (vapor ? .127f : .79f) * power * fade;
+          Tint tint = blendSun(mud, scatter, vapor ? .65f : .22f + .74f * rnd());
+          waterDrop(spray, origin, impulse, time, size, alpha, tint, vapor);
+        }
+      }
+    }
+  }
+}
 static void moveDrops(P right, P up) {
   if (!drops)
     return;
-  drops->base.visible = g.s > 38 && g.s < springStation + 17;
+  drops->base.visible = g.river.rain || (g.s > 38 && g.s < springStation + 17);
   if (!drops->base.visible)
     return;
   unsigned saved = seed;
@@ -190,8 +244,13 @@ static void moveDrops(P right, P up) {
   Spindrift cloud = {right, up, vertex->array, tint->array, radial->array, 0};
   cw_surface_set(drops->materials[0], "sbsplash", "light",
                  (float[]){dot(day.direction, right), dot(day.direction, up)}, 2);
-  sprayMist(&cloud);
-  spokes(&cloud);
+  if (g.river.rain)
+    wheelSpray(&cloud);
+  else {
+    sprayMist(&cloud);
+    spokes(&cloud);
+  }
+  drops->base.visible = cloud.count > 0;
   geo->draw_count = cloud.count;
   vertex->version++;
   tint->version++;

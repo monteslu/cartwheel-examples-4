@@ -1,5 +1,9 @@
 # Foreshore
 
+![A paired slide above the ferry channel](art/paired-slide.jpg)
+
+[Watch the opening 20 seconds on the coast road](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/foreshore-coast-0.61.0.mp4)
+
 [Watch the bridge pass and replay](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/foreshore-pass-0.60.0.mp4) · [Cross Kestrel Pass](#cross-kestrel-pass)
 
 [Watch a full Coast Cup](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/foreshore-cup-0.59.0.mp4) · [Enter Coast Cup](#enter-coast-cup)
@@ -76,6 +80,8 @@ Use small stick movements for corrections and the directional pad for full steer
 Press **Left shoulder** on the title screen, then **South**. The 912 m upper road drops to Gull Point through a string of tight bends. Blue starts just ahead. Follow the draft and watch the grip bar. A long, loaded turn leaves the wheels slipping into the next bend. Steer into a short **West** slide and tuck again on the exit to get your grip back.
 
 ![Chasing the orange windsock across Kestrel Pass](art/kestrel.jpg)
+
+For a wider view of the drop, tap **North** twice from Chase before the bridge. Watch the headland fall away on the right and look for the next stand of pines beyond the cables.
 
 The first windsock shows the crosswind before it reaches you. Hold **South** to stay low, make small corrections to the right and ease off as the wind drops at the second tower. Standing up to brake lets the gust push you farther left. The two quick knocks at each bridge joint come from your front and rear trucks.
 
@@ -193,7 +199,7 @@ Both riders leave four pale streaks when their wheels slide across the stones. W
 
 ![Passing the red coupe, with the driver visible behind the wheel](art/pass.jpg)
 
-The cars approach from either lane. Watch the headlights sweep across the road and catch the riders’ helmets. A second camera looks uphill from the windscreen to capture the road, riders and trees reflected in the glass and paint. The front wheels steer through each bend and all four follow the bank independently.
+The cars approach from either lane. Watch the headlights sweep across the road and catch the riders’ helmets. Two cameras on the nearest car capture the uphill and downhill views. As you pass, the yellow lines run down the doors and the driver comes into view through the side glass. The front wheels steer through each bend, and each brake disc turns inside a caliper that follows the suspension.
 
 ![Meeting an oncoming hatchback at sunset](art/hatch.jpg)
 
@@ -260,7 +266,11 @@ node tests/cart-art.mjs foreshore
 node tests/cart-version.mjs foreshore
 ```
 
-The Kestrel test checks a 37.13 s run with eight clean exits, steps the replay backwards and forwards through a gust and practises from both the bridge and a crash. Add `--from-cart=/path/to/older/foreshore.wasc` with a Coast Cup build to carry a Pack record and a saved second round through an upgrade. Regenerate the line with `tests/foreshore-rules.sh pass > tests/foreshore-pass.inputs`. Run `node tests/foreshore-pass.mjs webgpu --film` to capture the entire run and the Rail replay over the gorge in `out/gate/foreshore/pass-webgpu.mp4`.
+To refresh just the red coupe and paired slide, run `node tests/foreshore-play.mjs webgpu --traffic`, then `node tests/foreshore-pursuit.mjs webgpu` and `scripts/foreshore-make-art.sh --coast`.
+
+The Kestrel test checks a 37.13 s run with eight clean exits. With `--review`, it steps back one frame in the pines and again on the bridge. Each step must change the image, and moving forward must restore the original PNG exactly. It then practises from the bridge. Add `--crash` to test recovery after a fall.
+
+Use `--from-cart=/path/to/older/foreshore.wasc` with a Coast Cup build to carry a Pack record and a saved second round through an upgrade. Regenerate the line with `tests/foreshore-rules.sh pass > tests/foreshore-pass.inputs`. Run `node tests/foreshore-pass.mjs webgpu --film` to capture the entire run and the Rail replay over the gorge in `out/gate/foreshore/pass-webgpu.mp4`.
 
 The simulation test rides all seven classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
@@ -310,9 +320,9 @@ python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/s
 
 The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The baker also writes `skate-joints.bin` with joint pivots and rigid transforms so the boots, helmet, knee guards and glove pucks hold their shape between poses. Each rider loads the concave maple deck through their feet. The deck rolls on its bushings while each truck tilts independently to put both tyres on the road triangles beneath them. During a slide, the puck follows the face of the road while the sleeve bends with the arm.
 
-The water reflects a second view of the islands, lantern, boats and piers from below sea level. Watch the passenger ferry threading the channel from the Rail camera. Its wake follows the hull and its cabin lights break up on the ripples. Ten separate ridges and sea stacks change position against one another as the road descends. The buildings and moorings share a shadow map across the inlet. The nearer shadow map follows both riders and the galvanized barriers through the bends.
+The water reflects a second view of the islands, lantern, boats and piers from below sea level. Watch the passenger ferry threading the channel from the Rail camera. Its wake follows the hull and its cabin lights break up on the ripples. Thirteen ridges and sea stacks shift against one another as you descend. Low cloud drifts between the distant peaks. Down at the waterline, waves break against the projecting rock shelves.
 
-[foreshore-flora.mjs](../../scripts/foreshore-flora.mjs) draws the conifer sprays, grass, ferns and sea thrift. Run `node scripts/foreshore-flora.mjs` with ImageMagick installed to rebuild the foliage texture. The roadside trees grow from the actual bank triangles. Farther uphill and across the cove, the slope and wind shape each crown. Sunlight passes between the needles and casts dappled shadows on the road.
+[foreshore-flora.mjs](../../scripts/foreshore-flora.mjs) draws the conifer sprays, grass, ferns and sea thrift. Run `node scripts/foreshore-flora.mjs` with ImageMagick installed to rebuild the foliage texture. The roadside trees grow from the bank triangles, with fluted trunks and bent, forked limbs. Folded leaves and individual sedge blades fill the gaps around their roots. The wind moves the foliage and its shadows together. Both follow the replay clock, so stepping back through a bend restores the same light on the road.
 
 Squall reflects the scene from a virtual camera below the bank. Water and road texture break up the reflections of the riders, cars and guardrail. Rain tracks through the world in the wind, and each wheel throws spray from its own contact patch. The wet road and the steering model use the same runoff profile.
 

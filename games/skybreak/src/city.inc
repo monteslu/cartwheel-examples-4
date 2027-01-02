@@ -105,6 +105,7 @@ static void makeDistrict(void) {
       plan->anisotropy = 12;
     cw_surface_set_texture(citySky, "sbsky", keys[i], plan);
   }
+  cw_surface_set_texture(trailMaterial, "sbtread", "deck", cw_res_texture(townImages[5]));
   // A second, vertical view gives the height and colour of the first
   // surface above each street. The dome and all the glass share it.
   // Fill the two engine textures directly. Keeping a separate staging
@@ -141,6 +142,7 @@ static void freeDistrict(void) {
     cw_surface_set_texture(parkMaterial, "sbcrown", "shade", NULL);
     cw_surface_set_texture(parkMaterial, "sbcrown", "air", NULL);
   }
+  cw_surface_set_texture(trailMaterial, "sbtread", "deck", soilNoise);
   freeDivide();
   cw_surface_remove(citySky, "sbsky");
   cw_surface_remove(metro, "sbmetro");

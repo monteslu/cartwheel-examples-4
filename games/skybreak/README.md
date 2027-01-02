@@ -1,5 +1,14 @@
 # Skybreak
 
+![Following Red over the shoulder of the first wet drop](art/after-rain.jpg)
+
+Select **Head to Head** on the title screen and press **Up** for
+**After Rain**. Tuck behind Red through the spray. Pull out of the
+wet rut for a pass down the first headwall. There are 718 metres
+to the flags and another drop where Red can take the lead back.
+
+[Watch the 15 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/skybreak-after-rain-0.61.0.mp4) · [Race controls](#after-rain)
+
 ![Lining up the next gate on Crownline](art/speed-trap.jpg)
 
 Select **Speed Trap** on the title screen. Hold **Down** to tuck and
@@ -10,13 +19,13 @@ between High Dive, Bell Tower and Cascade.
 
 ![Racing side by side along the High Wire ridge](art/high-wire.jpg)
 
-Start **River Run** from the title screen and tap **Jump** on the
-grid to switch to **High Wire**. Tap it again to switch back.
+Choose **Head to Head** on the title screen and tap **Jump** on
+the grid to switch to **High Wire**. Press **Up** to switch back.
 
 [Watch four lead changes on High Wire](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.59.0/skybreak-high-wire-0.59.0.mp4) · [How to pump](#high-wire)
 
 **River Run** is a 347 m race on Crownline. On the title screen, move
-down once from **Play** and choose **River Run**. Pick a view with
+down once from **Play** and choose **Head to Head**. Pick a view with
 Camera, change the light with Left or Right and switch between Assisted
 and Direct steering with Brake.
 
@@ -1499,6 +1508,23 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## After Rain
+
+Choose **Head to Head** and press Up. You start five metres behind
+Red at 73 km/h. Hold Pedal and Down to tuck in. Listen for water
+coming off Red’s back wheel. The deeper parts of the rut slow the bike
+and reduce braking grip. A little steering takes you onto firmer dirt.
+
+On Assisted, try a short pull to the left just before the first descent
+hits 130 km/h. Let go of the stick as you draw alongside. Leave room
+for Red to come back on the climb and stay low through the second drop.
+On Direct, aim for a clear line alongside Red and steer back as the
+ridge bends. Red has the same rolling resistance and can draft you.
+
+In Helmet view, spray leaves beads on the goggles. Change cameras
+to check the mud on your kit and frame. If you crash, hold Brake
+to rewind. The bike, Red and the spray all return to that point.
+
 ## High Wire
 
 Red approaches from three metres behind on this rolling start.
@@ -1512,9 +1538,9 @@ On Assisted, one well-timed pump at the first landing can win this
 On Direct, steer gently back to the trail centre as the ridge turns.
 The finish flags mark the lip above town.
 
-Tap Jump on either race grid or result to change races. Each race saves
-your fastest win for each steering setting. Both use the finish and
-replay controls below.
+Tap Jump on any race grid or result to change races. Each race saves
+your fastest win for each steering setting. All three use the finish
+and replay controls below.
 
 ## River Run
 
@@ -1533,8 +1559,12 @@ line wins, even in the air. The clock measures the crossing between
 simulation steps. The winning margin compares both bikes at that
 instant along the slope.
 
-* Tap Camera for three angles on the finish. Hold Display for a slow
-  motion replay of the final two seconds. Pedal returns to the result.
+* When the margin is 2.25 m or less, tap Camera for **Photo Finish**.
+  Left and Right rotate around the timing line. Up and Down zoom.
+  Tap Display for a clean shot. The photo holds both bikes at the first
+  crossing. Tap Camera again to cycle the three other finish angles.
+* Hold Display for a slow motion replay of the final two seconds.
+  Pedal returns to the result.
 * Tap Pedal on the result to race again. Back opens the full Crownline
   descent in Trail. Back again returns to the title.
 * Your fastest winning time is saved separately for Assisted and Direct.
@@ -1545,7 +1575,7 @@ instant along the slope.
 
 ![Skybreak title overlooking Cloudspire](art/launch.jpg)
 
-Choose **Play** to pick a route, **River Run** to race Red,
+Choose **Play** to pick a route, **Head to Head** to race Red,
 **Speed Trap** to chase an exit speed or **Settings** to adjust options. Leave the title idle for
 five seconds and the game rides Crownline in Trail for 18 seconds. Watch for
 the switch from Chase to Helmet on the climb and Shoulder after the landing.
@@ -1687,6 +1717,18 @@ node tests/skybreak-speed-trap.mjs gl --cascade --chase --midday
 node tests/skybreak-speed-trap.mjs webgpu --tour
 bash scripts/skybreak-speed-trap.sh
 node tests/skybreak-speed-trap.mjs webgpu --film
+```
+
+After Rain checks the timing camera, mud on both riders, replay,
+rewind and the two winning lines. The full run reopens the cartridge
+after the first win and checks that losing leaves the record intact.
+
+```sh
+node tests/skybreak-river-run.mjs webgpu --rain --full
+node tests/skybreak-river-run.mjs gl --rain --midday --loss
+node tests/skybreak-river-run.mjs webgpu --rain --tour
+bash scripts/skybreak-after-rain.sh
+node tests/skybreak-river-run.mjs webgpu --rain --film
 ```
 
 High Wire uses the River Run test with `--wire`. The full run checks

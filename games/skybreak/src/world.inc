@@ -361,9 +361,32 @@ static float wheelDistance(float s) {
   return odometer[i] + (q - i) * (odometer[i + 1] - odometer[i]);
 }
 static float duelLength(void) {
-  return wheelDistance(raceLine(&g)) - wheelDistance(g.river.wire ? WIRE_START : 0);
+  return wheelDistance(raceLine(&g)) - wheelDistance(g.river.rain   ? RAIN_START
+                                                     : g.river.wire ? WIRE_START
+                                                                    : 0);
 }
 static float headings[MAX_STATIONS * 4];
+// The renderer addresses the track by metres travelled. The tyres
+// use stations. Integrate the inverse once for the water map so the
+// mirrored sky, spray and resistance follow the same strip of clay.
+static void surveyRain(void) {
+  float start = wheelDistance(RAIN_START - 20), end = wheelDistance(RAIN_FINISH + 22);
+  int i = RAIN_START - 20;
+  uint8_t *p = ponds->pixels;
+  for (int j = 0; j < WET_LINE; ++j) {
+    float distance = start + (j + .5f) * (end - start) / WET_LINE;
+    while (i < RAIN_FINISH + 22 && wheelDistance(i + 1) < distance)
+      ++i;
+    float a = wheelDistance(i), b = wheelDistance(i + 1);
+    float s = i + (distance - a) / (b - a);
+    Rut rut = rainRut(s);
+    p[0] = (uint8_t)lroundf(255 * (.5f + 2 * rut.center));
+    p[1] = (uint8_t)lroundf(255 * rut.depth);
+    p[2] = p[3] = 255;
+    p += 4;
+  }
+  ponds->version++;
+}
 static void traceCourse(void) {
   for (int i = 0; i < MAX_STATIONS * 4; i++)
     headings[i] = courseHeading(route, .25f * i - LEAD_IN);
@@ -1619,6 +1642,8 @@ static void view(void) {
     bandCount = 0;
     traceCourse();
     if (route == CROWNLINE)
+      surveyRain();
+    if (route == CROWNLINE)
       locateSpring();
     traceMountain(end);
     setSun();
@@ -1892,7 +1917,7 @@ static void view(void) {
                : replay && replayShot == TELEPHOTO ? 1.58f
                : flipView()                        ? 1.43f
                                                    : 1;
-  if (g.trap.id && !falling && !resultView && !replay && g.phase == RACING)
+  if ((g.trap.id || g.river.rain) && !falling && !resultView && !replay && g.phase == RACING)
     zoom -= (cameraMode == HELMET ? .075f : .045f) * turnProgress((g.bike.speed - 22) / 24.f);
   if (falling) {
     P lens = fallCamera(&facing, &pitch);
@@ -1901,11 +1926,12 @@ static void view(void) {
     z = lens.z;
     bank = 0;
   } else if (resultView) {
-    P lens = finishCamera(s, angle, &facing, &pitch);
+    bank = 0;
+    P lens =
+        finishShot == PHOTO ? photoCamera(&facing, &pitch, &bank) : finishCamera(s, angle, &facing, &pitch);
     x = lens.x;
     y = lens.y;
     z = lens.z;
-    bank = 0;
   } else if (flipView()) {
     P lens = flipCamera(s, angle, &facing, &pitch);
     x = lens.x;
@@ -2002,6 +2028,20 @@ static void view(void) {
   }
   flattenGrass();
   shadeMeadow();
+  float wetStart = wheelDistance(RAIN_START - 20);
+  float span = wheelDistance(RAIN_FINISH + 22) - wetStart;
+  float wet = g.river.rain;
+  if (route == CROWNLINE)
+    for (int i = 0; i < SCUD; ++i)
+      showers[i]->visible = g.river.rain;
+  cw_surface_set_float(blades, "sbblade", "moisture", wet);
+  cw_surface_set_float(sward, "sbsward", "moisture", wet);
+  cw_surface_set_float(trailMaterial, "sbtread", "moisture", wet);
+  cw_surface_set_float(cragMaterial, "sbcrag", "moisture", wet);
+  if (parkMaterial)
+    cw_surface_set_float(parkMaterial, "sbcrown", "moisture", wet);
+  cw_surface_set(trailMaterial, "sbtread", "runoff",
+                 (float[]){wetStart, span > 0 ? 1 / span : 0, wet ? wheelDistance(g.rival) : 0}, 3);
   // The resolve pass uses coverage for close focus only while
   // looking through the stationary rider's long lens.
   float focus = observing && g.scope > 1 ? 1 : 0;
@@ -2101,6 +2141,7 @@ static void view(void) {
   t3_renderer_set_render_target(render, NULL);
   t3_renderer_reset_bindings(render);
   cw_render3d_window_target(render);
+  wetLens(helmetWheel->visible && !resultView, forward, right, up);
   exposeTrail(PT(x, y, z), forward, right, up, angle);
   t3_renderer_render(render, resolve, screen);
 }
@@ -2142,11 +2183,14 @@ static void shutdownGame(void *u) {
     cw_surface_remove(controlsMaterial, "sbpilot");
     t3_release(controlsMaterial);
     t3_release(controlsGeometry);
+    t3_release(ponds);
     t3_release(soilNoise);
     releaseCanopy();
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
     cw_surface_remove(lens->materials[0], "sbfilm");
+    t3_release(visor);
+    visor = NULL;
     t3_release(resolve);
     t3_release(screen);
     t3_release(film);

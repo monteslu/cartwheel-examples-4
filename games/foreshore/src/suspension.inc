@@ -13,15 +13,30 @@ static void lip(int side, float x, float a, float u, float b, unsigned colour) {
     q = s;
   }
 }
+// A brake caliper is fixed to the steering knuckle. The cross-drilled
+// disc and rim turn together inside it as the spring compresses.
+static t3_object *rotor[CARS][4];
+static void brake(int side, bool rear, int style) {
+  float z = rear ? .132f : -.132f;
+  coating = LINING;
+  unsigned paint = style == 1 ? 0x767670 : style == 2 ? 0xf8ba41 : 0xce4231;
+  cushion(PT(.052f * side, 0, z), PT(.026f, .079f, .042f), paint, 9, 14);
+  coating = TYRE;
+  for (int k = -1; k <= 1; k += 2) {
+    P p = PT(.064f * side, k * .039f, z);
+    rod(p, add(p, PT(.013f * side, 0, 0)), .011f, .01f, 0x2a2326, 6);
+  }
+}
 static void tyre(int side, int spokes) {
   static const float section[][2] = {{-.127f, .185f}, {-.126f, .278f}, {-.107f, .311f}, {-.083f, .319f},
                                      {.069f, .319f},  {.089f, .314f},  {.106f, .296f},  {.117f, .268f},
                                      {.122f, .247f},  {.118f, .229f},  {.109f, .212f}};
-  coating = TYRE;
+  coating = SIDEWALL;
   for (unsigned i = 1; i < sizeof section / sizeof *section; i++) {
     const float *a = section[i - 1], *b = section[i];
     lip(side, a[0], a[1], b[0], b[1], i > 4 ? 0x1a1718 : 0x12131b);
   }
+  coating = TYRE;
   for (int k = 0; k < 4; k++)
     lip(side, -.067f + k * .041f, .3192f, -.061f + k * .041f, .3192f, 0x05060b);
   lip(side, .117f, .263f, .12f, .256f, 0x27252a);
@@ -35,6 +50,17 @@ static void tyre(int side, int spokes) {
   rod(PT(side * .036f, 0, 0), PT(side * .057f, 0, 0), .16f, .162f, 0x706562, 28);
   for (int i = 0; i < 2; i++)
     lip(side, .058f, .134f + .012f * i, .058f, .139f + .012f * i, 0x463e40);
+  coating = TYRE;
+  for (int j = 0; j < 16; j++) {
+    float a = .392699082f * j;
+    for (int k = 0; k < 3; k++) {
+      float angle = a + .053f * k, r = .123f + .013f * k;
+      panel(treadAt(.059f, r - .003f, angle - .024f, side), treadAt(.059f, r - .003f, angle + .024f, side),
+            treadAt(.059f, r + .003f, angle + .024f, side), treadAt(.059f, r + .003f, angle - .024f, side),
+            t3_color_hex(0x272426));
+    }
+  }
+  coating = CHROME;
   for (int k = 0; k < spokes; k++) {
     float a = 6.28318531f * k / spokes;
     P near = treadAt(.114f, .053f, a, side);
@@ -70,6 +96,9 @@ static void sedan(int i) {
   mountBlades(i);
   for (int k = 0; k < 4; k++) {
     parent = wheel[i][k] = mount(cars[i], 0, 0, 0);
+    brake(k % 2 ? 1 : -1, k >= 2, car->style);
+    flush();
+    parent = rotor[i][k] = mount(wheel[i][k], 0, 0, 0);
     tyre(k % 2 ? 1 : -1, 5 + car->style);
     flush();
   }
@@ -95,7 +124,8 @@ static void rollCar(int i, float station) {
     t3_object_set_position(part, side, .316f + travel, z);
     t3_quat pivot = t3_quat_from_axis_angle(PT(0, 1, 0), k < 2 ? yaw : 0);
     t3_quat spin = t3_quat_from_axis_angle(PT(1, 0, 0), -station / .319f);
-    t3_object_set_quaternion(part, t3_quat_multiply(pivot, spin));
+    t3_object_set_quaternion(part, pivot);
+    t3_object_set_quaternion(rotor[i][k], spin);
   }
 }
 static void groundWheels(int i, bool active) {

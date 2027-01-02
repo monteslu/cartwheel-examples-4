@@ -95,6 +95,33 @@ static const float profile[] = {
     105.6f, 109.4f, 113.36f, 118.1f, 123,    129.1f, 136.4f, 145,    156,    168,    181};
 enum { ROWS = SECTION * 2, COLS = sizeof profile / sizeof *profile };
 static P shelf[ROWS + 1][COLS];
+// Jointed rock juts into the breakers in long, uneven fingers. Each
+// joint follows the same tilted bed down through the tidal line, even
+// where the road bends away. Preserve the masonry at the bridge toes,
+// the sheltered woodland floor, and the quay wall below the finish.
+static float promontory(float s, float d, float y) {
+  if (s >= 942 || s <= -942 || d < 1.554f)
+    return 0;
+  float taper = ease((942 - fabsf(s)) / 56);
+  float span = ease((s - NEAR_BANK + 29) / 29) * ease((FAR_BANK + 33 - s) / 33);
+  float plunge = grade(s) - y;
+  float exposed = ease((plunge + .43f) / 8) * ease((d - 1.554f) / 5.864f);
+  float shelf = ease((d - 2.16f) / 17.1f);
+  float tall = ease((d - 13) / 39);
+  float fault = terrain(s * .041f + .379f, y * .031f);
+  float strike = s + .093f * y + fault * 1.34f;
+  float head = terrain(.0214f * strike + 1.37f, .0083f * y);
+  float groove = terrain(.0817f * strike - .0058f * y, .0131f * y);
+  float spine = terrain(.194f * strike, .0219f * y);
+  float seam = terrain(.416f * strike + .184f * fault, .057f * y);
+  float grain = terrain(.873f * strike, .181f * y);
+  float tooth = copysignf(sqrtf(fabsf(spine)), spine);
+  float wash = ease((.543f + head + .517f * groove) * .813f);
+  float erode = .283f * tooth + .159f * seam + .069f * grain;
+  float ledge = (.739f * wash + .155f * groove + erode) * (3.839f + 9.416f * shelf);
+  float cape = (16.38f * wash + 7.79f * groove + 3.29f * fault + 2.229f * spine) * tall;
+  return taper * (1 - span) * exposed * (ledge + cape);
+}
 // Carve the shoulder out of folded stone. A tilted bed crosses the road
 // at each gully. Shear on the cut face breaks its silhouette, while the
 // first metre of the verge stays walkable and the asphalt seam stays put.
@@ -104,6 +131,8 @@ static P bankVertex(float station, int side, int j) {
   if (!j && station != floorf(station))
     return mul(add(at(station - .5f, x, 0), at(station + .5f, x, 0)), .5f);
   p.y = height(station, x);
+  if (side > 0)
+    p.x += promontory(station, d, p.y);
   if (d < .669f || d > 45 || p.y <= -138)
     return p;
   float bed = p.y * .421f - station * .064f + terrain(station * .034f, d * .073f);
@@ -308,12 +337,47 @@ static void outcrops(int first) {
   }
   seed = before;
 }
+// More resistant sheets break up the seaward face into overlapping
+// ledges. Use the deformed surface for every contact, including the
+// submerged toe. The same bedding also catches small falls of scree.
+static void cliffs(int first) {
+  unsigned before = seed;
+  seed = 0xde363fc5u + (unsigned)first * 652367u;
+  for (int g = 0; g < 24; g++) {
+    float t = rnd() * SECTION;
+    float d = 3.714f + 39.6f * rnd() * rnd();
+    P p = footing(t, d);
+    if (p.y < -139.f || p.y > grade(first + t) - 1.139f)
+      continue;
+    float mass = terrain(p.z * .071f, p.y * .079f) + .416f * terrain(p.y * .267f, p.x * .221f);
+    if (mass < -.389f)
+      continue;
+    float size = (.373f + 1.624f * rnd()) * (1 + ease(d / 12) * 2.446f);
+    int count = 2 + (int)(5 * rnd());
+    float rake = .218f + .316f * terrain(p.z * .073f, p.x * .041f);
+    for (int k = 0; k < count; k++) {
+      float dz = (rnd() - .5f) * size * 3.754f;
+      float f = t + dz;
+      float offset = d + dz * rake + .927f * size * (rnd() - .5f);
+      if (offset < 2.91f || f < 0 || f >= SECTION)
+        continue;
+      P root = footing(f, offset);
+      float free = fminf(root.x - road(-root.z) - 4.37f, grade(-root.z) - root.y + .56f);
+      float scale = fminf(free * .435f, size * (k ? .213f + .732f * rnd() : 1));
+      if (scale > .27f && root.y > -142.f)
+        rock(root, scale, offset);
+    }
+  }
+  seed = before;
+}
 #include "forest.inc"
 static void crag(int first, int side) {
   material(GRASS);
   banks(first, side);
   if (side < 0)
     outcrops(first);
+  else
+    cliffs(first);
   int groups = side < 0 ? 11 : 5;
   for (int g = 0; g < groups; g++) {
     float t = rnd() * SECTION, d = .814f + 4.55f * rnd() * rnd();

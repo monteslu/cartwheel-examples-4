@@ -3,7 +3,7 @@ import { covered } from './sbsample.mjs';
 // successive tips and stems even when the ground is a pixel wide.
 import { crossHill, sprig } from './sbwind.mjs';
 export const name = 'sbsward';
-export const params = { sun: 'vec3', wind: 'float', focus: 'float', station: 'float' };
+export const params = { sun: 'vec3', wind: 'float', focus: 'float', station: 'float', moisture: 'float' };
 
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
@@ -26,7 +26,8 @@ export function surface({ TSL, p, base, caster }) {
   const eye = normalize(cameraPosition.sub(positionWorld));
   const rim = pow(max(0,dot(eye.negate(),p.sun)), 3);
   const tint = vec3(.71,.65,.25).mul(rim.mul(stem.y).mul(smoothstep(0,.19,leaf.w))).add(1);
+  const wash = vec3(.38,.223,.125).mul(p.moisture).oneMinus();
   const range = length(cameraPosition.sub(positionWorld));
   const mask = p.focus.mul(smoothstep(0, 25, range).oneMinus()).oneMinus();
-  return { position, output: vec4(leaf.rgb.mul(tint).mul(base.color.rgb).add(base.emissive), mask) };
+  return { position, output: vec4(leaf.rgb.mul(tint).mul(wash).mul(base.color.rgb).add(base.emissive), mask) };
 }

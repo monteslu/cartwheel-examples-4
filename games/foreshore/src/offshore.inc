@@ -16,6 +16,11 @@ static const Sounding islands[] = {
     {478, -210, 16, 9, 25, .782f, .941f, {0, .112f, .348f, .724f, .887f, .466f, .4f, .236f, 0}},
     {790, 610, 67, 44, 45, -.366f, .79f, {0, .335f, .619f, .743f, .754f, .661f, .345f, .083f, 0}},
     {728, 1628, 82, 48, 47, .52f, .68f, {0, .073f, .367f, .549f, .558f, .947f, .314f, .09f, 0}},
+    // Back ranges on the far side of the sound. Leave the low pass
+    // between them open to the late sun as the road turns south.
+    {3423, -1819, 853, 219, 331, -.149f, .378f, {0, .56f, .496f, .71f, .69f, .948f, .325f, .137f, 0}},
+    {3467, 698, 1173, 233, 358, .082f, .827f, {0, .327f, .479f, .991f, .691f, .718f, .227f, .146f, 0}},
+    {2863, 2324, 713, 262, 221, .524f, .429f, {0, .26f, .141f, .374f, .386f, .647f, .95f, .502f, 0}},
 };
 enum { ISLANDS = sizeof islands / sizeof *islands };
 static t3_object *outerRocks;
@@ -44,7 +49,14 @@ static P shoreline(int island, float u, float v, Tint *tint) {
   float slab = .061f * terrain(seed + u * 22.6f, .74f + v * 2.71f);
   float cap = .023f * terrain(u * 47.9f + v * 3.94f, seed + v * 7.21f);
   float split = .012f * terrain(seed * .62f + u * 106.4f + v * 1.37f, 2.81f + v * 13.9f);
-  float across = land->width * (radius * (v * scale + slab + cap + split) + .233f * arm);
+  // Keep the offset smaller than the narrowest shelf on the far shore.
+  // A larger step folds two triangles back underneath their neighbours.
+  float relief = .812f;
+  // A broad toe runs out beneath projecting ribs. Shift the whole
+  // cross-section so opposing coves keep a consistent line of strike.
+  float spur = .143f * terrain(seed + u * 15.21f, 8.37f) + .071f * terrain(u * 38.71f, seed - 2.361f);
+  float spit = ease((land->span - 78) / 294) * radius * spur;
+  float across = land->width * (radius * (v * scale + relief * (slab + cap + split)) + .233f * arm + spit);
   float station = land->span * (2 * u - 1);
   float sinA = sinf(land->bearing), cosA = cosf(land->bearing);
   float x = land->x + sinA * station + cosA * across;
@@ -52,38 +64,70 @@ static P shoreline(int island, float u, float v, Tint *tint) {
   *tint = (Tint){slot * .5f + .5f, shatter * .5f + .5f, alt / land->rise};
   return quay(x, alt, s);
 }
+// A wider ridge needs shorter transects to keep the skyline detailed.
+// Adjacent transects share normals across their interior diagonals.
+// This keeps the fracture lines continuous right down to the water.
+enum { REEF_ROWS = 54, REEF_COLS = 409, REEF_POINTS = (REEF_ROWS + 1) * (REEF_COLS + 1) };
+static void drawRidge(int points, const uint16_t *grid, int length, const P *normals, const t3_vec4 *tint);
 static void makeRidge(int i) {
-  // More samples along the fractured leading edge than the sheltered
-  // far slope. Offset the interior vertices to break up regular grids.
-  enum { ROWS = 26 };
-  P a[ROWS + 1], b[ROWS + 1];
-  Tint x[ROWS + 1], y[ROWS + 1];
-  int columns = i < 2 ? 207 : i < 5 ? 147 : i == 7 ? 37 : 79;
+  _Static_assert(REEF_POINTS <= UINT16_MAX && REEF_POINTS <= MAXV, "Ridge staging too small");
+  static P normals[REEF_POINTS];
+  static t3_vec4 tints[REEF_POINTS];
+  static uint16_t grid[REEF_ROWS * REEF_COLS * 6];
+  int columns = i < 2 || i >= 10 ? REEF_COLS : i < 5 ? 319 : i == 7 ? 73 : 151;
+  int points = (columns + 1) * (REEF_ROWS + 1);
+  int length = 0;
+  memset(normals, 0, points * sizeof *normals);
   for (int k = 0; k <= columns; k++) {
-    for (int j = 0; j <= ROWS; j++) {
-      bool end = !k || k == columns, rim = !j || j == ROWS;
+    for (int j = 0; j <= REEF_ROWS; j++) {
+      bool end = !k || k == columns, rim = !j || j == REEF_ROWS;
       float u = (k + (end ? 0 : .32f * rand2(i * 193 + k, i + 476))) / columns;
-      float v = (j + (rim ? 0 : .29f * rand2(i * 487 + j, k + 333))) / (float)ROWS;
-      v = j == 0 ? -1 : j == ROWS ? 1 : v < .61f ? v / .61f - 1 : (v - .61f) / .39f;
-      b[j] = shoreline(i, u, v, &y[j]);
-    }
-    if (k) {
-      for (int j = 0; j < ROWS; j++) {
+      float v = (j + (rim ? 0 : .29f * rand2(i * 487 + j, k + 333))) / (float)REEF_ROWS;
+      v = j == 0 ? -1 : j == REEF_ROWS ? 1 : v < .61f ? v / .61f - 1 : (v - .61f) / .39f;
+      int a = k * (REEF_ROWS + 1) + j;
+      Tint tint;
+      xyz[a] = shoreline(i, u, v, &tint);
+      tints[a] = (t3_vec4){tint.r, tint.g, tint.b, 0};
+      if (k && j) {
+        int b = a - REEF_ROWS - 1;
         if (k > 1) {
-          vertex(a[j], x[j], 0, 0);
-          vertex(a[j + 1], x[j + 1], 0, 0);
-          vertex(b[j + 1], y[j + 1], 0, 0);
+          grid[length++] = b - 1;
+          grid[length++] = b;
+          grid[length++] = a;
         }
         if (k < columns) {
-          vertex(a[j], x[j], 0, 0);
-          vertex(b[j + 1], y[j + 1], 0, 0);
-          vertex(b[j], y[j], 0, 0);
+          grid[length++] = b - 1;
+          grid[length++] = a;
+          grid[length++] = a - 1;
         }
       }
     }
-    memcpy(a, b, sizeof a);
-    memcpy(x, y, sizeof x);
   }
+  for (int k = 0; k < length; k += 3) {
+    int a = grid[k], b = grid[k + 1], c = grid[k + 2];
+    P face = cross(t3_vec3_sub(xyz[b], xyz[a]), t3_vec3_sub(xyz[c], xyz[a]));
+    normals[a] = add(normals[a], face);
+    normals[b] = add(normals[b], face);
+    normals[c] = add(normals[c], face);
+  }
+  for (int k = 0; k < points; ++k)
+    normals[k] = dot(normals[k], normals[k]) < 1.e-10f ? PT(0, 1, 0) : unit(normals[k]);
+  drawRidge(points, grid, length, normals, tints);
+}
+static void drawRidge(int points, const uint16_t *grid, int length, const P *normals, const t3_vec4 *tint) {
+  t3_geometry *geo = t3_geometry_new();
+  t3_attribute *index = t3_attribute_new(T3_UINT16, grid, length, 1);
+  t3_geometry_set_index(geo, index);
+  t3_release(index);
+  t3_attribute *pos = t3_attribute_new(T3_FLOAT32, xyz, points, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_POSITION, pos);
+  t3_release(pos);
+  named(geo, "marine", tint, points, 4);
+  named(geo, "pierNormal", normals, points, 3);
+  t3_mesh *mesh = t3_mesh_new(geo, portPaint);
+  t3_object_add(parent, mesh);
+  t3_release(mesh);
+  t3_release(geo);
 }
 static void outerIslands(void) {
   static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},

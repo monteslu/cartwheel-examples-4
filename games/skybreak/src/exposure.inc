@@ -3,10 +3,14 @@
 // Leave the horizon, rider and front wheel sharp. The lens uses coverage to protect the bars.
 enum { GRID_X = 48, GRID_Y = 30 };
 static t3_mesh *lens;
+#include "visor.inc"
 static void setupExposure(void) {
-  static const cw_surface_param params[] = {
-      {"film", CW_SURFACE_TEXTURE}, {"exposure", CW_SURFACE_FLOAT}, {"aperture", CW_SURFACE_FLOAT}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = "sbfilm", .params = params, .param_count = 3}))
+  static const cw_surface_param params[] = {{"film", CW_SURFACE_TEXTURE},
+                                            {"exposure", CW_SURFACE_FLOAT},
+                                            {"aperture", CW_SURFACE_FLOAT},
+                                            {"visor", CW_SURFACE_TEXTURE},
+                                            {"splash", CW_SURFACE_FLOAT}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = "sbfilm", .params = params, .param_count = 5}))
     CW_FATAL("Cannot register Skybreak camera");
   t3_geometry *geo = t3_plane_geometry_new(2, 2, GRID_X, GRID_Y);
   t3_attribute *rays = t3_attribute_new(T3_FLOAT32, NULL, (GRID_X + 1) * (GRID_Y + 1), 4);
@@ -18,6 +22,12 @@ static void setupExposure(void) {
   m->depth_write = m->depth_test = m->fog = false;
   if (!cw_surface_apply(m, "sbfilm") || !cw_surface_set_texture(m, "sbfilm", "film", film->texture))
     CW_FATAL("Cannot bind Skybreak film");
+  visor = t3_data_texture_new(VISOR_W, VISOR_H, NULL);
+  memset(visor->pixels, 0, 4 * VISOR_W * VISOR_H);
+  visor->flip_y = false;
+  visor->min_filter = visor->mag_filter = T3_LINEAR;
+  visor->wrap_s = visor->wrap_t = T3_CLAMP_TO_EDGE;
+  cw_surface_set_texture(m, "sbfilm", "visor", visor);
   cw_surface_set_float(m, "sbfilm", "exposure", 1);
   lens = t3_mesh_new(geo, m);
   t3_object_add((t3_object *)resolve, (t3_object *)lens);

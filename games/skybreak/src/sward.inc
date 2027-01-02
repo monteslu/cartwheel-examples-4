@@ -12,9 +12,12 @@ static void makeSward(void) {
   static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},
                                             {"wind", CW_SURFACE_FLOAT},
                                             {"focus", CW_SURFACE_FLOAT},
-                                            {"station", CW_SURFACE_FLOAT}};
-  if (!cw_surface_register(
-          &(cw_surface_desc){.name = "sbsward", .params = params, .param_count = 4, .moves_vertices = true}))
+                                            {"station", CW_SURFACE_FLOAT},
+                                            {"moisture", CW_SURFACE_FLOAT}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = "sbsward",
+                                              .params = params,
+                                              .param_count = sizeof params / sizeof params[0],
+                                              .moves_vertices = true}))
     CW_FATAL("Could not register hillside grass");
   sward = t3_mesh_lambert_material_new(0xffffff);
   sward->side = T3_DOUBLE_SIDE;

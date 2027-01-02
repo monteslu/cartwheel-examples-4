@@ -45,9 +45,7 @@ static void crossBeam(Ride *r, float s, float x, float speed) {
 // braking traction and aerodynamic drag still govern the whole ride.
 static float trapDrive(const Ride *r, Gradient slope, bool pedal, bool brake, float rough) {
   float v = r->bike.speed;
-  float push = pedal && !brake ? fminf(3.4f, 6.23f / fmaxf(1, v)) * (1 - ease(v, 13, 18)) : 0;
-  if (pedal && !brake && v < 3.2f)
-    push = fmaxf(push, (2.83f - 9.81f * slope.down) * (1 - ease(v, 1.2f, 3.2f)));
+  float push = pedalDrive(v, slope.down, pedal, brake);
   float drag = (.0047f - .0027f * r->tuck + rough * .0052f) * v * v;
   float loss = (.21f + rough * .61f) * slope.forward + .26f * fabsf(r->slide);
   return push - loss - drag - (brake ? 13.45f : 0);

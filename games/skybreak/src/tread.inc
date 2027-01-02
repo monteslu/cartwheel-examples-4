@@ -2,16 +2,18 @@
 // Keep both across changes of route. The tread's fourth component
 // measures regrowth at the margin of the track.
 static t3_material *trailMaterial, *cragMaterial, *parkMaterial;
-static t3_texture *soilNoise;
+static t3_texture *soilNoise, *ponds;
+enum { WET_LINE = 4096 };
 static t3_vec4 trailCoord[MAXV];
 static t3_material *landMaterial(const char *name, int albedo, t3_texture *field, t3_texture *paths) {
   static const cw_surface_param params[] = {
-      {"earth", CW_SURFACE_TEXTURE}, {"sod", CW_SURFACE_TEXTURE},    {"field", CW_SURFACE_TEXTURE},
-      {"sun", CW_SURFACE_VEC3},      {"grass", CW_SURFACE_VEC3},     {"haze", CW_SURFACE_VEC4},
-      {"focus", CW_SURFACE_FLOAT},   {"wind", CW_SURFACE_FLOAT},     {"axisU", CW_SURFACE_VEC3},
-      {"axisV", CW_SURFACE_VEC3},    {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4},
-      {"contact", CW_SURFACE_VEC4},  {"roll", CW_SURFACE_VEC4}};
-  enum { COMMON = 12 };
+      {"earth", CW_SURFACE_TEXTURE},  {"sod", CW_SURFACE_TEXTURE},    {"field", CW_SURFACE_TEXTURE},
+      {"sun", CW_SURFACE_VEC3},       {"grass", CW_SURFACE_VEC3},     {"haze", CW_SURFACE_VEC4},
+      {"focus", CW_SURFACE_FLOAT},    {"wind", CW_SURFACE_FLOAT},     {"axisU", CW_SURFACE_VEC3},
+      {"axisV", CW_SURFACE_VEC3},     {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4},
+      {"moisture", CW_SURFACE_FLOAT}, {"contact", CW_SURFACE_VEC4},   {"roll", CW_SURFACE_VEC4},
+      {"runoff", CW_SURFACE_VEC3},    {"ponds", CW_SURFACE_TEXTURE},  {"deck", CW_SURFACE_TEXTURE}};
+  enum { COMMON = 13 };
   static cw_surface_param crown[COMMON + 4];
   if (paths) {
     memcpy(crown, params, COMMON * sizeof *params);
@@ -20,7 +22,7 @@ static t3_material *landMaterial(const char *name, int albedo, t3_texture *field
     crown[COMMON + 2] = (cw_surface_param){"mapBox", CW_SURFACE_VEC4};
     crown[COMMON + 3] = (cw_surface_param){"air", CW_SURFACE_TEXTURE};
   }
-  int count = COMMON + (paths ? 4 : albedo == SOIL ? 2 : 0);
+  int count = COMMON + (paths ? 4 : albedo == SOIL ? 5 : 0);
   if (!cw_surface_register(
           &(cw_surface_desc){.name = name, .params = paths ? crown : params, .param_count = count}))
     CW_FATAL("Could not register terrain surface");
@@ -58,6 +60,12 @@ static void makeLand(void) {
   trailMaterial = landMaterial("sbtread", SOIL, field, NULL);
   cragMaterial = landMaterial("sbcrag", ROCK, field, NULL);
   soilNoise = field;
+  ponds = t3_data_texture_new(WET_LINE, 1, NULL);
+  memset(ponds->pixels, 0, WET_LINE * 4);
+  ponds->min_filter = ponds->mag_filter = T3_LINEAR;
+  ponds->wrap_s = ponds->wrap_t = T3_CLAMP_TO_EDGE;
+  cw_surface_set_texture(trailMaterial, "sbtread", "ponds", ponds);
+  cw_surface_set_texture(trailMaterial, "sbtread", "deck", field);
 }
 static void lightLand(const char *name) {
   Tint leaf = route == NARROWS ? (Tint){1.97f, .64f, .25f} : (Tint){.92f, 1.16f, .8f};

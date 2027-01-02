@@ -2,8 +2,10 @@
 // the runout for the finish cameras. The rider can still retry on the
 // first frame or go straight back into the original input history.
 static void coastThrough(void) {
-  if (g.s < length(g.route) && !g.sprint && !g.trap.id)
-    return; // The other rider reached the line first.
+  // Preserve both stations at the interpolated first crossing for
+  // a head-to-head photograph, including a win on a short course.
+  if (g.river.active || (g.s < length(g.route) && !g.sprint && !g.trap.id))
+    return;
   if (g.height > 0 || g.lift > 0)
     return;
   float t = fminf(1, podiumTime / 307.f);
@@ -28,7 +30,37 @@ static void coastThrough(void) {
     g.pack[i].crank += ease * (1.31f + .23f * i);
   }
 }
-static float finishZoom(void) { return finishShot == 1 ? 1.51f : finishShot == 2 ? 1.83f : 1.72f; }
+static float finishZoom(void) {
+  if (finishShot == PHOTO) {
+    float spread = fmaxf(0, fabsf(g.duel.line - g.x) - 1.22f);
+    float jump = fmaxf(0, fabsf(g.guide.height - g.height) - .45f);
+    float scale = 1 + .28f * fabsf(g.river.margin) + .31f * spread + .24f * jump;
+    return (10.87f + 7.6f * photoZoom) / scale;
+  }
+  return finishShot == 1 ? 1.51f : finishShot == 2 ? 1.83f : 1.72f;
+}
+// A long lens rotating in the plane of the beam. The optical axis
+// stays perpendicular to the direction of travel, even on a descent.
+// Roll the sensor to keep the course horizontal throughout the sweep.
+static P photoCamera(float *facing, float *pitch, float *bank) {
+  float line = raceLine(&g);
+  float heading = bearing(line), slope = incline(line);
+  P normal = uphillNormal(line, slope);
+  // At the ford and the ridge a high wall rises immediately beside
+  // the pole. Mount the lens over the open valley at those two gates.
+  float side = g.river.rain ? 1 : -1;
+  P across = lateral(heading, side);
+  P tangent = mul(add(along(heading, cosf(slope)), PT(0, -sinf(slope), 0)), side);
+  P ray = add(mul(normal, -cosf(photoTilt)), mul(across, -sinf(photoTilt)));
+  *facing = atan2f(ray.x, -ray.z);
+  *pitch = atan2f(-ray.y, hypotf(ray.x, ray.z));
+  P level = lateral(*facing, 1);
+  *bank = atan2f(dot(cross(level, ray), tangent), dot(level, tangent));
+  P red = add(ground(g.rival, g.duel.line), PT(0, g.guide.height, 0));
+  P midpoint = mul(add(player->position, red), .5f);
+  P target = add(midpoint, mul(normal, .824f));
+  return add(target, mul(ray, -25));
+}
 static P finishCamera(float s, float angle, float *facing, float *pitch) {
   // Rotate in the slope plane, so the wheels stay in frame even on
   // the steepest courses. Bias composition to leave room on the right.

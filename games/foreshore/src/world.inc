@@ -47,10 +47,40 @@ static Tint rgb[MAXV];
 static t3_vec2 uv[MAXV];
 #include "sunset.inc"
 #include "lens.inc"
+// Both sun cameras and the main view share each plant. Reuse a vertex
+// across adjacent triangles only if its colour, wind weight and exact
+// position match. Keep the original triangle order and all hard edges.
+static void indexLeaves(t3_geometry *geo) {
+  static uint16_t indices[MAXV];
+  _Static_assert(MAXV <= UINT16_MAX, "Use wider foliage indices for larger batches");
+  int total = 0;
+  for (int i = 0; i < n; i++) {
+    int j = total - 1;
+    while (j >= 0 && j + 6 >= total) {
+      if (xyz[j].x == xyz[i].x && xyz[j].y == xyz[i].y && xyz[j].z == xyz[i].z && rgb[j].r == rgb[i].r &&
+          rgb[j].g == rgb[i].g && rgb[j].b == rgb[i].b && uv[j].x == uv[i].x && uv[j].y == uv[i].y)
+        break;
+      j--;
+    }
+    if (j < 0 || j + 6 < total) {
+      j = total++;
+      xyz[j] = xyz[i];
+      rgb[j] = rgb[i];
+      uv[j] = uv[i];
+    }
+    indices[i] = j;
+  }
+  t3_attribute *map = t3_attribute_new(T3_UINT16, indices, n, 1);
+  t3_geometry_set_index(geo, map);
+  t3_release(map);
+  n = total;
+}
 static t3_object *flush(void) {
   if (!n)
     return NULL;
   t3_geometry *geo = t3_geometry_new();
+  if (tex == FLORA || tex == GROVE)
+    indexLeaves(geo);
   bool automotive = tex == AUTO || tex == GLAZING;
   bool paint = tex == ZINC || tex == MARINE || tex == FLORA || tex == GROVE || automotive || tex == BOARD ||
                tex == ROAD || tex == VISTA || tex == GRASS;

@@ -2,9 +2,10 @@ import { covered } from './sbsample.mjs';
 import { enamel } from './sbenamel.mjs';
 // The brake lever pivots at the master cylinder. The index knuckle
 // flexes with it. The long hydraulic hoses flex under fork compression.
+import { spatter } from './sbspatter.mjs';
 export const name = 'sbpilot';
 export const params = {
-  sun: 'vec3', sky: 'vec3', beam: 'vec3', pressure: 'vec4', lacquer: 'float',
+  sun: 'vec3', sky: 'vec3', beam: 'vec3', pressure: 'vec4', lacquer: 'float', clay: 'float',
   grain: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
 };
 
@@ -86,5 +87,6 @@ export function surface({ TSL, p, base, caster }) {
   const shine = p.beam.mul(spec).mul(air).mul(1.26).add(reflection.mul(sheen));
   const color = pigment.mul(light).add(rim).add(shine.mul(soft.mul(.74).oneMinus()).add(clearCoat)).mul(air);
   // Zero marks bike coverage in the lens pass. Depth is still opaque.
-  return { position, output: vec4(color, 0) };
+  const wet = spatter(TSL, p, local, color, light, shine.add(env.mul(.6)), .91);
+  return { position, output: vec4(wet, 0) };
 }

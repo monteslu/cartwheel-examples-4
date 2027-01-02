@@ -38,7 +38,12 @@ static float chasePace(const Ride *r, Gradient slope) {
   // Get low on the run to the water. If the player gets by, red
   // can use the same slipstream, at the same range and lateral offset.
   if (r->river.active) {
-    if (r->river.wire) {
+    if (r->river.rain) {
+      red.river.rain = 1;
+      // Red sits up before each slick crossing to keep the tyre biting.
+      red.tuck = rainTuck(r->rival);
+      red.x = r->duel.line;
+    } else if (r->river.wire) {
       // Red opens up over the central rolls, then tucks to the line.
       // There is no elastic catch-up when the other rider gets clear.
       red.tuck = 1 - .131f * ease(r->rival, 225, 258) * (1 - ease(r->rival, 316, 335));
