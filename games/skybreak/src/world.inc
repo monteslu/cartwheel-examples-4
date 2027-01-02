@@ -472,7 +472,7 @@ static float shoulder(float s, int side) {
                    ? (uncut ? trailEdge(route, s) : downhillEdge(route, s))
                    : edge(route, s);
   if (openSlope)
-    span += ridgeMeadow(s) * (ridgeLimit(s, side) - span);
+    return raceRim(s, side);
   return span;
 }
 static int cuts(int side) { return openSlope || (route == CROWNLINE && side < 0) ? 13 : 5; }
@@ -1514,8 +1514,8 @@ static void opponent(int j) {
   float preload = turnProgress(1 - fabsf(air + 1.27f) / .27f);
   float impact = turnProgress((air - 1) * 8) * turnProgress((1.58f - air) * 2.25f);
   float fork = .052f * preload + .09f * impact - .022f * arc;
-  bool summit = g.river.open == UPPER_RIDGE;
-  if (summit) {
+  bool summit = inBowl(&g, t);
+  if (summit || wholeRidge(&g)) {
     // Push into the ramp before the lip. The fork rebounds in the
     // air, takes the first few frames of the landing, then extends.
     float push = turnProgress(1 - fabsf(t - 41.23f) / 1.26f);

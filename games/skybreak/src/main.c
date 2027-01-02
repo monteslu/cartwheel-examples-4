@@ -110,7 +110,7 @@ static float roadSpeed(void) {
 }
 #include "foley.inc"
 static cw_font heavy, sans;
-static cw_action button[10], tuckTrigger;
+static cw_action button[10], tuckTrigger, enduroTrigger;
 static int *best;
 static const char *name[] = {"Cloudspire",    "The Narrows", "Saint Vertigo", "Tidefall",
                              "Red Cathedral", "Icefall",     "Crownline"};
@@ -644,7 +644,9 @@ static void begin(int players, void *u) {
 static void duelGrid(int id) {
   selectRoute(CROWNLINE);
   if (id != RIVER_RUN) {
-    if (id == SUN_BOWL)
+    if (id == ENDURO)
+      startEnduro(&g);
+    else if (id == SUN_BOWL)
       startBowl(&g);
     else if (id == OPEN_RIDGE && pursuit.leg == 2)
       startPursuit(&g, pursuit.carry);
@@ -863,6 +865,11 @@ static void fixed(void *u, double dt) {
       selectRoute(CROWNLINE);
       return;
     }
+    if (g.river.open && !pursuit.leg && cw_action_just_pressed(0, enduroTrigger)) {
+      duelGrid(wholeRidge(&g) ? OPEN_RIDGE : ENDURO);
+      hitSound(PAWL, .55f, wholeRidge(&g) ? 1.52f : .91f, 0);
+      return;
+    }
     int step = tap[4] || tap[8] ? 1 : tap[9] ? -1 : 0;
     // Steering and the order lock in at the first start. Light and
     // camera are still available on each of the three grids.
@@ -1051,6 +1058,8 @@ static void fixed(void *u, double dt) {
       bool river = g.river.active;
       if (g.trap.id)
         startTrap(&g, g.trap.id);
+      else if (river && wholeRidge(&g))
+        startEnduro(&g);
       else if (river && g.river.open == UPPER_RIDGE)
         startBowl(&g);
       else if (river && g.river.pursuit)
@@ -1309,6 +1318,7 @@ static void init(void *u) {
   for (int i = 0; i < 10; i++)
     button[i] = cw_action_find(keys[i]);
   tuckTrigger = cw_action_find("tuck");
+  enduroTrigger = cw_action_find("enduro");
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
   cw_prompt_set_font(sans);
@@ -1350,6 +1360,9 @@ static void init(void *u) {
   cw_debug_i32("game.raceShell", &raceShell);
   cw_debug_i32("game.river", &g.river.active);
   cw_debug_i32("game.openRidge", &g.river.open);
+  cw_debug_i32("game.enduroSector", &g.river.sector);
+  cw_debug_i32("game.enduroFirst", &g.river.split[0]);
+  cw_debug_i32("game.enduroRed", &g.river.redSplit[0]);
   cw_debug_i32("game.highWire", &g.river.wire);
   cw_debug_i32("game.afterRain", &g.river.rain);
   cw_debug_i32("game.visor", &visorHits);

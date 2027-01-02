@@ -86,8 +86,8 @@ typedef struct {
   float station, offset;
 } BigAir;
 // Short head-to-head races on different sections of Crownline.
-enum { RIVER_RUN, HIGH_WIRE, AFTER_RAIN, OPEN_RIDGE, SUN_BOWL, RACE_COURSES };
-enum { ON_TRAIL, LOWER_RIDGE, UPPER_RIDGE };
+enum { RIVER_RUN, HIGH_WIRE, AFTER_RAIN, OPEN_RIDGE, SUN_BOWL, ENDURO, RACE_COURSES };
+enum { ON_TRAIL, LOWER_RIDGE, UPPER_RIDGE, WHOLE_RIDGE };
 enum { PURSUIT_CM = 600 };
 enum { DUELS = 3 }; // Showdown still scores the original three descents.
 enum { BURSTS = 14, BEAD_LIFE = 96 };
@@ -103,9 +103,13 @@ typedef struct {
 #define SUN_BOWL_FINISH 191.f
 #define RIDGE_START 902.f
 #define RIDGE_FINISH 1168.f
+#define ENDURO_FINISH 1440.f
+enum { ENDURO_CHECKS = 3 };
+extern const float enduroLine[ENDURO_CHECKS];
 typedef struct {
   int active, time, passes, lead, wire, rain, open, redPump, pursuit;
   float margin;
+  int sector, split[ENDURO_CHECKS], redSplit[ENDURO_CHECKS];
   float clay[2]; // Exposure on Red and player over the whole run.
   Splash spray[BURSTS];
 } RiverRun;
@@ -187,15 +191,19 @@ typedef struct {
   float bankHeight, bankRoll, compression, forkVelocity;
   float rivalSpeed, rivalCrank, crank, takeoff, s, speed, rival, x, slide, lean, height, lift;
 } Ride;
+static inline bool wholeRidge(const Ride *r) { return r->river.open == WHOLE_RIDGE; }
+static inline bool inBowl(const Ride *r, float s) {
+  return r->river.open == UPPER_RIDGE || (wholeRidge(r) && s < 221);
+}
 static inline float shelter(const Ride *r) { return r->river.pursuit ? .42f : 1; }
 static inline int duelID(const Ride *r) {
   if (r->river.open)
-    return r->river.open == UPPER_RIDGE ? SUN_BOWL : OPEN_RIDGE;
+    return wholeRidge(r) ? ENDURO : r->river.open == UPPER_RIDGE ? SUN_BOWL : OPEN_RIDGE;
   return r->river.rain ? AFTER_RAIN : r->river.wire ? HIGH_WIRE : RIVER_RUN;
 }
 static inline float raceLine(const Ride *r) {
   if (r->river.open)
-    return r->river.open == UPPER_RIDGE ? SUN_BOWL_FINISH : RIDGE_FINISH;
+    return wholeRidge(r) ? ENDURO_FINISH : r->river.open == UPPER_RIDGE ? SUN_BOWL_FINISH : RIDGE_FINISH;
   return r->river.rain ? RAIN_FINISH : r->river.wire ? WIRE_FINISH : RIVER_FINISH;
 }
 int firstTakeoff(int route);
@@ -255,16 +263,19 @@ void startHighWire(Ride *r);
 void startRain(Ride *r);
 void startRidge(Ride *r);
 void startBowl(Ride *r);
+void startEnduro(Ride *r);
 void startPursuit(Ride *r, int carryCm);
 float ridgeMeadow(float s);
 float ridgeLimit(float s, int side);
 float ridgeRise(float s, float x);
 float ridgeApex(float s);
+float raceRim(float s, int side);
+float raceRise(float s, float x);
 // Distance from the surveyed centreline to the exposed edge. The HUD,
 // recovery system and collision test all need the active cross section.
 static inline float dropRim(const Ride *r, float s) {
   if (r->river.open)
-    return ridgeLimit(s, -1);
+    return raceRim(s, -1);
   return r->trail ? trailEdge(r->route, s) : downhillEdge(r->route, s);
 }
 typedef struct {

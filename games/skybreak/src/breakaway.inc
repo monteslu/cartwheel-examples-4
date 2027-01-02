@@ -50,7 +50,7 @@ static float chasePace(const Ride *r, Gradient slope) {
       red.tuck = 1 - .18f * lip - .21f * saddle;
       if (r->river.pursuit)
         red.tuck = 1 - .8f * (.18f * lip + .21f * saddle);
-      if (r->river.open == UPPER_RIDGE) {
+      if (inBowl(r, r->rival)) {
         // Sit tall to read the landing, then fold into the straight.
         float sight = ease(r->rival, 60, 71) * (1 - ease(r->rival, 91, 106));
         float bank = ease(r->rival, 106, 113) * (1 - ease(r->rival, 118, 134));
@@ -146,7 +146,17 @@ static void chaseLine(Ride *r) {
     float safe = position + 1.27f * d->side;
     float avoid = fmaxf(0, d->side * (safe - u));
     aim = u + clear * d->side * avoid;
-    aim = fminf(ridgeLimit(r->rival, 1) - .72f, fmaxf(.72f - ridgeLimit(r->rival, -1), aim));
+    float high = raceRim(r->rival, 1), low = raceRim(r->rival, -1);
+    if (wholeRidge(r)) {
+      // Begin moving back inside before the trail undercuts the
+      // outside line. The rear tyre must clear each gravel lip too.
+      for (int i = 1; i <= 4; ++i) {
+        float station = r->rival + i * (.55f + .118f * r->rivalSpeed);
+        high = fminf(high, raceRim(station, 1));
+        low = fminf(low, raceRim(station, -1));
+      }
+    }
+    aim = fminf(high - .72f, fmaxf(.72f - low, aim));
   }
   float desired = fminf(3.45f, fmaxf(-3.45f, 9.6f * (aim - d->line)));
   float change = fminf(.32f, fmaxf(-.32f, .33f * (desired - d->rate)));
@@ -155,7 +165,7 @@ static void chaseLine(Ride *r) {
   float roll = -.31f * tanhf(change * 6.12f);
   d->bank += .125f * (roll - d->bank);
   if (r->river.open) {
-    float rise = ridgeRise(r->rival, d->line + d->rate / 60.f) - ridgeRise(r->rival, d->line);
+    float rise = raceRise(r->rival, d->line + d->rate / 60.f) - raceRise(r->rival, d->line);
     if (r->guide.airTicks)
       r->guide.height = fmaxf(.001f, r->guide.height - rise);
     else
@@ -171,7 +181,7 @@ static void chaseLine(Ride *r) {
     if (overlap > 0) {
       r->x -= fminf(.057f, weight * overlap) * d->side;
       r->slide -= weight * fmaxf(0, d->side * r->slide) * d->side;
-      r->bankHeight = r->river.open ? ridgeRise(r->s, r->x) : bankRise(r->s, bankSide(r->route) * r->x);
+      r->bankHeight = r->river.open ? raceRise(r->s, r->x) : bankRise(r->s, bankSide(r->route) * r->x);
     }
   }
   if (d->blocked)

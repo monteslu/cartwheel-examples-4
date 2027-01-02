@@ -48,6 +48,11 @@ static void startMeadow(Ride *r, bool upper) {
 }
 void startRidge(Ride *r) { startMeadow(r, false); }
 void startBowl(Ride *r) { startMeadow(r, true); }
+const float enduroLine[ENDURO_CHECKS] = {WIRE_FINISH, RAIN_FINISH, RIDGE_FINISH};
+void startEnduro(Ride *r) {
+  startMeadow(r, true);
+  r->river.open = WHOLE_RIDGE;
+}
 // The lower leg begins on the move. Convert the signed margin at the top
 // to a physical stagger on this hill. It can cross several changes in
 // gradient, so solve for the distance measured by the finish camera.
@@ -91,6 +96,19 @@ static void finishRiver(Ride *r, float prior, float priorRed) {
   RiverRun *event = &r->river;
   // Interpolate the first crossing inside this simulation step. The
   // other rider is measured at that same instant, even on a dead heat.
+  if (wholeRidge(r)) {
+    // Compare both riders at a fixed gate. These stamps live in the
+    // rewind snapshots, so looking back never awards a second split.
+    for (int i = 0; i < ENDURO_CHECKS; ++i) {
+      float post = enduroLine[i];
+      if (prior < post && r->s >= post) {
+        event->split[i] = r->tick;
+        event->sector = i + 1;
+      }
+      if (priorRed < post && r->rival >= post)
+        event->redSplit[i] = r->tick;
+    }
+  }
   float line = raceLine(r);
   bool home = r->s >= line;
   bool away = r->rival >= line;

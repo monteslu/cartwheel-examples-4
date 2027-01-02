@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.70.0
+
+**Skybreak** adds Enduro. Choose Open Ridge and press Select or
+squeeze the left trigger to race Red all the way down Crownline.
+The descent covers 3,751 metres and drops 1,260 metres. Climb the
+grass banks, tuck into the slipstream on the exposed ridge and
+pump the long landings on the way down to the city.
+
+Teal flags mark High Wire, After Rain and Open Ridge. The first
+rider over the chequered line wins. Check the results to see the
+gap at each split. Your next ride shows how you compare with your
+best win in the same steering mode. Older saves keep their records.
+
+[Watch the full descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.70.0/skybreak-enduro-0.70.0.mp4)
+
 ## 0.69.0
 
 **Foreshore** adds a first-person view. Press Down during a run to

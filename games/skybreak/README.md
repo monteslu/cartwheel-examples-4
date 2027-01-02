@@ -2,6 +2,13 @@
 
 ![Above the city on Crownline](art/launch.jpg)
 
+Choose **Open Ridge**, then press **Select** for **Enduro**.
+Race Red down all 3.75 km of Crownline in one go. The summit
+meadow gives way to a cliff traverse, two headwalls and a final
+sprint to the valley floor.
+
+[Watch the full descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.70.0/skybreak-enduro-0.70.0.mp4) · [Enduro controls and splits](#enduro)
+
 Choose **Open Ridge** and try a **brake tap** on a long jump.
 Centre the bars, squeeze **Brake** and release in the green.
 Pump the landing to carry more speed into the next bend.
@@ -1547,6 +1554,31 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## Enduro
+
+Choose **Open Ridge** on the title screen. On either meadow grid,
+press **Select**, squeeze the left trigger, or press **Tab** with
+the web player's default keyboard layout. Choose your steering and
+light, then pedal to start. **Up** or **Down** returns to the short races.
+
+Follow Red out of the hollow. Tuck behind the rear wheel to close
+the gap, release in the air, then press **Down** again just before
+touchdown to pump. You can climb the high side of the meadow to
+carry speed into a turn. As the ridge narrows, ease back towards
+the dirt and look for a safe place to pass.
+
+The timing flags mark **High Wire**, **After Rain** and **Open Ridge**.
+The four bars above your position show which sector you're in and
+who got to each split first. Aqua means you reached the flags first
+or level with Red. A negative time on the results card means you
+were ahead. Only the chequered finish decides the race.
+
+A clean win saves your time and three splits. On your next try
+you'll see the difference from that winning run as you cross each
+line. Assisted and Direct each keep a record. After a crash, use
+**Jump** to try a safe checkpoint in practice or **Pedal** to race
+again from the summit.
+
 ## Brake tap
 
 On Open Ridge and Sun Bowl, including both legs of Pursuit, watch the
@@ -1864,6 +1896,18 @@ original resolutions. CMake runs `scripts/skybreak-panels.mjs` to
 fold them into rows for devices with a 4096-pixel texture limit.
 Each build of those maps compares all four channels to the originals,
 including the overlap sampled by the filter at a seam.
+
+The Enduro test rides all four sectors, checks both riders at every
+timing line and reopens the save. Record the controls with the WASI
+compiler from the Cartwheel SDK. You can set `WASI_CC` to the path
+of a matching compiler.
+
+```sh
+tests/skybreak-rules.sh --enduro | cmp tests/skybreak-enduro.inputs -
+node tests/skybreak-enduro.mjs webgpu --quick
+node tests/skybreak-enduro.mjs gl --tour --full --resume
+node tests/skybreak-enduro.mjs webgpu --direct --late --full
+```
 
 The brake test compares five uses of the rear brake on a single arc.
 The controller runs then combine brake taps with pumps over both

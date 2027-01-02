@@ -252,7 +252,23 @@ static int riverRecord(const RecordBook *book, int direct) {
 enum { RAIN_FIRST = TRAP_FIRST - 2, RIDGE_FIRST = RAIN_FIRST - 2, SUN_BOWL_FIRST = RIDGE_FIRST - 2 };
 _Static_assert(RAIN_FIRST > 1620 / 45, "Keep wet times out of the Cathedral replay");
 _Static_assert(SUN_BOWL_FIRST > 1620 / 45, "Keep ridge times out of the Cathedral replay");
+// Ten untouched words between the last Cathedral jump and Pursuit.
+// Three gate ticks and a millisecond finish in each steering mode.
+// Address words separately so the old 6144-byte book stays aligned.
+enum { ENDURO_WORDS = ENDURO_CHECKS + 2, ENDURO_FIRST = SUN_BOWL_FIRST - 2 - 2 * ENDURO_WORDS };
+_Static_assert(ENDURO_FIRST > 1620 / 45, "Keep Enduro times outside the Cathedral replay");
+static int enduroSlot(int direct) { return ENDURO_FIRST + !!direct * ENDURO_WORDS; }
+static int enduroBest(const RecordBook *book, int direct) {
+  const uint16_t *row = book->flips[CATHEDRAL] + enduroSlot(direct);
+  unsigned elapsed = row[0] | ((unsigned)row[1] << 16);
+  return elapsed <= 65535u * 1000 / 60 ? (int)elapsed : 0;
+}
+static int enduroSplit(const RecordBook *book, int direct, int gate) {
+  return book->flips[CATHEDRAL][enduroSlot(direct) + 2 + gate];
+}
 static int duelRecord(const RecordBook *book, int direct, int id) {
+  if (id == ENDURO)
+    return enduroBest(book, direct);
   if (id == SUN_BOWL || id == OPEN_RIDGE)
     return book->flips[CATHEDRAL][(id == SUN_BOWL ? SUN_BOWL_FIRST : RIDGE_FIRST) + !!direct];
   if (id == AFTER_RAIN)
@@ -260,8 +276,21 @@ static int duelRecord(const RecordBook *book, int direct, int id) {
   return id == HIGH_WIRE ? book->flips[NARROWS][RIVER_FIRST + 2 + !!direct] : riverRecord(book, direct);
 }
 static bool storeRiver(RecordBook *book, const Ride *bike) {
-  if (!bike->river.active || bike->river.pursuit || bike->phase != FIRST || bike->practice || bike->river.time <= 0 ||
-      bike->river.time > UINT16_MAX)
+  if (!bike->river.active || bike->river.pursuit || bike->phase != FIRST || bike->practice || bike->river.time <= 0)
+    return false;
+  if (wholeRidge(bike)) {
+    int best = enduroBest(book, bike->direct);
+    int ms = bike->river.time;
+    if ((best && best <= ms) || bike->tick > UINT16_MAX || bike->river.sector != ENDURO_CHECKS)
+      return false;
+    uint16_t *row = book->flips[CATHEDRAL] + enduroSlot(bike->direct);
+    row[0] = (uint16_t)ms;
+    row[1] = (uint16_t)(ms >> 16);
+    for (int i = 0; i < ENDURO_CHECKS; ++i)
+      row[i + 2] = (uint16_t)bike->river.split[i];
+    return true;
+  }
+  if (bike->river.time > UINT16_MAX)
     return false;
   uint16_t *best = bike->river.open
                        ? &book->flips[CATHEDRAL][(bike->river.open == UPPER_RIDGE ? SUN_BOWL_FIRST : RIDGE_FIRST) + !!bike->direct]

@@ -103,10 +103,17 @@ static void raceControls(void) {
 }
 // The River Run fits on one descent. Keep the approach visible even
 // when the steering reminder and the landing gauge are up together.
+static void riverTime(char *text, size_t size, int ms) {
+  if (wholeRidge(&g))
+    snprintf(text, size, "%d:%02d.%03d", ms / 60000, ms / 1000 % 60, ms % 1000);
+  else
+    snprintf(text, size, "%.3f s", ms * .001);
+}
 static void riverIntro(void) {
   skyBand(0, 948, 0, 1080, C(0x03131ff2), C(0x03131f00));
   wordmark(90, 93);
-  const char *location = g.river.open == UPPER_RIDGE ? "CROWNLINE    /    SUMMIT"
+  const char *location = wholeRidge(&g) ? "CROWNLINE    /    FULL DESCENT"
+                         : g.river.open == UPPER_RIDGE ? "CROWNLINE    /    SUMMIT"
                          : g.river.open    ? "CROWNLINE    /    LOWER MOUNTAIN"
                                            : "CROWNLINE    /    HEAD TO HEAD";
   if (pursuit.leg)
@@ -116,20 +123,23 @@ static void riverIntro(void) {
     showdownGrid();
   static const char *crossing[] = {"from the summit to the far bank.", "along the exposed ridge.",
                                    "down two wet headwalls.", "over two drops above the city.",
-                                   "over the crest of Crownline."};
+                                   "over the crest of Crownline.", "from summit to valley floor."};
   static const char *start[] = {"Beat the red jersey across the stream.",
                                 "Red starts 3 m behind you at speed.", "Follow Red through the spray.",
                                 "Cut inside Red to shorten each turn.",
-                                "Chase Red out of the hollow."};
+                                "Chase Red out of the hollow.",
+                                "Four sectors. Beat Red to the line."};
   static const char *first[] = {"Hold {down} to tuck in behind red.",
                                 "Hold {down} to tuck. Release in the air.",
                                 "Hold {down} to draft behind Red.",
                                 "Steer {left|right} across the grass.",
-                                "Hold {down} to tuck. Release in the air."};
+                                "Hold {down} to tuck. Release in the air.",
+                                "Hold {down} to tuck behind Red."};
   static const char *second[] = {"Steer {left|right} to pass.", "Press {down} as you descend to pump.",
                                  "Steer {left|right} out of the wet rut to pass.",
                                  "Hold {down} to tuck on the steep pitches.",
-                                 "Tap {down} before landing to pump."};
+                                 "Tap {down} before landing to pump.",
+                                 "Release in air. Tap {down} to pump."};
   int id = duelID(&g);
   railTitle(heavy, duelNames[id], 84, 358, 113, -3, CW_WHITE);
   char text[96];
@@ -159,7 +169,9 @@ static void riverIntro(void) {
       railTitle(sans, "Crosswind    /    Less shelter behind Red", 94, 862, 32, .2f, CW_WHITE);
     else {
       keyLine(id == OPEN_RIDGE ? "{up|down}   Sun Bowl" : "{up|down}   Open Ridge", 94, 862, 32, CW_WHITE);
-      keyLine("{display}   Pursuit    /    Two legs", 428, 862, 32, AQUA);
+      keyLine("{display}   Pursuit", 440, 862, 32, AQUA);
+      if (!wholeRidge(&g))
+        keyLine("{enduro}   Enduro", 669, 862, 32, AQUA);
     }
   } else if (showdown.round <= 1) {
     snprintf(text, sizeof text, "{up|down}   %s  %d / %d       {jump}   %s",
@@ -176,12 +188,44 @@ static void riverIntro(void) {
     snprintf(text, sizeof text, "BEST MARGIN    %.2f m", pursuit.best * .01);
     railTitle(heavy, text, 94, 737, 32, 1, AQUA);
   } else if (!pursuit.leg && riverBest) {
-    snprintf(text, sizeof text, "BEST WIN    %.3f s", riverBest * .001);
+    char elapsed[32];
+    riverTime(elapsed, sizeof elapsed, riverBest);
+    snprintf(text, sizeof text, "BEST WIN    %s", elapsed);
     railTitle(heavy, text, 94, 737, 32, 1, APRICOT);
   }
   raceControls();
 }
 
+static void enduroHud(void) {
+  RiverRun *race = &g.river;
+  for (int i = 0; i <= ENDURO_CHECKS; ++i) {
+    cw_color ink = i > race->sector ? C(0x4f6577ff)
+                   : i == race->sector ? CW_WHITE
+                   : race->redSplit[i] && race->split[i] > race->redSplit[i] ? APRICOT : AQUA;
+    box(98 + 98 * i, 45, 92, i == race->sector ? 9 : 6, ink);
+  }
+  if (!race->sector)
+    return;
+  int i = race->sector - 1;
+  int tick = race->split[i];
+  if (g.tick - tick >= 158)
+    return;
+  int best = riverBest ? enduroSplit(records, g.direct, i) : 0;
+  char text[64];
+  box(245, 265, 386, 90, INK);
+  if (best) {
+    snprintf(text, sizeof text, "SPLIT %d    /    VS BEST", i + 1);
+    label(heavy, text, 245, 244, 22, 1.1f, MIST);
+    snprintf(text, sizeof text, "%+.2f s", (tick - best) / 60.);
+    label(heavy, text, 245, 283, 36, .3f, tick <= best ? AQUA : APRICOT);
+  } else {
+    snprintf(text, sizeof text, "SPLIT %d    /    %s", i + 1,
+             i == 0 ? "HIGH WIRE" : i == 1 ? "AFTER RAIN" : "OPEN RIDGE");
+    label(heavy, text, 245, 244, 22, 1.1f, MIST);
+    riverTime(text, sizeof text, (tick * 1000 + 30) / 60);
+    label(heavy, text, 245, 283, 36, .3f, CW_WHITE);
+  }
+}
 static void riverHud(void) {
   float lead = g.river.margin;
   cw_color ink = lead >= 0 ? AQUA : APRICOT;
@@ -198,6 +242,8 @@ static void riverHud(void) {
     float w = fminf(g.draft, 1) * shelter(&g) * 386;
     box(52 + w * .5f, 141, w, 5, AQUA);
   }
+  if (wholeRidge(&g))
+    enduroHud();
   if (pursuit.leg) {
     cw_color opening = pursuit.carry < 0 ? APRICOT : pursuit.carry > 0 ? AQUA : MIST;
     box(147, 45, 190, 8, pursuit.leg == 1 ? CW_WHITE : opening);
@@ -218,8 +264,8 @@ static void riverHud(void) {
     return;
   if (g.river.open) {
     float look = fminf(raceLine(&g), g.s + fminf(12, .61f * g.speed));
-    float cut = ridgeApex(look);
-    float room = ridgeLimit(g.s, -1) + g.x;
+    float cut = ridgeApex(look) * (wholeRidge(&g) ? ridgeMeadow(look) : 1);
+    float room = raceRim(g.s, -1) + g.x;
     bool edge = room < 1.6f && g.slide < .4f;
     const char *tip = edge ? "CLIFF ON LEFT"
                       : fabsf(lead) < 2.65f && fabsf(g.duel.line - g.x) > .49f
@@ -307,7 +353,7 @@ static void photoResult(void) {
   railTitle(heavy, "PHOTO FINISH", 76, 82, 44, 1.25f, CW_WHITE);
   snprintf(text, sizeof text, "%s     /     %s", won ? "YOU WIN" : "RED WINS", margin);
   label(heavy, text, 960, 82, 45, .8f, won ? AQUA : APRICOT);
-  snprintf(text, sizeof text, "%.3f s", g.river.time * .001);
+  riverTime(text, sizeof text, g.river.time);
   label(heavy, text, 1715, 82, 44, .83f, CW_WHITE);
   snprintf(text, sizeof text, "{pedal}  %s     {back}  Routes",
            pursuit.leg && !g.practice   ? pursuit.leg == 1 ? "Next" : "Rematch"
@@ -329,7 +375,7 @@ static void pursuitResult(void) {
   char text[72];
   raceMargin(text, sizeof text);
   resultValue("MARGIN", text, 1194, 420, won ? AQUA : APRICOT);
-  snprintf(text, sizeof text, "%.3f s", g.river.time * .001);
+  riverTime(text, sizeof text, g.river.time);
   resultValue(won ? "YOUR TIME" : "RED'S TIME", text, 1520, 420, CW_WHITE);
   resultLine(532);
   if (summit && g.practice)
@@ -349,6 +395,37 @@ static void pursuitResult(void) {
                                          : "Pursuit won";
   railTitle(heavy, note, 1194, 747, 31, .7f, APRICOT);
 }
+static void enduroResult(void) {
+  static const char *gate[] = {"High Wire", "After Rain", "Open Ridge"};
+  char text[72], best[32];
+  railTitle(sans, "SPLIT", 1194, 557, 23, 1.5f, MIST);
+  railTitle(sans, "ELAPSED", 1432, 557, 23, 1.5f, MIST);
+  railTitle(sans, "VS RED", 1681, 557, 23, 1.5f, MIST);
+  for (int i = 0; i < ENDURO_CHECKS; ++i) {
+    float y = 598 + i * 41;
+    int tick = g.river.split[i], red = g.river.redSplit[i];
+    railTitle(sans, gate[i], 1194, y, 30, .4f, CW_WHITE);
+    if (tick)
+      riverTime(text, sizeof text, (tick * 1000 + 30) / 60);
+    else
+      snprintf(text, sizeof text, "—");
+    railTitle(heavy, text, 1432, y, 30, .4f, CW_WHITE);
+    if (tick && red)
+      snprintf(text, sizeof text, "%+.2f s", (tick - red) / 60.);
+    else
+      snprintf(text, sizeof text, "—");
+    railTitle(heavy, text, 1681, y, 30, .4f, !tick || !red ? MIST : tick <= red ? AQUA : APRICOT);
+  }
+  resultLine(713);
+  snprintf(text, sizeof text, "%d LEAD CHANGE%s", g.river.passes, g.river.passes == 1 ? "" : "S");
+  railTitle(heavy, text, 1194, 760, 25, .5f, CW_WHITE);
+  if (riverBest) {
+    riverTime(best, sizeof best, riverBest);
+    snprintf(text, sizeof text, "%s   %s", newBest ? "NEW BEST" : "BEST WIN", best);
+  } else
+    snprintf(text, sizeof text, "%d PUMPS   /   %d TAPS", g.pumps, g.tap.landed);
+  railTitle(heavy, text, 1503, 760, 25, .35f, newBest ? AQUA : APRICOT);
+}
 static void riverResult(void) {
   if (pursuit.leg) {
     pursuitResult();
@@ -361,13 +438,17 @@ static void riverResult(void) {
   char text[72];
   bool won = g.phase == FIRST;
   resultHeader(g.practice ? "PRACTICE" : won ? "YOU WIN" : "RED WINS", won ? AQUA : CW_WHITE);
-  snprintf(text, sizeof text, "%.3f s", g.river.time * .001);
+  riverTime(text, sizeof text, g.river.time);
   resultValue(won ? "YOUR TIME" : "RED'S TIME", text, 1194, 420, CW_WHITE);
   raceMargin(text, sizeof text);
   resultValue("MARGIN", text, 1520, 420, won ? AQUA : APRICOT);
   resultLine(532);
+  if (wholeRidge(&g)) {
+    enduroResult();
+    return;
+  }
   if (riverBest)
-    snprintf(text, sizeof text, "%.3f s", riverBest * .001);
+    riverTime(text, sizeof text, riverBest);
   else
     snprintf(text, sizeof text, "—");
   resultValue(newBest ? "NEW BEST" : "BEST WIN", text, 1194, 586, newBest ? AQUA : CW_WHITE);

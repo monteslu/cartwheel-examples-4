@@ -19,7 +19,7 @@ static Gradient lineSlope(int k, float s, float x) {
     return trailSlope(k, s);
   float a = s - .5f, b = s + .5f;
   float d = courseRun(k, b) - courseRun(k, a) - x * (courseHeading(k, b) - courseHeading(k, a));
-  float h = elevation(k, a) - elevation(k, b) + ridgeRise(a, x) - ridgeRise(b, x);
+  float h = elevation(k, a) - elevation(k, b) + raceRise(a, x) - raceRise(b, x);
   float length = hypotf(d, h);
   return (Gradient){d, length, h / length, d / length, x};
 }
@@ -74,7 +74,7 @@ static float stepTrail(Wheels *w, int k, float *position, Gradient slope, float 
   *position = s + ds;
   w->height += dt * (w->vertical - .5f * 9.81f * dt) + elevation(k, s) - elevation(k, *position);
   if (slope.line)
-    w->height += ridgeRise(s, slope.line) - ridgeRise(*position, slope.line);
+    w->height += raceRise(s, slope.line) - raceRise(*position, slope.line);
   w->vertical -= 9.81f * dt;
   ++w->airTicks;
   w->speed = hypotf(w->vertical, w->horizontal);
@@ -114,7 +114,7 @@ static float rollTrail(Wheels *w, int k, float *s, Gradient slope, float drive,
       // When traversing the bank, rising ground can catch the
       // wheels immediately even on a convex section of the rut.
       if (deepFork && traverse && arc.airTicks == 2 &&
-          arc.height + ridgeRise(t, slope.line) < ridgeRise(t, slope.line + traverse / 60))
+          arc.height + raceRise(t, slope.line) < raceRise(t, slope.line + traverse / 60))
         break;
       clearance = fmaxf(clearance, arc.height);
       ++w->span;
@@ -202,7 +202,7 @@ static void guideTrail(Ride *r, float travel) {
   // natural takeoff from the preceding shelf carry over the first lip.
   float hop = 0;
   if (k == CROWNLINE && r->guide.speed > 7.2f && s >= 42.5f && s - r->rivalSpeed / 60 < 42.5f)
-    hop = (r->river.open == UPPER_RIDGE ? 6.6f : 4.4f) * g.forward *
+    hop = (inBowl(r, s) ? 6.6f : 4.4f) * g.forward *
           (1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
   if (k == CROWNLINE && !r->guide.airTicks && s > 526 && s < 556) {
     static const float lip[] = {526.12f, 534.74f, 554.84f};
@@ -211,13 +211,19 @@ static void guideTrail(Ride *r, float travel) {
         hop = (i ? 3.84f : 3.27f) * g.forward * ease(r->guide.speed, 2.5f, 6.2f);
   }
   float drive = (r->duel.time || r->river.active) ? chasePace(r, g) : change - 9.81f * g.down;
-  bool bowl = r->river.open == UPPER_RIDGE;
+  bool bowl = inBowl(r, s);
+  // On Enduro, watch Red unweight the bike on the approach, then
+  // drive both wheels down the reverse slope. Use the same return as
+  // the player's pump, provided the landing is clear of a turn.
+  bool press = wholeRidge(r) && r->guide.airTicks >= 24 && r->guide.span - r->guide.airTicks <= 8 &&
+               fabsf(r->duel.rate) < 2.1f;
   float impact = rollTrail(&r->guide, k, &r->rival, g, drive, hop, bowl, 0);
   if (r->river.redPump)
     --r->river.redPump;
   // Red loads the landing below the first crest. The fork can
   // return energy only when the bike is pointing down the hill.
-  if (bowl && impact > 0 && r->guide.takeoff > 40 && r->guide.takeoff < 46 && fabsf(r->duel.rate) < 2.6f) {
+  bool launch = bowl && r->guide.takeoff > 40 && r->guide.takeoff < 46 && fabsf(r->duel.rate) < 2.6f;
+  if (impact > 0 && (launch || press)) {
     r->guide.speed += pumpLanding(impact);
     r->river.redPump = 18;
   }
@@ -438,9 +444,19 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     // Keep a chosen line when the stick returns to neutral. A light
     // uphill correction holds the traverse. A steep bank releases
     // the rider back onto the grass in either steering mode.
-    face = 10 * (ridgeRise(s, offset + .05f) - ridgeRise(s, offset - .05f));
+    face = 10 * (raceRise(s, offset + .05f) - raceRise(s, offset - .05f));
     bank = ease(fabsf(offset), 1.55f, 4.9f);
     slide = steer * (25.f - 2.13f * r->tuck) - (r->direct ? .72f * cornerLoad(r, slope) : 0);
+    if (wholeRidge(r)) {
+      // Ease the leverage back as two bike widths of grass give way
+      // to the hard line. Assisted steering settles into the rut on
+      // neutral. Neither mode steers the bike in the air.
+      float narrow = 1 - ridgeMeadow(s);
+      float tread = r->direct ? steer * (18.6f - 2.9f * r->tuck) - .65f * cornerLoad(r, slope)
+                              : steer * 16.4f - (1 - ease(fabsf(steer), 0, .86f)) * 14 * r->x;
+      slide += narrow * (tread - slide);
+      bank += narrow * (ease(offset, .96f, 1.67f) - bank);
+    }
   } else if (r->direct) {
     float corner = cornerLoad(r, slope);
     float lever = 17.4f - 3.7f * r->tuck;
@@ -454,7 +470,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   slide *= 1 - .29f * lock;
   slide -= uphill * bank * 9.81f * face;
   if (meadow)
-    slide -= 26 * fmaxf(0, offset - (ridgeLimit(s, 1) - .92f));
+    slide -= 26 * fmaxf(0, offset - (raceRim(s, 1) - .92f));
   else
     slide -= uphill * 52 * fmaxf(0, offset - fminf(2.17f, edge(k, s) - .43f));
   float damp = air ? 1.9f : brake ? 5.53f : 4.15f;
@@ -472,8 +488,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (meadow) {
     // A diagonal carve trades kinetic energy for height. In flight,
     // rising ground comes up to meet the wheels, with no extra work.
-    rise = ridgeRise(s, r->x);
-    float climb = rise - ridgeRise(s, approachX);
+    rise = raceRise(s, r->x);
+    float climb = rise - raceRise(s, approachX);
     if (air)
       w->height -= climb;
     else
@@ -501,7 +517,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->takeoffRun = courseRun(k, s);
   }
   int span = w->span;
-  float impact = rollTrail(w, k, &r->s, slope, drive, hop, r->river.open == UPPER_RIDGE,
+  float impact = rollTrail(w, k, &r->s, slope, drive, hop, inBowl(r, s),
                            r->slide);
   r->contactSpeed = impact;
   r->speed = (r->s - s) * 60;
@@ -594,12 +610,12 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     load += .035f * r->berm.load / BERM_PRESS;
   r->forkVelocity += (237 * (load - r->compression) - 19 * r->forkVelocity) / 60;
   r->compression = fminf(.148f, fmaxf(-.022f, r->compression + r->forkVelocity / 60));
-  float rim = meadow ? ridgeLimit(r->s, 1) : edge(k, r->s);
+  float rim = meadow ? raceRim(r->s, 1) : edge(k, r->s);
   if (uphill * r->x > rim) {
     r->x = uphill * rim;
     r->slide = uphill * fminf(0, uphill * r->slide);
   }
-  r->bankHeight = meadow ? ridgeRise(r->s, r->x) : bankRise(r->s, uphill * r->x);
+  r->bankHeight = meadow ? raceRise(r->s, r->x) : bankRise(r->s, uphill * r->x);
   float roll = air ? 0 : uphill * atanf(face) * bank;
   r->bankRoll += .14f * (roll - r->bankRoll);
   settleRider(r, slope, impact);
@@ -610,7 +626,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   float clearance = dropRim(r, r->s) + uphill * r->x;
   if ((clearance < 0 && !w->airTicks) || (meadow && clearance < -1.25f))
     r->phase = FALL;
-  else if (r->s >= length(k))
+  else if (r->s >= length(k) && !wholeRidge(r))
     r->phase = FIRST;
   if (r->trap.id) {
     crossBeam(r, s, approachX, entrySpeed);

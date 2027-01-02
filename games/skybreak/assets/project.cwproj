@@ -10,6 +10,7 @@ input.right = pad:right, axis:lx+@0.12
 input.up = pad:up, axis:ly-@0.4
 input.down = pad:down, axis:ly+@0.4
 input.tuck = axis:rt+@0.42
+input.enduro = pad:back, axis:lt+@0.52
 input.pedal = pad:south
 input.jump = pad:west
 input.pause = pad:start

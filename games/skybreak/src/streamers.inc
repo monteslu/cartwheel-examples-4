@@ -70,8 +70,8 @@ static void billow(TimingPole p, int tick, P *position, Tint *colour) {
       if (p.split) {
         dye = (y >= 12 && y < 15) || (y >= 19 && y < 22) ? 0xfffbeb
               : y < 2 || y >= FLAG_ROWS - 2              ? 0x111d29
-              : x == 0 || x == FLAG_COLS - 1             ? 0xb73417
-                                                         : 0xfc4a19;
+              : x == 0 || x == FLAG_COLS - 1             ? p.split == 2 ? 0x07505d : 0xb73417
+                                                         : p.split == 2 ? 0x07bea8 : 0xfc4a19;
       }
       // Diffuse transmission through the weave lights the reverse side.
       float thread = 1 + .025f * sinf(x * 11.4f + y * 7.6f) + .018f * cosf(3.56f * y);
@@ -155,6 +155,7 @@ static void riverFinish(void) {
   raceFlags(AFTER_RAIN, RAIN_FINISH);
   raceFlags(OPEN_RIDGE, RIDGE_FINISH);
   raceFlags(SUN_BOWL, SUN_BOWL_FINISH);
+  raceFlags(ENDURO, ENDURO_FINISH);
   for (int i = 0; i < TRAPS; ++i)
     speedFlags(i);
 }
@@ -194,6 +195,27 @@ static void timeRiver(void) {
   int id = duelID(&g);
   for (int i = 0; i < RACE_COURSES; ++i)
     riverGate[i]->base.visible = g.river.active && i == id && !(resultView && finishShot == PHOTO);
+  if (wholeRidge(&g) && !(resultView && finishShot == PHOTO)) {
+    // The short courses end on three of the long race's timing lines.
+    // Reuse the same masts and animate only the flags in sight.
+    static const int post[ENDURO_CHECKS] = {HIGH_WIRE, AFTER_RAIN, OPEN_RIDGE};
+    for (int j = 0; j < ENDURO_CHECKS; ++j) {
+      float ahead = enduroLine[j] - g.s;
+      if (ahead < -38 || ahead > 156)
+        continue;
+      t3_mesh *arch = riverGate[post[j]];
+      arch->base.visible = 1;
+      t3_attribute *pos = arch->geometry->attributes[T3_ATTR_POSITION];
+      t3_attribute *colour = arch->geometry->attributes[T3_ATTR_COLOR];
+      for (int k = 0; k < 2; ++k) {
+        TimingPole flag = timing[post[j]][k];
+        flag.split = 2;
+        billow(flag, g.tick, (P *)pos->array + flag.start, (Tint *)colour->array + flag.start);
+      }
+      pos->version++;
+      colour->version++;
+    }
+  }
   t3_mesh *gate = riverGate[id];
   for (int i = 0; i < TRAPS; ++i)
     speedPosts[i]->base.visible = i + 1 == g.trap.id;

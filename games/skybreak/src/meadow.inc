@@ -37,3 +37,24 @@ float ridgeApex(float s) {
   float bend = courseHeading(CROWNLINE, s + 11) - courseHeading(CROWNLINE, s - 10);
   return 3.83f * tanhf(2.17f * bend);
 }
+
+// Follow the same cross-section as the hillside. The two meadow races
+// lie entirely on the broad shoulders. Enduro transitions onto the
+// singletrack between them, including the missing lips at each notch.
+float raceRim(float s, int side) {
+  float mix = ridgeMeadow(s);
+  if (mix >= 1)
+    return ridgeLimit(s, side);
+  float single = side < 0 ? trailEdge(CROWNLINE, s) : edge(CROWNLINE, s);
+  return single + mix * (ridgeLimit(s, side) - single);
+}
+float raceRise(float s, float x) {
+  float mix = ridgeMeadow(s);
+  if (mix >= 1)
+    return ridgeRise(s, x);
+  float d = fmaxf(0, -x - .8f);
+  float bank = .24f * sinf(2 * (courseHeading(CROWNLINE, s + 4) - courseHeading(CROWNLINE, s - 4)));
+  float fall = d * d / (1 + .041f * d * d) * (.087f + .023f * sinf(.33f * s + x)) + .031f * d;
+  float single = bankRise(s, x) - bank * x - fall;
+  return single + mix * (ridgeRise(s, x) - single);
+}

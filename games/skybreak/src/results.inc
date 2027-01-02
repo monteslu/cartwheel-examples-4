@@ -1,4 +1,4 @@
-static const char *duelNames[RACE_COURSES] = {"RIVER RUN", "HIGH WIRE", "AFTER RAIN", "OPEN RIDGE", "SUN BOWL"};
+static const char *duelNames[RACE_COURSES] = {"RIVER RUN", "HIGH WIRE", "AFTER RAIN", "OPEN RIDGE", "SUN BOWL", "ENDURO"};
 // The three finish cameras frame the rider on the left. Use the same
 // typography and control glyphs here as on the starting line.
 static void resultTitle(const char *text, float y, float size, cw_color paint) {

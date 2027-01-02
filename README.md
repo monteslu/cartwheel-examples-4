@@ -18,6 +18,13 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Above the city on Crownline](games/skybreak/art/launch.jpg)
 
+Choose **Open Ridge**, then press **Select** for **Enduro**.
+Race Red down all 3.75 km of Crownline in one go. The summit
+meadow gives way to a cliff traverse, two headwalls and a final
+sprint to the valley floor.
+
+[Watch the full descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.70.0/skybreak-enduro-0.70.0.mp4) · [Enduro controls and splits](games/skybreak/README.md#enduro)
+
 Choose **Open Ridge** and try a **brake tap** on a long jump.
 Centre the bars, squeeze **Brake** and release in the green.
 Pump the landing to carry more speed into the next bend.
