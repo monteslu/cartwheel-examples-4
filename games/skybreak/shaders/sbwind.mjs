@@ -33,10 +33,13 @@ export function windOffset(TSL, at, time, flex) {
 
 // A pair of exactly representable 24-bit integers. Unpack each
 // vertex before interpolation so the caster follows the same leaf.
-export function sprig(TSL) {
+export function sprig(TSL, strip = false) {
   const packed = TSL.abs(TSL.attribute('plume', 'vec2'));
   const high = TSL.floor(packed.mul(1 / 4096));
   const low = packed.sub(high.mul(4096));
   const raw = TSL.vec3(high.x, low.x, high.y).mul(1 / 1365);
-  return TSL.vec4(raw.mul(raw), low.y.mul(1 / 2048));
+  // Wood and loose stone share the strip with the moving plants. In both the
+  // daylight and shadow draws the grain coordinates imply zero wind.
+  const bend = strip ? TSL.select(low.y.greaterThanEqual(3583), 0, low.y) : low.y;
+  return TSL.vec4(raw.mul(raw), bend.mul(1 / 2048));
 }

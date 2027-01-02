@@ -6,6 +6,7 @@
 #include <string.h>
 #include "../games/skybreak/src/ghost.inc"
 #include "../games/skybreak/src/opening.inc"
+#include "skybreak-tyres.inc"
 
 static void checkOpening(void) {
   Ride actor;
@@ -224,6 +225,7 @@ static int choices(int mask, int output, int mode) {
 
 int main(int argc, char **argv) {
   checkOpening();
+  checkTyres();
   if (argc == 2 && !strcmp(argv[1], "--joker")) {
     checkJoker(true);
     return 0;

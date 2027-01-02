@@ -12,9 +12,7 @@ static ContactSample track[FIELD][TRAIL_TICKS];
 static Petals clipped[FIELD][TRAIL_TICKS];
 static t3_mesh *dust[FIELD][TRAIL_TICKS], *chips;
 static float rivalLine(float t, float s) { return riderLine(&g, t, s); }
-// Retain the line actually taken while passing, including the swerve around
-// the player. Quarter-metre samples also cover strips streamed in much later.
-static float wheelLine[OPPONENTS][MAX_STATIONS * 4];
+static WheelTrack tyreMarks[FIELD];
 static int racers(void) { return g.cup || g.four.active ? OPPONENTS : 1; }
 static float station(int i) {
   return g.four.active ? g.four.rider[i].s : i ? g.pack[i].s : g.rival;
@@ -25,13 +23,11 @@ static float lateralLine(int i) {
 static int model(int i) { return i ? i + 1 : 0; }
 static void seedTracks(void) {
   memset(track, 0, sizeof track);
+  for (int i = 0; i < FIELD; ++i)
+    tyreMarks[i].first = tyreMarks[i].stop = 0;
   for (int i = 0; i < racers(); i++) {
     float x = lateralLine(i), s = station(i);
     track[model(i)][g.tick % TRAIL_TICKS] = (ContactSample){.s = s, .x = x};
-    if (!g.tick && racers() > 1) {
-      for (int j = 0; j <= 4 * s; ++j)
-        wheelLine[i][j] = x;
-    }
   }
 }
 // Save both axles as they were at contact. Reconstructing the front
@@ -56,13 +52,14 @@ static void recordTrail(bool braking, bool landed) {
     if (g.tick == 1 && !g.cup && !g.river.active && !g.trap.id)
       last = (ContactSample){.s = 6.5f, .x = rivalLine(6.5f, 0)};
     float line = lateralLine(rider), now = station(rider);
-    for (int i = (int)(4 * last.s) + 1; i <= 4 * now && i < MAX_STATIONS * 4; i++)
-      wheelLine[rider][i] = last.x + (line - last.x) * (.25f * i - last.s) / (now - last.s);
     const Wheels *w = g.four.active ? &g.four.rider[rider].bike : &g.guide;
     float flight = g.trail ? (w->airTicks ? 0 : 4) : rivalAir(g.route, now);
     float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
     float amount = fabsf(flight) < 1 || now <= last.s ? 0 : .56f + 1.58f * impact;
     track[id][j] = (ContactSample){.s = now, .x = line, .force = amount};
+    float here = wheelDistance(now), before = wheelDistance(last.s);
+    float slip = fminf(.83f, fmaxf(0, fabsf(last.x - line) / fmaxf(.08f, here - before) - .09f));
+    layTrack(&tyreMarks[id], before - .433f, here - .433f, last.x, line, last.force, amount, slip, slip);
     if (g.river.rain && amount > 0) {
       float stride = fmaxf(1, wheelDistance(now + .5f) - wheelDistance(now - .5f));
       track[id][j].speed = g.guide.speed;
@@ -91,6 +88,9 @@ static void recordTrail(bool braking, bool landed) {
                            .force = force,
                            .drift = -.47f * g.slide - 1.5f * g.drift - 1.84f * edge * bankSide(route),
                            .smear = fmaxf(edge, fmaxf(fabsf(g.drift), g.sideways / 42.f))};
+  ContactSample prev = track[1][(j + TRAIL_TICKS - 1) % TRAIL_TICKS];
+  layTrack(&tyreMarks[1], wheelDistance(prev.s), wheelDistance(tyres->s), prev.x, x, prev.force,
+           force, prev.smear, tyres->smear);
   if (g.river.rain && force > 0) {
     tyres->speed = speed;
     tyres->wheel[0] = rutContact(tyres->s, x, 1 + .42f * landed);

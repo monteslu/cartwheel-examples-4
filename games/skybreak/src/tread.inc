@@ -2,7 +2,8 @@
 // Keep both across changes of route. The tread's fourth component
 // measures regrowth at the margin of the track.
 static t3_material *trailMaterial, *cragMaterial, *parkMaterial;
-static t3_texture *soilNoise, *ponds;
+#include "wheeltrack.inc"
+static t3_texture *soilNoise, *ponds, *ruts;
 enum { WET_LINE = 4096 };
 static t3_vec4 trailCoord[MAXV];
 static t3_material *landMaterial(const char *name, int albedo, t3_texture *field, t3_texture *paths) {
@@ -14,7 +15,7 @@ static t3_material *landMaterial(const char *name, int albedo, t3_texture *field
       {"moisture", CW_SURFACE_FLOAT}, {"alpine", CW_SURFACE_TEXTURE}, {"contact", CW_SURFACE_VEC4},
       {"roll", CW_SURFACE_VEC4},      {"runoff", CW_SURFACE_VEC3},    {"ponds", CW_SURFACE_TEXTURE},
       {"deck", CW_SURFACE_TEXTURE},   {"gravel", CW_SURFACE_TEXTURE}, {"fringe", CW_SURFACE_TEXTURE},
-      {"scree", CW_SURFACE_TEXTURE}};
+      {"scree", CW_SURFACE_TEXTURE},  {"ruts", CW_SURFACE_TEXTURE},    {"marks", CW_SURFACE_VEC2}};
   enum { COMMON = 14 };
   static cw_surface_param crown[COMMON + 4];
   if (paths) {
@@ -74,6 +75,11 @@ static void makeLand(void) {
   ponds->wrap_s = ponds->wrap_t = T3_CLAMP_TO_EDGE;
   cw_surface_set_texture(trailMaterial, "sbtread", "ponds", ponds);
   cw_surface_set_texture(trailMaterial, "sbtread", "deck", field);
+  ruts = t3_data_texture_new(RUT_WINDOW, FIELD, NULL);
+  ruts->min_filter = ruts->mag_filter = T3_NEAREST;
+  ruts->wrap_s = ruts->wrap_t = T3_CLAMP_TO_EDGE;
+  ruts->flip_y = false;
+  cw_surface_set_texture(trailMaterial, "sbtread", "ruts", ruts);
 }
 static void lightLand(const char *name) {
   Tint leaf = route == NARROWS ? (Tint){1.97f, .64f, .25f} : (Tint){.92f, 1.16f, .8f};

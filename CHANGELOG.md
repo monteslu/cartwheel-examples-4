@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.77.0
+
+**Skybreak** follows all four rear wheels across dirt and grass. The
+tyres cut into loose earth, leave creases in the verge and lift clear
+over jumps. Rewind to a previous line and you can see where you rode.
+On Sun Bowl, ride through the shadow of the high bank into sunlight
+and look across the valley at the farms and distant foothills.
+
 ## 0.76.0
 
 **Skybreak** adds a sea of low clouds below Crownline. Press **Left**

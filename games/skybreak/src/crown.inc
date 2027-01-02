@@ -162,6 +162,22 @@ static float hangingMeadow(float s, float d, float lift, float fluting, float de
   float exposure = turnProgress((s - 54) / 46);
   return lift + cross * (.91f - .24f * exposure) * (land - lift);
 }
+// A remnant of the high shoulder runs across the prevailing grade
+// above the first dip. The sun reaches the launch from the notch
+// beyond its toe. End the raised section inside the sloping grass.
+static float firstSpur(float s, float x, float fold, float cut) {
+  if (x < 8 || x >= 57 || s < -7 || s > 42)
+    return 0;
+  float away = x - 8;
+  float edge = s + .26f * away - 2.1f * fold + .72f * cut;
+  float ramp = turnProgress(away / 13) * turnProgress((57 - x) / 35);
+  float shoulder = turnProgress((edge - 4) / 10) * turnProgress((39 - edge) / 12);
+  float gully = (s - 23 + .52f * away + 2.1f * cut) / 2.8f;
+  float horn = (s - 15 + .24f * away + 2.6f * fold) / 8;
+  float rim = tuftField(.113f * s - .031f * away, .085f * x + fold);
+  return ramp * shoulder * (17.7f + 4.9f / (1 + horn * horn) - 2.7f / (1 + gully * gully)
+                            + 3.71f * fold + 1.52f * cut + 1.86f * rim);
+}
 // The long-range normal turns at the pace of the whole ridge. The
 // steering direction can reverse in a few metres without folding the
 // outside wall back over the trail.
@@ -282,6 +298,7 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
   if (side > 0) {
     lift += hangingBench(s, crest, fold, small);
     lift = hangingMeadow(s, crest, lift, fold, small);
+    lift += firstSpur(s, crest, fold, small);
   }
   float height = elevation(route, s) + lift;
   float y = height;

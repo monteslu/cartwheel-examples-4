@@ -16,6 +16,7 @@ static void shaleFace(P a, P b, P c, Tint mineral, float light, float foot, floa
   vertex(a, lit(color, foot * (1 + .272f * veinA)), 0, 0);
   vertex(b, lit(color, shoulder * (1 + .272f * veinB)), 0, 0);
   vertex(c, lit(color, 1 + .272f * veinC), 0, 0);
+  bend[n - 3] = bend[n - 2] = bend[n - 1] = 3583.f / 2048;
 }
 static void shale(Footing foot, float t, float x, float size, float light, Tint mineral, float pressed) {
   float strike = 6.283185f * rnd();

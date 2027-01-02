@@ -1660,6 +1660,9 @@ static void init(void *u) {
   cw_debug_i32("game.phase", &g.phase);
   cw_debug_i32("game.fescueRoots", &fescueRoots);
   cw_debug_i32("game.pressedRoots", &pressedRoots);
+  cw_debug_i32("game.creasedRoots", &creasedRoots);
+  cw_debug_i32("game.treadContacts", &treadContacts);
+  cw_debug_i32("game.treadSignature", &treadSignature);
   cw_debug_i32("game.cityCorners", &cityCorners);
   cw_debug_i32("game.cityUnique", &cityUnique);
   cw_debug_i32("game.memoryPages", &memoryPages);

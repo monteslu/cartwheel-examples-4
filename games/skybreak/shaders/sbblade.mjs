@@ -5,7 +5,7 @@ import { leaves, undergrowth } from './sbleaves.mjs';
 // Flexible grass and rigid debris share each patch. The root has zero
 // travel, the knee bends less than the tip, and stones stay anchored.
 export const name = 'sbblade';
-export const params = {
+export const leafParams = {
   sun: 'vec3',
   wind: 'float',
   focus: 'float',
@@ -16,11 +16,70 @@ export const params = {
   ...leaves,
 };
 
+export const params = {
+  ...leafParams,
+  grain: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
+};
+
+// Unwrap the bark along each bend. Its short, crosswise checks run
+// between long strips of cambium. A change of place on the hillside
+// changes the grain, even if two branches have the same diameter.
+function debris(TSL, p, blade) {
+  const { abs, floor, vec2, vec3, vec4, max, dot, smoothstep, texture, positionWorld } = TSL;
+  const packed = abs(TSL.attribute('plume', 'vec2').y);
+  const code = packed.sub(floor(packed.div(4096)).mul(4096)).sub(3584);
+  const along = floor(code.div(16));
+  const rib = code.sub(along.mul(16));
+  const form = covered(TSL, vec4(rib, along, TSL.step(0, code), TSL.step(-1, code)));
+  return TSL.Fn(() => {
+    const pigment = blade.xyz.toVar();
+    const w = positionWorld;
+    const dx = TSL.dFdx(w), dy = TSL.dFdy(w);
+    const footprint = TSL.sqrt(max(dot(dx, dx), dot(dy, dy))).toVar();
+    // Base the cutoff on the physical footprint. A thin chip seen from
+    // a standing start can fill the same angle as a boulder in flight.
+    const detail = smoothstep(.0019, .016, footprint).oneMinus().mul(form.w);
+    TSL.If(detail.greaterThan(.001), () => {
+      const location = vec2(w.x.add(w.z.mul(.14)).sub(w.y.mul(.51)),
+        w.z.add(w.y.mul(.47)).add(w.x.mul(.29))).toVar();
+      const fuzz = (coord, rate) => texture(p.grain, coord.div(256))
+        .level(max(0, TSL.log2(max(.01, footprint.mul(rate))))).sub(.5).toVar();
+      const blot = fuzz(location.mul(94.38), 75);
+      const fleck = fuzz(location.mul(373.16).add(blot.xw.mul(1.1)), 285);
+      const dust = fuzz(location.yx.mul(1084.81).add(fleck.wy.mul(.71)), 721);
+      const patch = fleck.z.add(dust.y.mul(.61)).add(blot.x.mul(.59));
+      const grit = dust.x.mul(.66).add(fleck.x.mul(.53)).add(dust.z.mul(.59)).add(1).toVar();
+      TSL.If(form.z.greaterThan(.5), () => {
+        const roll = fuzz(form.xy.mul(vec2(.74,.31)).add(location.mul(9.4)), 35);
+        const grain = form.x.add(roll.x.mul(.91)).add(blot.y.mul(.22));
+        const fibre = fuzz(vec2(grain.mul(3.82), form.y.mul(.79)).add(location.mul(2.1)), 218);
+        const check = fuzz(vec2(grain.mul(.91), form.y.mul(11.22)).add(location.mul(12.47)), 279);
+        const line = fibre.x.add(fibre.z.mul(.82)).add(roll.z.mul(.46));
+        const fissure = smoothstep(.24,.4,line.add(check.z.mul(.38)).add(fleck.y.mul(.42)));
+        const peel = smoothstep(.14,.49,roll.y.sub(fibre.w.mul(.56)).add(check.y.mul(.39)).add(patch.mul(.24)));
+        const split = smoothstep(.23,.49,check.x.add(fibre.y.mul(.58)).add(dust.z.mul(.31)));
+        const value = line.mul(-.45).add(1.17).add(fibre.w.mul(.38)).sub(fissure.mul(.61))
+          .sub(split.mul(.51)).add(check.w.mul(.62)).add(roll.w.mul(.47)).mul(grit);
+        const flake = vec3(1.14,.96,.74).mul(peel).add(.91);
+        pigment.mulAssign(TSL.mix(vec3(1), flake.mul(TSL.clamp(value,.16,2.46)), detail));
+      }).Else(() => {
+        // Short bright calcite seams crossing a finer silicate matrix.
+        const seam = smoothstep(.008,.084,abs(blot.b.add(fleck.w.mul(.36)).sub(.17))).oneMinus();
+        const pits = smoothstep(.19,.43,patch).mul(.41);
+        const value = grit.add(blot.a.mul(.75)).sub(pits).add(.13);
+        const mineral = vec3(.83,.76,.69).mul(seam).add(1);
+        pigment.mulAssign(TSL.mix(vec3(1), mineral.mul(TSL.clamp(value,.28,2.16)), detail));
+      });
+    });
+    return vec4(pigment, blade.w);
+  })();
+}
+
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
   const { positionWorld, cameraPosition, dot, normalize, vec3, vec4, smoothstep, max, clamp, pow, length } =
     TSL;
-  const blade = covered(TSL, sprig(TSL));
+  const blade = covered(TSL, sprig(TSL, true));
   const sign = TSL.step(0, TSL.attribute('plume', 'vec2')).oneMinus();
   const edgeBits = covered(TSL, TSL.vec2(sign.x.sub(sign.y), max(sign.x, sign.y)));
   const at = base.position;
@@ -28,7 +87,7 @@ export function surface({ TSL, p, base, caster }) {
   // The fixed terrain mesh supplies the colour behind those tufts.
   const far = smoothstep(37, 62, length(cameraPosition.sub(at)));
   const position = at.add(windOffset(TSL, at, p.wind, blade.w)).sub(vec3(0, far.mul(blade.w).mul(1.27), 0));
-  return leafSurface(TSL, p, base, position, blade, edgeBits);
+  return leafSurface(TSL, p, base, position, debris(TSL, p, blade), edgeBits);
 }
 
 export function leafSurface(TSL, p, base, position, blade, edgeBits) {

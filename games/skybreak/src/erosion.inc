@@ -108,11 +108,11 @@ static void weatherTread(int id, int first, int past) {
 // Follow the actual triangulated surface with tapered, half-buried roots.
 // Short branches share their parent's centreline at the fork.
 static void rootSegment(int id, float t, float x, float dx, float ds, float radius, bool fork) {
-  enum { SPANS = 22, RIBS = 8 };
+  enum { SPANS = 31, RIBS = 15 };
   P last[RIBS + 1];
   Tint bark[RIBS + 1];
   float at[SPANS + 1], cover[SPANS + 1];
-  int split = 5 + (int)(rnd() * 10);
+  int split = 6 + (int)(rnd() * 17);
   float phase = 20 * rnd(), grain = 20 * rnd();
   float extent = fminf(.052f, .142f * fabsf(dx));
   // An exposed root tends to emerge in pieces. Let the cambium
@@ -121,11 +121,11 @@ static void rootSegment(int id, float t, float x, float dx, float ds, float radi
     float u = (float)j / SPANS;
     float drift = tuftField(4.39f * u, phase) + .25f * tuftField(11.1f * u, grain);
     at[j] = t + ds * u + extent * drift * turnProgress(u * 7);
-    cover[j] = .6f + 1.08f * tuftField(6.12f * u + phase, grain) + .19f * tuftField(18 * u, grain);
+    cover[j] = .53f + .97f * tuftField(6.12f * u + phase, grain) + .34f * tuftField(18 * u, grain);
   }
   float rib[RIBS + 1];
   for (int k = 0; k <= RIBS; ++k)
-    rib[k] = .72f + .42f * rnd();
+    rib[k] = .67f + .49f * rnd();
   for (int j = 0; j <= SPANS; ++j) {
     float u = (float)j / SPANS;
     float side = x + dx * u;
@@ -137,7 +137,7 @@ static void rootSegment(int id, float t, float x, float dx, float ds, float radi
     float along = SPANS * foot.stride * (at[hi] - at[lo]) / (hi - lo);
     P crosswise = unit(add(mul(foot.uphill, dx), mul(foot.across, along)));
     float r = radius * (1 - .74f * u) * (1 + .137f * tuftField(8.7f * u, phase));
-    float start = fork ? turnProgress(u * 6) : 1;
+    float start = fork ? turnProgress(u * 6) : .76f + .24f * turnProgress(u * 5);
     float show = turnProgress((1 - u) * 6) * start * fminf(1.04f, cover[j]);
     P p = add(foot.base, mul(foot.normal, r * (show - 1)));
     float sun = cloudCover(p);
@@ -150,19 +150,27 @@ static void rootSegment(int id, float t, float x, float dx, float ds, float radi
       float angle = 3.14159f * k / RIBS;
       P normal = add(mul(crosswise, cosf(angle)), mul(foot.normal, sinf(angle)));
       float fibre = tuftField(.89f * k + u, 4.3f * u + grain);
-      ring[k] = add(p, mul(normal, r * (.97f + .124f * fibre + .24f * splitBulge)));
+      float fracture = tuftField(2.08f * k - u * 1.94f, 8.9f * u + phase);
+      float ridge = .28f * (rib[k] - .89f) + .118f * fibre - .14f * turnProgress(-fracture * 2.7f);
+      // Worn high points are flat where the tyre polishes the wood.
+      float flat = .117f * turnProgress((sinf(angle) - .71f) * 4) * turnProgress(show);
+      ring[k] = add(p, mul(normal, r * (.98f + ridge + .27f * splitBulge - flat)));
       float exposure = turnProgress(show + .19f * fibre);
-      Tint oak = t3_color_hex(fibre > .38f && exposure > .6f ? 0x927359 : 0x604734);
-      float tone = (.53f + .5f * exposure) * rib[k] * (.86f + .21f * fibre + .24f * rnd());
+      float scrub = turnProgress(1.61f * exposure + 1.34f * fibre + .45f * fracture + 3 * flat - 1.42f);
+      Tint oak = t3_color_hex(0x554337);
+      oak.r += .162f * scrub;
+      oak.g += .107f * scrub;
+      oak.b += .056f * scrub;
+      float tone = (.53f + .5f * exposure) * rib[k] * (.74f + .31f * fibre + .36f * rnd() + .75f * ridge);
       next[k] = daylight(lit(oak, tone), normal, sun);
       if (!j || !k || n > MAXV - 6)
         continue;
-      vertex(last[k - 1], bark[k - 1], 0, 0);
-      vertex(last[k], bark[k], 0, 0);
-      vertex(ring[k], next[k], 0, 0);
-      vertex(ring[k], next[k], 0, 0);
-      vertex(ring[k - 1], next[k - 1], 0, 0);
-      vertex(last[k - 1], bark[k - 1], 0, 0);
+      rootVertex(last[k - 1], bark[k - 1], j - 1, k - 1);
+      rootVertex(last[k], bark[k], j - 1, k);
+      rootVertex(ring[k], next[k], j, k);
+      rootVertex(ring[k], next[k], j, k);
+      rootVertex(ring[k - 1], next[k - 1], j, k - 1);
+      rootVertex(last[k - 1], bark[k - 1], j - 1, k - 1);
     }
     memcpy(last, ring, sizeof ring);
     memcpy(bark, next, sizeof next);

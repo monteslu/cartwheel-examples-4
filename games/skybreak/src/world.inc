@@ -873,6 +873,36 @@ static bool showRival(void) {
     return false;
   return !(g.trap.id || g.sprint || g.freeride || (g.phase == SELECT && mode == FREERIDE_MODE));
 }
+// Only upload the short stretch of trail close enough to see a tread.
+static int firstTyre, wheelRows, treadBase, treadContacts, treadSignature;
+static void markTrail(void) {
+  treadBase = (int)floorf(wheelDistance(g.s)) - 36;
+  firstTyre = showRival() ? 0 : 1;
+  wheelRows = showRival() ? racers() + 1 : 2;
+  TreadPoint *pixel = (TreadPoint *)ruts->pixels;
+  memset(pixel, 0, RUT_WINDOW * FIELD * sizeof *pixel);
+  if (g.tick > 0)
+    for (int i = firstTyre; i < wheelRows; ++i) {
+      float rear = wheelDistance(track[i][g.tick % TRAIL_TICKS].s) - (i == 1 ? 0 : .433f);
+      readTrack(&tyreMarks[i], pixel + i * RUT_WINDOW, treadBase * RUT_RATE, rear);
+    }
+  // Describe the uploaded player row, including the gaps as both
+  // wheels leave the ground. A replay can compare this with live play
+  // independently of foliage animation and the choice of lens.
+  unsigned signature = 0;
+  treadContacts = 0;
+  for (int k = 0; k < RUT_WINDOW; ++k) {
+    TreadPoint p = pixel[RUT_WINDOW + k];
+    if (!p.load)
+      continue;
+    ++treadContacts;
+    signature = (signature * 16777619u) ^ ((unsigned)k * 8191u) ^
+                ((unsigned)p.hi << 24 | p.lo << 16 | p.load << 8 | p.scrub);
+  }
+  treadSignature = (int)(signature & 0x7fffffff);
+  ruts->version++;
+  cw_surface_set(trailMaterial, "sbtread", "marks", (float[]){treadBase, wheelRows}, 2);
+}
 #include "contact.inc"
 #include "tyre.inc"
 #include "blade.inc"
@@ -1324,12 +1354,8 @@ static void advanceStrip(int id) {
 }
 static void patch(int id) {
   int slot = (id + PATCHES) % PATCHES;
-  if (detail[slot] && patchId[slot] == id &&
-      (!pressedThrough[slot] || pressedThrough[slot] <= .5f + (g.s - id * METRES) * CONTACT / METRES) &&
-      tracksCurrent(id, slot)) {
-    tyrePrint(id, slot);
+  if (detail[slot] && patchId[slot] == id)
     return;
-  }
   // A reset, rewind or long frame can bring any strip into view.
   // Finish it immediately with the same seeds and sample order.
   while (pending.id != id || pending.step < STRIP_STEPS)
@@ -1344,7 +1370,6 @@ static void patch(int id) {
   storeMeadow(&detail[slot], MAXV);
   finishStrip(id, slot);
   seepStrip(id, slot);
-  tyrePrint(id, slot);
   shortGrass(id, slot);
   growBank(id, slot);
 }
@@ -2229,6 +2254,7 @@ static void view(void) {
                    (float[]){tx, ts, load, 1 - turnProgress(g.frontLift / .24f)}, 4);
     cw_surface_set(trailMaterial, "sbtread", "roll", (float[]){dx, ds, reach, 0}, 4);
   }
+  markTrail();
   flattenGrass();
   shadeMeadow();
   float wetStart = wheelDistance(RAIN_START - 20);
@@ -2390,6 +2416,7 @@ static void shutdownGame(void *u) {
     t3_release(controlsMaterial);
     t3_release(controlsGeometry);
     t3_release(ponds);
+    t3_release(ruts);
     t3_release(soilNoise);
     releaseCanopy();
     for (int i = 0; i < PLAIN; i++)

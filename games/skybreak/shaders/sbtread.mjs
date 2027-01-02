@@ -9,9 +9,65 @@ import { params as landParams } from './sbground.mjs';
 export const params = {
   gravel: scan, fringe: scan, scree: scan,
   ...landParams, contact: 'vec4', roll: 'vec4', runoff: 'vec3',
+  marks: 'vec2',
+  ruts: { texture: true, wrap: 'clamp', filter: 'nearest', mipmaps: false },
   ponds: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
   deck: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
 };
+
+// Interpolate the rear contact, not a picture of the wheel. R/G
+// encode a signed lateral position in millimetres, B the contact load,
+// A the slide. The main tread and alternating side knobs cut different
+// depths. A locked tyre pushes displaced dirt along both shoulders.
+function treadRelief({ TSL, p }, q, sampleSize, grit, stones, bare) {
+  const { Fn, vec2, vec3, texture, floor, fract, float, If, Loop, abs, max, min, mix, smoothstep } = TSL;
+  return Fn(() => {
+    const impression = vec3(0).toVar();
+    const along = q.y.sub(p.marks.x).mul(64).sub(.5).toVar();
+    const visible = sampleSize.lessThan(.14).and(along.greaterThanEqual(0)).and(along.lessThan(4095));
+    If(visible, () => {
+      const here = floor(along).add(.5).div(4096).toVar();
+      const sub = fract(along).toVar();
+      const fade = smoothstep(.053,.14,sampleSize).oneMinus()
+        .mul(smoothstep(0,95,min(along,along.oneMinus().add(4094)))).toVar();
+      const resolve = smoothstep(.009,.049,sampleSize).oneMinus().toVar();
+      Loop(4, ({ i }) => {
+        If(float(i).lessThan(p.marks.y), () => {
+          const row = float(i).add(.5).mul(.25);
+          const a = texture(p.ruts, vec2(here, row)).level(0).toVar();
+          const b = texture(p.ruts, vec2(here.add(1/4096), row)).level(0).toVar();
+          If(min(a.b, b.b).greaterThan(0), () => {
+            const stamp = mix(a, b, sub).toVar();
+            const x = stamp.r.mul(256).add(stamp.g).mul(255/1024).sub(32);
+            const load = stamp.b.toVar(), slide = stamp.a.toVar();
+            const across = q.x.sub(x).add(grit.x.mul(.005)).toVar();
+            const radius = load.mul(.016).add(slide.mul(.083)).add(.029).toVar();
+            const d = abs(across).div(radius).toVar();
+            If(d.lessThan(2.4), () => {
+              const phase = q.y.mul(14.3).add(d.mul(.26))
+                .add(smoothstep(-.002,.002,across).mul(.5)).add(float(i).mul(.37));
+              const side = smoothstep(.55,.77,d);
+              const groove = abs(fract(phase.add(side.mul(.43))).sub(.5));
+              const knob = smoothstep(.118,.23,groove.add(stones.y.mul(.034))).oneMinus()
+                .mul(smoothstep(.48,.59,d).mul(smoothstep(.6,.71,d).oneMinus()).mul(-.8).add(1));
+              const tooth = mix(mix(.39,knob,resolve), .91, slide);
+              const pad = min(.86,sampleSize.mul(.42).div(radius));
+              const r = d.add(stones.z.mul(.184)).toVar();
+              const imprint = smoothstep(pad.negate().add(.76),pad.add(1.07),r).oneMinus();
+              const lip = smoothstep(.03,pad.add(.40),abs(r.sub(1.13))).oneMinus();
+              const press = load.mul(.83).add(.265).mul(fade)
+                .mul(grit.y.mul(.39).add(stones.x.mul(.32)).add(.88)).mul(bare.mul(.75).add(.25));
+              const bite = imprint.mul(tooth.mul(.68).add(.32)).mul(press);
+              const ridge = lip.mul(press).mul(slide.mul(.62).add(.21));
+              impression.assign(max(impression,vec3(bite,ridge,bite.mul(slide))));
+            });
+          });
+        });
+      });
+    });
+    return impression;
+  })().toVar();
+}
 
 export function surface(ctx) {
   const { TSL, p, caster } = ctx;
@@ -225,7 +281,10 @@ export function surface(ctx) {
   const flood = smoothstep(.57, 3.13, land.w.negate().add(sand.b.mul(.31))).toVar();
   const ballast = mix(clay, bedrock, .68).mul(vec3(.26,.34,.42));
   const soil = mix(clay, ballast, flood);
-  const albedo = mix(soil, cover, grass).mul(TSL.max(.094, ambient.oneMinus())).toVar();
+  const print = treadRelief(ctx, q, sampleSize, scuffs, sand, grass.oneMinus());
+  const cutDepth = print.y.mul(.0057).sub(print.x.mul(.0081)).sub(print.z.mul(.003)).toVar();
+  const albedo = mix(soil, cover, grass).mul(TSL.max(.094, ambient.oneMinus()))
+    .mul(max(.34,print.x.mul(-.71).add(1).add(print.y.mul(.42)))).toVar();
 
   const reliefClay = grit.r.mul(.034).add(sand.w.mul(.0031)).add(scuffs.x.mul(.012))
     .mul(press.mul(-.55).add(1)).add(folds.z.mul(.021)).add(furrow.mul(.0071))
@@ -242,13 +301,13 @@ export function surface(ctx) {
     .mul(packed.mul(-.42).sub(press.mul(.23)).add(1));
   const measured = heights.add(reliefClay.mul(.42)).add(lip.mul(.0032)).sub(press.mul(.007));
   const microRelief = mix(measured, coarse.height.add(fines.height).mul(.72)
-    .add(shale.height.mul(.49)).sub(press.mul(.012)).add(furrow.mul(.0068)),macro);
+    .add(shale.height.mul(.49)).sub(press.mul(.012)).add(furrow.mul(.0068)),macro).add(cutDepth);
   const closeSlope = delta => TSL.Fn(() => {
     const gradient = delta.toVar();
     const magnify = smoothstep(.0016, .0067, sampleSize).oneMinus().toVar();
     const recess = press.mul(-.009).add(lip.mul(.003)).sub(silt.mul(.0021))
       .add(folds.z.mul(.008)).add(coarse.height.mul(.59)).add(fines.height.mul(.52))
-      .add(furrow.mul(.0023)).sub(crack.mul(.0016)).add(scuffs.x.mul(.0027));
+      .add(furrow.mul(.0023)).sub(crack.mul(.0016)).add(scuffs.x.mul(.0027)).add(cutDepth);
     const grooves = vec2(TSL.dFdx(recess),TSL.dFdy(recess)).toVar();
     // Blend the two slopes themselves through the moss. Taking a
     // difference of unrelated heights across a millimetre of colour
@@ -268,6 +327,6 @@ export function surface(ctx) {
   const basin = smoothstep(.095,.61,silt.add(press.mul(.27)).sub(lip.mul(.18)));
   const moisture = grass.oneMinus().mul(basin).mul(packed.mul(.57).add(.36));
   return relief(ctx, albedo, mix(microRelief, turf, grass),
-    specular.add(flood.mul(.16)), null, max(moisture, flood),
+    specular.add(flood.mul(.16)).add(print.x.mul(.046)), null, max(moisture, flood),
     rainFinish(ctx, q, grass, microRelief, wash, folds), closeSlope);
 }

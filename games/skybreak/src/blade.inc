@@ -36,9 +36,12 @@ static void makeBlades(void) {
       {"other", CW_SURFACE_VEC4},     {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE},
       {"third", CW_SURFACE_VEC4},     {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},
       {"gold", CW_SURFACE_TEXTURE},   {"toe", CW_SURFACE_VEC4},     {"heel", CW_SURFACE_VEC4},
-      {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4},   {"moisture", CW_SURFACE_FLOAT}};
+      {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4},   {"moisture", CW_SURFACE_FLOAT},
+      {"grain", CW_SURFACE_TEXTURE}};
   for (int i = 0; i < GRASSES; ++i)
-    blades[i] = grassSurface(bladeName[i], params, sizeof params / sizeof params[0]);
+    blades[i] = grassSurface(bladeName[i], params, sizeof params / sizeof params[0] - (i != TUSSOCK));
+  if (!cw_surface_set_texture(blades[TUSSOCK], bladeName[TUSSOCK], "grain", soilNoise))
+    CW_FATAL("Missing Skybreak wood grain");
 }
 static t3_mesh *rapids;
 static void bindRiders(t3_material *m, const char *name) {
@@ -92,7 +95,13 @@ static void shadeMeadow(void) {
 }
 static void leaf(P a, Tint c, float flex) {
   vertex(a, c, 0, 0);
-  bend[n - 1] = flex;
+  bend[n - 1] = fminf(flex, 3582.f / 2048);
+}
+// Code 3583 marks loose shale. Reserve 3584 through 4095 for bark. Rigid
+// roots can carry a 32 by 16 grid instead of a wind displacement.
+static void rootVertex(P p, Tint c, int segment, int rib) {
+  vertex(p, c, 0, 0);
+  bend[n - 1] = (3584 + 16 * segment + rib) / 2048.f;
 }
 // Use the exact integer range of two float attributes for four 12-bit
 // channels. Square-root coding preserves detail in the shaded roots and

@@ -39,7 +39,9 @@ export function surface({ TSL, p, base, caster }) {
   const ground = point.xz.sub(p.mapBox.xy).toVar();
   const d = length(delta).toVar();
   const cosine = clamp(dot(normalize(delta), p.sun), 0, 1).toVar();
-  const survey = texture(p.slopes, attribute('relief', 'vec2')).toVar();
+  const contour = attribute('relief', 'vec3');
+  const survey = texture(p.slopes, contour.xy).toVar();
+  const outlet = contour.z.toVar();
   // The first contour follows the same aerial survey as the outer districts.
   const { valley } = streetMaps(TSL, ground.div(3900));
   const sun = cloudLight(TSL, ground, p.field);
@@ -92,22 +94,59 @@ export function surface({ TSL, p, base, caster }) {
   // Snow settles on shelves. Exposed granite interrupts the ice
   // across steep chutes, even along a distant white outline.
   const drift = scree.add(hollow.g.mul(0.121)).add(crowns.r.mul(0.058));
-  const snow = smoothstep(0.693, 0.834, drift);
+  const snow = smoothstep(0.693, 0.834, drift).mul(smoothstep(1560, 2270, h));
   const lake = smoothstep(0.026, 0.125, survey.a).oneMinus();
   const bark = crowns.x.mul(0.98).add(hollow.z.mul(0.7)).add(clump.y.mul(0.54)).add(0.86);
   const fir = vec3(0.022, 0.067, 0.057).mul(max(0.31, bark));
   const pasture = vec3(0.151, 0.209, 0.065).mul(crowns.g.mul(0.35).add(clump.y.mul(0.48)).add(1));
   const rock = mix(vec3(0.124, 0.127, 0.139), vec3(0.239, 0.218, 0.188), clump.y.add(0.5));
   const ice = vec3(0.859, 0.913, 0.989);
-  const biome = mix(mix(mix(fir, pasture, field), rock, stone), ice, snow);
+  const mountain = mix(mix(mix(fir, pasture, field), rock, stone), ice, snow);
+  // The meandering channel opens into a cultivated plain. Terraces
+  // follow the contours. Adjacent farms have independent boundaries
+  // and shelterbelts. Let unresolved field edges disappear into haze.
+  const flat = smoothstep(.36,.92,outlet).mul(smoothstep(250,1060,h).oneMinus()).toVar();
+  const loam = texture(p.field, ground.div(80192)).sub(.5).toVar();
+  const drainage = texture(p.field, ground.yx.div(346500).add(loam.wz.mul(.003))).sub(.5).toVar();
+  const terrace = vec2(h.mul(.00107), h.mul(-.00171));
+  const bend = texture(p.field, ground.div(1379000).add(drainage.xy.mul(.00097))).sub(.5).toVar();
+  const plots = a.mul(vec2(.0053,.00374)).add(terrace).add(bend.wy.mul(7.1))
+    .add(drainage.xy.mul(1.14)).add(loam.zw.mul(.169)).toVar();
+  // Farm sizes and hedge lines change at the old parish boundaries.
+  const north = TSL.floor(plots.y.div(3)).toVar();
+  const phase = texture(p.field,vec2(north.add(.5),17.5).div(256)).level(0).toVar();
+  const east = plots.x.mul(phase.x.mul(.21).add(.844)).add(phase.z.mul(4)).toVar();
+  const farm = texture(p.field,vec2(TSL.floor(east).add(.5),north.add(.5)).div(256)).level(0).toVar();
+  const across = TSL.fract(plots.y.div(3)).toVar();
+  const seam = smoothstep(.28,.67,farm.y).mul(.42).add(.26);
+  const strip = TSL.select(across.lessThan(seam),across.div(seam),across.sub(seam).div(seam.oneMinus()).add(1));
+  const parcels = vec2(east,north.mul(2).add(strip)).toVar();
+  const windbreak = texture(p.field,TSL.floor(parcels).add(.5).div(256)).level(0).toVar();
+  const boundary = abs(TSL.fract(parcels).sub(.5));
+  const shelter = smoothstep(.454,.497,max(boundary.x,boundary.y)).mul(windbreak.r)
+    .mul(smoothstep(14500,26500,d).oneMinus());
+  const oats = mix(vec3(.061,.133,.046),vec3(.241,.192,.094),windbreak.g)
+    .mul(windbreak.w.mul(.57).add(.69)).mul(shelter.mul(-.61).add(1));
+  // A few bright quarry roofs and tracks pick up the sun on the
+  // plain. Their density peaks along the lower margins of the hills.
+  const hamlet = smoothstep(.15,.48,drainage.z.add(bend.y.mul(.91)).add(loam.w.mul(.57)));
+  const walls = smoothstep(.14, .42, hollow.x.add(crowns.w.mul(.47)));
+  const roofs = mix(vec3(.169,.131,.094),vec3(.611,.535,.411),windbreak.w);
+  const bright = roofs.mul(hamlet).mul(walls).mul(smoothstep(18000,39200,d).oneMinus());
+  const crops = mix(fir,oats,smoothstep(-.28,.11,drainage.z.add(loam.y.mul(.81))
+    .add(crowns.z.mul(.42)).add(hollow.w.mul(.49)))).add(bright);
+  const biome = mix(mountain,crops,flat);
   const footprint = ground.sub(p.sun.xz.mul(h.div(p.sun.y)));
   const cloud = cloudLight(TSL, footprint.mul(.53), p.field).mul(.83).add(.17);
   const clear = smoothstep(1870, 3240, h);
-  const intensity = mix(survey.r, survey.g, evening).mul(mix(cloud, 1, clear));
+  // The vertical component of the sun dominates on the plain. The
+  // depth of the pass controls how much light the old folds can block.
+  const sunSide = mix(survey.r, survey.g, evening);
+  const intensity = mix(sunSide,p.sun.y,outlet.mul(.88)).mul(mix(cloud, 1, clear));
   const morning = vec3(2.28, 1.946, 1.541);
   const late = vec3(3.02, 1.977, 1.059);
   const fill = mix(vec3(0.156, 0.251, 0.422), vec3(0.164, 0.212, 0.386), evening);
-  const diffuse = mix(morning, late, evening).mul(intensity).add(fill.mul(survey.b));
+  const diffuse = mix(morning, late, evening).mul(intensity).add(fill.mul(mix(survey.b,.992,outlet)));
   const relief = grain.mul(0.77).add(hollow.z.mul(0.219)).add(crowns.b.mul(0.18));
   const ridge = biome.mul(relief.mul(snow.mul(-0.61).add(1)).add(1)).mul(diffuse);
   // Wind breaks the reflection into patches of smooth and rough water
@@ -126,14 +165,16 @@ export function surface({ TSL, p, base, caster }) {
     .div(6);
   // The dense layer continues over the foothills. Above it, clear
   // high passes and snow peaks keep their local contrast for longer.
-  const thickness = bank.mul(mix(0.000093, 0.000098, evening)).add(0.000013);
+  const thickness = bank.mul(mix(0.000093, 0.000098, evening)).add(0.000013).mul(outlet.mul(-.28).add(1));
   const transmission = exp(d.mul(thickness).negate());
   const range = smoothstep(9700, 39400, d);
   const blue = mix(vec3(0.053, 0.096, 0.157), vec3(0.126, 0.248, 0.423), range);
   const forward = pow(cosine, 5).mul(0.272);
   const veil = mix(blue, blue.mul(vec3(1.073, 0.907, 0.839)), evening);
   const haze = veil.add(mix(vec3(0.73, 0.642, 0.48), vec3(1.43, 0.77, 0.402), evening).mul(forward));
-  const slopes = mix(haze, land, transmission);
+  const air = mix(haze, haze.mul(mix(vec3(1.16,1.08,1.02),
+    vec3(2.32,1.94,1.62),smoothstep(24000,71100,d))),outlet);
+  const slopes = mix(air, land, transmission);
   const color = mix(floor, slopes, blend)
     .mul(vec3(0.97, 1, 1.02))
     .add(vec3(1, 0.89, 0.61).mul(pow(cosine, 13).mul(0.165)));

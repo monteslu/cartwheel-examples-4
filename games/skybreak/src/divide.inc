@@ -51,6 +51,20 @@ static t3_attribute *divideFaces(void) {
   }
   return indices;
 }
+// Keep the high watershed in the east and behind the start. Across
+// the opening drop, the upper valley drains north through a widening
+// outlet. Work on the radial survey itself, so each town and island
+// stays in place and the horizon still moves as the rider descends.
+static float outlet(P dir, float radius) {
+  float x = dir.x * radius, z = dir.z * radius;
+  float north = -.223f * dir.x - .9748f * dir.z;
+  if (north < .28f)
+    return 0;
+  float bank = tuftField(.000077f * x - 3, .000053f * z);
+  float step = tuftField(.000161f * x, .000124f * z + 11.2f);
+  float notch = north + .122f * bank + .042f * step;
+  return turnProgress((notch - .34f) / .504f) * turnProgress((radius - 7410) / 4230.f);
+}
 static void raiseSector(int id, const uint8_t *data, const float *radii, t3_attribute *faces) {
   int u = (id % DIVIDE_SPURS) * DIVIDE_COLUMNS, w = (id / DIVIDE_SPURS) * DIVIDE_DEPTH;
   // Each half of the panorama starts on a sector boundary. Two
@@ -59,9 +73,9 @@ static void raiseSector(int id, const uint8_t *data, const float *radii, t3_attr
   const int panel = u >= DIVIDE_RAYS / 2;
   DivideSector *part = &divide[id];
   t3_attribute *pos = t3_attribute_new(T3_FLOAT32, NULL, DIVIDE_VERTICES, 3);
-  t3_attribute *coords = t3_attribute_new(T3_FLOAT32, NULL, DIVIDE_VERTICES, 2);
+  t3_attribute *coords = t3_attribute_new(T3_FLOAT32, NULL, DIVIDE_VERTICES, 3);
   P *v = pos->array;
-  t3_vec2 *st = coords->array;
+  P *st = coords->array;
   part->start = radii[w];
   part->end = radii[w + DIVIDE_DEPTH] / cosf(3.14159265359f / DIVIDE_SPURS);
   part->peak = 0;
@@ -75,10 +89,21 @@ static void raiseSector(int id, const uint8_t *data, const float *radii, t3_attr
     for (int j = 0; j <= DIVIDE_DEPTH; j++) {
       int row = w + j, off = 2 * (row * DIVIDE_RAYS + k), vertex = j * DIVIDE_STRIDE + i;
       float h = (data[off] + 256 * data[off + 1]) / (float)DIVIDE_STEP;
+      float cut = outlet(dir, radii[row]);
+      // The plain ends at a second watershed. Keep the original
+      // ridgelines, lowering the outer massifs by different amounts
+      // according to where each catchment drains.
+      float run = radii[row];
+      float distant = turnProgress((run - 23400) / 34300);
+      float fault = tuftField(.000081f * dir.x * run + 6.2f, .000055f * dir.z * run - 4.1f);
+      float foothill = turnProgress(.46f + 1.54f * fault);
+      float scale = .068f + .039f * foothill + distant * (.236f + .251f * foothill);
+      float terraces = scale * h + (32 + 72 * foothill) * turnProgress(h / 286.f);
+      h += cut * (terraces - h);
       part->peak = fmaxf(part->peak, h);
       v[vertex] = PT(dir.x * radii[row], h, dir.z * radii[row]);
-      st[vertex] = (t3_vec2){((u + i) * DIVIDE_X + 65.5f - 3840 * panel) / 3968.f,
-                             (row * DIVIDE_Y + 65.5f + 1664 * panel) / 3328.f};
+      st[vertex] = PT(((u + i) * DIVIDE_X + 65.5f - 3840 * panel) / 3968.f,
+                      (row * DIVIDE_Y + 65.5f + 1664 * panel) / 3328.f, cut);
     }
   }
   t3_geometry *geo = t3_geometry_new();

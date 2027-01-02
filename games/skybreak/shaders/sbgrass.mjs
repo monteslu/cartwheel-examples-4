@@ -1,6 +1,6 @@
 import { windOffset } from './sbwind.mjs';
 import { covered } from './sbsample.mjs';
-import { leafSurface, params as leafParams } from './sbblade.mjs';
+import { leafSurface, leafParams } from './sbblade.mjs';
 
 export const name = 'sbgrass';
 export const params = { ...leafParams };

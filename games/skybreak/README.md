@@ -1984,6 +1984,8 @@ node tests/skybreak-four-cross.mjs gl --tour --full
 node tests/skybreak-four-cross.mjs webgpu --lower --late --shoulder --direct --full
 node tests/skybreak-four-cross.mjs gl --lose --full
 node tests/skybreak-four-cross.mjs webgpu --lower --direct --fall
+node tests/skybreak-impressions.mjs gl --midday
+node tests/skybreak-impressions.mjs webgpu --branch
 tests/skybreak-rules.sh --joker | cmp tests/skybreak-joker.inputs -
 node tests/skybreak-four-cross.mjs gl --joker --tour --full
 node tests/skybreak-four-cross.mjs webgpu --joker --lower --late --shoulder --direct --full
@@ -2817,8 +2819,14 @@ The rival’s pace is independent of your position. A clean run through the firs
 three gates can put you alongside at the second jump.
 The rival loads the fork before takeoff, holds the pedals still in the air
 and straightens the bike as the fork settles on landing.
-The wheels turn with the distance travelled along the slope. The rival leaves
-broken tread marks on loose soil, with gaps where the bike leaves the ground.
+The wheels turn with the distance travelled along the slope. Each rear wheel
+records its lateral position, load and slip every 1/64 metre. The same line
+presses a crease into the grass and leaves a tread in the dirt. A sliding
+tyre scuffs out the knobs. Both surfaces have gaps where the bike takes off.
+The game retains half a kilometre per rider and shows only the part already
+ridden at the current replay or rewind tick. Loose shale and exposed roots
+share the light and shadows of the grass. Grain follows the bends of a root
+and mineral veins continue across the faces of a chip.
 Grass roots and stones sit on the rendered trail triangles. The stems and petals
 of alpine flowers bend in the same gusts as the grass. The wheels flatten
 individual tufts along either rider's line. On Cloudspire, the grass
