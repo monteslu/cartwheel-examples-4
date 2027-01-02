@@ -6,7 +6,7 @@ trap 'rm -rf "$dir"' EXIT
 # Use the cartridge's math library to record the full descent. Small
 # libm differences move a tyre off its line over ~10,000 steps. The
 # native test still steers its own bike and verifies the same rules.
-if [[ "${1:-}" == --enduro || "${1:-}" == --four-cross ]]; then
+if [[ "${1:-}" == --enduro || "${1:-}" == --four-cross || "${1:-}" == --joker ]]; then
   "${WASI_CC:-deps/cartwheel-sdk/cart-wgpu/deps/wasi-sdk/bin/clang}" --target=wasm32-wasip1 \
     -std=c11 -O3 -msimd128 -fno-vectorize -ffp-contract=off -fno-fast-math \
     -I games/skybreak/src tests/skybreak-ride.c games/skybreak/src/ride.c -lm \

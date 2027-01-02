@@ -644,7 +644,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
           air || w->airTicks || brake || jump || r->rear || r->washout || lock > .08f);
   r->fastest = fmaxf(r->fastest, w->speed);
   if (r->four.active)
-    runFourCross(r, s);
+    runFourCross(r, s, approachX);
   else
     chaseLine(r);
   if (r->river.rain)

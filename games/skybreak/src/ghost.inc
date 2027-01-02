@@ -283,12 +283,34 @@ _Static_assert(CROSS_FIRST > 2160 / 45 && CROSS_FIRST + CROSS_WORDS * 4 <= FLIP_
 static int crossSlot(const Ride *r) {
   return CROSS_FIRST + CROSS_WORDS * (2 * (r->river.open == LOWER_RIDGE) + !!r->direct);
 }
+// Cloudspire has 24 trick gates. Its older ghosts padded bytes 7..14
+// with zeros. Use that space for four independent winning times without
+// moving a byte of the save. Byte 15 still belongs to the Sweep awards.
+enum { JOKER_START = 7 };
+_Static_assert(JOKER_START > 1080 / 45 / 4 && JOKER_START + 8 == SWEEP_ROW, "Joker overlaps a ghost");
+static int jokerSlot(const Ride *r) {
+  return JOKER_START + 4 * (r->river.open == LOWER_RIDGE) + 2 * !!r->direct;
+}
 static int crossBest(const RecordBook *book, const Ride *r) {
+  if (r->four.joker.active) {
+    const uint8_t *time = book->tricks[CLOUDSPIRE] + jokerSlot(r);
+    return time[0] | time[1] << 8;
+  }
   return book->flips[ICEFALL][crossSlot(r)];
 }
 static bool storeCross(RecordBook *book, const Ride *r) {
   if (!r->four.active || r->practice || (r->phase != FIRST && r->phase != SECOND) || r->river.time <= 0)
     return false;
+  if (r->four.joker.active) {
+    int old = crossBest(book, r);
+    if (r->phase != FIRST || !r->four.joker.clear[OPPONENTS] || r->river.time > UINT16_MAX ||
+        (old && old <= r->river.time))
+      return false;
+    uint8_t *time = book->tricks[CLOUDSPIRE] + jokerSlot(r);
+    time[0] = (uint8_t)r->river.time;
+    time[1] = (uint8_t)(r->river.time >> 8);
+    return true;
+  }
   uint16_t *row = book->flips[ICEFALL] + crossSlot(r);
   if (row[1] == 0 || r->four.place < row[1])
     row[1] = r->four.place;
@@ -503,7 +525,7 @@ static bool storeRace(RecordBook *book, const Recording *r, const Ride *bike) {
   int offset = firstSample(k);
   if (r->last == bike->tick && r->count == length(k) / STEP_M && offset + r->count <= ALL_LINES) {
     memcpy(book->lines + offset, r->sample, r->count * sizeof(uint16_t));
-    memcpy(book->tricks[k], r->tricks, SWEEP_ROW);
+    memcpy(book->tricks[k], r->tricks, k == CLOUDSPIRE ? JOKER_START : SWEEP_ROW);
     book->tricks[k][SWEEP_ROW] = (book->tricks[k][SWEEP_ROW] & ~3u) | (r->tricks[SWEEP_ROW] & 3u);
     memcpy(book->flips[k] + 1, r->flips + 1, (length(k) / 45) * sizeof r->flips[0]);
     book->time[k] = bike->tick;
@@ -532,6 +554,8 @@ static bool readLap(GhostLap *lap, const RecordBook *book, int k) {
   if (tick != book->time[k])
     return false;
   memcpy(lap->tricks, book->tricks[k], TRICK_BYTES);
+  if (k == CLOUDSPIRE)
+    memset(lap->tricks + JOKER_START, 0, SWEEP_ROW - JOKER_START);
   lap->tricks[SWEEP_ROW] &= 3u;
   lap->count = count;
   memset(lap->flips, 0, sizeof lap->flips);

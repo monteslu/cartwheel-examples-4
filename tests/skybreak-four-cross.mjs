@@ -9,16 +9,20 @@ import { checkWorld } from './lib/skybreak-frame.mjs';
 const gpu = process.argv[2] || 'webgpu';
 const want = name => process.argv.includes('--' + name);
 const camera = want('shoulder') ? 1 : want('chase') ? 2 : 0;
-const tag = 'skybreak-four-cross';
+const dq = want('dq'), joker = dq || want('joker');
+const tag = joker ? 'skybreak-joker' : 'skybreak-four-cross';
 const dir = join(ROOT, 'out', tag);
 mkdirSync(dir, { recursive: true });
 const direct = want('direct');
 const film = want('film'), full = want('full'), upper = !want('lower');
 const fall = want('fall'), lateBrake = want('lose');
+const branch = !joker || dq ? 0 : upper ? (direct ? 1 : 2) : (direct ? 3 : 4);
+assert.ok(!dq || (full && !fall && !film));
+assert.ok(!joker || !lateBrake);
 assert.ok(!fall || (!film && !lateBrake));
 assert.ok(!lateBrake || (full && (upper || direct) && !film));
 const prefix = [upper ? 'summit' : 'lower', direct ? 'direct' : 'assisted', want('late') ? 'late' : 'day', ['helmet', 'shoulder', 'chase'][camera]].join('-') +
-  (fall ? '-fall' : lateBrake ? '-brake' : '');
+  (dq ? '-dq' : fall ? '-fall' : lateBrake ? '-brake' : '');
 const source = cartPath('skybreak');
 const scratch = full ? mkdtempSync(join(tmpdir(), tag + '-')) : null;
 let cart;
@@ -38,6 +42,10 @@ async function mark(key, expect = {}) {
   await cart.shot(file);
   console.log(key, ...['phase', 'openRidge', 'tick', 'distance', 'x', 'velocity', 'riverGap',
     'crossPlace', 'crossPasses', 'crossWheel', 'camera', 'direct', 'riverTime', 'tapStage', 'brakeTaps', 'crossRed', 'crossTeal', 'crossAmber', 'memoryPages'].map(k => +s[k]?.toFixed(2)));
+  if (joker) {
+    console.log('J', s.joker, s.jokerNext, s.jokerEntry, s.jokerDone, s.jokerRed, s.jokerTeal, s.jokerAmber);
+    if (!['menu', 'normal'].includes(key)) assert.equal(s.joker, 1);
+  }
   if (s.phase === 1) checkWorld(file);
   for (const [k, v] of Object.entries(expect)) assert.equal(s[k], v, key + ' ' + k);
   assert.ok(s.memoryPages < 16384);
@@ -51,6 +59,11 @@ async function grid(cold = false) {
   await tap('south');
   const init = await read();
   assert.equal(init.fourCross, 1);
+  if (joker) {
+    assert.equal(init.joker, 0);
+    await tap('select');
+    assert.equal((await read()).joker, 1);
+  }
   if (!upper) await tap('down');
   if (direct !== !!init.direct) await tap('north');
   if (want('late') !== !!init.sunset) await tap('right');
@@ -75,12 +88,16 @@ async function race() {
   const change = (t, p = {}) => events.set(t, { ...events.get(t), ...p });
   const trace = readFileSync(join(ROOT, 'tests', tag + '.inputs'), 'utf8').trim()
     .split('\n').map(row => row.split(' ').map(Number));
-  for (const [hill, control, t, axis, down, brake] of trace)
-    if (hill === +upper && control === +direct)
-      change(t, { left: axis < 0, right: axis > 0, down: !!down, north: !!brake });
+  for (const [hill, control, ...row] of trace) {
+    if (hill !== +upper || control !== +direct || (joker && row.shift() !== branch)) continue;
+    const [t, axis, down, brake] = row;
+    change(t, { left: axis < 0, right: axis > 0, down: !!down, north: !!brake });
+  }
   assert.ok(events.has(0));
   const marks = upper ? [35, 110, 228, 337, 396, 446, 503, 609, 715, 902, 1061, 1188, 1247] :
     [30, 102, 204, 369, 473, 575, 624, 744, 851, 1017, 1156, 1268, 1402, 1500, 1549];
+  const pair = [0, 277, 789, 1193, 1523][branch], clear = [0, 306, 829, 1245, 1540][branch];
+  if (branch) marks.push(pair, clear);
   if (!film && !fall && !lateBrake) for (const t of marks) change(t);
   // Brake too early on the last approach or steer off the cliff.
   // Remove every later correction from the winning line.
@@ -107,6 +124,10 @@ async function race() {
       await drive(steps);
       const s = await mark(t, { phase: 1, tick: t, fourCross: 1 });
       assert.ok(s.crossPlace > 0 && s.crossPlace <= 4);
+      if (joker) {
+        assert.equal(s.jokerDone, branch && t >= clear ? branch : 0);
+        if (t === pair) assert.equal(s.jokerEntry, branch);
+      }
     }
     Object.assign(pad, events.get(t));
     tick = t;
@@ -116,7 +137,7 @@ async function race() {
     run(86, {});
     // Keep the entire finish on screen. The lower course is won by
     // five centimetres in Direct. Use Camera to inspect the two chips.
-    if (!upper && direct) {
+    if (!joker && !upper && direct) {
       run(3, { r: true });
       run(126, {});
     }
@@ -136,6 +157,16 @@ async function race() {
     for (const key of ['crossRed', 'crossTeal', 'crossAmber']) assert.notEqual(live[key], reset[key]);
     return;
   }
+  if (dq) {
+    const lost = await mark('rank', { phase: 3, fourCross: 1, riverBest: 0, jokerDone: 0,
+      jokerNext: upper ? 3 : 4, jokerEntry: 0, crossPlace: 4 });
+    if (upper) assert.ok(lost.riverGap > 0, 'First across the line still loses without a Joker');
+    await tap('r');
+    await mark('review', { phase: 3, finishShot: 1 });
+    await tap('west');
+    await mark('again', { phase: 0, fourCross: 1, tick: 0, riverBest: 0, jokerDone: 0, jokerNext: 0 });
+    return;
+  }
   if (lateBrake) {
     const lost = await mark('rank', { phase: 3, fourCross: 1, crossPlace: direct ? 2 : 3,
       tick: upper ? (direct ? 1278 : 1301) : 1579, riverBest: 0 });
@@ -149,10 +180,14 @@ async function race() {
     return;
   }
   const result = await mark('finish', { phase: 2, fourCross: 1, crossPlace: 1,
-    tick: upper ? (direct ? 1264 : 1270) : (direct ? 1577 : 1573) });
+    tick: joker ? [0, 1295, 1292, 1593, 1587][branch] : upper ? (direct ? 1264 : 1270) : (direct ? 1577 : 1573) });
+  if (joker) {
+    assert.equal(result.jokerDone, branch);
+    for (const key of ['jokerRed', 'jokerTeal', 'jokerAmber']) assert.ok(result[key] > 0);
+  }
   assert.ok(result.riverGap > 0 && result.crossPasses >= 3);
   assert.equal(result.riverBest, result.riverTime);
-  if (!film || upper || !direct) await tap('r');
+  if (joker || !film || upper || !direct) await tap('r');
   await mark('photo', { phase: 2, finishShot: result.riverGap <= 2.25 ? 3 : 1 });
   await tap('west');
   await mark('retry', { phase: 0, crossPlace: 4, riverBest: result.riverTime, fourCross: 1 });
@@ -160,6 +195,12 @@ async function race() {
     await cart.close();
     cart = null;
     assert.equal((await grid(true)).riverBest, result.riverTime);
+    if (joker) {
+      await tap('select');
+      await mark('normal', { joker: 0, fourCross: 1, riverBest: 0 });
+      await tap('select');
+      await mark('back', { joker: 1, fourCross: 1, riverBest: result.riverTime, jokerNext: 0, jokerDone: 0 });
+    }
     await tap('up');
     await mark('alternate', { fourCross: 1, openRidge: upper ? 1 : 2, riverBest: 0 });
     await tap('up');

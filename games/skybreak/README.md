@@ -6,7 +6,10 @@ Choose **Four Cross** on the title screen. You start fourth on a
 rolling descent. Follow Red, Teal or Amber through the first bend
 and use the slipstream to pull alongside before the jump.
 
-[Watch both races](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.72.0/skybreak-four-cross-0.72.0.mp4) · [Four Cross controls](#four-cross)
+For [Joker](#joker), press **Select** on the Four Cross grid.
+Ride between both pairs of gold flags at one fork, then beat the pack.
+
+[Watch the Sun Bowl trails](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.73.0/skybreak-meadow-trails-0.73.0.mp4) · [Watch both races](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.72.0/skybreak-four-cross-0.72.0.mp4) · [Four Cross controls](#four-cross)
 
 Choose **Open Ridge**, then press **Select** for **Enduro**.
 Race Red down all 3.75 km of Crownline in one go. The summit
@@ -1598,6 +1601,27 @@ Each hill and steering mode keeps its own best placing, win count and
 fastest winning time. A checkpoint restart is practice. It preserves
 the positions and speed of all four bikes and leaves the records alone.
 
+### Joker
+
+Press **Select** or squeeze the **left trigger** on the Four Cross
+grid. Use the same control to return to the normal race. Every rider
+needs to take one gold fork. Sun Bowl has three chances and Open
+Ridge has four.
+
+* Follow the **left** or **right** call to the side trail. The first
+  pair of flags has a single black stripe. Aim the centre of the bike
+  between the poles. Your bars can brush the cloth.
+* Once the display says **EXIT**, steer between the double stripes
+  on the same trail. A jump through the flags counts. Watch for
+  **CLEAR** before you cut back across the grass.
+* A missed pair costs one chance. If the pack blocks the early fork,
+  set up for the next one. Skip every fork and you are disqualified
+  even if you reach the finish first.
+
+The gold numbers on the results board show which fork each rider
+completed. Best wins are separate for each hill and steering mode.
+A checkpoint restart restores all four riders' progress in practice.
+
 ## Enduro
 
 Choose **Open Ridge** on the title screen. On either meadow grid,
@@ -1953,6 +1977,11 @@ node tests/skybreak-four-cross.mjs gl --tour --full
 node tests/skybreak-four-cross.mjs webgpu --lower --late --shoulder --direct --full
 node tests/skybreak-four-cross.mjs gl --lose --full
 node tests/skybreak-four-cross.mjs webgpu --lower --direct --fall
+tests/skybreak-rules.sh --joker | cmp tests/skybreak-joker.inputs -
+node tests/skybreak-four-cross.mjs gl --joker --tour --full
+node tests/skybreak-four-cross.mjs webgpu --joker --lower --late --shoulder --direct --full
+node tests/skybreak-four-cross.mjs gl --dq --direct --full
+node tests/skybreak-four-cross.mjs gl --joker --fall --chase
 ```
 
 The Enduro test rides all four sectors, checks both riders at every

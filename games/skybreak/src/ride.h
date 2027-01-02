@@ -30,7 +30,16 @@ typedef struct {
   float s, rate, line, speed, prior, bank, crank, tuck;
   int pump, time;
 } Challenger;
+// A joker line earns its stamp by crossing both pairs of poles on
+// one fork. Rider indices 0..2 are the opponents, 3 is the player.
 typedef struct {
+  float entry, first, exit, last, halfWidth;
+} JokerLine;
+typedef struct {
+  int active, choice[FIELD], entry[FIELD], clear[FIELD], notice, missed;
+} Joker;
+typedef struct {
+  Joker joker;
   Challenger rider[OPPONENTS];
   int active, leader, wheel, nearest, gains, change, timer, place;
   float gap;
@@ -277,6 +286,11 @@ void startRidge(Ride *r);
 void startBowl(Ride *r);
 void startEnduro(Ride *r);
 void startFourCross(Ride *r, bool upper);
+void startJoker(Ride *r, bool upper);
+int jokerCount(const Ride *r);
+const JokerLine *jokerLine(const Ride *r, int index);
+bool missedJoker(const Ride *r, int rider);
+void passJoker(Ride *r, int rider, float start, float finish, float x0, float x1);
 void startPursuit(Ride *r, int carryCm);
 float ridgeMeadow(float s);
 float ridgeLimit(float s, int side);

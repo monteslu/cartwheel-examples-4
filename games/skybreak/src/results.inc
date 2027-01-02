@@ -23,6 +23,7 @@ static void resultHeader(const char *outcome, cw_color ink) {
   static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT", "TRAIL"};
   label(heavy,
         g.trap.id        ? "SPEED TRAP"
+        : g.four.joker.active ? "JOKER"
         : g.four.active  ? "FOUR CROSS"
         : g.river.open   ? duelNames[duelID(&g)]
         : g.river.active ? (g.river.rain   ? "AFTER RAIN"

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.75.0
+
+**Skybreak** adds Joker to Four Cross. Press **Select** on the grid.
+Pick a fork, thread the single and double stripes, and get to the
+finish before the other three riders. They need a clean fork too.
+If you miss one, watch for the next opening.
+
+Gold flags move in the wind and bend when a rider clips them.
+The results show each rider’s fork. Sun Bowl and Open Ridge keep
+separate winning times for Direct and Assisted steering.
+
 ## 0.74.0
 
 **Foreshore** adds Knockout. Start with five riders on the 1.12 km

@@ -214,6 +214,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-enduro.inc"
 #include "skybreak-four-cross.inc"
 #include "skybreak-meadows.inc"
+#include "skybreak-joker.inc"
 #include "../games/skybreak/src/showdown.inc"
 #include "skybreak-showdown.inc"
 #include "skybreak-edge.inc"
@@ -223,6 +224,10 @@ static int choices(int mask, int output, int mode) {
 
 int main(int argc, char **argv) {
   checkOpening();
+  if (argc == 2 && !strcmp(argv[1], "--joker")) {
+    checkJoker(true);
+    return 0;
+  }
   if (argc == 2 && !strcmp(argv[1], "--four-cross")) {
     checkFourCross(true);
     return 0;
@@ -273,6 +278,7 @@ int main(int argc, char **argv) {
     checkEnduro(false);
     checkFourCross(false);
     checkMeadows();
+    checkJoker(false);
     checkShowdown();
     checkEdge();
     checkNotches();

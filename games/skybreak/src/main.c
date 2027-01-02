@@ -51,7 +51,10 @@ static bool atLine(void) { return g.phase == FIRST || g.phase == SECOND; }
 static bool resultView;
 enum { PHOTO = 3 };
 static float photoTilt, photoZoom;
-static bool closeDuel(void) { return g.river.active && atLine() && fabsf(g.river.margin) <= 2.25f; }
+static bool closeDuel(void) {
+  return g.river.active && atLine() && fabsf(g.river.margin) <= 2.25f &&
+         !missedJoker(&g, OPPONENTS) && !missedJoker(&g, g.four.leader);
+}
 
 #include "ghost.inc"
 #include "pacer.inc"
@@ -666,9 +669,12 @@ static void duelGrid(int id) {
   raceShell = shellRank(records, directSelected);
   podiumTime = finishHidden = finishShot = 0;
 }
-static void crossGrid(bool upper) {
+static void crossGrid(bool upper, bool joker) {
   selectRoute(CROWNLINE);
-  startFourCross(&g, upper);
+  if (joker)
+    startJoker(&g, upper);
+  else
+    startFourCross(&g, upper);
   g.phase = SELECT;
   g.direct = directSelected;
   g.jersey = jerseyRank(records, g.route, g.direct);
@@ -706,7 +712,7 @@ static void chooseDescent(int item, void *u) {
   cw_shell_start(1);
   enteringEvent = true;
   if (item == 3) {
-    crossGrid(true);
+    crossGrid(true, false);
     return;
   }
   if (item == 2) {
@@ -880,9 +886,12 @@ static void fixed(void *u, double dt) {
       selectRoute(CROWNLINE);
       return;
     }
-    if (g.river.open && !g.four.active && !pursuit.leg && cw_action_just_pressed(0, enduroTrigger)) {
-      duelGrid(wholeRidge(&g) ? OPEN_RIDGE : ENDURO);
-      hitSound(PAWL, .55f, wholeRidge(&g) ? 1.52f : .91f, 0);
+    if (g.river.open && !pursuit.leg && cw_action_just_pressed(0, enduroTrigger)) {
+      if (g.four.active)
+        crossGrid(g.river.open == UPPER_RIDGE, !g.four.joker.active);
+      else
+        duelGrid(wholeRidge(&g) ? OPEN_RIDGE : ENDURO);
+      hitSound(PAWL, .55f, wholeRidge(&g) || g.four.joker.active ? 1.52f : .91f, 0);
       return;
     }
     int step = tap[4] || tap[8] ? 1 : tap[9] ? -1 : 0;
@@ -898,7 +907,7 @@ static void fixed(void *u, double dt) {
       if (g.trap.id)
         trapGrid(1 + (g.trap.id - 1 + step + TRAPS) % TRAPS);
       else if (g.four.active)
-        crossGrid((g.river.open == UPPER_RIDGE) != !!step);
+        crossGrid((g.river.open == UPPER_RIDGE) != !!step, g.four.joker.active);
       else if (g.river.open) {
         int id = duelID(&g);
         if (pursuit.leg == 1)
@@ -1062,7 +1071,7 @@ static void fixed(void *u, double dt) {
         hitSound(PAWL, .56f, 1.18f, 0);
       }
     } else if (g.four.active && atLine() && tap[4]) {
-      crossGrid(g.river.open == UPPER_RIDGE);
+      crossGrid(g.river.open == UPPER_RIDGE, g.four.joker.active);
     } else if (g.river.open && atLine() && tap[4]) {
       duelGrid(duelID(&g));
     } else if (g.river.active && !showdown.round && atLine() && tap[4]) {
@@ -1079,6 +1088,8 @@ static void fixed(void *u, double dt) {
       bool river = g.river.active;
       if (g.trap.id)
         startTrap(&g, g.trap.id);
+      else if (g.four.joker.active)
+        startJoker(&g, g.river.open == UPPER_RIDGE);
       else if (g.four.active)
         startFourCross(&g, g.river.open == UPPER_RIDGE);
       else if (river && wholeRidge(&g))
@@ -1157,8 +1168,19 @@ static void fixed(void *u, double dt) {
     // The click precedes the sweet spot by one typical reaction time.
     bool approaching = g.jump.id && !g.jump.launch && !g.jump.landing && ticksToLip(&g) > 13;
     bool descending = pumpWindow(&g);
+    int fork = g.four.joker.choice[OPPONENTS];
+    int firstPost = g.four.joker.entry[OPPONENTS];
     float priorTip = g.tap.rotation;
     advance(&g, g.scope ? 0 : steer, held[2] && !g.scope, held[3], tap[4] && !g.scope);
+    if (g.four.joker.active && g.phase == RACING) {
+      const Joker *j = &g.four.joker;
+      bool entry = j->entry[OPPONENTS] && !firstPost;
+      bool stamp = firstPost && j->clear[OPPONENTS];
+      if (entry || stamp || fork != j->choice[OPPONENTS]) {
+        hitSound(PAWL, .57f, stamp ? 1.81f : entry ? 1.24f : .72f, 0);
+        cw_input_rumble(0, stamp ? .37f : .08f, entry ? .23f : .42f, stamp ? 116 : 54);
+      }
+    }
     if (g.tap.lock > 0)
       g.lockedDistance += g.tap.lock * (wheelDistance(g.s) - wheelDistance(oldS));
     if (g.tap.stage == TIP_SQUEEZE && priorTip < TIP_START && g.tap.rotation >= TIP_START) {
@@ -1385,6 +1407,13 @@ static void init(void *u) {
   cw_debug_i32("game.river", &g.river.active);
   cw_debug_i32("game.openRidge", &g.river.open);
   cw_debug_i32("game.fourCross", &g.four.active);
+  cw_debug_i32("game.joker", &g.four.joker.active);
+  cw_debug_i32("game.jokerNext", &g.four.joker.choice[OPPONENTS]);
+  cw_debug_i32("game.jokerEntry", &g.four.joker.entry[OPPONENTS]);
+  cw_debug_i32("game.jokerDone", &g.four.joker.clear[OPPONENTS]);
+  cw_debug_i32("game.jokerRed", &g.four.joker.clear[0]);
+  cw_debug_i32("game.jokerTeal", &g.four.joker.clear[1]);
+  cw_debug_i32("game.jokerAmber", &g.four.joker.clear[2]);
   cw_debug_i32("game.crossPlace", &g.four.place);
   cw_debug_i32("game.crossWheel", &g.four.wheel);
   cw_debug_i32("game.crossPasses", &g.four.gains);

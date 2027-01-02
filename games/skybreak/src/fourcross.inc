@@ -42,6 +42,7 @@ void startFourCross(Ride *r, bool upper) {
   r->river.margin = -f->gap;
   followWheel(r);
 }
+#include "joker.inc"
 static float slipstream(Ride *r, float drive, bool brake) {
   FourCross *f = &r->four;
   float best = 0, slow = 0;
@@ -80,6 +81,9 @@ static void planCross(Ride *r, int id, float *aim, float *force) {
   const float width[] = {.68f, .43f, .57f};
   float curve = ridgeApex(s + anticipation[id]);
   float wanted = width[id] * curve + .31f * sinf(.18f * s + id * 2.34f);
+  float commit = 0;
+  if (f->joker.active)
+    wanted = jokerAim(r, id, wanted, &commit);
   float target = wanted, pace = 0, wake = 0;
   float low = .83f - raceRim(s, -1), high = raceRim(s, 1) - .83f;
   for (int j = 0; j < FIELD; j++) {
@@ -104,7 +108,14 @@ static void planCross(Ride *r, int id, float *aim, float *force) {
     if (draft > wake) {
       wake = draft;
       // Stay on a wheel until the closing speed demands a pass.
-      target = wanted + .71f * draft * open * (x - wanted);
+      target = wanted + .71f * draft * open * (1 - commit) * (x - wanted);
+    }
+    if (commit > .51f && gap > 0 && gap < 4.22f) {
+      // Surrender a little speed if the pass would squeeze us out of
+      // the marked line. Set up to follow the leader through instead.
+      float blocked = 1 - ease(fabsf(wanted - predict), .64f, 1.57f);
+      float queue = c->speed > 0 ? fmaxf(0, change + 3.8f - gap) : 0;
+      pace = fmaxf(pace, fminf(6.7f, queue * 4.3f) * blocked * commit);
     }
     if (gap > 0)
       pace = fmaxf(pace, (1 - ease(fabsf(dx), .26f, .93f)) *
@@ -255,7 +266,7 @@ static void clearBars(Ride *r, const float before[OPPONENTS]) {
 static int crossTime(int tick, float prior, float current, float line) {
   return (int)roundf((tick - 1 + (line - prior) / (current - prior)) * (1000.f / 60));
 }
-static void runFourCross(Ride *r, float previous) {
+static void runFourCross(Ride *r, float previous, float entryX) {
   FourCross *f = &r->four;
   float before[OPPONENTS], aim[OPPONENTS], thrust[OPPONENTS];
   for (int i = 0; i < OPPONENTS; ++i) {
@@ -265,7 +276,17 @@ static void runFourCross(Ride *r, float previous) {
   for (int i = 0; i < OPPONENTS; ++i)
     moveCross(r, i, aim[i], thrust[i]);
   clearBars(r, before);
+  if (f->joker.active) {
+    if (f->joker.notice)
+      --f->joker.notice;
+    for (int i = 0; i < OPPONENTS; ++i) {
+      Challenger *c = &f->rider[i];
+      passJoker(r, i, c->prior, c->s, before[i], c->line);
+    }
+    passJoker(r, OPPONENTS, previous, r->s, entryX, r->x);
+  }
   float line = raceLine(r);
+  bool disqualified = missedJoker(r, OPPONENTS);
   bool finish = r->s >= line && r->phase == RACING;
   if (finish)
     r->river.time = crossTime(r->tick, previous, r->s, line);
@@ -283,19 +304,21 @@ static void runFourCross(Ride *r, float previous) {
       if (c->s < line)
         c->time = 0;
     }
-    if (c->time ? (!leader->time || c->time < leader->time) : (!leader->time && c->s > leader->s))
+    bool ahead = c->time ? (!leader->time || c->time < leader->time) : (!leader->time && c->s > leader->s);
+    bool missed = missedJoker(r, i);
+    if (missed != missedJoker(r, first) ? !missed : ahead)
       first = i;
     float distance = fabsf(gapAlong(r->s, c->s));
     if (distance < closest) {
       closest = distance;
       f->nearest = i;
     }
-    if (finish ? c->s > line : c->s > r->s)
+    if (missed != disqualified ? !missed : c->s > (finish ? line : r->s))
       ++rank;
   }
   if (finish) {
     r->s = line;
-    r->phase = rank == 1 ? FIRST : SECOND;
+    r->phase = rank == 1 && !disqualified ? FIRST : SECOND;
     f->nearest = first;
   }
   f->leader = first;
