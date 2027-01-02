@@ -200,5 +200,14 @@ export function material(ctx, moving, shade) {
   const reach = moving ? smoothstep(.42,1.4,bind.y).mul(-.93).add(1.34) : mix(1.13, .41, shell);
   const moisture = environment.mul(.68).add(glint.mul(p.beam));
   const wet = spatter(TSL, p, bind, coated, light, moisture, reach);
-  return { position: rig.position, output: vec4(mix(wet, lens, glass), 1) };
+  // Only the actual foreground tyre has a positive finish.w. Resolve
+  // the rolling tread along its tangent. At the silhouette that tangent
+  // points into the lens, so its projected travel falls away to zero.
+  let motion = 1;
+  if (!moving) {
+    const radius = modelWorldMatrix.mul(vec4(0, bind.y, bind.z, 0)).xyz;
+    const projected = clamp(dot(radius, eye).div(max(.08, TSL.length(radius))), 0, 1);
+    motion = mix(1, projected.mul(.073).add(.043), max(0, p.finish.w));
+  }
+  return { position: rig.position, output: vec4(mix(wet, lens, glass), motion) };
 }

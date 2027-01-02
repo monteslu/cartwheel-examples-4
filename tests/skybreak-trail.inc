@@ -17,6 +17,11 @@ static void checkTrail(void) {
         int guide = r.guide.airTicks, flight = r.guide.span;
         r.crouch = tuck;
         advance(&r, 0, true, false, false);
+        // The change of view after a landing must stay inside the
+        // travel available to the rider's arms, even on the headwalls.
+        assert(fabsf(r.shoulders.forward.shift) <= .16f && fabsf(r.shoulders.forward.rate) < 3);
+        assert(fabsf(r.shoulders.across.shift) <= .094f && fabsf(r.shoulders.across.rate) < 2);
+        assert(fabsf(r.shoulders.down.shift) <= .103f && fabsf(r.shoulders.down.rate) < 3);
         if (air)
           assert(r.bike.airTicks == (air + 1 == span ? 0 : air + 1));
         if (guide)

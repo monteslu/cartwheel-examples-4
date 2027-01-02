@@ -1,4 +1,4 @@
-import { covered } from './sbsample.mjs';
+import { covered, trailRange } from './sbsample.mjs';
 // Long grass on the far folds. At a grazing angle the lens sees
 // successive tips and stems even when the ground is a pixel wide.
 import { crossHill, sprig } from './sbwind.mjs';
@@ -28,6 +28,6 @@ export function surface({ TSL, p, base, caster }) {
   const tint = vec3(.71,.65,.25).mul(rim.mul(stem.y).mul(smoothstep(0,.19,leaf.w))).add(1);
   const wash = vec3(.38,.223,.125).mul(p.moisture).oneMinus();
   const range = length(cameraPosition.sub(positionWorld));
-  const mask = p.focus.mul(smoothstep(0, 25, range).oneMinus()).oneMinus();
+  const mask = trailRange(TSL, range, p.focus);
   return { position, output: vec4(leaf.rgb.mul(tint).mul(wash).mul(base.color.rgb).add(base.emissive), mask) };
 }

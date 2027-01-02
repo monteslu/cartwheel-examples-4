@@ -1912,15 +1912,17 @@ static void view(void) {
   float bank = headBank(s) * (cameraMode == HELMET ? 1 : .42f);
   if (cameraMode == HELMET) {
     float hips = g.phase == RACING ? .058f * tanhf(.44f * g.slide) + .033f * g.lean : 0;
+    hips += g.shoulders.across.shift;
     eyePos = add(eyePos, lateral(angle, -.94f * bank + hips + .063f * sway));
+    eyePos = add(eyePos, along(angle, g.shoulders.forward.shift * cosf(pitch)));
     facing += .025f * sway;
-    pitch += .009f * breath;
+    pitch += .009f * breath + .216f * g.tap.pitch;
     bank -= .011f * sway;
   }
   float x = eyePos.x, z = eyePos.z;
   float y = p.y + 1.62f + .43f * grade + g.height;
   if (cameraMode == HELMET)
-    y += .023f * breath;
+    y += .023f * breath - g.shoulders.down.shift - g.shoulders.forward.shift * sinf(pitch);
   pitch += .39f * g.compression - .36f * climb;
   y -= .43f * g.compression + .22f * g.tuck;
   bool observing = g.scope && g.phase == RACING && !replay && !resultView;
@@ -1945,6 +1947,19 @@ static void view(void) {
     float liftAngle = g.trail ? g.bike.pitch : .16f * g.height * 1.65f;
     pose(player, slope - climb + diveAngle - liftAngle, -angle - yawSlip, spin,
          bankLean - bankAngle(s) + .4f * sinf(spin * 3.141593f));
+    if (g.tap.pitch > 0) {
+      // Pivot the bike around the rider, keeping the centre of mass
+      // on the arc the two wheels would follow with the brake off.
+      P pivot = PT(0, .92f, -.176f);
+      P axis = t3_vec3_apply_quat(pivot, player->quaternion);
+      t3_quat tip = t3_quat_from_axis_angle(PT(1, 0, 0), -g.tap.pitch);
+      t3_object_set_quaternion(player, t3_quat_multiply(player->quaternion, tip));
+      P delta = difference(axis, t3_vec3_apply_quat(pivot, player->quaternion));
+      px += delta.x;
+      py += delta.y;
+      pz += delta.z;
+      t3_object_set_position(player, px, py, pz);
+    }
     if (g.drift) {
       // Yaw in the slope plane before leaning. Rotating around the
       // leaned seat tube would lever the back tyre off the ground.
@@ -1995,7 +2010,7 @@ static void view(void) {
       offset -= (close ? 1.68f : 2.1f) * reveal * mountainSide();
       above -= .44f * reveal + .31f * g.tuck;
       if (g.trail) {
-        float flight = turnProgress((g.bike.span - 30) / 45.f) * turnProgress(g.height / 1.19f);
+        float flight = airborneOrbit();
         float slide = flight * mountainSide();
         reveal += .64f * flight;
         offset -= (close ? 1.65f : 2.57f) * slide;
@@ -2205,8 +2220,7 @@ static void view(void) {
     cw_surface_set_float(parkMaterial, "sbcrown", "moisture", wet);
   cw_surface_set(trailMaterial, "sbtread", "runoff",
                  (float[]){wetStart, span > 0 ? 1 / span : 0, wet ? wheelDistance(g.rival) : 0}, 3);
-  // The resolve pass uses coverage for close focus only while
-  // looking through the stationary rider's long lens.
+  // The stationary long lens uses the range channel for close focus.
   float focus = observing && g.scope > 1 ? 1 : 0;
   for (int i = 0; i < GRASSES; ++i)
     cw_surface_set_float(blades[i], bladeName[i], "focus", focus);
@@ -2306,7 +2320,7 @@ static void view(void) {
   t3_renderer_reset_bindings(render);
   cw_render3d_window_target(render);
   wetLens(helmetWheel->visible && !resultView, forward, right, up);
-  exposeTrail(PT(x, y, z), forward, right, up, angle);
+  exposeTrail(forward, right, up, angle);
   t3_renderer_render(render, resolve, screen);
 }
 static void shutdownGame(void *u) {

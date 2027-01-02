@@ -18,6 +18,12 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Above the city on Crownline](games/skybreak/art/launch.jpg)
 
+Choose **Open Ridge** and try a **brake tap** on a long jump.
+Centre the bars, squeeze **Brake** and release in the green.
+Pump the landing to carry more speed into the next bend.
+
+[Watch the brake taps on Sun Bowl](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.68.0/skybreak-brake-tap-0.68.0.mp4) · [How to land one](games/skybreak/README.md#brake-tap)
+
 Choose **Open Ridge**, then press **Display** for **Pursuit**.
 Win the summit race by a metre and you start a metre ahead on the
 lower ridge. Finish behind and you have 755 metres to catch Red.

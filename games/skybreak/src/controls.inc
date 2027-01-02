@@ -74,15 +74,23 @@ static void fitControls(void) {
                  (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
   cw_surface_set(controlsMaterial, "sbpilot", "sky", (float[]){day.sky.r, day.sky.g, day.sky.b}, 3);
 }
+// The helmet lens compresses distance to the grips. Shift rim, cables
+// and bars in a common coordinate frame so their motion agrees.
+static P gripOffset(void) {
+  Shoulders *body = &g.shoulders;
+  return PT(-.316f * body->across.shift, .244f * body->down.shift + .123f * body->forward.shift,
+            .278f * body->forward.shift);
+}
 static void pullLevers(float turn, float roll, float lift) {
   float pull = g.brakePull;
   float compress = tanhf(g.compression * 11);
   P stem = PT(.156f * turn, -.262f + .000543f * lift, -.402f - .014f * g.tuck);
-  stem = add(eye->base.position, t3_vec3_apply_quat(mul(stem, barScale), eye->base.quaternion));
+  stem = add(mul(stem, barScale), gripOffset());
+  stem = add(eye->base.position, t3_vec3_apply_quat(stem, eye->base.quaternion));
   t3_object_set_position(controls, stem.x, stem.y, stem.z);
   t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), -roll));
   q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(0, 1, 0), -.58f * turn));
-  q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(1, 0, 0), .093f * g.frontLift - .087f * compress));
+  q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(1, 0, 0), .093f * g.frontLift - .087f * compress - .41f * g.tap.pitch));
   t3_object_set_quaternion(controls, q);
   float sun = cloudCover(player->position);
   cw_surface_set(controlsMaterial, "sbpilot", "beam",

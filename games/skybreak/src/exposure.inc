@@ -1,6 +1,6 @@
-// Sample the resolved HDR frame along the projected motion of the ground.
-// The ground plane approaches the camera fastest at the foot of the view.
-// Leave the horizon, rider and front wheel sharp. The lens uses coverage to protect the bars.
+// Integrate the projected velocity of each visible piece of ground.
+// The fragment's distance comes from the HDR frame, so a ray can cross
+// a steep near bank, an empty drop or a meadow without a plane estimate.
 enum { GRID_X = 48, GRID_Y = 30 };
 static t3_mesh *lens;
 #include "visor.inc"
@@ -9,8 +9,9 @@ static void setupExposure(void) {
                                             {"exposure", CW_SURFACE_FLOAT},
                                             {"aperture", CW_SURFACE_FLOAT},
                                             {"visor", CW_SURFACE_TEXTURE},
-                                            {"splash", CW_SURFACE_FLOAT}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = "sbfilm", .params = params, .param_count = 5}))
+                                            {"splash", CW_SURFACE_FLOAT},
+                                            {"wheel", CW_SURFACE_VEC3}};
+  if (!cw_surface_register(&(cw_surface_desc){.name = "sbfilm", .params = params, .param_count = sizeof params / sizeof params[0]}))
     CW_FATAL("Cannot register Skybreak camera");
   t3_geometry *geo = t3_plane_geometry_new(2, 2, GRID_X, GRID_Y);
   t3_attribute *rays = t3_attribute_new(T3_FLOAT32, NULL, (GRID_X + 1) * (GRID_Y + 1), 4);
@@ -35,30 +36,38 @@ static void setupExposure(void) {
   t3_release(m);
   t3_release(lens);
 }
-// Intersect each view ray with the local tangent plane. A ray crossing
-// the outside lip sees the distant valley, even at the bottom of the frame.
-static void exposeTrail(P camera, P forward, P right, P up, float heading) {
+static void exposeTrail(P forward, P right, P up, float heading) {
   float speed = g.trail ? g.bike.speed : g.speed * paceScale(route, g.s);
-  // Integrate both halves of a short shutter. A slower rider needs
-  // detail at arm's length to steer around loose stones.
-  float halfTime = .00268f * turnProgress((speed - 3.5f) / 14);
+  // The eye follows the rider. Keep the outer view responsive to
+  // passing grass, particularly when the camera points into a bank.
+  float halfTime = .00392f * turnProgress((speed - 3.5f) / 14);
   if (cameraMode != HELMET)
-    halfTime *= .67f;
-  if (replay || g.phase != RACING)
+    halfTime *= .73f;
+  if (replay || g.phase != RACING || g.scope)
     halfTime = 0;
   float s = g.s, slope = incline(s);
   P crossTrack = lateral(heading, 1);
-  P normal = unit(add(uphillNormal(s, slope), mul(crossTrack, bankAngle(s))));
-  P offset = t3_vec3_sub(camera, ground(s, 0));
-  float height = dot(offset, normal);
-  float rim = edge(route, s);
   // Project the velocity of the contact patch into the rolled view.
   // Once airborne the bike follows its own arc above this tangent.
   P riding = add(along(heading, speed * cosf(slope)), PT(0, -speed * sinf(slope), 0));
   if (g.trail && g.bike.airTicks)
     riding = add(along(heading, g.bike.horizontal), PT(0, g.bike.vertical, 0));
   P motion = mul(add(riding, mul(crossTrack, g.slide)), halfTime);
-  float vx = dot(motion, right) / 1.222f, vy = dot(motion, up) / .687f, vz = dot(motion, forward);
+  float horizontal = 1.222f / eye->zoom, vertical = .687f / eye->zoom;
+  float vx = dot(motion, right) / horizontal, vy = dot(motion, up) / vertical, vz = dot(motion, forward);
+  // The outer tread travels at road speed relative to the fork. In
+  // the helmet lens its principal motion is normal to the projected
+  // axle. Resolve the arc separately from the ground and the levers.
+  float wheel[3] = {0};
+  if (helmetWheel->visible) {
+    P axle = t3_vec3_apply_quat(PT(1, 0, 0), helmetWheel->quaternion);
+    P hub = t3_vec3_sub(helmetWheel->position, eye->base.position);
+    float travel = .5f * speed * halfTime / fmaxf(.55f, dot(hub, forward));
+    wheel[0] = -dot(axle, up) * travel / horizontal;
+    wheel[1] = -dot(axle, right) * travel / vertical;
+    wheel[2] = 1;
+  }
+  cw_surface_set(lens->materials[0], "sbfilm", "wheel", wheel, 3);
   // Adapt to the light of the stretch being ridden, rather than to
   // every individual shadow crossing the camera. The samples depend
   // only on position, so a paused replay keeps exactly the same light.
@@ -82,20 +91,14 @@ static void exposeTrail(P camera, P forward, P right, P up, float heading) {
   attr->version++;
   for (int k = 0; k < (GRID_X + 1) * (GRID_Y + 1); k++) {
     float x = v[k].x, y = v[k].y;
-    P ray = add(forward, add(mul(right, 1.222f * x), mul(up, .687f * y)));
-    float depth = height / fmaxf(.01f, -dot(ray, normal));
-    float side = mountainSide() * dot(add(offset, mul(ray, depth)), crossTrack);
-    float land = turnProgress((rim + side + .55f) / 1.45f);
-    float near = turnProgress((15 - depth) / 10);
-    float peripheral = .29f + .71f * turnProgress((fabsf(x) - .074f) / .63f);
-    float amount = near * land * peripheral * turnProgress((.41f - y) / .69f) / fmaxf(1.52f, depth);
+    // The sensor gives translation in view space. A fragment stores
+    // radial distance. Multiply by the ray length to obtain 1 / depth
+    // when the fragment shader applies its reciprocal range.
+    float xw = horizontal * x, yh = vertical * y;
+    float alongRay = sqrtf(1 + xw * xw + yh * yh);
+    float peripheral = .42f + .58f * turnProgress((fabsf(x) - .074f) / .63f);
+    float amount = alongRay * peripheral / 1.05f;
     float dx = amount * (x * vz - vx), dy = amount * (y * vz - vy);
-    // Limit streak length smoothly so the grass never separates
-    // into a series of discrete copies between the shutter samples.
-    float pixels = hypotf(960 * dx, 540 * dy);
-    float factor = 1 / sqrtf(1 + pixels * pixels / 167);
-    dx *= factor;
-    dy *= factor;
     // Surface textures address the rendered film from its top left.
     coords[k] = (t3_vec4){.5f + .5f * x, .5f - .5f * y, .5f * dx, -.5f * dy};
   }

@@ -1,6 +1,6 @@
 import { deposit } from './sbsoil.mjs';
 import { valleyAir } from './sbvalley.mjs';
-import { covered } from './sbsample.mjs';
+import { covered, trailRange } from './sbsample.mjs';
 import { crossHill } from './sbwind.mjs';
 import { leaves, undergrowth } from './sbleaves.mjs';
 export const albedo = { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true, srgb: true };
@@ -74,7 +74,7 @@ export function relief({ TSL, p, base }, albedo, height, specular, ledges = null
   // Slight aerial perspective on the far wall, before the cloud banks.
   const depth = distance.mul(p.haze.w);
   const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));
-  const mask = p.focus.mul(smoothstep(0, 25, distance).oneMinus()).oneMinus();
+  const mask = trailRange(TSL, distance, p.focus);
   const leafShade = undergrowth(TSL,p,positionWorld).mul(sunlit);
   const shadow = TSL.vec3(.72,.65,.42).mul(leafShade).oneMinus();
   const surface = color.mul(shadow).mul(base.color.rgb).add(base.emissive);

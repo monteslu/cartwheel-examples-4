@@ -8,6 +8,7 @@ export const params = {
   aperture: 'float',
   visor: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
   splash: 'float',
+  wheel: 'vec3',
 };
 
 // Focus on a patch under the centre of the lens. Several rays favour
@@ -94,19 +95,45 @@ export function surface({ TSL, p, base, caster }) {
   const sample = at => texture(p.film, at).rgb;
   // Camera-mounted gear stays sharp while the passing ground blurs.
   const center = texture(p.film, uv).toVar();
-  // Integrate in linear light. Exclude any handlebar or glove caught
-  // by a background ray, including partially covered edge pixels.
-  let sum = center.rgb;
-  let weight = TSL.float(1);
-  for (let tap = 1; tap <= 7; tap++) {
-    const shift = ray.zw.mul(center.a).mul(tap / 7);
-    const a = texture(p.film, uv.add(shift)).toVar();
-    const b = texture(p.film, uv.sub(shift)).toVar();
-    const w = 1 - 0.41 * (tap / 7) ** 2;
-    sum = sum.add(a.rgb.mul(a.a).add(b.rgb.mul(b.a)).mul(w));
-    weight = weight.add(a.a.add(b.a).mul(w));
-  }
-  const exposed = longFocus(TSL, p.film, uv, center, p.aperture, sum.div(weight)).mul(p.exposure).toVar();
+  // Read the actual range of this blade or patch of soil. A dip
+  // underneath an airborne rider can be twenty metres away. A vertical
+  // bank beside the same camera can be within reach of the grip.
+  const motion = TSL.Fn(() => {
+    const { abs, If, float, sqrt } = TSL;
+    const result = center.rgb.toVar();
+    const near = center.a.oneMinus();
+    const active = smoothstep(.035, .151, center.a).mul(smoothstep(.045, .118, near));
+    // Zero is fixed gear. The narrow band below the nearest grass
+    // stores foreshortening of the tyre lugs around the moving axle.
+    const tyre = a => smoothstep(.03, .043, a).mul(smoothstep(.116, .135, a).oneMinus());
+    const rim = tyre(center.a).mul(p.wheel.z).toVar();
+    const projection = TSL.clamp(center.a.sub(.043).div(.073), 0, 1);
+    const rolling = p.wheel.xy.mul(projection);
+    const step = mix(ray.zw.mul(near).mul(active), rolling, rim).toVar();
+    const pixels = step.mul(vec2(1920, 1080));
+    const length2 = dot(pixels, pixels).toVar();
+    If(length2.greaterThan(.15), () => {
+      // Cap the screen-space span so the grass resolves as a sweep.
+      // Integrate linear radiance, rejecting the near edge of a glove,
+      // a rider passing the lens or a sharp break in range.
+      const reach = step.div(sqrt(length2.div(324).add(1))).toVar();
+      const sum = center.rgb.toVar();
+      const weight = float(1).toVar();
+      for (let t = -12; t <= 12; t++) {
+        if (!t) continue;
+        const at = uv.add(reach.mul(t / 12));
+        const hit = texture(p.film, at).level(0).toVar();
+        const same = smoothstep(.095, .31, abs(hit.a.sub(center.a))).oneMinus();
+        const bank = smoothstep(.123, .156, hit.a).mul(same);
+        const w = mix(bank, tyre(hit.a), rim).mul(1 - .43 * (t / 12) ** 2).toVar();
+        sum.addAssign(hit.rgb.mul(w));
+        weight.addAssign(w);
+      }
+      result.assign(sum.div(weight));
+    });
+    return result;
+  })();
+  const exposed = longFocus(TSL, p.film, uv, center, p.aperture, motion).mul(p.exposure).toVar();
   // Thin scatter around bright sky, the sunlit lip and specular glints.
   // Two offset crosses keep the halo round across the 16:9 frame.
   const scatter = (a, b) => {

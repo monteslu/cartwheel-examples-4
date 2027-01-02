@@ -2,6 +2,12 @@
 
 ![Above the city on Crownline](art/launch.jpg)
 
+Choose **Open Ridge** and try a **brake tap** on a long jump.
+Centre the bars, squeeze **Brake** and release in the green.
+Pump the landing to carry more speed into the next bend.
+
+[Watch the brake taps on Sun Bowl](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.68.0/skybreak-brake-tap-0.68.0.mp4) · [How to land one](#brake-tap)
+
 Choose **Open Ridge**, then press **Display** for **Pursuit**.
 Win the summit race by a metre and you start a metre ahead on the
 lower ridge. Finish behind and you have 755 metres to catch Red.
@@ -1541,6 +1547,26 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## Brake tap
+
+On Open Ridge and Sun Bowl, including both legs of Pursuit, watch the
+front wheel as you clear a high lip. The rear brake can bring the nose
+down to meet a steep landing.
+
+1. Let go of **Down** as the wheels leave the ground. Centre the
+   steering. You'll see **Hold Brake to tip** on a long jump.
+2. Hold **Brake**. Release when the white pin reaches the green band.
+   Listen for the click or feel the short pulse. Faster wheels move
+   the pin through the band sooner.
+3. When **NOSE SET** appears you can steer again. If the bike is already
+   dropping, look for the pump cue. Line up with the slope and tap
+   **Down** before touchdown to combine the two moves.
+
+Holding a direction as you brake starts a whip instead. You get one
+brake tap per jump. Let go too early, hold too long or pull the brake
+again and you lose the chance to carry that extra speed out of the landing.
+You can still pump. The brake tap leaves your flight path unchanged.
+
 ## Pursuit
 
 Select **Open Ridge**, then press **Display** on either starting grid.
@@ -1839,9 +1865,21 @@ fold them into rows for devices with a 4096-pixel texture limit.
 Each build of those maps compares all four channels to the originals,
 including the overlap sampled by the filter at a seam.
 
+The brake test compares five uses of the rear brake on a single arc.
+The controller runs then combine brake taps with pumps over both
+ridges. Camera and display inputs are independent of the racing line.
+The recordings and stills stay in `out/skybreak-open-ridge/`.
+
+```sh
+tests/skybreak-rules.sh --brake-tap | cmp tests/skybreak-braketap.inputs -
+node tests/skybreak-open-ridge.mjs gl --bowl --tap --tour --full
+node tests/skybreak-open-ridge.mjs webgpu --tap --direct --tour --full
+node tests/skybreak-open-ridge.mjs webgpu --bowl --tap --direct --film
+```
+
 The Pursuit test drives both races with a controller. It can defend a lead
-or chase Red from behind. The full test checks a fall, a restart and the margin saved on
-a cold load. It uses an isolated save. Captures stay in
+or chase Red from behind. The full test checks a fall, a restart and the
+margin saved on a cold load. It uses an isolated save. Captures stay in
 `out/skybreak-pursuit/`.
 
 ```sh

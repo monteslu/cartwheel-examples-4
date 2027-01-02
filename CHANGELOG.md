@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.68.0
+
+**Skybreak** adds the brake tap. On a long jump in Open Ridge or
+Sun Bowl, centre the bars and hold Brake. Release in the green to
+bring the front wheel down. Combine the tap with a pump for a faster
+exit. The finish screen counts both moves in single races.
+
+The helmet view follows the rider's weight through turns and landings.
+Grass and soil streak past according to their distance from the lens.
+The front tyre moves independently of the grips. The chase camera
+eases out over long drops and comes back in before the wheels touch.
+
+[Watch the brake taps on Sun Bowl](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.68.0/skybreak-brake-tap-0.68.0.mp4).
+
 ## 0.67.0
 
 **Skybreak** adds Pursuit. Choose Open Ridge and press Display on the

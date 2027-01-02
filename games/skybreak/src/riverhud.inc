@@ -372,7 +372,16 @@ static void riverResult(void) {
     snprintf(text, sizeof text, "—");
   resultValue(newBest ? "NEW BEST" : "BEST WIN", text, 1194, 586, newBest ? AQUA : CW_WHITE);
   resultNumber("LEAD CHANGES", g.river.passes, 1520, 586);
-  if (g.river.rain && !g.practice) {
+  if (g.river.open && !g.practice) {
+    if (g.tap.landed) {
+      snprintf(text, sizeof text, "%d BRAKE TAP%s    /    %d PUMP%s", g.tap.landed,
+               g.tap.landed == 1 ? "" : "S", g.pumps, g.pumps == 1 ? "" : "S");
+      railTitle(heavy, text, 1194, 747, 30, .8f, APRICOT);
+    } else if (!g.pumps && !won)
+      keyLine("Tap {down} just before you land to pump.", 1194, 746, 28, AQUA);
+    else
+      keyLine("In the air, hold {brake} and release in green.", 1194, 746, 28, AQUA);
+  } else if (g.river.rain && !g.practice) {
     if (won) {
       snprintf(text, sizeof text, "PEAK    %.1f km/h", 3.6f * g.fastest);
       railTitle(heavy, text, 1194, 747, 30, .8f, APRICOT);

@@ -8,6 +8,18 @@ static float headBank(float s) {
   return (.21f * g.bankRoll + tilt * speed) * (1 - .6f * fminf(g.height, 1));
 }
 
+// On a drop the wheels can clear the first metre in a tenth of a
+// second. Pan around the rider on a clock instead. Ease out again
+// before the predicted contact. A high line can bring the hillside
+// up earlier, so keep a second limit close to the ground.
+static float airborneOrbit(void) {
+  const Wheels *w = &g.bike;
+  float strength = turnProgress((w->span - 30) / 45.f);
+  float depart = turnProgress(w->airTicks / 31.f);
+  float arrive = turnProgress((w->span - w->airTicks - 4) / 34.f);
+  return strength * depart * arrive * turnProgress(g.height / .52f);
+}
+
 // The handlebars follow the fork while the eye follows the exit.
 static void cockpit(float angle, float facing, float pitch, float slope) {
   float barTurn, barLift, barRoll;
@@ -31,6 +43,8 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
     float flick = tuftField(stride * .43f + 10, g.x * .34f + 9);
     float out = tanhf(.4f * g.slide);
     barTurn += .048f * out + .013f * grip * flick;
+    barRoll -= .52f * g.shoulders.across.shift;
+    barTurn += .16f * g.shoulders.across.shift;
     barRoll += .061f * out + .017f * grip * bump + .021f * g.lean;
     barLift += grip * (9 * bump + 6 * flick) + 6 * tanhf(g.forkVelocity);
     float flight = turnProgress(g.height / .69f);
@@ -53,13 +67,17 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
     dip += loft * (.039f * extension - .032f * drop);
     dip -= .021f * drop * turnProgress((g.height + .25f) / .76f);
   }
+  // The brake tips the wheel away first. Let the hands follow it
+  // before the helmet settles toward the landing.
+  barLift -= 193 * g.tap.pitch;
+  dip -= .19f * g.tap.pitch;
   pullLevers(barTurn, barRoll, barLift);
   // Roll about the fork crown. As the frame leans, the bottom of
   // the fork swings out beneath the stem. The tyre and handlebar
   // then turn through the same steering angle.
   float axle = .386f * barTurn - .225f * sinf(barRoll);
   P hub = PT(axle, -.574f + 1.88f * dip + .00086f * barLift, -.791f);
-  hub = add(eye->base.position, t3_vec3_apply_quat(hub, eye->base.quaternion));
+  hub = add(eye->base.position, t3_vec3_apply_quat(add(hub, gripOffset()), eye->base.quaternion));
   t3_object_set_position(helmetWheel, hub.x, hub.y, hub.z);
   t3_quat q = t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), -barRoll));
   q = t3_quat_multiply(q, t3_quat_from_axis_angle(PT(0, 1, 0), -.58f * barTurn));

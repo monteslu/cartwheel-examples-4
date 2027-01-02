@@ -1,4 +1,4 @@
-import { covered } from './sbsample.mjs';
+import { covered, trailRange } from './sbsample.mjs';
 import { silhouettes, riderShade } from './sbshade.mjs';
 import { sprig, windOffset } from './sbwind.mjs';
 import { leaves, undergrowth } from './sbleaves.mjs';
@@ -108,6 +108,6 @@ export function leafSurface(TSL, p, base, position, blade, edgeBits) {
     .mul(scattered)
     .mul(max(0.13, contact.oneMinus()));
   const range = length(cameraPosition.sub(positionWorld));
-  const mask = p.focus.mul(smoothstep(0, 25, range).oneMinus()).oneMinus();
+  const mask = trailRange(TSL, range, p.focus);
   return { position, output: vec4(color.mul(base.color.rgb).add(base.emissive), mask) };
 }

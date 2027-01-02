@@ -15,12 +15,13 @@ mkdirSync(dir, { recursive: true });
 const direct = want('direct');
 const bowl = want('bowl');
 const openRidge = bowl ? 2 : 1;
-const attacking = want('cut') || direct || want('film') || want('full');
-const prefix = (bowl ? 'bowl-' : '') + (direct ? 'direct-' : attacking ? 'cut-' : '') + (want('late') ? 'late-' : 'day-') + ['helmet', 'shoulder', 'chase'][camera];
+const tipping = want('tap');
+const attacking = tipping || want('cut') || direct || want('film') || want('full');
+const prefix = (tipping ? 'tap-' : '') + (bowl ? 'bowl-' : '') + (direct ? 'direct-' : attacking ? 'cut-' : '') + (want('late') ? 'late-' : 'day-') + ['helmet', 'shoulder', 'chase'][camera];
 const full = want('full'), film = want('film');
 const source = cartPath('skybreak');
 const previous = process.argv.find(arg => arg.startsWith('--from-cart='))?.slice('--from-cart='.length);
-if (previous) assert.ok(full && !bowl && !film, 'Upgrade a lower-course record with --full');
+if (previous) assert.ok(full && !bowl && !film && !tipping, 'Upgrade a lower-course record with --full');
 const scratch = full ? mkdtempSync(join(tmpdir(), tag + '-')) : null;
 let cart;
 const read = async () => Object.fromEntries(Object.entries(await cart.state())
@@ -38,7 +39,7 @@ async function mark(key, expect = {}) {
   const file = join(dir, [prefix, key, gpu].join('-') + '.png');
   await cart.shot(file);
   console.log(key, ...['phase', 'openRidge', 'tick', 'distance', 'x', 'velocity', 'riverGap',
-    'riverPasses', 'camera', 'direct', 'riverTime', 'memoryPages'].map(k => +s[k]?.toFixed(2)));
+    'riverPasses', 'camera', 'direct', 'riverTime', 'tapStage', 'brakeTaps', 'tipAngle', 'rearLock', 'memoryPages'].map(k => +s[k]?.toFixed(2)));
   if (s.phase === 1) checkWorld(file);
   for (const [k, v] of Object.entries(expect)) assert.equal(s[k], v, key + ' ' + k);
   assert.ok(s.memoryPages < 16384);
@@ -117,30 +118,40 @@ async function run() {
   const result = await mark('home', { phase: 3, openRidge });
   assert.ok(result.riverGap < 0);
 }
-// Packed pad changes from tests/skybreak-rules.sh --open-ridge or --bowl,
+// Packed pad changes from --open-ridge, --bowl or --brake-tap,
 // optional camera and instrument changes independent of the route.
 async function cut() {
-  const trace = readFileSync(join(ROOT, 'tests', bowl ? 'skybreak-bowl.inputs' : 'skybreak-open-ridge.inputs'), 'utf8').trim()
-    .split('\n').map(row => row.split(' ').map(Number)).filter(([d]) => d === +direct);
+  const file = tipping ? 'braketap' : bowl ? 'bowl' : 'open-ridge';
+  const rows = readFileSync(join(ROOT, 'tests', 'skybreak-' + file + '.inputs'), 'utf8')
+    .trim().split('\n').map(row => row.split(' ').map(Number));
+  const trace = (tipping ? rows.filter(([upper]) => upper === +bowl).map(row => row.slice(1)) : rows)
+    .filter(([d]) => d === +direct);
   const pad = {};
   const changes = new Map();
   function change(t, next) {
     changes.set(t, { ...changes.get(t), ...next });
   }
-  for (const [, tick, axis, down] of trace)
-    change(tick, { down: !!down, left: axis < 0, right: axis > 0 });
+  for (const [, tick, axis, down, brake] of trace)
+    change(tick, { down: !!down, north: !!brake, left: axis < 0, right: axis > 0 });
   const tour = want('tour') || want('film');
   if (tour) {
     for (const t of bowl ? [566, 780, 1085] : [291, 646, 1136]) {
       change(t, { r: true });
       change(t + 3, { r: false });
     }
-    for (const t of bowl ? [34, 1106] : [44, 1240]) {
+    const display = tipping ? (bowl ? [34, 349, 580, 1085] : [44, 242, 413, 1240])
+      : bowl ? [34, 1106] : [44, 1240];
+    for (const t of display) {
       change(t, { l: true });
       change(t + 3, { l: false });
     }
   }
-  const marks = bowl ?
+  const press = trace.find(row => row[4])?.[1];
+  const marks = tipping ? [
+    116, press - 9, press + 6, press + 18, press + 31, press + 43,
+    ...(bowl ? [540, 560, 773, 896, 931, 988, 1105, 1248, 1391] :
+      [391, 489, 558, 580, 675, 898, 1069, 1280, 1519, 1660]),
+  ] : bowl ?
     [24, 96, 140, 185, 224, 274, 316, 348, 366, 379, 389, 402, 435, 469, 490, 515, 543, 598, 679, 777, 955, 1095, 1235, 1300, 1384] :
     [48, 119, 236, 314, 498, 579, 689, 806, 972, 1043, 1090, 1166, 1283, 1418, 1552, 1660];
   if (!want('film')) for (const t of marks) change(t, {});
@@ -155,31 +166,47 @@ async function cut() {
   change(bowl ? 1436 : 1710, {});
   for (const t of [...changes.keys()].sort((a,b) => a-b)) {
     if (t > tick) await run(t - tick, { ...pedal, ...pad });
-    if (!want('film') && marks.includes(t))
-      await mark(String(t), { phase: t < (bowl ? 1305 : 1580) ? 1 : 2, openRidge, direct: +direct });
+    if (!film && marks.includes(t)) {
+      const s = await mark(String(t), { phase: t < (bowl ? 1305 : 1580) ? 1 : 2, openRidge, direct: +direct });
+      if (t === press + 6) assert.equal(s.tapStage, 1);
+      if (t === press + 18) assert.ok(s.rearLock > .99 && s.tipAngle > .07 && s.tapRotation > .094);
+      if (t === press + 31) assert.equal(s.tapStage, 4);
+      if (t === press + 43) assert.ok(s.rearLock === 0 && s.tipAngle > 0);
+    }
     Object.assign(pad, changes.get(t));
     tick = t;
   }
   if (film) {
     // Let the result breathe, then inspect the pair at the stripe.
-    await run(3, { r: true });
-    await run(24, {});
-    await run(37, { right: true });
-    await run(42, {});
+    if (!tipping) {
+      await run(3, { r: true });
+      await run(24, {});
+      await run(37, { right: true });
+      await run(42, {});
+    }
     const frames = steps.reduce((n, s) => n + s.frames, 0);
-    await call('frame', { op: 'video', frames, steps, path: join(dir, (bowl ? 'sun-bowl-' : 'open-ridge-') + gpu + '.mp4') },
+    const stem = (tipping ? 'tap-' : '') + (bowl ? 'sun-bowl-' : 'open-ridge-');
+    await call('frame', { op: 'video', frames, steps, path: join(dir, stem + gpu + '.mp4') },
       cart.session, { timeoutMs: 1200000 });
   }
   const result = await mark(film ? 'last' : 'home', {
     phase: 2, openRidge, distance: bowl ? 191 : 1168, trailPumps: bowl ? 3 : 5 });
-  if (bowl) assert.ok(Math.abs(result.riverTime - (direct ? 21891 : 21815)) <= 1);
-  assert.ok(result.riverGap > 0 && result.riverGap < 2.25);
+  if (tipping) {
+    assert.equal(result.brakeTaps, bowl ? 3 : 4);
+    assert.ok(result.riverGap > 2.25);
+    if (bowl) assert.ok(result.riverTime < 21815);
+  } else {
+    if (bowl) assert.ok(Math.abs(result.riverTime - (direct ? 21891 : 21815)) <= 1);
+    assert.ok(result.riverGap > 0 && result.riverGap < 2.25);
+  }
   assert.ok(result.riverPasses > 0);
   assert.equal(result.riverBest, result.riverTime);
-  if (!film) await tap('r');
-  await mark('photo', { phase: 2, finishShot: 3, riverTime: result.riverTime });
+  if (!tipping) {
+    if (!film) await tap('r');
+    await mark('photo', { phase: 2, finishShot: 3, riverTime: result.riverTime });
+  }
   await tap('west');
-  await mark('retry', { phase: 0, direct: +direct, openRidge, riverBest: result.riverTime });
+  await mark('retry', { phase: 0, direct: +direct, openRidge, riverBest: result.riverTime, brakeTaps: 0, tipAngle: 0 });
   if (full) {
     await cart.close();
     cart = null;

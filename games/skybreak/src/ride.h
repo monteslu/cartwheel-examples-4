@@ -123,12 +123,29 @@ typedef struct {
   int id, passed, hits, flash, exitSpeed;
   float offset, miss;
 } SpeedTrap;
+// Squeeze the rear brake in the air, then let the bike level out.
+// The angle here measures only the additional rotation under braking.
+enum { TIP_FREE, TIP_SQUEEZE, TIP_EARLY, TIP_LATE, TIP_SETTLE, TIP_DONE, TIP_CANCEL };
+#define TIP_START .094f
+#define TIP_END .224f
+typedef struct {
+  int held, stage, landed;
+  float lock, rotation, pitch;
+} BrakeTap;
+typedef struct {
+  float shift, rate;
+} RiderAxis;
+typedef struct {
+  RiderAxis across, forward, down;
+} Shoulders;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
   int cup, place, wake, pass;
   int trail, direct, jersey, jumps, pumps, linked;
   Wheels bike, guide;
+  BrakeTap tap;
+  Shoulders shoulders;
   Duel duel;
   Sweep sweep;
   Berm berm;
@@ -259,6 +276,7 @@ float rainTuck(float s);
 void startTrap(Ride *r, int id);
 bool cleanTrap(const Ride *r);
 bool trailFlipWindow(const Ride *r);
+bool canBrakeTap(const Ride *r);
 bool startTrailFlip(Ride *r, float steer);
 bool canChallenge(const Ride *r);
 bool challenge(Ride *r);

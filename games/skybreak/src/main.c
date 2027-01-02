@@ -224,6 +224,22 @@ static void jumpGuide(int k) {
 }
 // Inspect after loading a district and after switching routes. The
 // count is a high-water mark in 64 KiB WebAssembly pages.
+// The brake pitch and the release band share angular units. A faster
+// wheel moves the pin sooner. Return to the pump cue on the way down.
+static void tapTiming(void) {
+  box(1685, 201, 370, 74, INK);
+  bool release = g.tap.rotation >= TIP_START;
+  if (release)
+    prompt("Release  {brake}", 1685, 173, 30);
+  else
+    label(heavy, "RELEASE IN GREEN", 1685, 187, 27, 1, CW_WHITE);
+  const float px = 330 / .286f;
+  box(1685, 221, 330, 8, C(0x48627aff));
+  box(1520 + (TIP_START + TIP_END) * .5f * px, 221, px * (TIP_END - TIP_START), 12, C(0x5ee890ff));
+  float pin = 1520 + g.tap.rotation * px;
+  box(pin, 221, 10, 23, C(0x091927ff));
+  box(pin, 221, 6, 19, CW_WHITE);
+}
 static int memoryPages;
 static int demoCamera(int tick) { return tick < 245 ? CHASE : tick < 650 ? HELMET : SHOULDER; }
 static void draw(void *u, double dt) {
@@ -345,6 +361,8 @@ static void draw(void *u, double dt) {
       edgeHud();
     else if (ridingBerm())
       bermHud();
+    else if (g.bike.airTicks && g.tap.stage == TIP_SQUEEZE)
+      tapTiming();
     else if (g.bike.airTicks && g.bike.span >= TRICK_FLIGHT) {
       // Keep the middle of the view clear. The remaining bar drains
       // at the actual flight rate, including over a falling landing.
@@ -357,10 +375,18 @@ static void draw(void *u, double dt) {
         label(heavy, "REAR WHEEL", 1685, 191, 28, 1, AQUA);
       else if (g.pumpReady)
         label(heavy, "LOADED", 1685, 191, 30, 1, AQUA);
+      else if (g.tap.stage == TIP_LATE && g.tap.held)
+        prompt("Too long    Release {brake}", 1685, 180, 28);
       else if ((g.river.wire || g.river.open) && g.crouch)
         prompt("Release  {down}",1685,180,32);
       else if (g.lift < 0)
         prompt("Tap  {down}  to pump", 1685, 180, 32);
+      else if (g.tap.stage == TIP_SETTLE)
+        label(heavy, "NOSE SET", 1685, 191, 30, 1, AQUA);
+      else if (g.tap.stage == TIP_EARLY || g.tap.stage == TIP_LATE)
+        label(heavy, g.tap.stage == TIP_EARLY ? "EARLY" : "LATE", 1685, 191, 29, 1, APRICOT);
+      else if (canBrakeTap(&g))
+        prompt("Hold  {brake}  to tip", 1685, 180, 31);
       else if ((g.river.wire || g.river.open) && !g.flip)
         label(heavy,"WAIT FOR DROP",1685,191,27,1,CW_WHITE);
       else if (g.flip)
@@ -384,12 +410,13 @@ static void draw(void *u, double dt) {
                          : g.flipNotice             ? flipName()
                          : g.sideways               ? "SKID"
                          : g.whipNotice             ? (g.pumped ? "WHIP + PUMP" : "WHIP")
+                         : g.tap.stage == TIP_DONE  ? (g.pumped ? "TAP + PUMP" : "BRAKE TAP")
                          : g.pumped                 ? "PUMP"
                                                     : "AIR";
       snprintf(str, sizeof str, "%s    %.1f m", name, g.lastJump);
-      label(heavy, str, 1685, 195, (g.whipNotice && g.pumped) || g.flipNotice ? 26 : 32, 1,
+      label(heavy, str, 1685, 195, (g.whipNotice && g.pumped) || g.tap.stage == TIP_DONE || g.flipNotice ? 26 : 32, 1,
             g.sideways                                 ? APRICOT
-            : g.pumped || g.whipNotice || g.flipNotice ? AQUA
+            : g.pumped || g.whipNotice || g.flipNotice || g.tap.stage == TIP_DONE ? AQUA
                                                        : CW_WHITE);
     }
     if (g.linked && !g.bike.airTicks) {
@@ -1098,7 +1125,14 @@ static void fixed(void *u, double dt) {
     // The click precedes the sweet spot by one typical reaction time.
     bool approaching = g.jump.id && !g.jump.launch && !g.jump.landing && ticksToLip(&g) > 13;
     bool descending = pumpWindow(&g);
+    float priorTip = g.tap.rotation;
     advance(&g, g.scope ? 0 : steer, held[2] && !g.scope, held[3], tap[4] && !g.scope);
+    if (g.tap.lock > 0)
+      g.lockedDistance += g.tap.lock * (wheelDistance(g.s) - wheelDistance(oldS));
+    if (g.tap.stage == TIP_SQUEEZE && priorTip < TIP_START && g.tap.rotation >= TIP_START) {
+      hitSound(PAWL, .46f, 1.29f, .23f);
+      cw_input_rumble(0, .047f, .41f, 68);
+    }
     if (g.jump.id && g.phase == RACING) {
       if (approaching && !g.bike.airTicks && ticksToLip(&g) <= 13) {
         hitSound(PAWL, .46f, 1.53f, 0);
@@ -1487,6 +1521,11 @@ static void init(void *u) {
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
   cw_debug_f32("game.brakePull", &g.brakePull);
+  cw_debug_i32("game.brakeTaps", &g.tap.landed);
+  cw_debug_i32("game.tapStage", &g.tap.stage);
+  cw_debug_f32("game.tapRotation", &g.tap.rotation);
+  cw_debug_f32("game.rearLock", &g.tap.lock);
+  cw_debug_f32("game.tipAngle", &g.tap.pitch);
   cw_debug_i32("game.spotChoice", &jumpChoice);
   cw_debug_i32("game.jumpId", &g.jump.id);
   cw_debug_i32("game.jumpApex", &g.jump.apex);

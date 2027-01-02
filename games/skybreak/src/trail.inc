@@ -342,12 +342,14 @@ static float cornerLoad(const Ride *r, Gradient slope) {
 #include "berm.inc"
 #include "transfer.inc"
 #include "edge.inc"
+#include "braketap.inc"
+#include "shoulders.inc"
 // Use the time to actual wheel contact from rollTrail. A short ripple
 // under the tyres or the last few feet of a long fall cannot start a flip.
 // The same Up tap calls for a duel when the tyres are on the ground.
 bool trailFlipWindow(const Ride *r) {
   const Wheels *w = &r->bike;
-  return r->phase == RACING && r->trail && !r->scope && !r->flip && !r->rear && !r->sideways &&
+  return r->phase == RACING && r->trail && !r->scope && !r->flip && !r->rear && !r->tap.stage && !r->sideways &&
          (!r->jump.id || (r->jump.launch && !r->jump.landing)) && w->airTicks > 0 && w->airTicks <= 28 &&
          w->span - w->airTicks >= 68 && r->lift > 0 && r->peakKick < .15f;
 }
@@ -395,6 +397,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (r->sideways)
     --r->sideways;
   if (air) {
+    if (meadow)
+      rotateDown(r, brake, pedal, steer);
     // Flick the rear wheel with the rear brake and bars. Steering
     // now twists the frame under the hips, leaving flight unchanged.
     float target = brake && !r->flip ? steer : 0;
@@ -503,6 +507,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->speed = (r->s - s) * 60;
   float distance = (r->s - s) * slope.metres;
   if (!air && w->airTicks) {
+    if (meadow)
+      r->tap = (BrakeTap){.held = brake, .landed = r->tap.landed};
     r->drift = 0;
     releaseSlide(r);
   } else if (brake && r->driftTicks && !air) {
@@ -519,6 +525,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (w->airTicks) {
     Gradient exit = lineSlope(k, r->s, slope.line);
     r->lift = w->vertical * exit.forward + w->horizontal * exit.down;
+    if (r->tap.pitch)
+      r->tap.pitch = fminf(r->tap.pitch, .27f * ease(r->height, 0, .38f));
   }
   if (impact > 0) {
     float metres = courseRun(k, r->s) - r->takeoffRun;
@@ -572,6 +580,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     }
     r->forkVelocity += fminf(4, .42f * impact) * (1 - .83f * ease(r->frontLift, .045f, .27f));
   }
+  if (meadow && air && !w->airTicks)
+    catchTap(r, impact, cleanTouch, brake);
   if (!w->airTicks) {
     r->flip = 0;
     r->pumpReady = 0;
@@ -592,6 +602,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   r->bankHeight = meadow ? ridgeRise(r->s, r->x) : bankRise(r->s, uphill * r->x);
   float roll = air ? 0 : uphill * atanf(face) * bank;
   r->bankRoll += .14f * (roll - r->bankRoll);
+  settleRider(r, slope, impact);
   r->marker = 1 + (int)(r->s / 45);
   float red = r->rival;
   if (!r->trap.id)
