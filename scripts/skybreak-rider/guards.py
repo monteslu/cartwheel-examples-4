@@ -72,6 +72,10 @@ def guards(joints, transforms):
             vertices = center + radial * rim[:, None] + np.outer(longitudinal, along)
             rows.append(vertices)
             colors.extend(tint)
+        finish(rows)
+
+    def finish(rows):
+        count = len(rows[0])
         for i, row in enumerate(rows):
             tangent = np.roll(row, -1, 0) - np.roll(row, 1, 0)
             along = rows[min(i + 1, len(rows) - 1)] - rows[max(i - 1, 0)]
@@ -83,6 +87,53 @@ def guards(joints, transforms):
                 for k in range(count):
                     x, y = first + k, first + (k + 1) % count
                     faces.extend((x - count, y - count, x, x, y - count, y))
+
+    def forearm(elbow, wrist):
+        # Match the wraparound tape on the cockpit sleeve. Anchor the
+        # cuff to the glove and let the compression folds follow the arm.
+        axis = wrist - elbow
+        axis /= np.linalg.norm(axis)
+        exterior = 1 if side == "_L" else -1
+        over = np.cross(axis, [1, 0, 0])
+        over /= np.linalg.norm(over)
+        out = exterior * np.cross(over, axis)
+        t = np.array([-.58,-.52,-.47,-.40,-.33,.10,.50,.77,.82,.87,1.35,1.82,
+                      2.22,2.4,2.48,2.57,2.63,3.1,3.57,4,4.48,4.9,5.23,5.48])
+        knit = np.array([.018,.081,.103])
+        ink = np.array([.016,.026,.048])
+        trim = np.array([.79,.131,.014])
+        panel = np.tile(ink, (len(t),1))
+        panel[9:17] = knit
+        panel[7:9] = [.09,.18,.2]
+        panel[[1,2,3,13,14,15]] = trim
+        panel[[4,8,16]] *= .24
+        # Distance back from the wrist and radii, in mm.
+        rings = [(-6,20,15), (-1,33,25), (3,36,27), (6,37,28),
+                 (9,38,29), (11,38,29), (13,37,29), (16,37,28),
+                 (19,36,27), (23,37,28), (28,38,30), (34,39,31),
+                 (41,39,32), (50,40,33), (60,41,34), (72,42,36),
+                 (84,43,37), (98,43,38), (109,43,39), (121,44,39),
+                 (133,43,39), (141,42,38), (149,38,36), (160,27,25)]
+        rows = []
+        for d, w, h in rings:
+            # Keep the seams curved across the arm rather than planar.
+            a = t + .21 + .0041*d
+            x, y = np.cos(a), np.sin(a)
+            gather = np.exp(-((d-37)/23)**2) + .88*np.exp(-((d-126)/29)**2)
+            pleat = .212*d + exterior*1.7 + 2.2*y - .65*x + 1.16*np.sin(a*2 - .037*d)
+            wave = np.sin(pleat) - .38*np.cos(1.86*pleat)
+            amount = np.clip((d-16)/14,0,1) * ((.52 + 1.57*gather)*wave + .64*np.cos(.143*d + 3*a))
+            amount[[1,2,3,13,14,15]] += .55
+            offset = (w+amount)[:,None]*np.outer(x,out) + (h+amount)[:,None]*np.outer(y,over)
+            longitudinal = d + .046*d*(.62*y+.39*x)
+            rows.append(wrist + .001*(offset - np.outer(longitudinal,axis)))
+            tint = panel * (1 + .154*wave)[:,None]
+            if d <= 16:
+                tint[:] = trim if d in (9,11) else ink * (.18 if d <= 0 or d == 16 else .74)
+            colors.extend(tint[::-exterior])
+        # Rings progress toward the elbow, opposite the elbow pad.
+        # Mirror both the tape and winding at the other wrist.
+        finish([row[::-exterior] for row in rows])
 
     for side in ("_L", "_R"):
         knee, ankle = joint("calf"), joint("foot")
@@ -109,6 +160,7 @@ def guards(joints, transforms):
             (.139,.063,0,.12,'stitch'), (.143,.061,0,.025,'seam'),
             (.157,.062,0,.036,'cloth'), (.161,.061,0,.017,'seam')], joint("thigh"))
         elbow, wrist = joint("forearm"), joint("hand")
+        forearm(elbow, wrist)
         sleeve(elbow, wrist, [0, 0, -1], [
             (-.093,.047,0,.016,'seam'), (-.089,.049,0,.056,'strap'),
             (-.080,.049,0,.035,'strap'), (-.077,.049,0,.094,'tab'),

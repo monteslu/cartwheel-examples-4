@@ -65,7 +65,21 @@ if (process.argv.includes('--finish')) {
     const shot = step => readPng(ROOT + '/out/gate/skybreak/sprint-' + step + '-' + gpu + '.png');
     const front = shot('look-24-2');
     const chest = landmark(front, 570, 420, 117, 67);
-    assert.ok(chest.contrast > 38 && chest.white > .012, 'Missing front number');
+    // The peak shades the number in the late light. Read strokes in
+    // both digits against the gaps in the ink, even in full shadow.
+    const strokes = [[604,435], [626,448], [606,455], [613,470], [656,434], [668,449], [654,469]];
+    const gaps = [[646,446], [619,461], [619,420], [632,481], [681,452]];
+    function printed(frame) {
+      const light = ([x, y]) => landmark(frame, x, y, 7, 5).light;
+      return Math.min(...strokes.map(light)) - Math.max(...gaps.map(light)) > 61;
+    }
+    assert.ok(chest.contrast > 38 && printed(front), 'Missing front number');
+    const broken = { ...front, rgb: new Uint8Array(front.rgb) };
+    for (let y = 449; y < 454; ++y) {
+      const at = (y*front.w+668)*3;
+      broken.rgb.fill(26, at, at+7*3);
+    }
+    assert.equal(printed(broken), false);
     const lens = landmark(front, 536, 268, 91, 19);
     assert.ok(lens.light > 77 && lens.contrast > 11, 'Missing lens reflections');
     for (const [x, y] of [[320, 535], [680, 580]]) {
@@ -78,9 +92,20 @@ if (process.argv.includes('--finish')) {
       }
       assert.ok(count > 33, 'Missing glove at ' + x);
     }
+    // Shaded grass alone can cover more than half of the crop. Check
+    // the orange slashes in the actual results wordmark as well.
+    function wordmark(f) {
+      let count = 0;
+      for (let y = 69; y < 137; ++y) for (let x = 1190; x < 1260; ++x) {
+        const p = (y*f.w+x)*3;
+        count += f.rgb[p] > 200 && f.rgb[p] > 1.15*f.rgb[p+1] && f.rgb[p+2] < 101;
+      }
+      return count;
+    }
     const panel = f => landmark(f, 1190, 45, 620, 904).dark;
-    assert.ok(panel(front) > .79, 'Missing results');
-    assert.ok(panel(shot('plain-24')) < .48, 'Results still visible');
+    const plain = shot('plain-24');
+    assert.ok(panel(front) > .79 && wordmark(front) > 975, 'Missing results');
+    assert.ok(panel(front) - panel(plain) > .31 && wordmark(plain) < 45, 'Results still visible');
     console.log('Finish controls, goggles and kit', gpu, 'ok');
   }
 }

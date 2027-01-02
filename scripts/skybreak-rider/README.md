@@ -40,12 +40,20 @@ into the last turn. The two ends of each forearm and calf are checked
 against the solved joint positions at all 96 samples.
 The pedals and wheels animate independently. Keep the order of the
 parts in sync with `games/skybreak/src/cyclist.inc`.
-The penultimate mesh is the full-face shell, visor, goggle strap and chin guard.
-It uses the same head transform as the skinned rider in every crank sample.
+The penultimate mesh holds the full-face shell, vented peak, goggles and
+chin guard. The peak has two faces, four open ducts, rims and side hinges.
+The mesh has one bind pose followed by 96 column-major float32 matrices.
+Each places it on the head for one pedal sample. The occlusion bake uses
+the same matrices. The cart blends them with the same weights as the
+skinned neck, then applies the rider's turn and lean in `helmet.inc`.
+Use unit normals before packing to preserve highlights on the small fittings.
 The first UV component marks the glass and the second its height on the lens.
 The material samples the course panorama along the reflected view ray.
-The last mesh holds the socks and fitted knee and elbow guards. The two cuffs
-follow the adjacent bones and the shell turns with the joint between them.
+The last mesh holds the socks, fitted guards and sleeves. The elbow guard
+and wrist cuff anchor the stretch panels. Mirrored seams and folds cover
+the arm all the way into the glove. On the untextured cockpit mesh the
+V coordinate tags gloves with -1 and the carbon bar with -2. This separates
+the fabric highlight and Showdown inlays from the levers and cables.
 The bake uses the same triangle order for every sample so the four stances can blend.
 
 Each part stores a shared RGB albedo after the UVs. Each pose contains signed
@@ -53,25 +61,29 @@ Each part stores a shared RGB albedo after the UVs. Each pose contains signed
 Albedo and each pose end at a four-byte boundary. The cart loads each moving
 vertex into three neighbouring texels. The first two carry the high and low
 bytes of the positions. The third carries the normal. Both riders use the
-same atlas. Keep each sample below 32,768 moving vertices, including the
-shell and guards. The light and camera passes use the same interpolation
+same atlas. The 23 rows per sample allow 23,552 deforming vertices
+across the suit, jersey and guards. The rigid helmet stays outside the atlas. The light and camera passes use the same interpolation
 between four poses at a time, including the transition into a manual.
 
 After the mesh data, two byte arrays store the head rotation weights of
 the suit and jersey in vertex order. Each has one byte per vertex, with
 255 representing the full head rotation. The jaw follows the head under
 the chin guard. The neck blends into the shoulders. The rigid shell uses
-the complete rotation in all three stances.
+the complete rotation in all four stances.
 
 A final byte per suit vertex selects the trail shorts fabric. A value of one
 uses the panel colour and the baked occlusion. Zero keeps the original texture.
 The shorts add room on the outside of the thigh and preserve clearance
 inside the saddle. Each pose checks the leg radius inside the ribbed socks.
 
+Run `node tests/skybreak-kit.mjs` from the repository root to check the
+binary layout, packed normals, goggle edges and alignment of the helmet
+with the rider's head at all 96 samples.
+
 ## Helmet camera
 
 The pose bake uses the same grip, glove and lever profiles as the helmet
-camera. In the outside views the hands stay fixed to the bar, the wrists sit
+camera. In the outside views the hands stay fixed to the bar, the sleeves end
 inside the cuffs and the hoses run down the fork. Those views use fewer
 cross sections and omit the helmet camera's partial fork.
 

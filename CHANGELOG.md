@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.62.0
+
+**Skybreak** adds Showdown to Head to Head. Press Display on the
+grid and pick the opening race. Pass Red before the ford, pump four
+landings on High Wire and find a dry line down After Rain. Each
+finish goes on the card. A crash lets you retry the current round.
+
+Two wins earn a Silver helmet. A sweep earns Gold. Win all three
+in 66.500 seconds or less for Eclipse, a teal shell that turns violet
+at the edges. Look down at the matching bands on the handlebars in
+Helmet view. Assisted and Direct have separate rewards.
+
+The riders have vented peaks, fitted goggles, stitched sleeves and
+softer glove highlights. Spot Red by the warm mirrored lens and the
+ivory frame. The new shell follows the neck in all four riding poses
+and takes less space in the cart.
+
+[Watch the three races and the photo finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.62.0/skybreak-showdown-0.62.0.mp4)
+
 ## 0.61.0
 
 **Skybreak** adds After Rain. Select Head to Head, then press Up

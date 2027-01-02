@@ -1,7 +1,103 @@
+static void raceMargin(char *text, size_t size);
+static const char *duelNames[DUELS] = {"RIVER RUN", "HIGH WIRE", "AFTER RAIN"};
+static const char *shellNames[] = {"COPPER", "SILVER", "GOLD", "ECLIPSE"};
+static cw_color shellInk(int id) {
+  static const unsigned tint[] = {0xff914fff, 0xd4e8ffff, 0xffd36cff, 0x69ffddff};
+  return C(tint[id]);
+}
+// Reserve a row for each course, including unplayed rounds. The chip
+// and time are the winner's. A rematch always starts on the same track.
+static void showdownRows(float x, float y, float spacing) {
+  for (int i = 0; i < DUELS; i++) {
+    int value = showdown.time[i];
+    bool next = !value && i + 1 == showdown.round;
+    cw_color ink = value > 0 ? AQUA : value < 0 ? C(0xff806bff) : next ? CW_WHITE : MIST;
+    char line[32];
+    snprintf(line, sizeof line, "0%d", i + 1);
+    railTitle(heavy, line, x, y, 27, .5f, next ? APRICOT : MIST);
+    if (next)
+      box(x + 48, y, 5, 28, ORANGE);
+    railTitle(heavy, duelNames[showdownRace(&showdown, i + 1)], x + 65, y, 31, .3f, ink);
+    if (value) {
+      railTitle(heavy, value > 0 ? "YOU" : "RED", x + 296, y, 28, .7f, ink);
+      snprintf(line, sizeof line, "%.3f s", abs(value) * .001);
+      railTitle(sans, line, x + 392, y, 31, .35f, CW_WHITE);
+    } else if (next)
+      railTitle(heavy, "ON THE LINE", x + 296, y, 28, .6f, APRICOT);
+    y += spacing;
+  }
+}
+static void showdownGrid(void) {
+  char text[80];
+  box(1551, 287, 630, 436, C(0x051727ed));
+  box(1551, 69, 630, 5, AQUA);
+  railTitle(heavy, "SHOWDOWN", 1279, 122, 40, .5f, CW_WHITE);
+  snprintf(text, sizeof text, "%d  /  %d", showdown.round, DUELS);
+  label(heavy, text, 1759, 122, 34, .8f, AQUA);
+  cw_r2d_line(V(1280, 163), V(1821, 163), 2, C(0x90b5cb62));
+  showdownRows(1280, 206, 55);
+  cw_r2d_line(V(1280, 356), V(1821, 356), 2, C(0x90b5cb62));
+  int done = showdown.round - 1;
+  if (done) {
+    snprintf(text, sizeof text, "You  %d    /    Red  %d", showdown.wins, done - showdown.wins);
+    railTitle(heavy, text, 1280, 403, 32, .5f, CW_WHITE);
+    if (showdown.wins == done)
+      snprintf(text, sizeof text, "%.3f s left for Eclipse", (ECLIPSE_MS - showdown.total) * .001);
+    else
+      snprintf(text, sizeof text, "%s",
+               done == 1       ? "Win both remaining races for Silver"
+               : showdown.wins ? "Winner takes the series"
+                               : "Race for a course best");
+  } else {
+    railTitle(sans, "Two wins for Silver. Sweep for Gold.", 1280, 403, 30, .1f, CW_WHITE);
+    snprintf(text, sizeof text, "Sweep in %.3f s for Eclipse", ECLIPSE_MS * .001);
+  }
+  railTitle(sans, text, 1280, 455, 30, .1f, AQUA);
+}
+static void showdownResult(void) {
+  bool complete = showdown.round == DUELS && !g.practice;
+  bool title = complete && showdown.wins >= 2;
+  const char *message = g.practice         ? "PRACTICE"
+                        : title            ? showdown.wins == DUELS ? "CLEAN SWEEP" : "SERIES WON"
+                        : complete         ? "RED TAKES IT"
+                        : g.phase == FIRST ? "YOU WIN"
+                                           : "RED WINS";
+  resultHeader(message, title ? shellInk(showdown.award) : g.phase == FIRST ? AQUA : CW_WHITE);
+  char text[80], margin[24];
+  raceMargin(margin, sizeof margin);
+  snprintf(text, sizeof text, "%s     /     %s", g.phase == FIRST ? "You" : "Red", margin);
+  resultValue("ROUND MARGIN", text, 1194, 417, CW_WHITE);
+  int posted = showdown.round - !!g.practice;
+  snprintf(text, sizeof text, "%d  -  %d", showdown.wins, posted - showdown.wins);
+  resultValue("YOU   /   RED", text, 1581, 417, AQUA);
+  resultLine(522);
+  showdownRows(1197, 563, 54);
+  if (g.practice)
+    railTitle(heavy, "Retry this round to score", 1194, 753, 32, .3f, APRICOT);
+  else if (title) {
+    snprintf(text, sizeof text, "%s HELMET%s", shellNames[showdown.award],
+             showdown.upgrade ? "    /    UNLOCKED" : "");
+    railTitle(heavy, text, 1194, 753, 30, .3f, shellInk(showdown.award));
+    if (showdown.wins == DUELS) {
+      snprintf(text, sizeof text, "%.3f s", showdown.total * .001);
+      railTitle(heavy, text, 1681, 753, 31, .1f, CW_WHITE);
+    }
+  } else if (complete)
+    railTitle(heavy, "Win two of three for Silver", 1194, 753, 30, 1, APRICOT);
+  else {
+    snprintf(text, sizeof text, "%sNEXT    %s", newBest ? "NEW BEST    /    " : "",
+             duelNames[showdownRace(&showdown, showdown.round + 1)]);
+    railTitle(heavy, text, 1194, 753, 30, 1, APRICOT);
+  }
+}
+
 static void raceControls(void) {
   shadeEdge(845, 1080, C(0x08142100), C(0x081421e6));
   startButton();
-  keyLine(g.direct ? "{brake}   Direct" : "{brake}   Assisted", 426, 956, 34, MIST);
+  if (showdown.round > 1)
+    railTitle(heavy, g.direct ? "DIRECT" : "ASSISTED", 426, 956, 30, 1, MIST);
+  else
+    keyLine(g.direct ? "{brake}   Direct" : "{brake}   Assisted", 426, 956, 34, MIST);
   keyLine(lateLight ? "{left|right}   Evening" : "{left|right}   Midday", 774, 956, 34, MIST);
   keyLine("{camera}   View", 1158, 956, 34, MIST);
   keyLine("{back}   Routes", 1533, 956, 34, MIST);
@@ -12,7 +108,8 @@ static void riverIntro(void) {
   skyBand(0, 948, 0, 1080, C(0x03131ff2), C(0x03131f00));
   wordmark(90, 93);
   railTitle(heavy, "CROWNLINE    /    HEAD TO HEAD", 92, 270, 29, 2, APRICOT);
-  static const char *routeName[] = {"RIVER RUN", "HIGH WIRE", "AFTER RAIN"};
+  if (showdown.round)
+    showdownGrid();
   static const char *crossing[] = {"from the summit to the far bank.", "along the exposed ridge.",
                                    "down two wet headwalls."};
   static const char *start[] = {"Beat the red jersey across the stream.",
@@ -23,16 +120,24 @@ static void riverIntro(void) {
   static const char *second[] = {"Steer {left|right} to pass.", "Press {down} as you descend to pump.",
                                  "Steer {left|right} out of the wet rut to pass."};
   int id = duelID(&g);
-  railTitle(heavy, routeName[id], 84, 358, 113, -3, CW_WHITE);
+  railTitle(heavy, duelNames[id], 84, 358, 113, -3, CW_WHITE);
   char text[96];
   snprintf(text, sizeof text, "%d m %s", (int)roundf(duelLength()), crossing[id]);
   railTitle(sans, text, 94, 470, 33, .2f, CW_WHITE);
   railTitle(sans, start[id], 94, 518, 33, .2f, CW_WHITE);
   keyLine(first[id], 94, 611, 32, AQUA);
   keyLine(second[id], 94, 666, 32, CW_WHITE);
-  snprintf(text, sizeof text, "{up|down}   Race  %d / %d       {jump}   %s", id + 1, DUELS,
-           routeName[(id + 1) % DUELS]);
-  keyLine(text, 94, 799, 32, AQUA);
+  if (showdown.round <= 1) {
+    snprintf(text, sizeof text, "{up|down}   %s  %d / %d       {jump}   %s",
+             showdown.round ? "Opener" : "Race", id + 1, DUELS, duelNames[(id + 1) % DUELS]);
+    keyLine(text, 94, 790, 32, AQUA);
+    keyLine(showdown.round ? "{display}   Single race" : "{display}   Showdown    /    Win two of three", 94,
+            848, 32, CW_WHITE);
+  }
+  if (raceShell) {
+    snprintf(text, sizeof text, "%s    /    HELMET + BARS", shellNames[raceShell]);
+    railTitle(heavy, text, 94, 170, 27, 1, shellInk(raceShell));
+  }
   if (riverBest) {
     snprintf(text, sizeof text, "BEST WIN    %.3f s", riverBest * .001);
     railTitle(heavy, text, 94, 737, 32, 1, APRICOT);
@@ -55,6 +160,17 @@ static void riverHud(void) {
   if (g.draft > .025f) {
     float w = fminf(g.draft, 1) * 386;
     box(52 + w * .5f, 141, w, 5, AQUA);
+  }
+  if (showdown.round) {
+    // The three slots sit clear of the steering tips and landing gauge.
+    for (int i = 0; i < DUELS; ++i) {
+      int score = showdown.time[i];
+      cw_color fill = score > 0                 ? AQUA
+                      : score < 0               ? C(0xff6251ff)
+                      : i + 1 == showdown.round ? CW_WHITE
+                                                : C(0x4f6577ff);
+      box(114 + i * 131, 45, 122, i + 1 == showdown.round ? 9 : 6, fill);
+    }
   }
   if (!cw_shell_prompts_shown())
     return;
@@ -134,11 +250,22 @@ static void photoResult(void) {
   label(heavy, text, 960, 82, 45, .8f, won ? AQUA : APRICOT);
   snprintf(text, sizeof text, "%.3f s", g.river.time * .001);
   label(heavy, text, 1715, 82, 44, .83f, CW_WHITE);
-  prompt("{left|right}  Rotate     {up|down}  Zoom     {display}  Hide     {camera}  Angle     {pedal}  "
-         "Retry     {back}  Routes",
-         960, 984, 33);
+  snprintf(text, sizeof text, "{pedal}  %s     {back}  Routes",
+           !showdown.round || g.practice ? "Retry"
+           : showdown.round == DUELS     ? "Rematch"
+                                         : "Next");
+  char controls[192];
+  snprintf(controls, sizeof controls,
+           "{left|right}  Rotate     {up|down}  Zoom     {display}  Hide     "
+           "{camera}  Angle     %s",
+           text);
+  prompt(controls, 960, 984, 33);
 }
 static void riverResult(void) {
+  if (showdown.round) {
+    showdownResult();
+    return;
+  }
   char text[72];
   bool won = g.phase == FIRST;
   resultHeader(g.practice ? "PRACTICE" : won ? "YOU WIN" : "RED WINS", won ? AQUA : CW_WHITE);

@@ -16,6 +16,14 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Two riders on the exposed shoulder of High Wire](games/skybreak/art/high-wire.jpg)
+
+Select **Head to Head** and press **Display** on the grid to start
+**Showdown**. Win two of the three races for Silver. Beat Red in all
+three for Gold. Can you sweep in 66.500 seconds for Eclipse?
+
+[Watch the three races](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.62.0/skybreak-showdown-0.62.0.mp4) · [Showdown controls](games/skybreak/README.md#showdown)
+
 ![Following Red over the shoulder of the first wet drop](games/skybreak/art/after-rain.jpg)
 
 Select **Head to Head** on the title screen and press **Up** for
@@ -32,8 +40,6 @@ steer through three pairs of flags. **Jump** on the grid switches
 between High Dive, Bell Tower and Cascade.
 
 [Race all three drops](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/skybreak-speed-trap-0.60.0.mp4) · [Reading the gates](games/skybreak/README.md#speed-trap)
-
-![Two riders on the exposed shoulder of High Wire](games/skybreak/art/high-wire.jpg)
 
 To race **High Wire**, choose **Head to Head** and tap **Jump** on the grid.
 Red starts three metres back and is already closing. Pump the four

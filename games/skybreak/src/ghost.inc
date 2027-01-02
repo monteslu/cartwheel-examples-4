@@ -29,7 +29,7 @@ typedef struct {
   // Leave the two assisted tables in place for older saves.
   uint32_t direct[ROUTES];
   // Two bits per mountain for the assisted jersey, then two for
-  // Direct. A fast win upgrades that jersey to gold.
+  // Direct. Showdown helmet ranks use the final two pairs.
   uint32_t jerseys;
 } RecordBook;
 _Static_assert(offsetof(RecordBook, jerseys) == 6140, "Save prefix must match v0.36");

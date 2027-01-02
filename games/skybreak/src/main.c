@@ -46,6 +46,9 @@ static int finishTick;
 // live separately, leaving all 6144 bytes for ghosts, Cup and sprint times.
 _Static_assert(sizeof(RecordBook) <= CW_SHELL_GAME_SAVE_MAX, "Skybreak save overflow");
 static RecordBook *records;
+#include "showdown.inc"
+static Showdown showdown;
+static int raceShell;
 static Recording currentLine;
 static GhostLap personal;
 static GhostPose ghost;
@@ -574,6 +577,8 @@ static void begin(int players, void *u) {
   reviewing = jumpFilm = replay = replayHeld = 0;
   guide = titleTicks = demo = waitingToRide = 0;
   stopBeds();
+  showdown = (Showdown){0};
+  raceShell = 0;
   selectedSprint = 1;
   copySelected = directSelected = 0;
   mode = showcase < 0 ? RACE_MODE : preview[showcase].mode;
@@ -594,6 +599,7 @@ static void duelGrid(int id) {
   }
   g.river.active = 1;
   riverBest = duelRecord(records, directSelected, id);
+  raceShell = shellRank(records, directSelected);
   podiumTime = finishHidden = finishShot = 0;
 }
 static void trapGrid(int id) {
@@ -619,6 +625,7 @@ static void chooseDescent(int item, void *u) {
   }
   g.river.active = 1;
   riverBest = riverRecord(records, directSelected);
+  raceShell = shellRank(records, directSelected);
 }
 static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
   (void)u;
@@ -638,6 +645,8 @@ static void menu(cw_shell_screen s, void *u) {
     stopBeds();
     return;
   }
+  showdown = (Showdown){0};
+  raceShell = 0;
   if (!titleTicks)
     titlePose();
   // Navigation cancels the demonstration and starts a fresh idle timer.
@@ -713,10 +722,16 @@ static void fixed(void *u, double dt) {
   }
   if ((g.trap.id || g.river.active) && g.phase == SELECT && !tap[2]) {
     if (tap[5]) {
+      showdown = (Showdown){0};
+      raceShell = 0;
       selectRoute(CROWNLINE);
       return;
     }
     int step = tap[4] || tap[8] ? 1 : tap[9] ? -1 : 0;
+    // Steering and the order lock in at the first start. Light and
+    // camera are still available on each of the three grids.
+    if (showdown.round > 1)
+      step = tap[3] = false;
     if (tap[3] || step) {
       if (tap[3])
         directSelected ^= 1;
@@ -724,6 +739,15 @@ static void fixed(void *u, double dt) {
         trapGrid(1 + (g.trap.id - 1 + step + TRAPS) % TRAPS);
       else
         duelGrid((duelID(&g) + step + DUELS) % DUELS);
+      if (showdown.round)
+        openShowdown(&showdown, duelID(&g), g.direct);
+    }
+    if (g.river.active && tap[7] && showdown.round <= 1) {
+      if (showdown.round)
+        showdown = (Showdown){0};
+      else
+        openShowdown(&showdown, duelID(&g), g.direct);
+      hitSound(PAWL, .55f, showdown.round ? 1.52f : .91f, 0);
     }
     if (tap[0] != tap[1])
       lateLight ^= 1;
@@ -796,6 +820,8 @@ static void fixed(void *u, double dt) {
     cw_shell_to_title();
   else if (tap[5]) {
     reviewing = waitingToRide = 0;
+    showdown = (Showdown){0};
+    raceShell = 0;
     selectRoute(g.route);
   } else if (reviewing) {
     if (tap[2]) {
@@ -843,7 +869,13 @@ static void fixed(void *u, double dt) {
     // Steering on the launch frame must not switch courses.
     if (g.trap.id && atLine() && tap[4]) {
       trapGrid(1 + g.trap.id % TRAPS);
-    } else if (g.river.active && atLine() && tap[4]) {
+    } else if (g.river.active && showdown.round && atLine() && !g.practice && (tap[2] || tap[4])) {
+      if (advanceShowdown(&showdown)) {
+        stopBeds();
+        duelGrid(showdownRace(&showdown, showdown.round));
+        hitSound(PAWL, .56f, 1.18f, 0);
+      }
+    } else if (g.river.active && !showdown.round && atLine() && tap[4]) {
       duelGrid((duelID(&g) + 1) % DUELS);
     } else if (g.sprint && g.phase == FIRST && tap[4]) {
       selectedSprint = selectedSprint % SPRINTS + 1;
@@ -1019,7 +1051,8 @@ static void fixed(void *u, double dt) {
       if (atLine()) {
         newBest = storeRiver(records, &g);
         riverBest = duelRecord(records, g.direct, duelID(&g));
-        if (newBest)
+        bool posted = scoreShowdown(&showdown, records, &g);
+        if (newBest || (posted && showdown.upgrade))
           cw_shell_save_commit();
         bool won = g.phase == FIRST;
         hitSound(PAWL, .63f, won ? 1.81f : .81f, 0);
@@ -1130,6 +1163,12 @@ static void init(void *u) {
   cw_debug_i32("game.beamHits", &g.trap.hits);
   cw_debug_i32("game.exitSpeed", &g.trap.exitSpeed);
   cw_debug_i32("game.trapBest", &trapBest);
+  cw_debug_i32("game.showdown", &showdown.round);
+  cw_debug_i32("game.showdownWins", &showdown.wins);
+  cw_debug_i32("game.showdownTotal", &showdown.total);
+  cw_debug_i32("game.showdownAward", &showdown.award);
+  cw_debug_i32("game.showdownUpgrade", &showdown.upgrade);
+  cw_debug_i32("game.raceShell", &raceShell);
   cw_debug_i32("game.river", &g.river.active);
   cw_debug_i32("game.highWire", &g.river.wire);
   cw_debug_i32("game.afterRain", &g.river.rain);

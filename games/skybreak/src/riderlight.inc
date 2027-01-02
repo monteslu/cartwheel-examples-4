@@ -1,9 +1,9 @@
-// Pack the three pedal cycles once. Texel zero carries the high bytes,
+// Pack the four pedal cycles once. Texel zero carries the high bytes,
 // texel one the low bytes and texel two the signed normal. A shared
 // texture fits both riders and their fitted pads at all 96 pedal samples.
 enum {
   POSE_WIDTH = 1024,
-  POSE_ROWS = 32,
+  POSE_ROWS = 23,
   POSE_STRIDE = POSE_WIDTH * 3,
   POSE_HEIGHT = PEDAL_FRAMES * POSE_ROWS
 };
@@ -109,7 +109,22 @@ static void shadeKit(Rig *rig, int part, bool tyre) {
     // inlays separately from the carbon and the mirrored goggle lens.
     if (part == 13 || part == 14) {
       float stripe = rgb[i].r;
-      if (rig == &rigs[2]) {
+      if (part == 13 && rig == &rigs[0]) {
+        // A red lacquered crown and chalk trim let us distinguish the
+        // two racers from above. Preserve the moulded vent shadows.
+        layer[i] = -3;
+        if (c[0] > 2 * c[1])
+          rgb[i] = (Tint){.82f * stripe, .75f * stripe, .61f * stripe};
+        else if (c[0] > 25 && c[0] >= c[1])
+          rgb[i] = (Tint){1.09f * stripe, .027f * stripe, .034f * stripe};
+      } else if (part == 13 && rig == &rigs[1]) {
+        // Isolate the copper piping and chalk crown. Leave the carbon
+        // vents, inner liner and elastic untouched by race finishes.
+        if (c[0] > 2 * c[1])
+          layer[i] = .35f;
+        else if (c[0] > 25 && c[0] >= c[1])
+          layer[i] = 1.f;
+      } else if (rig == &rigs[2]) {
         if (c[0] > 2 * c[1])
           rgb[i] = (Tint){.048f * stripe, .85f * stripe, 1.03f * stripe};
         else
@@ -121,7 +136,16 @@ static void shadeKit(Rig *rig, int part, bool tyre) {
           rgb[i] = lit(rgb[i], .27f);
       }
     }
+    if (part == 3) {
+      const float *uvs = (const float *)m->base - 2 * m->vertices;
+      if (uvs[2 * v + 1] == -1.f)
+        layer[i] = 2; // Textile on the otherwise rigid cockpit.
+      else if (uvs[2 * v + 1] == -2.f)
+        layer[i] = .75f; // Carbon, between the controls and stem.
+    }
     if (part == 2) {
+      if (rig == &rigs[0])
+        layer[i] = -3;
       if (rig == &rigs[2])
         layer[i] = -1;
       if (rig == &rigs[3])
@@ -129,7 +153,7 @@ static void shadeKit(Rig *rig, int part, bool tyre) {
     }
     if (moving) {
       unsigned id = m->first + v;
-      float head = part == 13 ? 1 : m->head ? m->head[v] / 255.f : 0;
+      float head = m->head ? m->head[v] / 255.f : 0;
       xyz[i] = PT((3 * (id % POSE_WIDTH) + .5f) / POSE_STRIDE, (id / POSE_WIDTH + .5f) / POSE_HEIGHT, head);
     } else {
       const int8_t *a = normals + 3 * v;

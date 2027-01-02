@@ -30,7 +30,8 @@ shirt = (
 )
 faces = A(m["idx"]).reshape(-1, 3)
 # The actual handlebar mesh carries the gloves, knuckle guards and curled
-# fingers. End each forearm under the cuff and keep the rest fully rigged.
+# fingers. Keep the end of the arm inside the elbow pad. The stretch
+# panels from there down to the gloves are part of the articulated kit.
 wrist_depth = np.full(len(points), -2.)
 for side in ("_L", "_R"):
     wrist = j["hand" + side]
@@ -38,7 +39,7 @@ for side in ("_L", "_R"):
     arm /= norm(arm)
     d = np.where(norm(points - wrist, axis=1) < .285, (points - wrist) @ arm, -2.)
     wrist_depth = np.maximum(wrist_depth, d)
-faces = faces[wrist_depth[faces].mean(1) < .008]
+faces = faces[wrist_depth[faces].mean(1) < -.188]
 panel = shirt[faces].sum(1) >= 2
 # Extra space at the waist and shoulders for loose downhill kit.
 cloth = shirt[:, None] * np.clip((y[:, None] - 0.96) * 13, 0, 1)
@@ -195,11 +196,6 @@ def pose(t, brace, manual=0, curl=0):
     P = np.einsum("nij,nj->ni", R, points) + np.einsum(
         "nk,nkj->nj", w, off[A(m["JOINTS_0"])]
     )
-    # Round the last two rings into the glove. Its cuff moves with the
-    # bar while the elbow flexes in each posture.
-    radius = np.clip((wrist_depth + .033) / .04, 0, 1)
-    grip = np.column_stack((np.sign(x) * .334, np.full_like(x, 1.034), np.full_like(x, .407)))
-    P += radius[:, None] * .62 * (grip - P)
     N = np.einsum("nij,nj->ni", R, normals)
     # The source jaw shares weights with the throat. Keep it seated
     # inside the rigid chin bar even when the neck is fully extended.
@@ -390,9 +386,9 @@ for group in ["body", "wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]:
             ns.extend(n)
             cols.extend([mesh["col"][:3]] * len(p))
         if group == "body" and not mapped:
-            p, n, idx, colors = riding_position()
+            p, n, idx, colors, wrist_uv = riding_position()
             indices.extend(idx.ravel() + len(uv))
-            uv.extend(np.zeros((len(p), 2)))
+            uv.extend(wrist_uv)
             ps.extend(p)
             ns.extend(n)
             cols.extend(colors)
@@ -401,13 +397,23 @@ for group in ["body", "wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]:
         print(group, mapped, len(ps))
 
 shell, normal, idx, color, lens = build_helmet()
-save(
-    [shell @ r.T + offset for r, offset in head_poses],
-    [normal @ r.T for r, _ in head_poses],
-    lens,
-    idx,
-    color,
-)
+# A helmet is rigid. Store it once at the first pedal sample, then
+# attach one transform per head pose. The rest of the suit still bends
+# at every joint. Keep both in the same bind space for grain and mud.
+bind, pivot = head_poses[0]
+hat = shell @ bind.T + pivot
+facets = normal @ bind.T
+save([hat], [facets], lens, idx, color)
+flip = np.diag([1., 1., -1., 1.])
+for r, offset in head_poses:
+    matrix = np.eye(4)
+    matrix[:3, :3] = delta = r @ bind.T
+    matrix[:3, 3] = offset - delta @ pivot
+    assert np.allclose(delta.T @ delta, np.eye(3))
+    assert np.allclose(hat @ delta.T + matrix[:3, 3], shell @ r.T + offset)
+    assert np.allclose(facets @ delta.T, normal @ r.T)
+    # Match the reflection used by save() and three.c column order.
+    out.write((flip @ matrix @ flip).T.astype('<f4').tobytes())
 pads, pad_normals, triangles, colors = zip(*guard_poses)
 # Position interpolation depends on a single index and colour stream.
 assert all(np.array_equal(frame, triangles[0]) for frame in triangles)

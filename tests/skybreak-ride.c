@@ -187,6 +187,8 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-river-run.inc"
 #include "skybreak-speed-trap.inc"
 #include "skybreak-rain.inc"
+#include "../games/skybreak/src/showdown.inc"
+#include "skybreak-showdown.inc"
 #include "skybreak-edge.inc"
 #include "skybreak-notches.inc"
 #include "skybreak-bigair.inc"
@@ -215,6 +217,7 @@ int main(int argc, char **argv) {
     checkWire();
     checkTraps();
     checkRain();
+    checkShowdown();
     checkEdge();
     checkNotches();
     checkBigAir();

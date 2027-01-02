@@ -1,5 +1,13 @@
 # Skybreak
 
+![Racing side by side along the High Wire ridge](art/high-wire.jpg)
+
+Select **Head to Head** and press **Display** on the grid to start
+**Showdown**. Win two of the three races for Silver. Beat Red in all
+three for Gold. Can you sweep in 66.500 seconds for Eclipse?
+
+[Watch the three races](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.62.0/skybreak-showdown-0.62.0.mp4) · [Showdown controls](#showdown)
+
 ![Following Red over the shoulder of the first wet drop](art/after-rain.jpg)
 
 Select **Head to Head** on the title screen and press **Up** for
@@ -16,8 +24,6 @@ steer through three pairs of flags. **Jump** on the grid switches
 between High Dive, Bell Tower and Cascade.
 
 [Race all three drops](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.60.0/skybreak-speed-trap-0.60.0.mp4) · [Reading the gates](#speed-trap) · [Controls](#riding)
-
-![Racing side by side along the High Wire ridge](art/high-wire.jpg)
 
 Choose **Head to Head** on the title screen and tap **Jump** on
 the grid to switch to **High Wire**. Press **Up** to switch back.
@@ -1508,6 +1514,37 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## Showdown
+
+On the title screen, choose **Head to Head**. On the grid press
+**Display** (left shoulder, or Q in the web player). The race card
+lists all three rounds. Pick the first with Up, Down or Jump. Brake
+switches Assisted and Direct steering until the first race starts.
+You can change the light and camera on any grid. Press Pedal to ride.
+
+The three bars above the gap show your progress. White marks the
+current round, turquoise a win and red a loss. The card lists the
+winner's time for each course. Pedal goes to the next grid, even
+after a loss. A crash keeps your earlier finishes. If you rewind,
+finish the practice run and retry that round to count it. Back leaves
+the series. After round three, Pedal sets up a rematch in the same order.
+
+| Result | Helmet and bar inlays |
+|---|---|
+| Win two of three | Silver with one band |
+| Win all three | Gold with two bands |
+| Win all three in 66.500 s or less | Eclipse with three bands |
+
+Your best finish is fitted on the next Head to Head grid, including
+single races. Switching steering loads the reward for that setting.
+Individual course bests still count. Trail jerseys and frame colours
+are independent.
+
+To chase Eclipse, take the lead **before** the first big drop on
+River Run. Catch all four landings on High Wire, then look at the
+time left on the card before After Rain. Hold **Down** or squeeze
+the right trigger to tuck. Release it in the air before each pump.
+
 ## After Rain
 
 Choose **Head to Head** and press Up. You start five metres behind
@@ -1538,7 +1575,7 @@ On Assisted, one well-timed pump at the first landing can win this
 On Direct, steer gently back to the trail centre as the ridge turns.
 The finish flags mark the lip above town.
 
-Tap Jump on any race grid or result to change races. Each race saves
+In single races, tap Jump on the grid or results to change races. Each race saves
 your fastest win for each steering setting. All three use the finish
 and replay controls below.
 
@@ -1719,6 +1756,21 @@ bash scripts/skybreak-speed-trap.sh
 node tests/skybreak-speed-trap.mjs webgpu --film
 ```
 
+Showdown checks the score after each round, a fall, the final photo,
+replay, a rematch and a cold reload. The native rules test covers
+all three openers and both steering settings. The video stays under
+`out/skybreak-showdown/`.
+
+```sh
+node tests/skybreak-kit.mjs
+node tests/skybreak-showdown.mjs webgpu --full
+bash scripts/skybreak-high-wire.sh
+node tests/skybreak-showdown.mjs gl --silver
+node tests/skybreak-showdown.mjs webgpu --gold
+node tests/skybreak-showdown.mjs gl --loss
+node tests/skybreak-showdown.mjs webgpu --film
+```
+
 After Rain checks the timing camera, mud on both riders, replay,
 rewind and the two winning lines. The full run reopens the cartridge
 after the first win and checks that losing leaves the record intact.
@@ -1740,7 +1792,6 @@ node tests/skybreak-river-run.mjs webgpu --wire --tour --full
 node tests/skybreak-river-run.mjs gl --wire --shoulder --loss
 node tests/skybreak-river-run.mjs gl --wire --chase --all --full
 node tests/skybreak-river-run.mjs webgpu --wire --film
-bash scripts/skybreak-high-wire.sh
 ```
 
 The riding camera and a 4096 × 4096 view from the sun share the same
@@ -2375,7 +2426,11 @@ The gloves curl around the same grips and levers seen in Helmet view.
 The jersey has separate panels at the front, back and shoulders. Cloth grain
 stays attached to the fabric as the rider shifts over the bike. The curved
 goggles sample the course panorama as the head and camera move.
-Each rider blends 24 samples per crank revolution across three stances on the GPU.
+Each rider blends 24 samples per crank revolution across four stances.
+The suit, sleeves and guards deform in a shared GPU atlas. The helmet is a
+rigid mesh with a transform for each sample. The rider and shadow passes
+share the same head movement. The goggle frame sits behind the open vents
+in the peak. In Head to Head, look for Red's amber lens and ivory frame.
 At the finish, the camera follows a copy of the final pose through a short
 rollout. The clock, saved result and replay history stay at the line.
 An orthographic camera looks down the line of sunlight at each rider. Its depth map

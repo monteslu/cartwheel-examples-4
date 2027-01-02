@@ -33,6 +33,9 @@ static void resultHeader(const char *outcome, cw_color ink) {
   if (g.trap.id)
     snprintf(subtitle, sizeof subtitle, "%s    /    %s", speedTraps[g.trap.id - 1].name,
              g.direct ? "Direct" : "Assisted");
+  else if (g.river.active && showdown.round)
+    snprintf(subtitle, sizeof subtitle, "Showdown    /    %d of %d    /    %s", showdown.round, DUELS,
+             g.direct ? "Direct" : "Assisted");
   else if (g.river.active)
     snprintf(subtitle, sizeof subtitle, "Crownline    /    %d m    /    %s", (int)roundf(duelLength()), g.direct ? "Direct" : "Assisted");
   else if (g.sprint)
@@ -47,7 +50,13 @@ static void resultHeader(const char *outcome, cw_color ink) {
 }
 static void resultActions(void) {
   resultLine(818);
-  if (g.sprint || g.cup || g.river.active || g.trap.id) {
+  if (g.river.active && showdown.round) {
+    const char *next = g.practice                ? "{pedal}  Retry round"
+                       : showdown.round == DUELS ? "{pedal}  Rematch"
+                                                 : "{pedal}  Next race";
+    keyLine(next, 1194, 887, 35, AQUA);
+    keyLine("{back}  Routes", 1580, 887, 35, CW_WHITE);
+  } else if (g.sprint || g.cup || g.river.active || g.trap.id) {
     const char *next = g.trap.id        ? "{jump}  Next drop"
                        : g.river.active ? "{jump}  Next race"
                        : g.sprint       ? "{jump}  Next sprint"

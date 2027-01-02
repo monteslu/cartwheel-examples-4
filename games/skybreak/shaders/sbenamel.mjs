@@ -20,3 +20,25 @@ export function enamel(TSL, earned, cosine, lift) {
   const volt = mix(citrus, vec3(1.24, 1.43, 0.05), smoothstep(0.46, 0.83, hue));
   return mix(mix(pearl, solar, smoothstep(6, 7, earned)), volt, smoothstep(7, 8, earned));
 }
+
+// Match the helmet clear coat to the inlays on both handlebars. The
+// view through the visor and the outside cameras use the same widths.
+export function trophyFinish(TSL, rank, cosine) {
+  const { mix, vec3, abs, smoothstep } = TSL;
+  const gold = smoothstep(1, 2, rank);
+  const pearl = smoothstep(2, 3, rank);
+  const face = smoothstep(.16, .92, abs(cosine));
+  const foil = mix(vec3(.54, .105, .78), vec3(.018, .85, .71), face);
+  const crown = mix(mix(vec3(.94, 1.12, 1.38), vec3(1.52, .71, .044), gold), foil, pearl);
+  const tape = mix(mix(vec3(.018, .19, .46), vec3(.022, .027, .035), gold),
+    vec3(.97, 1.08, .99), pearl);
+  return { crown, tape };
+}
+
+export function trophyBands(TSL, rank, local) {
+  const { abs, smoothstep } = TSL;
+  const x = abs(local.x).add(local.y.mul(.58));
+  const stripe = (centre, width, level) =>
+    smoothstep(width, width + .0015, abs(x.sub(centre))).oneMinus().mul(smoothstep(level - 1, level, rank));
+  return stripe(.076, .011, 1).add(stripe(.099, .006, 2)).add(stripe(.115, .004, 3));
+}

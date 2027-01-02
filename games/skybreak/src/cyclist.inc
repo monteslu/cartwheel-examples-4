@@ -9,6 +9,7 @@ typedef struct {
 } Motion;
 typedef struct {
   Motion parts[15];
+  const t3_mat4 *shell;
   int count;
   unsigned moving;
   t3_scene *sunScene;
@@ -24,6 +25,7 @@ static int riderCount;
 static t3_object *helmetWheel;
 static cw_res kit;
 #include "riderlight.inc"
+#include "helmet.inc"
 
 static t3_object *mount(t3_object *root, float x, float y, float z) {
   t3_object *part = t3_object_new();
@@ -42,7 +44,7 @@ static void partMesh(Rig *rig, const uint8_t **cursor, int map) {
   const uint32_t *header = (const uint32_t *)*cursor;
   unsigned vertices = header[0], indices = header[1], frames = header[2];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 ||
-      frames != (rig->count <= 2 || rig->count >= 14 ? PEDAL_FRAMES : 1u) ||
+      frames != (rig->count <= 2 || rig->count == 15 ? PEDAL_FRAMES : 1u) ||
       12 + indices * 4 + vertices * 8 + ((vertices * 3 + 3) & ~3u) + frames * ((vertices * 9 + 3) & ~3u) >
           remaining)
     CW_FATAL("Invalid Skybreak mesh size");
@@ -163,9 +165,14 @@ static t3_object *bike(int j) {
   fittings(rig, &cursor, rig->left);
   fittings(rig, &cursor, rig->right);
   parent = body;
-  partMesh(rig, &cursor, PLAIN);
-  partMesh(rig, &cursor, PLAIN); // Knee and elbow guards, socks
+  partMesh(rig, &cursor, PLAIN); // Full-face helmet
   const cw_blob *blob = cw_res_blob(kit);
+  size_t transforms = PEDAL_FRAMES * sizeof(t3_mat4);
+  if (transforms > blob->len - (size_t)(cursor - blob->data))
+    CW_FATAL("Missing Skybreak helmet motion");
+  rig->shell = (const t3_mat4 *)cursor;
+  cursor += transforms;
+  partMesh(rig, &cursor, PLAIN); // Knee and elbow guards, socks
   for (int i = 0; i < 2; ++i) {
     Motion *part = &rig->parts[i];
     size_t count = part->mesh->geometry->attributes[T3_ATTR_POSITION]->count;
@@ -299,11 +306,17 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
          -.348f + .085f * low + .110f * rear - .028f * fold);
   brace = stance >= 1 ? rear - fold : low;
   float t = phase * (PEDAL_SAMPLES / 6.2831853f);
-  int frame = (int)t % PEDAL_SAMPLES, start = stance >= 1 ? PEDAL_SAMPLES : 0;
+  int frame = ((int)floorf(t) % PEDAL_SAMPLES + PEDAL_SAMPLES) % PEDAL_SAMPLES;
+  int start = stance >= 1 ? PEDAL_SAMPLES : 0;
   float pedal[] = {(start + frame) / (float)PEDAL_FRAMES,
                    (start + (frame + 1) % PEDAL_SAMPLES) / (float)PEDAL_FRAMES, t - floorf(t), brace};
   float lean[] = {cosf(-.43f * turn), sinf(-.43f * turn), cosf(-.46f * roll), sinf(-.46f * roll)};
   t3_object_update_matrix_world(rig->body, true);
+  t3_mat4 forward =
+      helmetPose(rig->shell, start + frame, start + (frame + 1) % PEDAL_SAMPLES, pedal[2], brace, neck, lean);
+  t3_mat4 head;
+  t3_mat4_multiply(&head, &rig->body->matrix_world, &forward);
+  t3_object_set_matrix_world(rig->parts[13].mesh, &head);
   for (int i = 0; i <= rig->count; i++) {
     bool tyre = i == rig->count;
     if (tyre && rig != &rigs[1])
@@ -322,8 +335,8 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
             (float[]){day.beam.r * transmission, day.beam.g * transmission, day.beam.b * transmission}, 3);
       if (!shadow)
         cw_surface_set_float(mat, name, "clay", g.river.clay[rig == &rigs[1]]);
-      if (!shadow && !moving && i == 2 && rig == &rigs[1])
-        cw_surface_set_float(mat, name, "lacquer", g.paint);
+      if (!shadow && (i == 2 || i == 3 || i == 13) && rig == &rigs[1])
+        cw_surface_set_float(mat, name, "lacquer", i == 2 ? g.paint : g.river.active ? raceShell : 0);
       if (moving) {
         cw_surface_set(mat, name, "pedal", pedal, 4);
         cw_surface_set(mat, name, "neck", (float[]){neck.x, neck.y, neck.z}, 3);

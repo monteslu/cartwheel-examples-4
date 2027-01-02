@@ -5,9 +5,9 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
+    { "path": "high-wire.jpg", "label": "Hold off Red in the High Wire round of Showdown" },
     { "path": "after-rain.jpg", "label": "Drop through the clouds behind Red in After Rain" },
     { "path": "speed-trap.jpg", "label": "Thread the second gate on High Dive" },
-    { "path": "high-wire.jpg", "label": "Race shoulder to shoulder on High Wire" },
     { "path": "skim.jpg", "label": "Skim the stream on one wheel above Crownline" },
     { "path": "helmet-saddle.jpg", "label": "Leave the cliff in Helmet view at Saddle" },
     { "path": "volt-triple.jpg", "label": "Tuck into a triple above Saint Vertigo" }

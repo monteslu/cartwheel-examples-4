@@ -135,10 +135,13 @@ def stem():
     bolt(0, 13.77, 48, 1.39)
 
 
-def bar():
+def bar(bands=None):
+    first = count
     tube([(-1, 0, 0, 17.44), (62, 0, 0, 17.42), (99, 2, 1, 16.5), (145, 12, 4, 14.4),
           (178, 17, 8, 12.4), (222, 20, 13, 11.11), (272, 21, 20, 11.1),
           (390, 23, 37, 11.1)], carbon, 32, 6)
+    if bands is not None:
+        bands.append(slice(first, count))
     sleeve(14, 15, 0, 0, 20, alloy, sides=32)
     # Reinforced bridge, machined slots and paired clamping screws.
     for z in (-17, 17):
@@ -411,16 +414,26 @@ def riding_position():
     global external, side
     assert not verts, "Build a single bike per bake"
     external = True
+    palms, bands = [], []
     stem()
     for side in (-1, 1):
-        bar()
+        bar(bands)
         hydraulic()
+        start = count
         glove()
+        palms.append(slice(start, count))
     # The bake uses metres and positive Z forward until serialization.
     p = np.vstack(verts) * [.001, .001, -.001] + [0, 1.026, .502]
     n = np.vstack(normals) * [1, 1, -1]
     color = np.vstack(finish)[:, :3] / 255.
-    return p, n, np.vstack(indices), 1.38 * np.maximum(.012, color ** 2.14)
+    # This material uses a 1x1 white map. The free V channel tags
+    # both gloves so the renderer can shade fabric separately from metal.
+    uv = np.zeros((len(p), 2))
+    for glove_range in palms:
+        uv[glove_range, 1] = -1.
+    for bar_range in bands:
+        uv[bar_range, 1] = -2.
+    return p, n, np.vstack(indices), 1.38 * np.maximum(.012, color ** 2.14), uv
 
 
 def save(path):

@@ -35,7 +35,7 @@ def bake(source, output):
     data = bytearray(Path(source).read_bytes())
     cursor = 0
     groups = [[], []]
-    for offset in offsets:
+    for part, offset in enumerate(offsets):
         count, size, frames = struct.unpack_from('<III', data, cursor)
         cursor += 12
         faces = np.frombuffer(data, '<i4', size, cursor).reshape(-1, 3)
@@ -43,8 +43,17 @@ def bake(source, output):
         colors = np.frombuffer(data, 'u1', count * 3, cursor).reshape(-1, 3)
         cursor += (3 * count + 3) & ~3
         stride = (9 * count + 3) & ~3
-        groups[int(frames > 1)].append((offset, faces, colors, cursor, stride))
+        start = cursor
         cursor += frames * stride
+        transforms = None
+        if part == 13:
+            # Move the shell with the head to get the shadow of the
+            # peak and chin guard on the shoulders in every pose.
+            assert frames == 1
+            transforms = np.frombuffer(data, '<f4', 96 * 16, cursor).reshape(96, 4, 4)
+            cursor += transforms.nbytes
+            stride = 0
+        groups[int(frames > 1 or part == 13)].append((offset, faces, colors, start, stride, transforms))
 
     # Keep the moving rider separate from the bike to avoid a permanent
     # leg shadow on the rotating chainset. Average six positions across
@@ -56,20 +65,26 @@ def bake(source, output):
         for frame in frames:
             positions, normals, indices = [], [], []
             base = 0
-            for offset, faces, colors, start, stride in parts:
+            for offset, faces, colors, start, stride, transforms in parts:
                 k = start + frame * stride
                 n = len(colors)
                 p = np.frombuffer(data, '<i2', 3 * n, k).reshape(-1, 3)
                 normal = np.frombuffer(data, 'i1', 3 * n, k + 6 * n).reshape(-1, 3)
-                positions.append(p * .0001 + offset)
-                normals.append(normal / 127.)
+                pos = p * .0001 + offset
+                direction = normal / 127.
+                if transforms is not None:
+                    transform = transforms[frame]
+                    pos = pos @ transform[:3, :3] + transform[3, :3]
+                    direction = direction @ transform[:3, :3]
+                positions.append(pos)
+                normals.append(direction)
                 indices.append(faces + base)
                 base += n
             light.append(visibility(np.vstack(positions).astype('f'), np.vstack(normals),
                                     np.vstack(indices), 32 if moving else 96))
         occlusion = np.mean(light, axis=0)
         start = 0
-        for _, _, colors, _, _ in parts:
+        for _, _, colors, _, _, _ in parts:
             stop = start + len(colors)
             gain = .24 + .82 * occlusion[start:stop, None]
             colors[:] = np.clip(np.round(colors * gain), 0, 255)
