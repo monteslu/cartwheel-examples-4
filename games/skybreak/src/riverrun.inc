@@ -48,6 +48,34 @@ static void startMeadow(Ride *r, bool upper) {
 }
 void startRidge(Ride *r) { startMeadow(r, false); }
 void startBowl(Ride *r) { startMeadow(r, true); }
+// The lower leg begins on the move. Convert the signed margin at the top
+// to a physical stagger on this hill. It can cross several changes in
+// gradient, so solve for the distance measured by the finish camera.
+void startPursuit(Ride *r, int carryCm) {
+  startRidge(r);
+  r->river.pursuit = 1;
+  float gap = -.01f * fmaxf(-PURSUIT_CM, fminf(PURSUIT_CM, carryCm));
+  float lo = r->s - 8, hi = r->s + 8;
+  for (int i = 0; i < 18; ++i) {
+    r->rival = .5f * (lo + hi);
+    float delta = separation(r) - gap;
+    if (fabsf(delta) < .0002f)
+      break;
+    if (delta < 0)
+      lo = r->rival;
+    else
+      hi = r->rival;
+  }
+  float line = guideTrack(r, r->rival);
+  // Leave a handlebar's width between riders on a close restart.
+  float side = copysignf(1, line);
+  float space = 1.27f * (1 - ease(fabsf(gap), 3.38f, 5.61f));
+  line = side * fmaxf(fabsf(line), space);
+  r->rivalSpeed = r->guide.speed / lineSlope(CROWNLINE, r->rival, line).metres;
+  r->river.margin = -separation(r);
+  r->river.lead = carryCm < 0 ? -1 : 1;
+  r->duel = (Duel){.attempts = 1, .distance = fabsf(gap), .gap = gap, .side = side, .line = line};
+}
 static float ridgeDrive(const Ride *r, Gradient g, bool pedal, bool brake) {
   float v = r->bike.speed;
   float push = pedalDrive(v, g.down, pedal, brake);

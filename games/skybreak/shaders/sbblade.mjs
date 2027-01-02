@@ -28,6 +28,12 @@ export function surface({ TSL, p, base, caster }) {
   // The fixed terrain mesh supplies the colour behind those tufts.
   const far = smoothstep(37, 62, length(cameraPosition.sub(at)));
   const position = at.add(windOffset(TSL, at, p.wind, blade.w)).sub(vec3(0, far.mul(blade.w).mul(1.27), 0));
+  return leafSurface(TSL, p, base, position, blade, edgeBits);
+}
+
+export function leafSurface(TSL, p, base, position, blade, edgeBits) {
+  const { positionWorld, cameraPosition, dot, normalize, vec3, vec4, smoothstep, max, clamp, pow, length } =
+    TSL;
   const shade = riderShade(TSL, p, positionWorld);
   const eye = normalize(cameraPosition.sub(positionWorld));
   const rim = pow(max(0, dot(eye.negate(), p.sun)), 4);

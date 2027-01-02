@@ -609,23 +609,45 @@ static void landmark(int index) {
       estateTree(pot, 3.47f, angle[index], (Tint){.084f, .149f, .047f}, 7.41f + rnd() * 4.7f);
     }
   } else if (index == 0) {
-    // Limestone flutes rise alongside a narrower set of bronze fins.
-    const float section[][3] = {{39, 33, 83}, {31, 27, 306}, {24, 22, 72}, {19, 16, 26}, {14, 12, 17}};
-    for (int i = 0; i < 5; i++) {
+    // The river tower rises out of its own square at the foot of
+    // the bluff. A pair of lift shafts step away from the main
+    // tower below the crown. The galleries cast on the floors below.
+    for (int side = -1; side <= 1; side += 2) {
+      P toe = add(base, add(mul(x, side * 35), mul(z, -16 * side)));
+      float height = side > 0 ? 588 : 429;
+      block(toe, mul(x, 10), mul(z, 16), height, ink, 2.5f, 4);
+      for (int j = -1; j <= 1; ++j) {
+        P foot = add(toe, add(mul(x, 9 * side), mul(z, 13 * j)));
+        casing(foot, mul(x, 2), mul(z, 1.95f), height + 6 - j * 5, limestone, steel);
+      }
+      toe.y += height;
+      drum(toe, mul(x, 10), mul(z, 13), 31, .81f, 8, steel, 3.9f, 5);
+      toe.y += 31;
+      lantern(toe, mul(x, 9), mul(z, 11), 46, .071f, copper);
+    }
+    const float section[][3] = {{39, 33, 126}, {34, 31, 207}, {32, 27, 223}, {27, 22, 108},
+                                {25, 18, 77},  {19, 16, 41},  {13, 12, 24}};
+    for (unsigned i = 0; i < sizeof section / sizeof *section; i++) {
       float w = section[i][0], d = section[i][1], rise = section[i][2];
-      block(base, mul(x, w), mul(z, d), rise, lit(limestone, .74f), 2.7f, 3.7f);
+      block(base, mul(x, w), mul(z, d), rise, lit(ink, 1.13f), 2.7f, 3.7f);
       for (int side = -1; side <= 1; side += 2)
         for (int k = -1; k <= 1; k++) {
           P foot = add(base, add(mul(x, side * w), mul(z, k * d * .86f)));
-          block(foot, mul(x, 2.55f), mul(z, k ? 3.5f : 2.1f), rise + 8, limestone, 5, 9);
+          casing(foot, mul(x, 2.55f), mul(z, k ? 3.5f : 2.1f), rise + 8, limestone, slate);
           foot = add(base, add(mul(x, k * w * .95f), mul(z, side * d)));
-          block(foot, mul(x, 2.55f), mul(z, 3.3f), rise + 13, k ? limestone : copper, 5, 9);
+          casing(foot, mul(x, 2.55f), mul(z, 3.3f), rise + 13, k ? limestone : copper, steel);
         }
       base.y += rise;
+      casing(base, mul(x, w + 2), mul(z, d + 2), 3, lit(copper, .74f), steel);
+      base.y += 3;
     }
-    lantern(base, mul(x, 21), mul(z, 18), 49, .26f, copper);
-    base.y += 47;
-    lantern(base, mul(x, 6), mul(z, 6), 81, .012f, limestone);
+    drum(base, mul(x, 16), mul(z, 15), 52, .91f, 12, limestone, 3.3f, 5.2f);
+    base.y += 52;
+    lantern(base, mul(x, 16), mul(z, 14), 42, .94f, copper);
+    base.y += 42;
+    lantern(base, mul(x, 15), mul(z, 13.2f), 51, .33f, copper);
+    base.y += 51;
+    lantern(base, mul(x, 5), mul(z, 5), 81, .014f, limestone);
   } else if (index == 1) {
     // The three thin blue-glass wings end at different levels.
     for (int k = -1; k <= 1; k++) {
@@ -824,8 +846,8 @@ static void metropolis(int end) {
     townShade(a, b, c, 155);
     townShade(c, b, d, 155);
   }
-  static const float district[][5] = {{-.46f, -1.57f, 408, 527, -.34f}, {-.93f, -1.12f, 287, 229, .43f},
-                                      {.32f, -1.948f, 437, 356, .36f},  {.74f, .16f, 355, 255, -.42f},
+  static const float district[][5] = {{-.49f, -1.57f, 467, 709, -.34f}, {-.93f, -1.12f, 321, 359, .43f},
+                                      {.87f, -1.938f, 441, 550, .36f},  {.74f, .16f, 355, 255, -.42f},
                                       {1.49f, -1.08f, 286, 349, .41f},  {2.03f, -.85f, 241, 183, -.36f},
                                       {2.08f, .49f, 201, 208, .18f},    {.81f, -.18f, 206, 175, .05f}};
   material(METRO);

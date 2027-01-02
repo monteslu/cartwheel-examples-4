@@ -1,17 +1,61 @@
-// Short, previously grazed turf grows between the taller tussocks.
-// Its youngest leaves rise from a common sheath, the older ones fan
-// out and lie down in the wake of the tyres. Keep the centreline bare.
-static t3_mesh *fescue[PATCHES];
-enum { FESCUE_POINTS = 126900 };
-_Static_assert(FESCUE_POINTS <= MAXV, "Cut turf must fit the strip scratch buffer");
+// The cut grass is much denser than the tall stems. A patch holds
+// one root frame and one colour per crown. The two views share those
+// buffers and apply identical wind and individual leaf variation.
+static t3_instanced_mesh *fescue[PATCHES];
+#include "rosette.inc"
+enum { FESCUE_ROOTS = 10560 };
+static t3_instanced_mesh *turfShadow[PATCHES];
+static t3_vec2 tuftAt[PATCHES][FESCUE_ROOTS];
+
+static t3_instanced_mesh *newTurf(int slot) {
+  P blade[ROSETTE], normal[ROSETTE];
+  t3_vec4 data[ROSETTE];
+  crownLeaves(blade, normal, data);
+  t3_geometry *geo = t3_geometry_new();
+  t3_attribute *pos = t3_attribute_new(T3_FLOAT32, blade, ROSETTE, 3);
+  t3_attribute *up = t3_attribute_new(T3_FLOAT32, normal, ROSETTE, 3);
+  t3_attribute *shoots = t3_attribute_new(T3_FLOAT32, data, ROSETTE, 4);
+  t3_attribute *roots = t3_instanced_buffer_attribute_new(T3_FLOAT32, NULL, FESCUE_ROOTS, 4);
+  t3_attribute *sweep = t3_instanced_buffer_attribute_new(T3_FLOAT32, NULL, FESCUE_ROOTS, 4);
+  roots->usage = sweep->usage = T3_DYNAMIC_DRAW;
+  t3_geometry_set_attribute(geo, T3_ATTR_POSITION, pos);
+  t3_geometry_set_attribute(geo, T3_ATTR_NORMAL, up);
+  t3_geometry_set_named_attribute(geo, "leaf", shoots);
+  t3_geometry_set_named_attribute(geo, "plant", roots);
+  t3_geometry_set_named_attribute(geo, "sweep", sweep);
+  t3_instanced_mesh *mesh = t3_instanced_mesh_new(geo, blades[FESCUE], FESCUE_ROOTS);
+  turfShadow[slot] = (t3_instanced_mesh *)registerCaster(&mesh->mesh, canopyMaterial[FESCUE]);
+  turfShadow[slot]->mesh.base.frustum_culled = true;
+  t3_object_add((t3_object *)world, mesh);
+  t3_release(mesh);
+  t3_release(geo);
+  t3_release(pos);
+  t3_release(up);
+  t3_release(shoots);
+  t3_release(roots);
+  t3_release(sweep);
+  return mesh;
+}
 static void shortGrass(int id, int slot) {
   if (route != CROWNLINE)
     return;
-  material(PLAIN);
   unsigned saved = seed;
+  if (!fescue[slot]) {
+    seed = 0xf3748ae9u ^ (unsigned)slot * 0x650553b3u;
+    fescue[slot] = newTurf(slot);
+  }
+  t3_instanced_mesh *patch = fescue[slot];
+  t3_attribute *roots = t3_geometry_get_named_attribute(patch->mesh.geometry, "plant");
+  t3_attribute *sweep = t3_geometry_get_named_attribute(patch->mesh.geometry, "sweep");
+  t3_vec4 *lie = sweep->array;
+  P centre = footing(.5f * METRES, 0).base;
+  float radius2 = 0;
+  t3_mat4 *frame = patch->instance_matrix->array;
+  t3_vec4 *tint = roots->array;
+  int count = 0;
   seed = 0x6e274bd3u ^ (unsigned)id * 0x1932b149u;
-  int samples = openSlope ? 10140 : 6990;
-  for (int i = 0; i < samples && n <= FESCUE_POINTS - 21; ++i) {
+  int samples = openSlope ? FESCUE_ROOTS : 8310;
+  for (int i = 0; i < samples; ++i) {
     float at = METRES * rnd(), s = id * METRES + at;
     if (washout(s))
       continue;
@@ -59,26 +103,35 @@ static void shortGrass(int id, int slot) {
     Tint paint = blendSun((Tint){.117f, .202f, .027f}, (Tint){.296f, .273f, .047f}, dry);
     P tilt = unit(add(up, mul(fall, -.47f)));
     Tint young = leafLight(lit(paint, .66f + .47f * rnd() + .28f * cushion), tilt, exposed);
-    Tint sheath = lit(young, .19f + .11f * (1 - wear));
-    float phase = 6.283185f * rnd();
-    int count = 4 + (int)(4 * rnd());
-    for (int k = 0; k < count; ++k) {
-      float a = phase + k * 2.39996f + .77f * rnd();
-      float age = (k + rnd()) / count;
-      P axis = add(mul(f.across, cosf(a)), mul(f.uphill, sinf(a)));
-      P base = add(root, mul(axis, .007f + .019f * age));
-      float length = h * (.68f + .62f * rnd());
-      P lean = add(mul(fall, .72f), mul(axis, .21f + age * .89f));
-      P tip = add(base, mul(add(mul(up, 1.08f - .67f * age * age), lean), length));
-      P side = add(cross(axis, up), mul(axis, .89f * (rnd() - .5f)));
-      P width = mul(side, blade * (.0025f + .0034f * rnd()));
-      Tint fresh = lit(young, .71f + .48f * rnd() + .21f * (1 - age));
-      vertex(add(base, width), sheath, 0, 0);
-      vertex(t3_vec3_sub(base, width), lit(sheath, .83f), 0, 0);
-      leaf(tip, fresh, length * .55f);
-      leafEdges(false);
-    }
+    // Orient the crown in the tangent frame. Each clump grows up
+    // against gravity, leaning across the bank in the prevailing wind.
+    float a = 6.2831853f * rnd(), cs = cosf(a), sn = sinf(a);
+    float size = (.025f + .59f * h) * (1 + .21f * (blade - 1));
+    P u = mul(add(mul(f.across, cs), mul(f.uphill, sn)), size);
+    P v = mul(add(up, mul(fall, .64f)), h);
+    P w = mul(add(mul(f.across, -sn), mul(f.uphill, cs)), size * (.72f + .55f * rnd()));
+    frame[count] =
+        (t3_mat4){{u.x, u.y, u.z, 0, v.x, v.y, v.z, 0, w.x, w.y, w.z, 0, root.x, root.y, root.z, 1}};
+    P stroke = tyreStroke(f.normal, mul(f.uphill, -1));
+    lie[count] = (t3_vec4){stroke.x, stroke.y, stroke.z, 0};
+    tuftAt[slot][count] = (t3_vec2){s, x};
+    P offset = difference(root, centre);
+    radius2 = fmaxf(radius2, dot(offset, offset));
+    tint[count++] = (t3_vec4){young.r, young.g, young.b, h};
   }
-  storeMeadow(&fescue[slot], FESCUE_POINTS);
+  patch->mesh.base.visible = count > 0;
+  patch->count = count;
+  if (count) {
+    t3_attribute_add_update_range(patch->instance_matrix, 0, count);
+    t3_attribute_add_update_range(roots, 0, count);
+    t3_attribute_add_update_range(sweep, 0, count);
+    sweep->version++;
+    // Expand the measured root cloud for leaf size, wind and pressure.
+    t3_sphere bounds = {centre, sqrtf(radius2) + 2};
+    t3_instanced_mesh_set_bounding_sphere(patch, &bounds);
+    t3_instanced_mesh_set_bounding_sphere(turfShadow[slot], &bounds);
+    patch->instance_matrix->version++;
+    roots->version++;
+  }
   seed = saved;
 }

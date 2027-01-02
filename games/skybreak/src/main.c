@@ -34,6 +34,16 @@ static int gridTicks, coverTicks;
 static float mountainSeconds(void) {
   return (g.tick + g.fallTicks + coverTicks + gridTicks) / 60.f;
 }
+// Integrate the ridge wind speed before sampling the travelling fronts.
+// Its derivative drives the fabric tension and the helmet microphone.
+static float windSeconds(void) {
+  float t = mountainSeconds();
+  return g.river.pursuit ? 1.64f * t + .081f * sinf(2.13f * t) + .177f * sinf(.73f * t) : t;
+}
+static float windStrength(void) {
+  float t = mountainSeconds();
+  return g.river.pursuit ? 1.64f + .17253f * cosf(2.13f * t) + .12921f * cosf(.73f * t) : 1;
+}
 static float tracksideStation, tracksideFrame;
 static float orbitYaw, orbitRange;
 static int podiumTime, finishShot, finishHidden;
@@ -54,7 +64,14 @@ _Static_assert(sizeof(RecordBook) <= CW_SHELL_GAME_SAVE_MAX, "Skybreak save over
 static RecordBook *records;
 #include "showdown.inc"
 static Showdown showdown;
+#include "pursuit.inc"
+static Pursuit pursuit;
 static int raceShell;
+static void clearSeries(void) {
+  showdown = (Showdown){0};
+  pursuit = (Pursuit){0};
+  raceShell = 0;
+}
 static Recording currentLine;
 static GhostLap personal;
 static GhostPose ghost;
@@ -590,8 +607,7 @@ static void begin(int players, void *u) {
   guide = coverTicks = titleTicks = gridTicks = demo = waitingToRide = 0;
   handoffJump = false;
   raceMenu();
-  showdown = (Showdown){0};
-  raceShell = 0;
+  clearSeries();
   selectedSprint = 1;
   copySelected = directSelected = 0;
   mode = showcase < 0 ? RACE_MODE : preview[showcase].mode;
@@ -603,6 +619,8 @@ static void duelGrid(int id) {
   if (id != RIVER_RUN) {
     if (id == SUN_BOWL)
       startBowl(&g);
+    else if (id == OPEN_RIDGE && pursuit.leg == 2)
+      startPursuit(&g, pursuit.carry);
     else if (id == OPEN_RIDGE)
       startRidge(&g);
     else if (id == AFTER_RAIN)
@@ -697,8 +715,7 @@ static void menu(cw_shell_screen s, void *u) {
     stopBeds();
     return;
   }
-  showdown = (Showdown){0};
-  raceShell = 0;
+  clearSeries();
   if (!demo) {
     if (!coverTicks)
       titlePose();
@@ -815,16 +832,17 @@ static void fixed(void *u, double dt) {
   }
   if ((g.trap.id || g.river.active) && g.phase == SELECT && !tap[2]) {
     if (tap[5]) {
-      showdown = (Showdown){0};
-      raceShell = 0;
+      clearSeries();
       selectRoute(CROWNLINE);
       return;
     }
     int step = tap[4] || tap[8] ? 1 : tap[9] ? -1 : 0;
     // Steering and the order lock in at the first start. Light and
     // camera are still available on each of the three grids.
-    if (showdown.round > 1)
-      step = tap[3] = false;
+    if (showdown.round > 1 || pursuit.leg == 2)
+      tap[3] = false;
+    if (showdown.round > 1 || pursuit.leg)
+      step = 0;
     if (tap[3] || step) {
       if (tap[3])
         directSelected ^= 1;
@@ -832,6 +850,8 @@ static void fixed(void *u, double dt) {
         trapGrid(1 + (g.trap.id - 1 + step + TRAPS) % TRAPS);
       else if (g.river.open) {
         int id = duelID(&g);
+        if (pursuit.leg == 1)
+          openPursuit(&pursuit, records, pursuit.entry, directSelected);
         if (step)
           id = id == OPEN_RIDGE ? SUN_BOWL : OPEN_RIDGE;
         duelGrid(id);
@@ -840,7 +860,17 @@ static void fixed(void *u, double dt) {
       if (showdown.round)
         openShowdown(&showdown, duelID(&g), g.direct);
     }
-    if (g.river.active && !g.river.open && tap[7] && showdown.round <= 1) {
+    if (g.river.open && tap[7] && pursuit.leg <= 1) {
+      if (pursuit.leg) {
+        int entry = pursuit.entry;
+        pursuit = (Pursuit){0};
+        duelGrid(entry);
+      } else {
+        openPursuit(&pursuit, records, duelID(&g), directSelected);
+        duelGrid(SUN_BOWL);
+      }
+      hitSound(PAWL, .55f, pursuit.leg ? 1.52f : .91f, 0);
+    } else if (g.river.active && !g.river.open && tap[7] && showdown.round <= 1) {
       if (showdown.round)
         showdown = (Showdown){0};
       else
@@ -918,8 +948,7 @@ static void fixed(void *u, double dt) {
     cw_shell_to_title();
   else if (tap[5]) {
     reviewing = waitingToRide = 0;
-    showdown = (Showdown){0};
-    raceShell = 0;
+    clearSeries();
     selectRoute(g.route);
   } else if (reviewing) {
     if (tap[2]) {
@@ -973,6 +1002,12 @@ static void fixed(void *u, double dt) {
         duelGrid(showdownRace(&showdown, showdown.round));
         hitSound(PAWL, .56f, 1.18f, 0);
       }
+    } else if (g.river.open && pursuit.leg && atLine() && !g.practice && (tap[2] || tap[4])) {
+      if (advancePursuit(&pursuit)) {
+        stopBeds();
+        duelGrid(pursuit.leg == 2 ? OPEN_RIDGE : SUN_BOWL);
+        hitSound(PAWL, .56f, 1.18f, 0);
+      }
     } else if (g.river.open && atLine() && tap[4]) {
       duelGrid(duelID(&g));
     } else if (g.river.active && !showdown.round && atLine() && tap[4]) {
@@ -991,6 +1026,8 @@ static void fixed(void *u, double dt) {
         startTrap(&g, g.trap.id);
       else if (river && g.river.open == UPPER_RIDGE)
         startBowl(&g);
+      else if (river && g.river.pursuit)
+        startPursuit(&g, pursuit.carry);
       else if (river && g.river.open)
         startRidge(&g);
       else if (river && g.river.rain)
@@ -1153,7 +1190,8 @@ static void fixed(void *u, double dt) {
         newBest = storeRiver(records, &g);
         riverBest = duelRecord(records, g.direct, duelID(&g));
         bool posted = scoreShowdown(&showdown, records, &g);
-        if (newBest || (posted && showdown.upgrade))
+        bool final = scorePursuit(&pursuit, records, &g);
+        if (newBest || (posted && showdown.upgrade) || (final && pursuit.upgrade))
           cw_shell_save_commit();
         bool won = g.phase == FIRST;
         hitSound(PAWL, .63f, won ? 1.81f : .81f, 0);
@@ -1265,6 +1303,11 @@ static void init(void *u) {
   cw_debug_i32("game.beamHits", &g.trap.hits);
   cw_debug_i32("game.exitSpeed", &g.trap.exitSpeed);
   cw_debug_i32("game.trapBest", &trapBest);
+  cw_debug_i32("game.pursuit", &pursuit.leg);
+  cw_debug_i32("game.pursuitCarry", &pursuit.carry);
+  cw_debug_i32("game.pursuitPosted", &pursuit.posted);
+  cw_debug_i32("game.pursuitBest", &pursuit.best);
+  cw_debug_i32("game.pursuitUpgrade", &pursuit.upgrade);
   cw_debug_i32("game.showdown", &showdown.round);
   cw_debug_i32("game.showdownWins", &showdown.wins);
   cw_debug_i32("game.showdownTotal", &showdown.total);
@@ -1497,6 +1540,8 @@ static void init(void *u) {
   cw_debug_i32("game.tricks", &g.tricks);
   cw_debug_i32("game.spin", &g.spin);
   cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.fescueRoots", &fescueRoots);
+  cw_debug_i32("game.pressedRoots", &pressedRoots);
   cw_debug_i32("game.cityCorners", &cityCorners);
   cw_debug_i32("game.cityUnique", &cityUnique);
   cw_debug_i32("game.memoryPages", &memoryPages);

@@ -66,6 +66,25 @@ static void cockpit(float angle, float facing, float pitch, float slope) {
   t3_object_set_quaternion(helmetWheel, t3_quat_multiply(q, rigs[1].front->quaternion));
 }
 
+// On the open hillside the riders can take different lines off a lip.
+// With Red just ahead on the inside, the ordinary outside orbit can
+// project both bikes on top of one another. Dampen that arc and look
+// through the opening between them. Filter fixed-tick wheel positions
+// so a replay, a dropped frame and a live pass use the same lens.
+static float pairView(void) {
+  float sum = 0, weight = 0;
+  for (int age = 0; age < 24 && age < g.tick; ++age) {
+    int i = (g.tick - age) % TRAIL_TICKS;
+    ContactSample red = track[0][i], me = track[1][i];
+    float inside = (red.x - me.x) * mountainSide();
+    float ahead = wheelDistance(red.s) - wheelDistance(me.s);
+    float window = turnProgress((ahead - .41f) / 1.94f) * turnProgress((10 - ahead) / 4);
+    float w = 1 + age * (24 - age);
+    sum += w * window * turnProgress((inside - .29f) / 1.45f);
+    weight += w;
+  }
+  return weight ? sum / weight : 0;
+}
 // Pivot a trailing camera around the rider in the plane of the
 // hillside. Lifting the arm over the uphill shoulder avoids clipping
 // the ground while looking from the bank across the trail.

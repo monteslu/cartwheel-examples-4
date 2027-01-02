@@ -93,7 +93,7 @@ static void showdownResult(void) {
 static void raceControls(void) {
   shadeEdge(845, 1080, C(0x08142100), C(0x081421e6));
   startButton();
-  if (showdown.round > 1)
+  if (showdown.round > 1 || pursuit.leg == 2)
     railTitle(heavy, g.direct ? "DIRECT" : "ASSISTED", 426, 956, 30, 1, MIST);
   else
     keyLine(g.direct ? "{brake}   Direct" : "{brake}   Assisted", 426, 956, 34, MIST);
@@ -109,6 +109,8 @@ static void riverIntro(void) {
   const char *location = g.river.open == UPPER_RIDGE ? "CROWNLINE    /    SUMMIT"
                          : g.river.open    ? "CROWNLINE    /    LOWER MOUNTAIN"
                                            : "CROWNLINE    /    HEAD TO HEAD";
+  if (pursuit.leg)
+    location = pursuit.leg == 1 ? "PURSUIT    /    1 OF 2" : "PURSUIT    /    FINAL";
   railTitle(heavy, location, 92, 270, 29, 2, APRICOT);
   if (showdown.round)
     showdownGrid();
@@ -133,7 +135,17 @@ static void riverIntro(void) {
   char text[96];
   snprintf(text, sizeof text, "%d m %s", (int)roundf(duelLength()), crossing[id]);
   railTitle(sans, text, 94, 470, 33, .2f, CW_WHITE);
-  railTitle(sans, start[id], 94, 518, 33, .2f, CW_WHITE);
+  if (pursuit.leg == 1)
+    snprintf(text, sizeof text, "Carry up to 6 m to Open Ridge.");
+  else if (pursuit.leg == 2) {
+    if (pursuit.carry)
+      snprintf(text, sizeof text, "%s %.2f m ahead. First across wins.",
+               pursuit.carry > 0 ? "You start" : "Red starts", fabsf(pursuit.carry * .01f));
+    else
+      snprintf(text, sizeof text, "Start level. First across wins.");
+  } else
+    snprintf(text, sizeof text, "%s", start[id]);
+  railTitle(sans, text, 94, 518, 33, .2f, CW_WHITE);
   keyLine(first[id], 94, 611, 32, AQUA);
   keyLine(second[id], 94, 666, 32, CW_WHITE);
   if (g.river.open) {
@@ -141,8 +153,14 @@ static void riverIntro(void) {
     snprintf(text, sizeof text, "%d m    /    VERTICAL DROP",
              (int)roundf(top - elevation(CROWNLINE, raceLine(&g))));
     railTitle(heavy, text, 94, 813, 31, 1, APRICOT);
-    keyLine(id == OPEN_RIDGE ? "{up|down}   Race Sun Bowl at the summit" : "{up|down}   Race Open Ridge below",
-            94, 862, 32, CW_WHITE);
+    if (pursuit.leg == 1)
+      keyLine("{display}   Return to a single race", 94, 862, 32, CW_WHITE);
+    else if (pursuit.leg == 2)
+      railTitle(sans, "Crosswind    /    Less shelter behind Red", 94, 862, 32, .2f, CW_WHITE);
+    else {
+      keyLine(id == OPEN_RIDGE ? "{up|down}   Sun Bowl" : "{up|down}   Open Ridge", 94, 862, 32, CW_WHITE);
+      keyLine("{display}   Pursuit    /    Two legs", 428, 862, 32, AQUA);
+    }
   } else if (showdown.round <= 1) {
     snprintf(text, sizeof text, "{up|down}   %s  %d / %d       {jump}   %s",
              showdown.round ? "Opener" : "Race", id + 1, DUELS, duelNames[(id + 1) % DUELS]);
@@ -154,7 +172,10 @@ static void riverIntro(void) {
     snprintf(text, sizeof text, "%s    /    HELMET + BARS", shellNames[raceShell]);
     railTitle(heavy, text, 94, 170, 27, 1, shellInk(raceShell));
   }
-  if (riverBest) {
+  if (pursuit.leg && pursuit.best) {
+    snprintf(text, sizeof text, "BEST MARGIN    %.2f m", pursuit.best * .01);
+    railTitle(heavy, text, 94, 737, 32, 1, AQUA);
+  } else if (!pursuit.leg && riverBest) {
     snprintf(text, sizeof text, "BEST WIN    %.3f s", riverBest * .001);
     railTitle(heavy, text, 94, 737, 32, 1, APRICOT);
   }
@@ -174,8 +195,13 @@ static void riverHud(void) {
   railTitle(heavy, gap, 216, 91, 43, -.45f, ink);
   box(245, 141, 386, 5, C(0x4f6577ff));
   if (g.draft > .025f) {
-    float w = fminf(g.draft, 1) * 386;
+    float w = fminf(g.draft, 1) * shelter(&g) * 386;
     box(52 + w * .5f, 141, w, 5, AQUA);
+  }
+  if (pursuit.leg) {
+    cw_color opening = pursuit.carry < 0 ? APRICOT : pursuit.carry > 0 ? AQUA : MIST;
+    box(147, 45, 190, 8, pursuit.leg == 1 ? CW_WHITE : opening);
+    box(343, 45, 190, 8, pursuit.leg == 1 ? C(0x4f6577ff) : CW_WHITE);
   }
   if (showdown.round) {
     // The three slots sit clear of the steering tips and landing gauge.
@@ -284,7 +310,8 @@ static void photoResult(void) {
   snprintf(text, sizeof text, "%.3f s", g.river.time * .001);
   label(heavy, text, 1715, 82, 44, .83f, CW_WHITE);
   snprintf(text, sizeof text, "{pedal}  %s     {back}  Routes",
-           !showdown.round || g.practice ? "Retry"
+           pursuit.leg && !g.practice   ? pursuit.leg == 1 ? "Next" : "Rematch"
+           : !showdown.round || g.practice ? "Retry"
            : showdown.round == DUELS     ? "Rematch"
                                          : "Next");
   char controls[192];
@@ -294,7 +321,39 @@ static void photoResult(void) {
            text);
   prompt(controls, 960, 984, 33);
 }
+static void pursuitResult(void) {
+  bool summit = pursuit.leg == 1;
+  bool won = g.phase == FIRST;
+  const char *lead = !pursuit.carry ? "LEVEL" : won ? "YOU LEAD" : "RED LEADS";
+  resultHeader(g.practice ? "PRACTICE" : summit ? lead : won ? "YOU WIN" : "RED WINS", won ? AQUA : CW_WHITE);
+  char text[72];
+  raceMargin(text, sizeof text);
+  resultValue("MARGIN", text, 1194, 420, won ? AQUA : APRICOT);
+  snprintf(text, sizeof text, "%.3f s", g.river.time * .001);
+  resultValue(won ? "YOUR TIME" : "RED'S TIME", text, 1520, 420, CW_WHITE);
+  resultLine(532);
+  if (summit && g.practice)
+    snprintf(text, sizeof text, "—");
+  else
+    snprintf(text, sizeof text, "%+.2f m", pursuit.carry * .01);
+  resultValue(summit ? "NEXT START" : "AT START", text, 1194, 586, CW_WHITE);
+  if (pursuit.best)
+    snprintf(text, sizeof text, "%.2f m", pursuit.best * .01);
+  else
+    snprintf(text, sizeof text, "—");
+  resultValue(pursuit.upgrade ? "NEW BEST" : "BEST MARGIN", text, 1520, 586, pursuit.upgrade ? AQUA : CW_WHITE);
+  const char *note = g.practice      ? "Practice    /    Retry to count"
+                     : summit        ? "Next    /    Open Ridge"
+                     : !won          ? "Red takes the pursuit"
+                     : pursuit.carry < 0 ? "Comeback win"
+                                         : "Pursuit won";
+  railTitle(heavy, note, 1194, 747, 31, .7f, APRICOT);
+}
 static void riverResult(void) {
+  if (pursuit.leg) {
+    pursuitResult();
+    return;
+  }
   if (showdown.round) {
     showdownResult();
     return;

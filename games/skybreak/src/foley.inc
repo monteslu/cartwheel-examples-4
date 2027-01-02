@@ -165,7 +165,8 @@ static void mountainSound(float speed, float gain, bool coast) {
     coast = true;
   float lift = turnProgress(g.height * 3.3f);
   float close = cameraMode == HELMET ? 1 : cameraMode == SHOULDER ? .88f : .77f;
-  float wake = 1 - .61f * g.draft - .17f * g.tuck;
+  float draft = g.draft * shelter(&g);
+  float wake = 1 - .61f * draft - .17f * g.tuck;
   float local = 0;
   if (g.river.rain) {
     // Tail of the spray follows the bike out of each puddle. Read
@@ -212,9 +213,18 @@ static void mountainSound(float speed, float gain, bool coast) {
     crosswind = .19f * sinf(.82f * t) - .13f * sinf(1.33f * t);
     breeze = (.168f + .036f * sinf(1.53f * t) + .023f * sinf(.61f * t)) * close;
   }
+  if (g.river.pursuit) {
+    float force = windStrength() - 1;
+    // The front travels from the valley towards the high side. The
+    // windward ear changes as the trail sweeps round the face.
+    float side = dot(lateral(bearing(g.s), 1), PT(.778f, 0, .61f));
+    crosswind -= .37f * side * force;
+    rush *= 1 + .17f * force;
+    breeze *= 1 + .48f * force;
+  }
   rushGain += .121f * (gain * rush + breeze - rushGain);
   hubGain += .24f * (gain * hub * rollingGain - hubGain);
-  cw_voice_set_pitch(headwind, finish ? .77f : .73f + .46f * wind + .19f * blast - .15f * g.draft);
+  cw_voice_set_pitch(headwind, finish ? .77f : .73f + .46f * wind + .19f * blast - .15f * draft);
   cw_voice_set_volume(headwind, rushGain);
   cw_voice_set_pan(headwind, crosswind - .15f * g.lean + .14f * g.lookX);
   cw_voice_set_pitch(freewheel, .61f + .79f * wind + .41f * blast);

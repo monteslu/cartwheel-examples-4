@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.67.0
+
+**Skybreak** adds Pursuit. Choose Open Ridge and press Display on the
+grid. Take a lead of up to six metres from Sun Bowl to the lower ridge
+or chase down Red before the last bend. The second finish decides it.
+Each steering mode saves your biggest winning margin.
+
+Grass now folds under both riders and casts moving shadows down to
+the individual blades. The shoulder camera makes room for Red on
+close jumps. You can see the upper footpaths curving around the harbour
+above the new river tower.
+[Watch both legs](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.67.0/skybreak-pursuit-0.67.0.mp4).
+
 ## 0.66.0
 
 **Skybreak** adds Sun Bowl. Choose Open Ridge and press Up or Down

@@ -19,7 +19,16 @@ static Spring shafts[TRAPS][2 * TRAP_BEAMS];
 static TimingPole slalom[TRAPS][2 * TRAP_BEAMS];
 
 static void billow(TimingPole p, int tick, P *position, Tint *colour) {
-  float t = tick / 60.f;
+  float t = tick / 60.f, tension = 1;
+  if (g.river.pursuit) {
+    t = windSeconds();
+    tension = windStrength();
+    // Both flags stream with the same front that crosses the sward.
+    // Resolve it across the pole, keeping the sewn edge attached.
+    P direction = PT(.778f, .113f, .61f);
+    p.wind = unit(cross(p.axis, direction));
+    p.out = unit(cross(p.wind, p.axis));
+  }
   P cloth[FLAG_ROWS + 1][FLAG_COLS + 1];
   // Integrate along a row of the fly instead of pushing every vertex
   // sideways. The length of the fabric stays fixed as a fold passes.
@@ -33,7 +42,7 @@ static void billow(TimingPole p, int tick, P *position, Tint *colour) {
       float wave = sinf(7.36f * u - t * 10.3f + v * 3.8f + p.phase);
       float fold = sinf(14.5f * u - t * 13.1f - v * 2.2f - p.phase);
       float yaw = gust + .71f * wave * u + .18f * fold;
-      float sag = -.236f * u + .084f * fold;
+      float sag = -.236f * u / tension + .084f * fold;
       P seam = add(add(p.out, mul(p.wind, yaw)), mul(p.axis, sag));
       knot = add(knot, mul(unit(seam), (p.split ? .493f : .637f) / FLAG_COLS));
       cloth[y][x] = knot;

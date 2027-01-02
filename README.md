@@ -18,6 +18,12 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Above the city on Crownline](games/skybreak/art/launch.jpg)
 
+Choose **Open Ridge**, then press **Display** for **Pursuit**.
+Win the summit race by a metre and you start a metre ahead on the
+lower ridge. Finish behind and you have 755 metres to catch Red.
+
+[Watch the pursuit](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.67.0/skybreak-pursuit-0.67.0.mp4) · [Pursuit rules](games/skybreak/README.md#pursuit)
+
 Select **Open Ridge** and press **Up** or **Down** on the grid for
 **Sun Bowl**. Drop into the hollow, follow Red over the lip and look
 for the stream on the far side. Pump the landing to close the gap.

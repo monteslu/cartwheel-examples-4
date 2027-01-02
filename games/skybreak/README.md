@@ -2,6 +2,12 @@
 
 ![Above the city on Crownline](art/launch.jpg)
 
+Choose **Open Ridge**, then press **Display** for **Pursuit**.
+Win the summit race by a metre and you start a metre ahead on the
+lower ridge. Finish behind and you have 755 metres to catch Red.
+
+[Watch the pursuit](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.67.0/skybreak-pursuit-0.67.0.mp4) · [Pursuit rules](#pursuit)
+
 Select **Open Ridge** and press **Up** or **Down** on the grid for
 **Sun Bowl**. Drop into the hollow, follow Red over the lip and look
 for the stream on the far side. Pump the landing to close the gap.
@@ -1535,6 +1541,29 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## Pursuit
+
+Select **Open Ridge**, then press **Display** on either starting grid.
+The first leg always starts on Sun Bowl. Pick Assisted or Direct with
+**Brake**. Press **Display** again to switch back to a single race.
+
+1. Race down Sun Bowl. Try to put daylight between the two bikes. The
+   winner starts the next leg ahead by the same distance, up to six
+   metres. You can lose this leg and still win the pursuit.
+2. Press **Pedal** to see the stagger on Open Ridge. You can change
+   the light and camera here. **Pedal** starts the final leg. A
+   crosswind cuts the benefit of sitting on Red's wheel. Turn in early
+   to shorten each bend and pump the landings. First across wins.
+
+At either finish, press **Camera** after a close race to see the bikes
+from above. **Pedal** advances to the next grid or sets up a rematch.
+After a fall **Pedal** retries the current leg with the same starting
+gap. Rewinding puts that leg into practice until you restart it.
+
+Pursuit saves your widest winning margin in centimetres for each
+steering mode. A win on Sun Bowl can still set a new best time. The
+staggered start keeps the second leg out of the Open Ridge time records.
+
 ## Sun Bowl
 
 On the **Open Ridge** grid, press Up, Down or Jump to switch courses.
@@ -1809,6 +1838,18 @@ original resolutions. CMake runs `scripts/skybreak-panels.mjs` to
 fold them into rows for devices with a 4096-pixel texture limit.
 Each build of those maps compares all four channels to the originals,
 including the overlap sampled by the filter at a seam.
+
+The Pursuit test drives both races with a controller. It can defend a lead
+or chase Red from behind. The full test checks a fall, a restart and the margin saved on
+a cold load. It uses an isolated save. Captures stay in
+`out/skybreak-pursuit/`.
+
+```sh
+tests/skybreak-rules.sh --pursuit | cmp tests/skybreak-pursuit.inputs -
+node tests/skybreak-pursuit.mjs gl --tour --full
+node tests/skybreak-pursuit.mjs webgpu --direct --late --defend --tour --full
+node tests/skybreak-pursuit.mjs webgpu --film
+```
 
 ```sh
 tests/skybreak-rules.sh --open-ridge | cmp tests/skybreak-open-ridge.inputs -

@@ -260,7 +260,7 @@ static int duelRecord(const RecordBook *book, int direct, int id) {
   return id == HIGH_WIRE ? book->flips[NARROWS][RIVER_FIRST + 2 + !!direct] : riverRecord(book, direct);
 }
 static bool storeRiver(RecordBook *book, const Ride *bike) {
-  if (!bike->river.active || bike->phase != FIRST || bike->practice || bike->river.time <= 0 ||
+  if (!bike->river.active || bike->river.pursuit || bike->phase != FIRST || bike->practice || bike->river.time <= 0 ||
       bike->river.time > UINT16_MAX)
     return false;
   uint16_t *best = bike->river.open

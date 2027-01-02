@@ -58,6 +58,54 @@ static void leaf(P p, Tint c, float flex) {
 #include "../games/skybreak/src/flowers.inc"
 
 static const P up = {0, 1, 0}, ahead = {0, 0, -1};
+typedef struct {
+  float x, y, z, w;
+} t3_vec4;
+#define PT(x, y, z) ((P){x, y, z})
+#include "../games/skybreak/src/rosette.inc"
+
+// Test the template before the per-root orientation and per-leaf wind.
+// Duplicate corners must agree on phase or a folded leaf tears apart.
+static void testRosettes(void) {
+  P blade[ROSETTE], normal[ROSETTE], copy[ROSETTE];
+  t3_vec4 data[ROSETTE], other[ROSETTE];
+  unsigned saved = seed;
+  for (unsigned slot = 0; slot < 14; slot++) {
+    unsigned start = 0xf3748ae9u ^ slot * 0x650553b3u;
+    seed = start;
+    crownLeaves(blade, normal, data);
+    if (slot)
+      assert(memcmp(copy, blade, sizeof blade) != 0);
+    seed = start;
+    crownLeaves(copy, normal, other);
+    assert(!memcmp(copy, blade, sizeof blade) && !memcmp(data, other, sizeof data));
+    for (int j = 0; j < ROSETTE; j += 3) {
+      P a = add(blade[j + 1], mul(blade[j], -1)), b = add(blade[j + 2], mul(blade[j], -1));
+      P face = cross(a, b);
+      assert(dot(face, face) > .000001f);
+      for (int k = j; k < j + 3; ++k) {
+        assert(normal[k].y == 1 && data[k].w == data[j].w);
+        assert(data[k].y >= 0 && data[k].y <= 1);
+        if (!data[k].y)
+          assert(!blade[k].y && !data[k].z);
+        if (data[k].y == 1) {
+          assert(data[k].z == blade[k].y);
+          P low = add(blade[k], mul(tyreStroke(up, ahead), data[k].z));
+          assert(low.y >= 0 && low.y < .15f * blade[k].y);
+          assert(low.z < blade[k].z - .77f * blade[k].y);
+        }
+      }
+    }
+    for (int j = SMALL_BLADES * 3; j < ROSETTE; j += 9) {
+      int a[] = {1, 2, 2, 5}, b[] = {4, 3, 8, 6};
+      for (int k = 0; k < 4; k++) {
+        assert(!memcmp(&blade[j + a[k]], &blade[j + b[k]], sizeof *blade));
+        assert(!memcmp(&data[j + a[k]], &data[j + b[k]], sizeof *data));
+      }
+    }
+  }
+  seed = saved;
+}
 static void press(void) {
   GrassStem stem = {.first = ROOT,
                     .h = .086f,
@@ -138,6 +186,7 @@ int main(void) {
   assert(species[DAISY] > 200 && species[BUTTERCUP] > 200 && species[GENTIAN] > 200);
   for (int i = 9; i <= 14; ++i)
     assert(rays[i] > 10);
+  testRosettes();
   press();
   printf(
       "Wheel margin: %d oxeyes, %d buttercups, %d gentians. Full stroke, spring back and clipping passed.\n",

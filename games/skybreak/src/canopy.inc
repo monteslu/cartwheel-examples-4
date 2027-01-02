@@ -2,7 +2,7 @@
 // the same cut grass, crushed stems, petals and gravel as the riding lens.
 // Each mesh shares a strip's dynamic buffers, including pressure edits.
 enum { LEAF_RES = 4096, LEAF_RADIUS = 9 };
-static t3_material *canopyMaterial, *postMaterial;
+static t3_material *canopyMaterial[GRASSES], *postMaterial;
 static t3_render_target *canopyDepth;
 static t3_camera *canopyEye;
 static t3_scene *canopyScene;
@@ -13,14 +13,8 @@ static int canopyCount;
 static void makeCanopy(void) {
   static const cw_surface_param params[] = {
       {"sun", CW_SURFACE_VEC3}, {"wind", CW_SURFACE_FLOAT}, {"grove", CW_SURFACE_VEC4}};
-  if (!cw_surface_register(
-          &(cw_surface_desc){.name = "sbcanopy", .params = params, .param_count = 3, .moves_vertices = true}))
-    CW_FATAL("Could not register leaf shadows");
-  canopyMaterial = t3_mesh_lambert_material_new(0xffffff);
-  canopyMaterial->side = T3_DOUBLE_SIDE;
-  canopyMaterial->fog = false;
-  if (!cw_surface_apply(canopyMaterial, "sbcanopy"))
-    CW_FATAL("Could not apply leaf shadows");
+  for (int i = 0; i < GRASSES; ++i)
+    canopyMaterial[i] = grassSurface(leafDepth[i], params, sizeof params / sizeof params[0]);
   static const cw_surface_param flag[] = {{"sun", CW_SURFACE_VEC3}, {"grove", CW_SURFACE_VEC4}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbpost", .params = flag, .param_count = 2}))
     CW_FATAL("Could not register timing shadows");
@@ -33,24 +27,35 @@ static void makeCanopy(void) {
   canopyEye = t3_orthographic_camera_new(-LEAF_RADIUS, LEAF_RADIUS, LEAF_RADIUS, -LEAF_RADIUS, .01f, 64);
 }
 static void releaseCanopy(void) {
-  cw_surface_remove(canopyMaterial, "sbcanopy");
-  t3_release(canopyMaterial);
+  for (int i = 0; i < GRASSES; ++i) {
+    cw_surface_remove(canopyMaterial[i], leafDepth[i]);
+    t3_release(canopyMaterial[i]);
+  }
   cw_surface_remove(postMaterial, "sbpost");
   t3_release(postMaterial);
   t3_release(canopyEye);
   t3_release(canopyDepth);
 }
-static void registerCaster(t3_mesh *plant, t3_material *shader) {
+static t3_mesh *registerCaster(t3_mesh *plant, t3_material *shader) {
   if (canopyCount >= (int)(sizeof canopies / sizeof canopies[0]))
     CW_FATAL("Too many strips for leaf shadow pass");
-  t3_mesh *caster = t3_mesh_new(plant->geometry, shader);
+  t3_mesh *caster;
+  if (plant->base.type == T3_INSTANCED_MESH) {
+    t3_instanced_mesh *patch = (t3_instanced_mesh *)plant;
+    t3_instanced_mesh *depth = t3_instanced_mesh_new(plant->geometry, shader, 1);
+    t3_release(depth->instance_matrix);
+    depth->instance_matrix = t3_retain(patch->instance_matrix);
+    caster = &depth->mesh;
+  } else
+    caster = t3_mesh_new(plant->geometry, shader);
   caster->base.frustum_culled = false;
   t3_object_add((t3_object *)canopyScene, caster);
   canopies[canopyCount].plant = plant;
   canopies[canopyCount++].caster = caster;
   t3_release(caster);
+  return caster;
 }
-static void registerLeaves(t3_mesh *plant) { registerCaster(plant, canopyMaterial); }
+static void registerLeaves(t3_mesh *plant) { registerCaster(plant, canopyMaterial[TUSSOCK]); }
 static void registerPosts(void) {
   if (route != CROWNLINE || !uncut)
     return;
@@ -79,14 +84,21 @@ static void canopyPass(void) {
   t3_object_look_at(canopyEye, p.x, p.y, p.z);
   for (int i = 0; i < canopyCount; i++) {
     t3_mesh *plant = canopies[i].plant;
-    canopies[i].caster->base.visible = plant->base.visible && plant->geometry->draw_count != 0;
+    t3_mesh *caster = canopies[i].caster;
+    caster->base.visible = plant->base.visible && plant->geometry->draw_count != 0;
+    if (plant->base.type == T3_INSTANCED_MESH)
+      ((t3_instanced_mesh *)caster)->count = ((t3_instanced_mesh *)plant)->count;
   }
   float origin[] = {p.x, p.y, p.z, .5f / LEAF_RADIUS};
-  float seconds = mountainSeconds();
-  cw_surface_set_float(canopyMaterial, "sbcanopy", "wind", seconds);
-  cw_surface_set(canopyMaterial, "sbcanopy", "grove", origin, 4);
-  cw_surface_set(canopyMaterial, "sbcanopy", "sun",
-                 (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+  float seconds = windSeconds();
+  for (int i = 0; i < GRASSES; ++i) {
+    cw_surface_set_float(canopyMaterial[i], leafDepth[i], "wind", seconds);
+    cw_surface_set(canopyMaterial[i], leafDepth[i], "grove", origin, 4);
+    cw_surface_set(canopyMaterial[i], leafDepth[i], "sun",
+                   (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+    cw_surface_set_texture(blades[i], bladeName[i], "canopy", canopyDepth->texture);
+    cw_surface_set(blades[i], bladeName[i], "grove", origin, 4);
+  }
   cw_surface_set(postMaterial, "sbpost", "grove", origin, 4);
   cw_surface_set(postMaterial, "sbpost", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z},
                  3);
@@ -94,8 +106,6 @@ static void canopyPass(void) {
   canopyReceiver(cragMaterial, "sbcrag", origin);
   if (route == CROWNLINE)
     canopyReceiver(parkMaterial, "sbcrown", origin);
-  cw_surface_set_texture(blades, "sbblade", "canopy", canopyDepth->texture);
-  cw_surface_set(blades, "sbblade", "grove", origin, 4);
   t3_renderer_set_render_target(render, canopyDepth);
   t3_renderer_render(render, canopyScene, canopyEye);
 }

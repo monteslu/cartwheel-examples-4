@@ -1806,7 +1806,8 @@ static void view(void) {
     fitControls();
     makeGhost();
     bindSilhouettes();
-    cw_surface_set(blades, "sbblade", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+    for (int i = 0; i < GRASSES; ++i)
+      cw_surface_set(blades[i], bladeName[i], "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
     spray();
     memset(detail, 0, sizeof detail);
     memset(meadow, 0, sizeof meadow);
@@ -2023,6 +2024,12 @@ static void view(void) {
         offset += passage * ((close ? .83f : 1.27f) * away - offset);
         reveal *= 1 - passage;
         lift = passage * (close ? .49f : .68f);
+        if (g.river.open) {
+          float pair = pairView();
+          offset += pair * (.39f * mountainSide() - offset);
+          reveal *= 1 - pair;
+          lift += .26f * pair;
+        }
       }
       float aim = atanf((above + lift - .99f) / back) - atanf((above - .99f) / back);
       above += lift;
@@ -2189,7 +2196,8 @@ static void view(void) {
   if (route == CROWNLINE)
     for (int i = 0; i < SCUD; ++i)
       showers[i]->visible = g.river.rain;
-  cw_surface_set_float(blades, "sbblade", "moisture", wet);
+  for (int i = 0; i < GRASSES; ++i)
+    cw_surface_set_float(blades[i], bladeName[i], "moisture", wet);
   cw_surface_set_float(sward, "sbsward", "moisture", wet);
   cw_surface_set_float(trailMaterial, "sbtread", "moisture", wet);
   cw_surface_set_float(cragMaterial, "sbcrag", "moisture", wet);
@@ -2200,7 +2208,8 @@ static void view(void) {
   // The resolve pass uses coverage for close focus only while
   // looking through the stationary rider's long lens.
   float focus = observing && g.scope > 1 ? 1 : 0;
-  cw_surface_set_float(blades, "sbblade", "focus", focus);
+  for (int i = 0; i < GRASSES; ++i)
+    cw_surface_set_float(blades[i], bladeName[i], "focus", focus);
   cw_surface_set_float(sward, "sbsward", "focus", focus);
   cw_surface_set_float(trailMaterial, "sbtread", "focus", focus);
   cw_surface_set_float(cragMaterial, "sbcrag", "focus", focus);
@@ -2322,8 +2331,10 @@ static void shutdownGame(void *u) {
       beamMap = NULL;
     }
     releaseGhost();
-    cw_surface_remove(blades, "sbblade");
-    t3_release(blades);
+    for (int i = 0; i < GRASSES; ++i) {
+      cw_surface_remove(blades[i], bladeName[i]);
+      t3_release(blades[i]);
+    }
     cw_surface_remove(sward, "sbsward");
     t3_release(sward);
     cw_surface_remove(trailMaterial, "sbtread");

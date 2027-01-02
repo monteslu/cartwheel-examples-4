@@ -29,6 +29,9 @@ bool challenge(Ride *r) {
                    .wins = r->duel.wins};
   return true;
 }
+// A crosswind on the last leg of Pursuit strips most of the sheltered
+// air away from both riders. Following still pays on a straight.
+static float wakeSaving(const Ride *r) { return .00135f * shelter(r); }
 // The leader has the same rolling resistance and crest speed limit
 // as the player. Accelerate independently of the rider in pursuit.
 static float chasePace(const Ride *r, Gradient slope) {
@@ -45,6 +48,8 @@ static float chasePace(const Ride *r, Gradient slope) {
       float lip = ease(r->rival, 917, 937) * (1 - ease(r->rival, 976, 990));
       float saddle = ease(r->rival, 1026, 1044) * (1 - ease(r->rival, 1062, 1081));
       red.tuck = 1 - .18f * lip - .21f * saddle;
+      if (r->river.pursuit)
+        red.tuck = 1 - .8f * (.18f * lip + .21f * saddle);
       if (r->river.open == UPPER_RIDGE) {
         // Sit tall to read the landing, then fold into the straight.
         float sight = ease(r->rival, 60, 71) * (1 - ease(r->rival, 91, 106));
@@ -68,7 +73,7 @@ static float chasePace(const Ride *r, Gradient slope) {
     }
     float lead = -separation(r), offset = fabsf(r->duel.line - r->x);
     float wake = (1 - ease(offset, .32f, 1.24f)) * ease(lead, .68f, 2.5f) * (1 - ease(lead, 7, 14));
-    float drag = wake * .00135f * red.bike.speed * red.bike.speed;
+    float drag = wake * wakeSaving(r) * red.bike.speed * red.bike.speed;
     return trailDrive(&red, slope, true, false, 0) + drag;
   }
   return trailDrive(&red, slope, true, false, 0);
@@ -80,7 +85,7 @@ static float pursue(Ride *r, float drive, bool brake) {
   float inLine = (1 - ease(fabsf(dx), .32f, 1.24f));
   float wake = inLine * ease(lead, .68f, 2.5f) * (1 - ease(lead, 7, 14));
   r->draft += .113f * ((brake || r->bike.airTicks ? 0 : wake) - r->draft);
-  drive += r->draft * .00135f * v * v;
+  drive += r->draft * wakeSaving(r) * v * v;
   // Follow a wheel until there is space to pass. Both riders can
   // change line without costing the descent or ending a streak.
   if (lead > 0 && !r->bike.airTicks) {

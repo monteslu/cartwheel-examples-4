@@ -73,3 +73,7 @@ lambert+trans+ds+l0000+xsbsplash
 
 # extend: ../shaders/sbmist.mjs
 lambert+trans+l0000+xsbmist
+# extend: ../shaders/sbgrass.mjs
+lambert+instbig+ds+l0000+xsbgrass
+# extend: ../shaders/sbgrassz.mjs
+lambert+instbig+ds+l0000+xsbgrassz

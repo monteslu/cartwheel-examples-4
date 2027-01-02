@@ -208,6 +208,8 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-speed-trap.inc"
 #include "skybreak-rain.inc"
 #include "skybreak-open-ridge.inc"
+#include "../games/skybreak/src/pursuit.inc"
+#include "skybreak-pursuit.inc"
 #include "../games/skybreak/src/showdown.inc"
 #include "skybreak-showdown.inc"
 #include "skybreak-edge.inc"
@@ -221,6 +223,10 @@ int main(int argc, char **argv) {
     bool upper = !strcmp(argv[1], "--bowl");
     downhill(upper, false, true, true, true);
     downhill(upper, true, true, true, true);
+    return 0;
+  }
+  if (argc == 2 && !strcmp(argv[1], "--pursuit")) {
+    checkPursuit(true);
     return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "--sweep")) {
@@ -246,6 +252,7 @@ int main(int argc, char **argv) {
     checkTraps();
     checkRain();
     checkOpenRidge();
+    checkPursuit(false);
     checkShowdown();
     checkEdge();
     checkNotches();

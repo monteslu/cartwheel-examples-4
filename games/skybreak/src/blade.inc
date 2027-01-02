@@ -1,6 +1,21 @@
 // Wind and cast shadows are sampled on the GPU across the entire strip.
 // Only stems under passing tyres need new positions from the simulation.
-static t3_material *blades;
+enum { TUSSOCK, FESCUE, GRASSES };
+static const char *bladeName[GRASSES] = {"sbblade", "sbgrass"};
+static const char *leafDepth[GRASSES] = {"sbcanopy", "sbgrassz"};
+static t3_material *blades[GRASSES];
+
+static t3_material *grassSurface(const char *name, const cw_surface_param *params, int count) {
+  if (!cw_surface_register(&(cw_surface_desc){
+          .name = name, .params = params, .param_count = count, .moves_vertices = true}))
+    CW_FATAL("Could not register grass surface");
+  t3_material *m = t3_mesh_lambert_material_new(0xffffff);
+  m->side = T3_DOUBLE_SIDE;
+  m->fog = false;
+  if (!cw_surface_apply(m, name))
+    CW_FATAL("Could not apply grass surface");
+  return m;
+}
 #include "canopy.inc"
 static float bend[MAXV];
 static uint8_t bladeEdge[MAXV];
@@ -22,16 +37,8 @@ static void makeBlades(void) {
       {"third", CW_SURFACE_VEC4},     {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},
       {"gold", CW_SURFACE_TEXTURE},   {"toe", CW_SURFACE_VEC4},     {"heel", CW_SURFACE_VEC4},
       {"canopy", CW_SURFACE_TEXTURE}, {"grove", CW_SURFACE_VEC4},   {"moisture", CW_SURFACE_FLOAT}};
-  if (!cw_surface_register(&(cw_surface_desc){.name = "sbblade",
-                                              .params = params,
-                                              .param_count = sizeof params / sizeof params[0],
-                                              .moves_vertices = true}))
-    CW_FATAL("Could not register grass surface");
-  blades = t3_mesh_lambert_material_new(0xffffff);
-  blades->side = T3_DOUBLE_SIDE;
-  blades->fog = false;
-  if (!cw_surface_apply(blades, "sbblade"))
-    CW_FATAL("Could not apply grass surface");
+  for (int i = 0; i < GRASSES; ++i)
+    blades[i] = grassSurface(bladeName[i], params, sizeof params / sizeof params[0]);
 }
 static t3_mesh *rapids;
 static void bindRiders(t3_material *m, const char *name) {
@@ -40,7 +47,8 @@ static void bindRiders(t3_material *m, const char *name) {
     cw_surface_set_texture(m, name, textures[j], rigs[j < riderCount ? j : 0].shadow->materials[0]->map);
 }
 static void bindSilhouettes(void) {
-  bindRiders(blades, "sbblade");
+  for (int i = 0; i < GRASSES; ++i)
+    bindRiders(blades[i], bladeName[i]);
   if (rapids)
     bindRiders(rapids->materials[0], "sbrapid");
 }
@@ -60,16 +68,14 @@ static void castRiders(t3_material *m, const char *name) {
   }
 }
 static void shadeMeadow(void) {
-  float seconds = mountainSeconds();
+  float seconds = windSeconds();
   if (route == CROWNLINE)
     cw_surface_set_float(citySky, "sbsky", "wind", seconds);
   cw_surface_set_float(condensation, "sbmist", "wind", seconds);
-  cw_surface_set_float(blades, "sbblade", "wind", seconds);
   cw_surface_set_float(trailMaterial, "sbtread", "wind", seconds);
   cw_surface_set_float(cragMaterial, "sbcrag", "wind", seconds);
   if (parkMaterial)
     cw_surface_set_float(parkMaterial, "sbcrown", "wind", seconds);
-  castRiders(blades, "sbblade");
   // The shadow map supplies a hard solar silhouette. The tyres and
   // rider also occlude the sky even when a cloud covers the sun.
   // Follow the sprung frame and front fork, including a manual.
@@ -77,8 +83,12 @@ static void shadeMeadow(void) {
   P toe = add(player->position, t3_vec3_apply_quat(PT(0, g.compression, -.799f), player->quaternion));
   float pressure = g.fallTicks ? 0 : 1 - turnProgress(g.height / .54f);
   float front = pressure * (1 - turnProgress(g.frontLift / .31f));
-  cw_surface_set(blades, "sbblade", "heel", (float[]){heel.x, heel.y, heel.z, pressure}, 4);
-  cw_surface_set(blades, "sbblade", "toe", (float[]){toe.x, toe.y, toe.z, front}, 4);
+  for (int i = 0; i < GRASSES; ++i) {
+    cw_surface_set_float(blades[i], bladeName[i], "wind", seconds);
+    castRiders(blades[i], bladeName[i]);
+    cw_surface_set(blades[i], bladeName[i], "heel", (float[]){heel.x, heel.y, heel.z, pressure}, 4);
+    cw_surface_set(blades[i], bladeName[i], "toe", (float[]){toe.x, toe.y, toe.z, front}, 4);
+  }
 }
 static void leaf(P a, Tint c, float flex) {
   vertex(a, c, 0, 0);
@@ -102,7 +112,7 @@ static void storeMeadow(t3_mesh **mesh, int capacity) {
     pos->usage = tint->usage = T3_DYNAMIC_DRAW;
     t3_geometry_set_attribute(geo, T3_ATTR_POSITION, pos);
     t3_geometry_set_named_attribute(geo, "plume", tint);
-    *mesh = t3_mesh_new(geo, blades);
+    *mesh = t3_mesh_new(geo, blades[TUSSOCK]);
     registerLeaves(*mesh);
     (*mesh)->base.frustum_culled = false;
     t3_object_add((t3_object *)world, *mesh);
