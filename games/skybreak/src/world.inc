@@ -681,6 +681,7 @@ static void turf(float s, int i, int layer) {
 }
 #include "pine.inc"
 #include "talus.inc"
+#include "limestone.inc"
 static void forest(int end) {
   material(PINE);
   seed = 68115 + route;
@@ -706,6 +707,8 @@ static void forest(int end) {
     }
   }
   scree(end);
+  if (route == CROWNLINE)
+    limestone(end);
 }
 #include "park.inc"
 #include "grove.inc"

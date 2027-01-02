@@ -284,6 +284,7 @@ typedef struct {
 Rut rainRut(float s);
 float rainWater(float s, float x);
 float rainTuck(float s);
+float ridgeTuck(const Ride *r, float s);
 void startTrap(Ride *r, int id);
 bool cleanTrap(const Ride *r);
 bool trailFlipWindow(const Ride *r);

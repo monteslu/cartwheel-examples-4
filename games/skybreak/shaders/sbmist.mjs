@@ -53,10 +53,10 @@ export function surface({ TSL, p, caster }) {
     // The eddies use the same clock as the moving grass, so pausing
     // or winding the replay backwards also stops or reverses the flow.
     const gust = vec3(0.123, -0.209, 0.147).mul(p.wind).add(heart.w.mul(7.85)).toVar();
-    const steps = 24;
-    const levels = 11; // LEVELS in mist.inc
+    const steps = 32;
+    const levels = 15; // LEVELS in mist.inc
     const stride = half.mul(2 / steps).toVar();
-    const extinction = stride.mul(-0.0155).div(length(velocity)).toVar();
+    const extinction = stride.mul(-0.0196).div(length(velocity)).toVar();
     const direction = axis.mul(stride).toVar();
     const point = middle.sub(axis.mul(half)).add(direction.mul(0.5)).toVar();
     const light = vec3(0).toVar();

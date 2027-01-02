@@ -111,3 +111,66 @@ console.log(
   'mm',
 );
 assert.ok(worst < 0.001, 'Helmet is out of sync');
+
+// Project the actual saddle and kit triangles onto a 1 mm grid. The
+// inner seams can pass between seat vertices even when both endpoints
+// of a crank stroke look clean. Coordinates in the file are 0.1 mm.
+const width = 149, saddle = new Float32Array(width * 360), kitSurface = parts[0];
+let clearance = Infinity;
+function project(p, indices, bike) {
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = 3 * indices[i], b = 3 * indices[i + 1], c = 3 * indices[i + 2];
+    if (Math.max(p[a + 1], p[b + 1], p[c + 1]) < (bike ? 8060 : 7380)) continue;
+    const x = p[a] / 10, z = p[a + 2] / 10;
+    const x1 = p[b] / 10, z1 = p[b + 2] / 10, x2 = p[c] / 10, z2 = p[c + 2] / 10;
+    const lo = Math.max(-74, Math.ceil(Math.min(x, x1, x2)));
+    const hi = Math.min(74, Math.floor(Math.max(x, x1, x2)));
+    const front = Math.max(-40, Math.ceil(Math.min(z, z1, z2)));
+    const back = Math.min(319, Math.floor(Math.max(z, z1, z2)));
+    if (lo > hi || front > back) continue;
+    const u = x1 - x, v = z1 - z, r = x2 - x, s = z2 - z;
+    const det = u * s - v * r;
+    if (Math.abs(det) < 1e-6) continue;
+    for (let l = front; l <= back; l++) {
+      for (let k = lo; k <= hi; k++) {
+        const key = (l + 40) * width + k + 74;
+        if (!bike && !saddle[key]) continue;
+        const j = ((k - x) * s - (l - z) * r) / det;
+        const h = ((l - z) * u - (k - x) * v) / det;
+        if (j < 0 || h < 0 || j + h > 1) continue;
+        const y = (p[a + 1] * (1 - j - h) + j * p[b + 1] + h * p[c + 1]) / 10;
+        if (bike) saddle[key] = Math.max(saddle[key], y);
+        else if (y > 737) clearance = Math.min(clearance, y - saddle[key]);
+      }
+    }
+  }
+}
+for (const i of [2, 3]) project(parts[i].position[0], parts[i].indices, true);
+assert.ok(saddle.filter((y) => y > 840 && y < 900).length > 14000, 'Missing dropped saddle');
+function support(d, radius, edge) {
+  const x = Math.max(0, Math.min(1, (radius - Math.abs(d)) / edge));
+  return x * x * (3 - 2 * x);
+}
+for (const part of [kitSurface, parts[1]]) {
+  for (const p of part.position) project(p, part.indices, false);
+  const middle = new Float32Array(3 * part.n);
+  for (const [from, to] of [[0, 1], [1, 2], [1, 3]]) {
+    for (const t of [0.25, 0.5, 0.625, 0.75]) {
+      for (let f = 0; f < samples; ++f) {
+        const a = part.position[from * samples + f], b = part.position[to * samples + f];
+        for (let i = 0; i < middle.length; ++i) middle[i] = a[i] + t * (b[i] - a[i]);
+        // Follow the same path over the seat as pedalCycle in sbride.mjs.
+        if (to === 2) {
+          for (let i = 0; i < middle.length; i += 3) {
+            const hips = support(middle[i + 1] - 9450, 4350, 2800);
+            const legs = support(middle[i + 2] - 2400, 3150, 1650);
+            middle[i + 1] += 1600 * t * (1 - t) * hips * legs;
+          }
+        }
+        project(middle, part.indices, false);
+      }
+    }
+  }
+}
+console.log('Minimum saddle clearance', clearance.toFixed(1), 'mm');
+assert.ok(clearance > 4 && Number.isFinite(clearance), 'Riding kit clips the saddle');

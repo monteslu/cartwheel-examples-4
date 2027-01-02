@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.71.0
+
+**Skybreak** refits both bikes for descending. The saddle drops
+179 mm and the rider lifts over it before shifting back for a
+manual. Watch Red open up for a landing, lean into the next bend
+and tuck into a sprint on the Crownline races.
+
+The trail now cuts through sloping limestone beds. Steep banks
+show broken rock under the grass and longer shadows under the
+ledges. Look over the edge on the first jump to see sunlight
+filtering through the low cloud above the river.
+
+[Ride to the first timing gate](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.71.0/skybreak-first-split-0.71.0.mp4)
+
 ## 0.70.0
 
 **Skybreak** adds Enduro. Choose Open Ridge and press Select or

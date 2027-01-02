@@ -157,26 +157,29 @@ export function surface({ TSL, p, base, caster }) {
   // At low sun the direct light has lost more blue on its longer
   // path. The underside of the cloud still sees the cold skylight.
   const lowSun = smoothstep(.344,.574,p.sun.y).oneMinus().toVar();
-  const extinction = smoothstep(.036, .254, up).mul(.79).add(.13);
-  const direct = mix(vec3(1.01,.922,.801),vec3(1.65,1.16,.686),lowSun).mul(deck.g);
-  const diffuse = mix(vec3(.242,.274,.314),vec3(.255,.296,.337),lowSun).mul(deck.b);
+  // The path below the cloud grows rapidly at grazing angles. Scatter
+  // sky light in front of the cloud instead of bleaching the underside.
+  const airPath = TSL.exp(up.mul(-6.4)).toVar();
+  const extinction = airPath.mul(.81).oneMinus().mul(.957);
+  const direct = mix(vec3(.952,.899,.807),vec3(1.56,1.073,.594),lowSun).mul(deck.g);
+  const diffuse = mix(vec3(.192,.237,.288),vec3(.214,.267,.335),lowSun).mul(deck.b);
   const shaded = vec3(.087, .116, .162).mul(deck.r);
   const lining = pow(cosine, 11).mul(.67).add(1);
   // More light scatters into shallow rays over the distant plain.
   // The tight solar disc and broader aureole sit behind the vapour.
-  const upper = mix(vec3(.022, .184, .393), vec3(.011, .123, .304), smoothstep(.25, 1, up));
+  const upper = mix(vec3(.041, .231, .417), vec3(.015, .148, .307), smoothstep(.25, 1, up));
   const solar = pow(cosine,4).toVar();
   const rose = vec3(.548,.438,.342).add(vec3(.355,.19,.064).mul(solar));
-  const horizonLight = mix(vec3(.317,.503,.627),rose,lowSun);
+  const horizonLight = mix(vec3(.358,.532,.65),rose,lowSun);
   const lowerSky = mix(vec3(.043,.236,.427),vec3(.014,.119,.304),smoothstep(.14,.93,up));
-  const daylight = mix(mix(upper,lowerSky,lowSun),horizonLight,TSL.exp(up.mul(lowSun.mul(3.65).sub(10.4))));
+  const daylight = mix(mix(upper,lowerSky,lowSun),horizonLight,TSL.exp(up.mul(lowSun.mul(.95).sub(7.72))));
   const aureole = pow(cosine, 12).mul(.225).add(pow(cosine, 187).mul(.31))
     .add(smoothstep(.999926, .999986, cosine).mul(3.7));
   const blue = daylight.add(mix(vec3(1.08,.936,.786),vec3(1.515,.935,.391),lowSun).mul(aureole));
   const scatter = direct.mul(lining).add(diffuse).add(shaded);
   const open = blue.add(moon(TSL,ray,p.sun,p.clouds)).add(orbital(TSL,ray,p.sun));
   const clouded = open.mul(deck.r.mul(extinction).oneMinus()).add(scatter.mul(extinction));
-  const clear = mix(clouded, vec3(.321, .451, .515), TSL.exp(up.mul(-10)).mul(.21));
+  const clear = mix(clouded, vec3(.341, .48, .591), airPath.mul(.17));
   const tintFar = vec3(0.07, 0.129, 0.197);
   // Coloured haze over the last rows of fields. The air is deeper
   // where we see along the plane, thinning above the distant hills.

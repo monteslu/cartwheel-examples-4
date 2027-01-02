@@ -2,7 +2,7 @@
 // turbulent air mass, each row a horizontal slice through that mass.
 // At most 2700 m with at least 43 m between centres. All fields fit
 // in one 6336-pixel-wide texture, including the end of the longest ride.
-enum { MAX_WISPS = (2700 + 120) / 43 + 1, LEVELS = 11, TILE = 96 };
+enum { MAX_WISPS = (2700 + 120) / 43 + 1, LEVELS = 15, TILE = 96 };
 typedef struct {
   P center;
   float width, height, depth, slant;
@@ -54,24 +54,30 @@ static t3_texture *mistAtlas(int count, const Wisp *wisps) {
           x += .68f * fold;
           z += .85f * curl;
           y += .34f * fold + .46f * curl;
-          float shape = .388f - u * u * .62f - v * v * .64f - h * h * .32f + .22f * curl;
+          // Moist air wells up in separate columns. Slice away dry
+          // channels between them, and shear the cloud base downslope.
+          float columnar = noise3(x * 1.73f, y * .73f, z * 1.36f);
+          float base = h + .09f * u - .21f * fold;
+          float shape = .322f - u * u * .55f - v * v * .61f - base * base * .34f +
+                        .35f * curl + .47f * columnar;
           float amp = 1.04f;
           for (int octave = 0; octave < 5; octave++) {
             shape += amp * noise3(x, y, z);
             x = 2.13f * x + 1.4f;
             y = 2.04f * y;
             z = 2.19f * z + .85f;
-            amp *= .59f;
+            amp *= .644f;
           }
           float density =
-              smoothMist((shape - .079f) * 1.82f) * smoothMist((1 - u * u - v * v - .91f * h * h) * 5);
+              smoothMist((shape - .123f) * 2.69f) * smoothMist((1 - u * u - v * v - h * h) * 4.2f) *
+              smoothMist((base + .68f) * 3.73f);
           uint8_t *p = column + 4 * ((l * TILE + j) * stride + i);
           p[3] = (unsigned char)(density * 255);
         }
     // The shading ray travels further between layers at sunset.
     // Use the same extinction per metre as sbmist and include
     // the sunward half of the cell containing the sample.
-    float opticalStep = .0155f * 2 * w.height / ((LEVELS - 1) * day.direction.y);
+    float opticalStep = .0196f * 2 * w.height / ((LEVELS - 1) * day.direction.y);
     // Reconstruct broken light and the ridge penumbra within each wisp.
     // Neighbouring texels share the same distant skyline.
     enum { GRID = 12 };
@@ -94,20 +100,29 @@ static t3_texture *mistAtlas(int count, const Wisp *wisps) {
           float a1 = mixMist(visible[z + 1][x], visible[z + 1][x + 1], u - x);
           float sun = mixMist(a0, a1, v - z);
           float depth = p[3] / 510.f;
+          float columnDepth = depth;
           for (int k = l + 1; k < LEVELS; k++) {
-            int a = i + (int)roundf((k - l) * du);
-            int b = j + (int)roundf((k - l) * dv);
-            if ((unsigned)a < TILE && (unsigned)b < TILE)
-              depth += column[4 * ((k * TILE + b) * stride + a) + 3] / 255.f;
+            uint8_t *row = column + 4 * k * TILE * stride;
+            columnDepth += row[4 * (j * stride + i) + 3] / 255.f;
+            float x = i + (k - l) * du, z = j + (k - l) * dv;
+            if (x < 0 || z < 0 || x >= TILE - 1 || z >= TILE - 1)
+              continue;
+            int a = (int)x, b = (int)z;
+            uint8_t *top = row + 4 * (b * stride + a), *below = top + 4 * stride;
+            depth += mixMist(mixMist(top[3], top[7], x - a), mixMist(below[3], below[7], x - a),
+                             z - b) / 255.f;
           }
           float tau = opticalStep * depth;
           // Keep multiple-scattered light in the core. Let the low sun
           // colour the rim before storing the result in the 8-bit atlas.
           float transmission = 1 / (1 + tau * (1 + .65f * tau));
-          float direct = (.272f + .122f * day.direction.y) * sun * (.14f + .86f * transmission);
-          p[0] = 255 * fminf(1, day.sky.r + direct * day.beam.r);
-          p[1] = 255 * fminf(1, day.sky.g + direct * day.beam.g);
-          p[2] = 255 * fminf(1, day.sky.b + direct * day.beam.b);
+          float direct = (.295f + .14f * day.direction.y) * sun * (.11f + .89f * transmission);
+          // Light from the open sky penetrates farther than the warm
+          // slanting beam. Keep the underside cool even at low sun.
+          float ambient = .47f + .63f / (1 + columnDepth * day.direction.y * opticalStep);
+          p[0] = 255 * fminf(1, day.sky.r * ambient + direct * day.beam.r);
+          p[1] = 255 * fminf(1, day.sky.g * ambient + direct * day.beam.g);
+          p[2] = 255 * fminf(1, day.sky.b * ambient + direct * day.beam.b);
         }
     }
   }

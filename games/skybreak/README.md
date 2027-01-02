@@ -7,7 +7,7 @@ Race Red down all 3.75 km of Crownline in one go. The summit
 meadow gives way to a cliff traverse, two headwalls and a final
 sprint to the valley floor.
 
-[Watch the full descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.70.0/skybreak-enduro-0.70.0.mp4) · [Enduro controls and splits](#enduro)
+[Watch the first split in evening light](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.71.0/skybreak-first-split-0.71.0.mp4) · [Full descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.70.0/skybreak-enduro-0.70.0.mp4) · [Enduro controls and splits](#enduro)
 
 Choose **Open Ridge** and try a **brake tap** on a long jump.
 Centre the bars, squeeze **Brake** and release in the green.

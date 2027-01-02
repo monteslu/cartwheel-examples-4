@@ -73,12 +73,23 @@ the complete rotation in all four stances.
 
 A final byte per suit vertex selects the trail shorts fabric. A value of one
 uses the panel colour and the baked occlusion. Zero keeps the original texture.
-The shorts add room on the outside of the thigh and preserve clearance
-inside the saddle. Each pose checks the leg radius inside the ribbed socks.
+The dropper compresses 179 mm for the descent. A narrower saddle sits
+forward on the rails. The inner leg fabric compresses around the flared
+part of the seat while the outer seam stays loose. The normals follow
+both changes in the fabric. Each pose also checks the leg radius inside
+the ribbed socks.
+
+The forward and rearward ends of a manual can both clear the saddle
+even if a linear blend between them cuts through it. In `sbride.mjs`,
+`pedalCycle` raises the hips along a 40 mm arc as the rider shifts back.
+The lift ends before the hands or shoes. It applies to the shadow pass
+as well as the visible rider.
 
 Run `node tests/skybreak-kit.mjs` from the repository root to check the
 binary layout, packed normals, goggle edges and alignment of the helmet
-with the rider's head at all 96 samples.
+with the rider's head at all 96 samples. It also projects the saddle and
+clothing triangles onto a 1 mm grid for the four poses and intermediate
+blends at each pedal angle.
 
 ## Helmet camera
 

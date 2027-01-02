@@ -290,8 +290,16 @@ static P flank(float s, int side, int row) {
       roll += ridgeMeadow(s) * (ridgeRise(s, rim) - ridgeRise(s, rim - .2f) - roll);
     float start = rise + 2.9f * tanhf((5 * roll * (9 - rim) - rise) / 2.9f);
     float mound = .39f * tuftField(.14f * s, .69f * u) + .23f * grain;
-    if (openSlope)
-      mound *= 1 - .88f * ridgeMeadow(s);
+    float meadow = openSlope ? ridgeMeadow(s) : 0;
+    mound *= 1 - .88f * meadow;
+    // Soil slumps across the rise in short runs. Pin both edges
+    // and take the slope to zero at the riding bank. Narrow verges
+    // retain less relief so the toe never rolls back over the trail.
+    float split = tuftField(.111f * s + .67f * u, 1.13f * u + .061f * s);
+    float bed = tuftField(.052f * s - .42f * split, 2.27f * u + .15f * grain);
+    float rib = turnProgress(.48f + 2.76f * bed);
+    float scale = turnProgress((9 - rim) * .33f);
+    mound += scale * (.38f + 1.17f * v) * ((rib - .51f) * .54f + .27f * split + .093f * grain);
     q.y = p.y + rise * turnProgress(v) + v * (1 - v) * ((1 - v) * start - v * end + 4 * mound);
   }
   if (route == CROWNLINE) {

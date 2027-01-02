@@ -180,6 +180,11 @@ static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) 
   P nrm = bankNormal(side > 0 ? inner : outer, side > 0 ? outer : inner, high, low, smooth,
                      route == CROWNLINE ? .937f : .8f);
   if (route == CROWNLINE) {
+    if (side > 0) {
+      float seam = tuftField(.11f * p.x - .092f * p.z, .14f * p.y + .02f * p.z);
+      float hold = turnProgress((nrm.y - .42f + .18f * seam) * 3.34f);
+      sod *= .043f + .957f * hold;
+    }
     float oxide = tuftField(.042f * p.x - .021f * p.z, .038f * p.y);
     c = blendSun((Tint){1.32f + .28f * oxide, 1.28f + .18f * oxide, 1.19f - .11f * oxide}, c, sod);
   }
@@ -317,11 +322,24 @@ static void bankStrip(int end) {
         sod *= 1 - wetStone(s, p);
         P normal = bankNormal(side > 0 ? inner : outer, side > 0 ? outer : inner, before[k], next[k], smooth,
                               k ? .89f : .64f);
+        if (route == CROWNLINE && side > 0 && k) {
+          float bed = tuftField(.11f * p.x - .092f * p.z, .14f * p.y + .02f * p.z);
+          float scarp = turnProgress((.756f - normal.y - .18f * bed) * 3.31f);
+          sod *= 1 - .96f * scarp * turnProgress(.58f * k);
+        }
         float wear = .92f + .12f * sinf(.82f * s + p.y * .067f) + .08f * cosf(1.18f * p.x - p.z * .38f);
         Tint base = route == CATHEDRAL ? (Tint){1.52f, .49f, .24f}
                     : route == ICEFALL ? (Tint){1.12f, 1.98f, 3.1f}
                                        : (Tint){.81f, .88f, .92f};
-        Tint color = daylight(lit(base, wear + .21f * sod), normal, cloudCover(p));
+        float open = cloudCover(p);
+        Tint color = daylight(lit(base, wear + .21f * sod), normal, open);
+        if (route == CROWNLINE && k) {
+          // A tuft at the foot of a wall sees less sky. Keep the
+          // reflected light in the shadow, deepening narrow seams.
+          float pocket = skyAngle(p, normal, here[0]) + skyAngle(p, normal, here[6]);
+          pocket += .6f * (skyAngle(p, normal, outer) + skyAngle(p, normal, inner));
+          color = faceLight(lit(base, wear + .21f * sod), normal, open, pocket);
+        }
         if (!k && !bareRock()) {
           // The two surfaces meet along the same quarter-station
           // edge. Light the crease once from both neighbouring slopes.

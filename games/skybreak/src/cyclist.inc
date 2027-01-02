@@ -264,15 +264,23 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
         speed * g.tuck * (1 - turnProgress(g.brakePull * 1.7f)) * (1 - turnProgress(g.frontLift / .16f));
     brace += (1 - brace) * turnProgress(racing / .26f);
     fold = .81f * turnProgress((racing - .26f) / .74f) * (1 - .31f * fabsf(g.lean));
-  } else if (rig == &rigs[0] && g.river.rain) {
+  } else if (rig == &rigs[0] && (g.river.open || g.river.rain)) {
     float speed = turnProgress((g.guide.speed - 9.4f) / 16.8f);
-    float racing = speed * rainTuck(s);
-    brace += (1 - brace) * turnProgress(racing / .26f);
-    // Rise off the saddle over the lip and absorb contact with the
-    // legs. Leave enough room for the shoulders to open in the air.
+    float drag = g.river.open ? ridgeTuck(&g, s) : rainTuck(s);
     float air = turnProgress(g.guide.height / 1.27f);
-    fold = .81f * turnProgress((racing - .26f) / .74f) * (1 - .64f * air);
-    tuck = .22f * air;
+    // Spot the line before the frame banks. Open the shoulders as
+    // the outside leg bears the load, then tuck behind the visor.
+    float carve = turnProgress(fabsf(g.duel.bank) / .25f) * (1 - air);
+    float fork = turnProgress((rig->front->position.y - .389f) / .055f);
+    float racing = speed * drag * (1 - .34f * carve) * (1 - .61f * air);
+    roll += g.duel.bank * (1 - air);
+    turn += .46f * tanhf(g.duel.rate / 2.2f) * (1 - air);
+    brace += (1 - brace) * turnProgress(racing / .26f);
+    fold = .81f * turnProgress((racing - .26f) / .74f) * (1 - .79f * air);
+    // Extend the elbows over the lip. Catch the rear wheel with
+    // the hips on the way down, then let the fork take the load.
+    float fall = turnProgress(-g.guide.vertical / 7);
+    tuck = (.14f + .32f * fall) * air + .12f * fork * (1 - air);
   }
   if (inversion > 0) {
     // Draw the heels and shoulders back on takeoff, tuck through
@@ -303,10 +311,14 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
   }
   float stance = brace + (2 - brace) * tuck;
   float low = fminf(1, stance), rear = fmaxf(0, stance - 1);
-  P neck =
-      PT(.012f * sinf(phase), 1.589f - .110f * low - .148f * rear - .151f * fold + .008f * cosf(2 * phase),
-         -.348f + .085f * low + .110f * rear - .028f * fold);
+  // Only one side of the braced pose can be active at a time.
+  // Follow the same blend at the base of the helmet as on the skin.
   brace = stance >= 1 ? rear - fold : low;
+  rear = stance >= 1 ? fmaxf(0, brace) : 0;
+  fold = stance >= 1 ? fmaxf(0, -brace) : 0;
+  P neck =
+      PT(.005f * sinf(phase), 1.5891f - .0556f * low - .1384f * rear - .1244f * fold + .008f * cosf(2 * phase),
+         -.348f + .0501f * low + .1454f * rear - .0598f * fold);
   float t = phase * (PEDAL_SAMPLES / 6.2831853f);
   int frame = ((int)floorf(t) % PEDAL_SAMPLES + PEDAL_SAMPLES) % PEDAL_SAMPLES;
   int start = stance >= 1 ? PEDAL_SAMPLES : 0;

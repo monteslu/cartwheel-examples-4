@@ -21,7 +21,7 @@ export const paint = {
 };
 
 export function pedalCycle({ TSL, p }, shade) {
-  const { attribute, texture, vec2, vec3, mix, max, smoothstep, abs, select } = TSL;
+  const { attribute, texture, vec2, vec3, mix, max, smoothstep, abs, select, clamp, sign } = TSL;
   const sample = attribute('sampleAt', 'vec3');
   const fetch = (i, offset) => texture(p.poses,
     vec2(sample.x.add(i / 3072), sample.y.add(offset))).level(0).xyz;
@@ -34,6 +34,25 @@ export function pedalCycle({ TSL, p }, shade) {
     return mix(partial(0), partial(step), abs(p.pedal.w));
   }
   const point = reframe(0).mul(6.528).add(reframe(1).mul(0.0255)).sub(3.2768);
+  // The loaded hips travel in an arc as the saddle passes between the
+  // thighs. Keep the feet and grips planted throughout the weight shift.
+  const back = select(p.pedal.x.greaterThanEqual(0.25), max(0, p.pedal.w), 0);
+  const travel = back.mul(back.oneMinus()).mul(0.16);
+  function support(d, radius, edge) {
+    const t = clamp(abs(d).negate().add(radius).div(edge), 0, 1);
+    return {
+      value: smoothstep(0, 1, t),
+      slope: t.mul(t.oneMinus()).mul(-6 / edge).mul(sign(d)),
+    };
+  }
+  const y = support(point.y.sub(0.945), 0.435, 0.28);
+  const z = support(point.z.sub(0.24), 0.315, 0.165);
+  const lift = travel.mul(y.value).mul(z.value);
+  function correctedNormal(n) {
+    // Inverse transpose of the lift, including the feather at each edge.
+    const ny = n.y.div(travel.mul(y.slope).mul(z.value).add(1));
+    return vec3(n.x, ny, n.z.sub(ny.mul(travel).mul(y.value).mul(z.slope)));
+  }
   const head = sample.z;
   const torso = max(head, smoothstep(1.13, 1.4, point.y));
   // Head rotation about the neck precedes counterlean about the chest.
@@ -48,8 +67,8 @@ export function pedalCycle({ TSL, p }, shade) {
     return q.add(roll.sub(a).mul(torso));
   }
   return {
-    position: turn(point, p.neck, vec3(0, 1.1, 0)),
-    normal: shade && turn(reframe(2).mul(255 / 127).sub(128 / 127), vec3(0), vec3(0)),
+    position: turn(point.add(vec3(0, lift, 0)), p.neck, vec3(0, 1.1, 0)),
+    normal: shade && turn(correctedNormal(reframe(2).mul(255 / 127).sub(128 / 127)), vec3(0), vec3(0)),
   };
 }
 

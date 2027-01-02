@@ -37,7 +37,10 @@ export function leafSurface(TSL, p, base, position, blade, edgeBits) {
   const shade = riderShade(TSL, p, positionWorld);
   const eye = normalize(cameraPosition.sub(positionWorld));
   const rim = pow(max(0, dot(eye.negate(), p.sun)), 4);
-  const transmission = smoothstep(0, 0.13, blade.w).mul(rim);
+  // Translucent tips and hard glints both need a direct beam. Fade
+  // them together below the ridge, where the sky still reflects.
+  const daylight = smoothstep(.034, .218, blade.g);
+  const transmission = smoothstep(0, 0.13, blade.w).mul(rim).mul(daylight);
   const edge = vec3(1, 0.88, 0.34).mul(transmission).add(1);
   // Soft contact in the leaves above the ground decal. Use the tyre
   // line in world space so the two lobes also fit a leaning frame.
@@ -63,7 +66,7 @@ export function leafSurface(TSL, p, base, position, blade, edgeBits) {
     smoothstep(0.00027, 0.00167, max(dot(u, u), dot(v, v))).oneMinus(),
   );
   const flash = smoothstep(0.011, 0.17, blade.w).mul(sheen).mul(clear);
-  const silk = blade.rgb.mul(vec3(0.98, 0.73, 0.39)).mul(flash);
+  const silk = blade.rgb.mul(vec3(0.98, 0.73, 0.39)).mul(flash).mul(daylight);
   const cast = undergrowth(TSL, p, positionWorld).mul(smoothstep(0.012, 0.27, blade.g));
   const scattered = vec3(0.67, 0.55, 0.39).mul(cast).oneMinus();
   // Fold the lit face towards its midrib. Work in screen derivatives
@@ -97,12 +100,22 @@ export function leafSurface(TSL, p, base, position, blade, edgeBits) {
   const dew = tips.mul(.74).add(.26).mul(p.moisture);
   const sparkle = pow(lobe, 5.3).mul(clear).mul(.94).mul(smoothstep(.018,.24,blade.g));
   const shine = sky.mul(fresnel).add(vec3(1,.919,.718).mul(sparkle)).mul(dew);
+  // A dry blade still carries a broad sky reflection on its waxy
+  // cuticle. Average the reflection as the tip narrows below a pixel.
+  // Suppress it on the rigid stones which share the grass draw.
+  const tip = tips.mul(p.moisture.oneMinus()).mul(smoothstep(.004,.046,blade.g));
+  const horizon = smoothstep(-.48,.56,eye.y);
+  const reflected = TSL.mix(horizon.mul(.57).add(.18), open, clear.mul(.54));
+  const pale = TSL.mix(vec3(.017,.031,.009), vec3(.084,.151,.251), reflected);
+  const coat = TSL.mix(.047, fresnel.mul(.4).add(.027), clear).mul(tip);
   const wet = vec3(.38,.223,.125).mul(p.moisture).oneMinus();
   const color = blade.xyz
     .mul(edge)
     .mul(veinLight)
     .add(silk)
     .mul(wet)
+    .mul(coat.oneMinus())
+    .add(pale.mul(coat))
     .add(shine)
     .mul(shade)
     .mul(scattered)

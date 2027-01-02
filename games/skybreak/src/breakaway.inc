@@ -32,6 +32,23 @@ bool challenge(Ride *r) {
 // A crosswind on the last leg of Pursuit strips most of the sheltered
 // air away from both riders. Following still pays on a straight.
 static float wakeSaving(const Ride *r) { return .00135f * shelter(r); }
+// Keep the shoulders and the drag calculation on the same line.
+float ridgeTuck(const Ride *r, float s) {
+  // Sit up before the blind first lip and across the flat
+  // saddle. Commit to the last plunge all the way to the flags.
+  float lip = ease(s, 917, 937) * (1 - ease(s, 976, 990));
+  float saddle = ease(s, 1026, 1044) * (1 - ease(s, 1062, 1081));
+  float tuck = 1 - .18f * lip - .21f * saddle;
+  if (r->river.pursuit)
+    tuck = 1 - .8f * (.18f * lip + .21f * saddle);
+  if (inBowl(r, s)) {
+    // Sit tall to read the landing, then fold into the straight.
+    float sight = ease(s, 60, 71) * (1 - ease(s, 91, 106));
+    float bank = ease(s, 106, 113) * (1 - ease(s, 118, 134));
+    tuck = 1 - .08f * sight - .05f * bank;
+  }
+  return tuck;
+}
 // The leader has the same rolling resistance and crest speed limit
 // as the player. Accelerate independently of the rider in pursuit.
 static float chasePace(const Ride *r, Gradient slope) {
@@ -43,19 +60,7 @@ static float chasePace(const Ride *r, Gradient slope) {
   if (r->river.active) {
     if (r->river.open) {
       red.river.open = r->river.open;
-      // Sit up before the blind first lip and across the flat
-      // saddle. Commit to the last plunge all the way to the flags.
-      float lip = ease(r->rival, 917, 937) * (1 - ease(r->rival, 976, 990));
-      float saddle = ease(r->rival, 1026, 1044) * (1 - ease(r->rival, 1062, 1081));
-      red.tuck = 1 - .18f * lip - .21f * saddle;
-      if (r->river.pursuit)
-        red.tuck = 1 - .8f * (.18f * lip + .21f * saddle);
-      if (inBowl(r, r->rival)) {
-        // Sit tall to read the landing, then fold into the straight.
-        float sight = ease(r->rival, 60, 71) * (1 - ease(r->rival, 91, 106));
-        float bank = ease(r->rival, 106, 113) * (1 - ease(r->rival, 118, 134));
-        red.tuck = 1 - .08f * sight - .05f * bank;
-      }
+      red.tuck = ridgeTuck(r, r->rival);
       red.x = r->duel.line;
       red.slide = r->duel.rate;
     } else if (r->river.rain) {

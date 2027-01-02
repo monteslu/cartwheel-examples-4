@@ -123,8 +123,8 @@ def pose(t, brace, manual=0, curl=0):
     # constrained to the grips, and the neck compensates for pitch.
     # Multiple flips use a separate fold. Keep the hips above the seat
     # and bring the chest down between wide elbows, eyes on the exit.
-    hips = A([0.012 * sin(t), 1.137 + 0.008 * cos(2 * t) - 0.073 * brace - 0.115 * manual - 0.034 * curl,
-              -0.144 - 0.108 * brace - 0.145 * manual - 0.036 * curl])
+    hips = A([.005 * sin(t), 1.145 + 0.008 * cos(2 * t) - .019 * brace - .105 * manual - .008 * curl,
+              -0.144 - 0.073 * brace - 0.180 * manual - 0.004 * curl])
     put("hips", hips, rx(0.38 + 0.15 * manual + 0.18 * curl))
     for n, p, a in [
         ("spine", "hips", 0.84 + 0.12 * brace + 0.26 * curl),
@@ -151,11 +151,13 @@ def pose(t, brace, manual=0, curl=0):
         foot = A(
             [0.159 * sign, 0.44 + sign * 0.17 * sin(t), -0.09 - sign * 0.17 * cos(t)]
         )
+        # Set the femurs over the pedals. Knees track outside the
+        # flare of the saddle without changing the lengths of the bones.
         chain(
             ["thigh", "calf", "foot"],
-            at("hips", "thigh" + side),
+            at("hips", "thigh" + side) + A([sign * .019, .003, 0]),
             foot,
-            [sign * (0.21 + 0.16 * curl), 0, 1],
+            [sign * (.355 + .14 * brace + 0.06 * curl), 0, 1],
         )
         put(f, foot, rx(0.12 * sin(t) * sign))
         T["toe" + side] = T[f]
@@ -166,8 +168,8 @@ def pose(t, brace, manual=0, curl=0):
             ["upperarm", "forearm", "hand"],
             at(shoulder, "upperarm" + side),
             wrist,
-            [sign * (0.92 + 0.16 * brace - 0.37 * curl),
-             -0.37 + 0.35 * brace - 0.35 * curl, -0.48 - 0.56 * curl],
+            [sign * (0.92 + 0.16 * brace - 0.15 * curl),
+             -0.37 + 0.35 * brace - 0.165 * curl, -0.48 - 0.475 * curl],
         )
         if curl:
             # Leave space for the hard shells on both joints.
@@ -197,6 +199,27 @@ def pose(t, brace, manual=0, curl=0):
         "nk,nkj->nj", w, off[A(m["JOINTS_0"])]
     )
     N = np.einsum("nij,nj->ni", R, normals)
+    # The inner fabric compresses against the high point of the saddle.
+    # Use a continuous displacement across the seam and transform each
+    # normal by the inverse transpose of that displacement's Jacobian.
+    dx, dy, dz = P.T
+    contact = np.exp(-((dx / .108)**2 + ((dy - .872) / .102)**2
+                       + ((dz + .164) / .122)**4))
+    press = .032 * contact
+    gradient = np.stack((-2 * dx / .108**2, -2 * (dy - .872) / .102**2,
+                         -4 * (dz + .164)**3 / .122**4), axis=1) * press[:, None]
+    N -= gradient * (N[:, 1] / (1 + gradient[:, 1]))[:, None]
+    P[:, 1] += press
+    side = np.tanh(dx / .036)
+    pad = .024 * np.exp(-((dx / .114)**2 + ((dy - .858) / .109)**2
+                          + ((dz + .178) / .136)**4))
+    slope = np.stack(((1 - side * side) / .036 - 2 * dx * side / .114**2,
+                      -2 * (dy - .858) * side / .109**2,
+                      -4 * (dz + .178)**3 * side / .136**4), axis=1) * pad[:, None]
+    N -= slope * (N[:, 0] / (1 + slope[:, 0]))[:, None]
+    P[:, 0] += side * pad
+    N /= np.maximum(1e-6, norm(N, axis=1)[:, None])
+
     # The source jaw shares weights with the throat. Keep it seated
     # inside the rigid chin bar even when the neck is fully extended.
     face = np.clip((points[:, 1] - 1.56) / .044, 0, 1) * np.clip((points[:, 2] + .044) / .064, 0, 1)
@@ -357,6 +380,25 @@ for group in ["body", "wheel_F", "wheel_R", "cranks", "pedal_L", "pedal_R"]:
             p = A(mesh["POSITION"]) @ mat[:3, :3].T + mat[:3, 3]
             n = A(mesh["NORMAL"]) @ np.linalg.inv(mat[:3, :3])
             n /= np.maximum(0.0001, norm(n, axis=1)[:, None])
+            if name == "body":
+                # Short-nose downhill saddle, rails set forward on the clamp.
+                cushion = (p[:, 1] > 1.02) & (p[:, 2] < 0)
+                x, y, z = p[cushion].T
+                taper = np.clip((-z - .08) / .21, 0, 1)
+                width = .764 + .164 * taper
+                n[cushion, 0] /= width
+                n[cushion, 2] = (n[cushion, 2] + n[cushion, 0] * x * (.164 / .21)
+                                 * (taper > 0) * (taper < 1)) / .95
+                n[cushion] /= norm(n[cushion], axis=1)[:, None]
+                p[cushion] = np.stack((x * width, y - .179, z * .95 + .047), axis=1)
+            if name == "fittings":
+                # Compress the dropper down its axis into the seat tube.
+                mount = (p[:, 1] > .98) & (p[:, 2] < 0)
+                sleeve = (p[:, 1] > .9) & (p[:, 2] < 0) & ~mount
+                p[mount] += [0, -.179, .046]
+                p[sleeve] += [0, -.121, .031]
+                p[sleeve, 0] *= .86
+
             if name.startswith("handlebar"):
                 # Retain the steerer and the lower fork. Replace the stock
                 # bar, brake levers and cable bends with the cockpit model.

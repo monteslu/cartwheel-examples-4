@@ -13,7 +13,7 @@ const tag = 'skybreak-enduro';
 const dir = join(ROOT, 'out', tag);
 mkdirSync(dir, { recursive: true });
 const direct = want('direct');
-const film = want('film'), full = want('full');
+const film = want('film'), full = want('full'), split = film && want('first-split');
 const prefix = [direct ? 'direct' : 'assisted', want('late') ? 'late' : 'day', ['helmet', 'shoulder', 'chase'][camera]].join('-');
 const source = cartPath('skybreak');
 const scratch = full ? mkdtempSync(join(tmpdir(), tag + '-')) : null;
@@ -150,15 +150,20 @@ async function downhill() {
   const run = (frames, keys) => steps.push({ frames, input: { ports: [keys] } });
   if (film) run(120, {});
   run(1, { south: true });
-  change(10040);
+  const last = split ? 3024 : 10040;
+  change(last);
   let tick = 0;
   for (const t of [...changes.keys()].sort((a, b) => a - b)) {
+    if (t > last) break;
     if (t > tick) run(t - tick, { ...pad });
     if (!film && marks.includes(t)) {
       await drive(steps);
       const s = await mark(String(t), { phase: 1, openRidge: 3, direct: +direct, tick: t });
       const sector = +(s.distance >= 381) + +(s.distance >= 721) + +(s.distance >= 1168);
       assert.equal(s.enduroSector, sector);
+      // Compare the crest, the landing and the first exposed bank
+      // across lighting modes without recording an entire race.
+      if (want('summit') && t === 1132) return;
       if (sector && t > 3000) assert.ok(s.enduroFirst > 0 && s.enduroRed > 0);
     }
     Object.assign(pad, changes.get(t));
@@ -166,13 +171,20 @@ async function downhill() {
   }
   if (!film) await drive(steps);
   if (film) {
-    run(3, { r: true });
-    run(24, {});
-    run(60, { right: true });
-    run(55, {});
+    if (!split) {
+      run(3, { r: true });
+      run(24, {});
+      run(60, { right: true });
+      run(55, {});
+    }
     const frames = steps.reduce((n, s) => n + s.frames, 0);
-    await call('frame', { op: 'video', frames, steps, path: join(dir, 'enduro-' + gpu + '.mp4') },
+    await call('frame', { op: 'video', frames, steps, path: join(dir, (split ? 'split-' : 'enduro-') + gpu + '.mp4') },
       cart.session, { timeoutMs: 1530000 });
+    if (split) {
+      const s = await mark('split', { phase: 1, openRidge: 3, enduroSector: 1, tick: last });
+      assert.ok(s.enduroFirst > 0 && s.enduroRed > 0);
+      return;
+    }
   }
   const result = await mark('home', { phase: 2, openRidge: 3, enduroSector: 3, distance: 1440 });
   assert.ok(result.riverGap > 0 && result.riverTime > 150000 && result.riverTime < 177000);

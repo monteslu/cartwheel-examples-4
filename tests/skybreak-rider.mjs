@@ -26,13 +26,20 @@ function landmark(frame, x, y, width, height) {
 function inspect(frame) {
   assert.equal(frame.w, 1920);
   assert.equal(frame.h, 1080);
-  const helmet = landmark(frame, 1014, 532, 100, 55);
-  const jersey = landmark(frame, 1050, 590, 69, 52);
-  const shorts = landmark(frame, 1057, 757, 51, 47);
+  const helmet = landmark(frame, 1010, 505, 74, 54);
+  const jersey = landmark(frame, 1030, 563, 90, 71);
+  const shorts = landmark(frame, 1030, 737, 47, 41);
   const chain = landmark(frame, 1100, 914, 87, 65);
   assert.ok(helmet.contrast > 29 && helmet.dark > .33, 'Lost the shell');
-  assert.ok(jersey.white > .13 && jersey.dark > .3, 'Missing number on the jersey');
-  assert.ok(shorts.fabric > .62 && shorts.light > 19, 'Lost the fabric on the thigh');
+  // Follow the sloping 2 and 1 over the raised hips. The bright
+  // shoulder patches alone cannot pass as a readable race number.
+  const strokes = [[1058, 580], [1068, 587], [1055, 600], [1062, 612],
+    [1084, 580], [1092, 590], [1087, 600], [1082, 610]];
+  const gaps = [[1062, 588], [1068, 601], [1081, 589], [1076, 600], [1096, 603]];
+  const ink = ([x, y]) => landmark(frame, x - 1, y - 1, 3, 3).white;
+  assert.ok(jersey.white > .15 && jersey.contrast > 52 &&
+    strokes.every(p => ink(p) > .68) && gaps.every(p => ink(p) < .22), 'Missing number on the jersey');
+  assert.ok(shorts.fabric > .8 && shorts.light > 19, 'Lost the fabric on the thigh');
   assert.ok(chain.dark > .27 && chain.contrast > 24, 'Lost the rear hub');
   return { helmet, jersey, shorts, chain };
 }
@@ -42,11 +49,19 @@ const [gl, web] = ['gl', 'webgpu'].map(backend => {
   const results = inspect(frame);
   // Remove just the new fabric channel. The rest of the bike is intact.
   const bare = { ...frame, rgb: new Uint8Array(frame.rgb) };
-  for (let row = 757; row < 804; row++) {
-    const offset = 3 * (row * frame.w + 1057);
-    bare.rgb.fill(6, offset, offset + 51 * 3);
+  for (let row = 737; row < 778; row++) {
+    const offset = 3 * (row * frame.w + 1030);
+    bare.rgb.fill(6, offset, offset + 47 * 3);
   }
   assert.throws(() => inspect(bare), /fabric/);
+  for (const x of [1055, 1087]) {
+    const faded = { ...frame, rgb: new Uint8Array(frame.rgb) };
+    for (let row = 597; row < 604; row++) {
+      const offset = 3 * (row * frame.w + x - 3);
+      faded.rgb.fill(37, offset, offset + 7 * 3);
+    }
+    assert.throws(() => inspect(faded), /number/);
+  }
   return results;
 });
 for (const key of Object.keys(gl)) {

@@ -226,7 +226,14 @@ export function meadow({ TSL, p }) {
     return patchSample;
   })().toVar();
   const living = mix(stems,fine.rgb.mul(mass.mul(.38).add(.61)),close.mul(.59));
-  const grass = living.mul(tint).mul(p.grass).mul(sun).add(straw);
+  // Under the headwall only a few of the upturned seed heads see
+  // the sky. The rolling wind changes which hillside catches that
+  // light. Match the soft sky reflection on the close geometry.
+  const tips = smoothstep(-.44,.52, nap.y.add(seed.z.mul(.54)).add(splash.mul(1.8)));
+  const gap = sunlit.oneMinus().mul(smoothstep(.19,.86,raw.y));
+  const reflectance = tips.mul(.59).add(.36).mul(gap).mul(p.moisture.oneMinus());
+  const sky = vec3(.004,.013,.022).mul(reflectance);
+  const grass = living.mul(tint).mul(p.grass).mul(sun).add(straw).add(sky);
   const turf = mix(stems.g.mul(.026).add(matting.a.sub(.537).mul(.088)),fine.a,close);
   return { raw, slope, block, chips, triplanar, noise, q, grass: grass.toVar(), stems, turf };
 }

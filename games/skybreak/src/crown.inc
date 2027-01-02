@@ -103,6 +103,31 @@ static float outerScarp(float s, float y, float depth, float rock, float chip) {
   // stacks emerge from the lower wall where there is room for them.
   return fluting + turnProgress(depth / 22) * fmaxf(-1.13f, face) + turnProgress((depth - 15) / 55) * gorge;
 }
+// Short tributaries cut back through the turf above the rider. Their
+// gradient follows an oblique bed of rock. A resistant ledge leaves a
+// steep sunlit brow on one side, a shallow collection basin on the other.
+// Evaluate on the survey grid, including its meeting with the close bank.
+static float hangingBench(float s, float d, float fold, float chip) {
+  float toe = shoulder(s, 1);
+  float span = d - toe;
+  if (span <= 0 || d > 74)
+    return 0;
+  float along = s + .23f * d + 1.22f * fold;
+  float watershed = tuftField(.0192f * along + 1.256f, .0263f * d + 31.88f);
+  float channel = tuftField(.074f * along + .47f * watershed, .041f * d + .13f * fold);
+  float stream = fabsf(channel + .19f * chip + .13f * fold);
+  float gravel = 1 - turnProgress(stream * 4.4f);
+  float plane = .062f * d + .021f * along - .71f * watershed + .23f * fold;
+  float outcrop = tuftField(.061f * along + .13f * channel, plane + 8.21f);
+  float rim = turnProgress(3.38f * (outcrop + .11f * chip + .05f));
+  float field = turnProgress(.65f + .88f * watershed - .25f * fold);
+  float crest = (1.26f + .59f * field) * rim + .63f * chip - .92f * gravel;
+  float lift = 3.68f * watershed + 1.37f * channel + crest - .45f;
+  float near = turnProgress(span / 5.4f) * (1 - turnProgress((d - 34) / 40));
+  // Leave the spring channel and its waterfalls on their surveyed bed.
+  return near * turnProgress((fabsf(s - 102) - 6) / 12) *
+         (lift * (.42f + .58f * turnProgress(span / 16)) + .52f * field);
+}
 // The long-range normal turns at the pace of the whole ridge. The
 // steering direction can reverse in a few metres without folding the
 // outside wall back over the trail.
@@ -220,6 +245,8 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     float ridge = ridgeRise(s, shoulder) + turnProgress(skirt / 9) * (.98f * fold + .63f * small);
     lift += apron * (1 - turnProgress(skirt / 21)) * (ridge - lift);
   }
+  if (side > 0)
+    lift += hangingBench(s, crest, fold, small);
   float height = elevation(route, s) + lift;
   float y = height;
   float reach = d;
