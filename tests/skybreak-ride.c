@@ -213,6 +213,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-braketap.inc"
 #include "skybreak-enduro.inc"
 #include "skybreak-four-cross.inc"
+#include "skybreak-meadows.inc"
 #include "../games/skybreak/src/showdown.inc"
 #include "skybreak-showdown.inc"
 #include "skybreak-edge.inc"
@@ -271,6 +272,7 @@ int main(int argc, char **argv) {
     checkTaps(false);
     checkEnduro(false);
     checkFourCross(false);
+    checkMeadows();
     checkShowdown();
     checkEdge();
     checkNotches();

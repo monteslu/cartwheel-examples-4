@@ -184,8 +184,8 @@ static void undergrowth(int id, bool draw) {
     if (x >= rim || washout(s))
       continue;
     x *= side;
-    float branch = openSlope ? meadowLine(s) : wornLine(s);
-    if (fabsf(x - branch) < branchWidth(s) + .21f)
+    if (openSlope && ridgeMeadow(s) > 0 ? meadowGap(meadowTrail(s), x) < .31f
+                                       : fabsf(x - wornLine(s)) < branchWidth(s) + .21f)
       continue;
     float damp = tuftField(.141f * s, .49f * x + .31f) + .37f * tuftField(.71f * s, 1.66f * x);
     float habitat = tuftField(s * .324f + x * .16f, x * .92f - .088f * s);

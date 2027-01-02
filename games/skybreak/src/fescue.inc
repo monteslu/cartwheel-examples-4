@@ -65,9 +65,10 @@ static void shortGrass(int id, int slot) {
     // length along either edge of the furrow.
     float r = rnd(), gap = (rim - edge + .098f) * r * (.58f + .42f * r) - .098f;
     float x = (edge + gap) * side;
-    if (openSlope) {
+    bool meadow = openSlope && ridgeMeadow(s) > 0;
+    if (meadow) {
       x = side * rim * r;
-      gap = fabsf(x - meadowLine(s)) - (.051f + .22f * meadowWear(s));
+      gap = meadowGap(meadowTrail(s), x);
     } else if (side < 0) {
       float split = wornLine(s);
       if (split < -.26f)
@@ -89,7 +90,7 @@ static void shortGrass(int id, int slot) {
     float h = (.033f + .055f * rnd()) * (.92f + .38f * cushion + .35f * cut) * (.37f + .63f * wear);
     P fall = add(mul(f.across, .75f * wind + .23f * cushion), mul(f.uphill, .31f * cut - .41f));
     float blade = 1;
-    if (openSlope) {
+    if (meadow) {
       // Long grass bends over shorter, greener shoots. The crosswind
       // changes with exposure and sweeps across the side of the bank.
       float shelter = tuftField(.173f * s - .27f * x, .31f * x + .064f * s + .21f * wind);

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.73.0
+
+**Skybreak** opens seven side trails through the meadows. Take the
+left fork into Sun Bowl or climb the high line above the falls.
+Grass grows between the ruts and gives way to loose stones where
+the bikes turn hard. Drop over the first lip for a view across
+the wider shoulder to the switchbacks beyond the stream.
+
+The dirt stays visible between meadows on Enduro. Wheel tracks
+and spray now follow the surface beneath each tyre.
+
 ## 0.72.0
 
 **Skybreak** adds Four Cross. Start fourth behind Red, Teal and

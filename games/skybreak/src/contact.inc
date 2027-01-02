@@ -162,15 +162,17 @@ static void treadPrint(int id, int slot, int rider) {
     float q = 4 * s;
     int k = (int)q;
     float x;
-    if (!g.cup && s <= 6.75f)
+    if (!g.cup && !g.four.active && s <= 6.75f)
       x = .45f * sinf(s * .21f);
     else {
       float next = k + 1 <= 4 * pos ? wheelLine[rider][k + 1] : lateralLine(rider);
       x = wheelLine[rider][k] + (next - wheelLine[rider][k]) * (q - k);
     }
     float dirt = fminf(1, 12 * (margin(s, x < 0 ? -1 : 1) - fabsf(x)));
-    if (openSlope)
-      dirt = .38f + .62f * turnProgress(1.7f - 5 * fabsf(x - meadowLine(s)));
+    if (openSlope && ridgeMeadow(s) > 0)
+      dirt = .38f + .62f * turnProgress(.91f - 5 * meadowGap(meadowTrail(s), x));
+    else if (openSlope && x < 0 && wornLine(s) < -.2f)
+      dirt = fmaxf(dirt, fminf(1, 12 * (branchWidth(s) - fabsf(x - wornLine(s)))));
     if (g.cup && route == CROWNLINE && x < -1.35f && outsideLine(route, s) < -.2f)
       dirt = fmaxf(dirt, fminf(1, 12 * (branchWidth(s) - fabsf(x - outsideLine(route, s)))));
     if (dirt <= 0)

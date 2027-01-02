@@ -129,7 +129,7 @@ static float sodAt(float s, float x) {
     return 0;
   int side = x < 0 ? -1 : 1;
   if (openSlope && ridgeMeadow(s) > 0)
-    return turnProgress(.31f + 3.21f * (fabsf(x - meadowLine(s)) - .23f * meadowWear(s)));
+    return turnProgress(.31f + 3.21f * meadowGap(meadowTrail(s), x));
   float edge = fabsf(x) - margin(s, side);
   if (route == CROWNLINE && x < 0) {
     float split = wornLine(s);

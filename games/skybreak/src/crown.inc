@@ -40,6 +40,11 @@ static float crownWidth(float s, int side) {
     float south = turnProgress((s - 1065) / 144);
     float terminal = turnProgress((s - 1190) / 111);
     float inner = 82 + 24 * spur + 16 * sinf(.043f * s) + 23 * basin + 46 * high;
+    float park = turnProgress((s - 17) / 77) * turnProgress((399 - s) / 110);
+    float spurEnd = (s - 235 + 15 * spur) / 36;
+    float shoulder = 136 + 12 * spur + 21 / (1 + spurEnd * spurEnd);
+    float join = shoulder - inner;
+    inner += park * .5f * (join + sqrtf(join * join + 48));
     float reach = 127 + 12 * spur + 11 * sinf(.021f * s) + 9 * terminal;
     return inner + south * (reach - inner);
   }
@@ -127,6 +132,35 @@ static float hangingBench(float s, float d, float fold, float chip) {
   // Leave the spring channel and its waterfalls on their surveyed bed.
   return near * turnProgress((fabsf(s - 102) - 6) / 12) *
          (lift * (.42f + .58f * turnProgress(span / 16)) + .52f * field);
+}
+// The broad, glacial shoulder runs down to the stream, across the
+// line of the race. The foreground spur splits into two lower ridges
+// with an uneven hollow between them. All distances are measured from
+// the trail, so neither the high bank nor the stream bed has to move.
+static float hangingMeadow(float s, float d, float lift, float fluting, float detail) {
+  if (s < -13 || s > 395 || d <= 9)
+    return lift;
+  float extent = turnProgress((s + 13) / 23) * turnProgress((395 - s) / 101);
+  float verge = turnProgress((d - 9) / 19);
+  float spring = (1 - turnProgress((fabsf(s - 102) - 6) / 13)) * (1 - turnProgress((d - 41) / 33));
+  float cross = (1 - spring) * verge * extent;
+  float bowl = turnProgress((s - 23) / 46);
+  float floor = tuftField(.0093f * s + .0067f * d, .0103f * d + .15f * fluting);
+  float crest = tuftField(.018f * s - .008f * d + .28f * floor, .0152f * d + .17f * fluting);
+  float flat = turnProgress((d - 32) / 66);
+  float cut = (d - 39 - 7 * floor - .37f * (s - 31) - 4 * fluting) / 17;
+  float bluff = (d - 91 + .13f * (s - 61) + 19 * floor) / 25;
+  float spur = (s - 122 + .43f * d + 8 * fluting) / 38;
+  float shoulder = (s - 207 + 8 * crest - .23f * d) / 53;
+  float hollow = (d - 64 - .31f * (s - 138) + 13 * floor) / 22;
+  float lee = 1 / (1 + hollow * hollow + shoulder * shoulder);
+  float ridge = 1 / (1 + bluff * bluff + spur * spur);
+  float shape = 6.71f * floor + 2.31f * crest + 1.49f * fluting + .44f * detail;
+  float first = 3.72f - .178f * d - 6.17f / (1 + cut * cut) - 4.28f * flat;
+  float next = 1.85f + .038f * d - 14.32f * lee + 12.89f * ridge;
+  float land = first + (next - first) * bowl + shape * (.71f + .42f * flat);
+  float exposure = turnProgress((s - 54) / 46);
+  return lift + cross * (.91f - .24f * exposure) * (land - lift);
 }
 // The long-range normal turns at the pace of the whole ridge. The
 // steering direction can reverse in a few metres without folding the
@@ -245,8 +279,10 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     float ridge = ridgeRise(s, shoulder) + turnProgress(skirt / 9) * (.98f * fold + .63f * small);
     lift += apron * (1 - turnProgress(skirt / 21)) * (ridge - lift);
   }
-  if (side > 0)
+  if (side > 0) {
     lift += hangingBench(s, crest, fold, small);
+    lift = hangingMeadow(s, crest, lift, fold, small);
+  }
   float height = elevation(route, s) + lift;
   float y = height;
   float reach = d;

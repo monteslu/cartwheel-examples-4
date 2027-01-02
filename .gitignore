@@ -9,5 +9,8 @@
 build-fetch.log
 /soak
 
-# Old capture scripts used to put gameplay previews here.
-/games/*/preview/*.mp4
+# Keep gameplay captures local, including clips exported outside out/.
+*.[mM][pP]4
+*.[wW][eE][bB][mM]
+*.[mM][oO][vV]
+/games/*/preview/

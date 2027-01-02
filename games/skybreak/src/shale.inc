@@ -76,11 +76,16 @@ static void shale(Footing foot, float t, float x, float size, float light, Tint 
   imprint(t, x, foot, fmaxf(shortSide * 1.48f, longSide * 1.07f), top, light);
 }
 static void brokenStone(Footing foot, float t, float x, float s, float r, float transmission, float shade) {
-  float lane = openSlope ? meadowLine(s) : wheelRut(s);
-  float fork = wornLine(s);
-  float gap = fabsf(x - lane);
-  if (fork < -.26f)
-    gap = fminf(gap, fabsf(x - fork));
+  float gap;
+  if (openSlope && ridgeMeadow(s) > 0) {
+    MeadowTrail path = meadowTrail(s);
+    gap = fabsf(x - (secondLine(path, x) ? path.cut : path.line));
+  } else {
+    float fork = wornLine(s);
+    gap = fabsf(x - wheelRut(s));
+    if (fork < -.26f)
+      gap = fminf(gap, fabsf(x - fork));
+  }
   float pressed = 1 - turnProgress((gap - .044f) * 6.42f);
   float chips = tuftField(s * .87f + .47f * x, 2.17f * x + s * .32f);
   if (rnd() < .69f * pressed || (chips < -.38f && rnd() < .54f))

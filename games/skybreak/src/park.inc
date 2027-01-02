@@ -70,6 +70,14 @@ static void makePark(void) {
                                {408, 31}, {431, 36}, {452, 23}, {472, 26}, {518, 22}, {526, 30}};
     static const Knot summit[] = {{102, 33}, {103, 47}, {115, 70}, {133, 82}, {150, 77}, {167, 96},
                                   {182, 87}, {199, 61}, {223, 47}, {241, 43}, {252, 39}, {262, 31}};
+    // The saddle links to the park over a long switchback across the
+    // open face. On the far side a farm track skirts the shorter path.
+    static const Knot ramble[] = {{45, 51}, {51, 62}, {63, 58}, {67, 49},
+                                  {74, 39}, {79, 41}, {78, 57}, {83, 68},
+                                  {94, 79}, {101, 78}, {108, 67}, {115, 70}};
+    static const Knot lane[] = {{133, 82}, {145, 110}, {165, 120}, {184, 114},
+                                {195, 94}, {213, 88}, {216, 100}, {230, 106},
+                                {243, 92}, {247, 73}, {241, 43}};
     static const Knot stairs[] = {{152, 28}, {154, 44}, {151, 49}, {136, 52}, {135, 60}, {150, 77}};
     static const Knot spur[] = {{189, 23}, {191, 41}, {185, 52}, {172, 51}, {169, 61}, {182, 87}};
     static const Knot lookout[] = {{226, 23}, {223, 47}, {232, 68}, {249, 66}, {255, 47}, {252, 39}};
@@ -126,6 +134,8 @@ static void makePark(void) {
     WALK(rim, 1.12f);
     WALK(summit, .88f);
     WALK(stairs, .87f);
+    WALK(ramble, .97f);
+    WALK(lane, 1.13f);
     WALK(spur, .71f);
     WALK(lookout, .62f);
     WALK(ridgeWalk, .74f);

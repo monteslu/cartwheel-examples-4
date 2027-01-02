@@ -1560,6 +1560,14 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## Meadow trails
+
+Pick **Open Ridge** or **Four Cross**. Follow the brown tyre tracks
+down the grass. Look for a lighter trail branching off the main line.
+The first one on Sun Bowl dives left into the hollow. A second one
+climbs right above the falls. Both come back to the main trail. Ride
+across the grass between them if another rider blocks the turn.
+
 ## Four Cross
 
 On the title screen choose **Four Cross**. Start at **Sun Bowl** for

@@ -507,28 +507,7 @@ static float wornLine(float s) {
     fork -= .52f * turnProgress((gully->start + 2 - s) / 5);
   return track - (fork + track) * taken;
 }
-// The meadow is crossed by one lightly worn traverse. Foot traffic
-// drifts inside the long bends and disappears in sheltered patches.
-static float meadowLine(float s) {
-  float coarse = tuftField(.058f * s, 5.34f);
-  float steps = tuftField(.29f * s, .53f * coarse + 4.3f);
-  return .64f * ridgeApex(s + 1.72f) + .54f * coarse + .147f * steps;
-}
-static float meadowWear(float s) {
-  float wet = tuftField(.055f * s, 9.7f);
-  float mark = tuftField(.187f * s, 5.91f + .57f * wet);
-  float scuff = tuftField(.71f * s, 2.04f);
-  if (s < 260) {
-    // Sheep have worn through the moss in short, disconnected runs.
-    // Just past the lip both wheels clear the turf. The deepest cut
-    // is at the far end of the jump where the two lines meet again.
-    float cushion = tuftField(.37f * s + .4f * wet, 4.1f - .58f * mark);
-    float airborne = turnProgress((s - 42) / 6) * turnProgress((62 - s) / 9);
-    float load = .52f + .42f * wet + .26f * mark + .42f * cushion + .23f * scuff;
-    return turnProgress(load - .44f * airborne + .17f * (1 - turnProgress(s / 18)));
-  }
-  return turnProgress(.57f + .89f * wet + .43f * mark + .19f * scuff);
-}
+#include "meadowtrail.inc"
 static float ravineDepth(float s) {
   if (!uncut || route != CROWNLINE)
     return 0;
@@ -590,10 +569,18 @@ static P ground(float s, float x) {
   // Bench the compacted line into the hillside. The uphill verge rises
   // into the cut, while the downhill shoulder rounds off into the drop.
   p.y += bankRise(s, x * mountainSide());
-  if (openSlope) {
+  if (openSlope && ridgeMeadow(s) > 0) {
+    MeadowTrail path = meadowTrail(s);
     float cross = elevation(route, s) + ridgeRise(s, x);
-    float worn = x - meadowLine(s);
-    cross += .75f * rough - (.039f + .04f * meadowWear(s)) / (1 + 26 * worn * worn) - 4.4f * cliff * cliff;
+    float worn = x - path.line;
+    float other = x - path.cut;
+    // Shallow troughs widen at the merges. The disturbed soil thrown
+    // towards the verge catches grazing light on the side of each rut.
+    float main = (.024f + .067f * path.load) / (1 + 22 * worn * worn);
+    float fork = .062f * path.press / (1 + 29 * other * other);
+    float lip = fabsf(worn) - (.19f + .21f * path.load);
+    float clod = .038f * path.load / (1 + 69 * lip * lip);
+    cross += (.78f - 3.8f * main) * rough - fmaxf(main, fork) + clod - 4.4f * cliff * cliff;
     p.y += ridgeMeadow(s) * (cross - p.y);
   }
   return scourFord(s, p);
@@ -625,13 +612,12 @@ static void turf(float s, int i, int layer) {
   if (tex == TRAIL) {
     float lane = wheelRut(s);
     float branch = wornLine(s);
-    bool meadow = openSlope && ridgeMeadow(s) > 0;
-    if (meadow) {
-      lane += ridgeMeadow(s) * (meadowLine(s) - lane);
-      branch = 0;
-    }
+    float green = openSlope ? ridgeMeadow(s) : 0;
+    MeadowTrail path = green > 0 ? meadowTrail(s) : (MeadowTrail){0};
+    lane += green * (path.line - lane);
     float split = turnProgress(-branch * 2);
-    vertex(a, WHITE, lane, branch + (1 - split) * lane);
+    float second = green > 0 ? lane + green * (path.cut - path.line) : branch + (1 - split) * lane;
+    vertex(a, WHITE, lane, second);
     float border = fabsf(x) - track;
     float fill = regrowth(s, side);
     if (route == CROWNLINE) {
@@ -639,11 +625,18 @@ static void turf(float s, int i, int layer) {
       fill = fill * (1 - .61f * wear.load) + .67f * wheelGrass(s) - .42f * wear.load +
              (1.96f + 3.48f * wear.recovery) * wear.recovery;
     }
-    if (meadow) {
-      float load = meadowWear(s), green = ridgeMeadow(s);
-      float path = fabsf(x - lane);
-      border += green * (path - .26f - .24f * load - border);
-      fill += green * (2.95f - 2.69f * load - fill);
+    if (green > 0) {
+      // Rejoin the singletrack at its real wheel line on each end.
+      float width = .242f + .347f * path.load;
+      float main = fabsf(x - lane) - width;
+      float fork = fabsf(x - second) - .091f - .355f * path.press;
+      float load = path.load;
+      if (fork < main) {
+        main = fork;
+        load = path.press;
+      }
+      border += green * (main - border);
+      fill += green * (2.83f - 2.71f * load - fill);
     } else if (route == CROWNLINE && x < 0) {
       float cut = fabsf(x - branch) - branchWidth(s) * split;
       if (cut < border) {
@@ -932,7 +925,7 @@ static void plant(int id, int batch) {
     float worn = 0;
     if (meadow) {
       x = side * rim * r;
-      worn = fabsf(x - meadowLine(s)) - .23f * meadowWear(s);
+      worn = meadowGap(meadowTrail(s), x);
       gravel = worn < .034f || (gravel && rnd() < .33f);
     } else if (route == CROWNLINE && side < 0) {
       float split = wornLine(s);
@@ -1206,8 +1199,10 @@ static void wash(int id) {
       float width = branch ? branchWidth(s) : margin(s, side);
       bool meadow = openSlope && ridgeMeadow(s) > 0;
       if (meadow) {
-        line = meadowLine(s);
-        width = .13f + .29f * meadowWear(s);
+        MeadowTrail path = meadowTrail(s);
+        bool high = path.press > .24f && (i % 8) < 3;
+        line = high ? path.cut : path.line;
+        width = .115f + .38f * (high ? path.press : path.load);
       }
       float x = line + side * width * fraction + .092f * (rnd() + rnd() - 1);
       if (fabsf(x) > shoulder(s, x < 0 ? -1 : 1))
@@ -1240,8 +1235,13 @@ static void wash(int id) {
       if (rnd() > green + .24f || fraction < .18f)
         continue;
       float x = side * margin(s, side) * fraction;
-      if (openSlope)
-        x = meadowLine(s) + side * (.15f + .25f * meadowWear(s)) * fraction;
+      float groove = wheelRut(s);
+      if (openSlope && ridgeMeadow(s) > 0) {
+        MeadowTrail path = meadowTrail(s);
+        bool high = path.press > .13f && rnd() < .46f;
+        groove = high ? path.cut : path.line;
+        x = groove + side * (.14f + .31f * (high ? path.press : path.load)) * fraction;
+      }
       Footing foot = footing(t, x);
       float light = cloudCover(foot.base);
       float h = (.018f + .058f * rnd()) * (fraction + .39f * moss);
@@ -1254,7 +1254,7 @@ static void wash(int id) {
                                                              : 0x708631);
       if (route == CROWNLINE) {
         sweep = .43f * sweep + .87f * shade;
-        float crease = turnProgress(1 - 4.81f * fabsf(x - (openSlope ? meadowLine(s) : wheelRut(s))));
+        float crease = turnProgress(1 - 4.81f * fabsf(x - groove));
         worn = fminf(1, worn + moss * crease);
         h *= 1 + moss * (.85f * shade - .42f * crease);
       }

@@ -12,26 +12,44 @@ static void weatherTread(int id, int first, int past) {
     float left = margin(s, -1), right = margin(s, 1);
     // Expose soil along the riders' winding line, including its
     // changing width. A centreline stamp reads as an extra rut.
-    float centre = openSlope ? meadowLine(s) : 0;
-    float cut = openSlope ? meadowWear(s) : 1;
-    if (openSlope) {
-      left = .09f + .29f * cut + .064f * left;
-      right = .082f + .31f * cut + .067f * right;
+    bool meadow = openSlope && ridgeMeadow(s) > 0;
+    MeadowTrail path = meadow ? meadowTrail(s) : (MeadowTrail){0};
+    float centre = path.line;
+    float cut = meadow ? path.load : 1;
+    float fork = meadow ? path.cut : openSlope ? wornLine(s) : 0;
+    float pressure = meadow ? path.press : turnProgress(-fork * 2);
+    if (meadow) {
+      left = .106f + .37f * cut + .064f * left;
+      right = .093f + .391f * cut + .067f * right;
     }
+    float span = meadow ? .108f + .26f * pressure : branchWidth(s) * pressure;
+    if (pressure < .018f)
+      fork = centre;
     float wet = turnProgress(.44f + .83f * tuftField(s * .36f, 13.4f + route));
-    float line = (openSlope ? .21f : 1) * wheelRut(s) + .017f * tuftField(s * 1.2f, 4.4f);
+    float line = (meadow ? .21f : 1) * wheelRut(s) + .017f * tuftField(s * 1.2f, 4.4f);
     float branch = line + .22f * tuftField(s * .51f, 1.1f) - .12f;
-    lo[j] = (int)fmaxf(1, (.5f + contactX(centre - left) / 7) * CONTACT);
-    hi[j] = (int)fminf(CONTACT - 1, ceilf((.5f + contactX(centre + right) / 7) * CONTACT));
+    lo[j] = (int)fmaxf(1, (.5f + contactX(fminf(centre - left, fork - span)) / 7) * CONTACT);
+    hi[j] = (int)fminf(CONTACT - 1, ceilf((.5f + contactX(fmaxf(centre + right, fork + span)) / 7) * CONTACT));
     for (int i = lo[j]; i < hi[j]; ++i) {
-      float x = (openSlope ? 17.5f : 7) * ((i + .5f) / CONTACT - .5f) - centre;
-      float grain = tuftField(x * 38, s * 28);
-      float bed = tuftField(x * 7, s * 3.7f);
+      float offset = (openSlope ? 17.5f : 7) * ((i + .5f) / CONTACT - .5f);
+      float x = offset - centre;
+      float edge = fabsf(x) / (x < 0 ? left : right);
+      bool other = fork != centre && fabsf(offset - fork) < edge * span;
+      if (other) {
+        x = offset - fork;
+        edge = fabsf(x) / span;
+      }
+      if (edge > 1) {
+        relief[j][i] = 0;
+        continue;
+      }
+      float grain = tuftField(offset * 38, s * 28);
+      float bed = tuftField(offset * 7, s * 3.7f);
       float groove = (x - line + .025f * bed + .009f * grain) * 17;
       float rut = (x - branch + .015f * grain) * 24;
-      float edge = fabsf(x) / (x < 0 ? left : right);
+      float load = other ? pressure : cut;
       float strength = (.16f + .32f * wet) / (1 + groove * groove) + .21f * wet / (1 + rut * rut);
-      strength *= cut;
+      strength *= load;
       relief[j][i] = .0048f * grain + .013f * bed - .042f * strength;
       if (route != CATHEDRAL && !(j & 1) && i >= 96 && i < 288) {
         // Saturated fines collect in shallow, broken ribbons. Gravel
@@ -47,8 +65,8 @@ static void weatherTread(int id, int first, int past) {
         pixel[3] = (uint8_t)(255 * water);
       }
       strength += .067f + .16f * edge + .09f * bed + .074f * grain;
-      if (openSlope)
-        strength *= (.12f + .78f * cut) * (1 - turnProgress((edge - .48f) * 2));
+      if (meadow || other)
+        strength *= (.12f + .78f * load) * (1 - turnProgress((edge - .48f) * 2));
       contactMap[j][i][3] = (uint8_t)(255 * fminf(.72f, fmaxf(0, strength)));
     }
   }
