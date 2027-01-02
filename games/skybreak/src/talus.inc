@@ -32,7 +32,7 @@ static void fragmentFace(BlockEdge a, BlockEdge b, BlockEdge c, Tint stone, floa
   stoneCorner(c, face, stone, beam);
 }
 static void crackedStone(P root, P normal, P u, P v, float width, float height, float r, int count, P *lower,
-                         P *upper, Tint hue, float beam) {
+                         P *upper, Tint hue, float beam, float embedded) {
   enum { CUTS = 4, MAX_ARMS = 24 };
   BlockEdge ring[CUTS + 1][MAX_ARMS];
   int split = r > .3f ? 3 : 2, arms = count * split;
@@ -72,6 +72,8 @@ static void crackedStone(P root, P normal, P u, P v, float width, float height, 
       float chip = (rnd() - .5f) * (.16f - .11f * t) - .11f * seam;
       float rise = lift + t * (pitch * across + tilt * along) + chip * .81f;
       P p = add(root, add(mul(delta, 1 + chip), mul(normal, r * height * rise)));
+      if (!k && embedded > 0)
+        p = add(p, mul(normal, -embedded));
       float occlusion = turnProgress((rise + .17f) * 1.34f);
       float shade = (.37f + .7f * occlusion) * (1 - .39f * seam) * (.93f + .2f * rnd());
       float moss = damp * turnProgress(1.26f - lift - .4f * wind + .56f * (extent - .5f));
@@ -96,7 +98,8 @@ static void crackedStone(P root, P normal, P u, P v, float width, float height, 
     fragmentFace(ring[CUTS][i], ring[CUTS][j], (BlockEdge){cap, normal, 1.13f, 0}, hue, beam);
   }
 }
-static void slab(P root, P normal, P across, float r, float angle) {
+// Let a fractured sill continue down into the gouged stream bed.
+static void rootedBlock(P root, P normal, P across, float r, float angle, float embedded) {
   P along = cross(normal, across);
   P u = add(mul(across, cosf(angle)), mul(along, sinf(angle)));
   P v = cross(normal, u);
@@ -111,14 +114,14 @@ static void slab(P root, P normal, P across, float r, float angle) {
   for (int i = 0; i < count; i++) {
     float a = (i + .34f * rnd()) * 6.2831853f / count;
     P radial = add(mul(u, cosf(a)), mul(v, width * sinf(a)));
-    lower[i] = add(add(root, mul(radial, r * (.88f + .38f * rnd()))), mul(normal, -.46f * r));
+    lower[i] = add(add(root, mul(radial, r * (.88f + .38f * rnd()))), mul(normal, -.46f * r - embedded));
     upper[i] = add(add(lip, mul(radial, r * (.44f + .38f * rnd()))),
                    mul(normal, -r * height * (.13f + .48f * rnd())));
   }
   if (r > .138f) {
     // Weathering does not move any of the following stones.
     unsigned previous = seed;
-    crackedStone(root, normal, u, v, width, height, r, count, lower, upper, hue, beam);
+    crackedStone(root, normal, u, v, width, height, r, count, lower, upper, hue, beam, embedded);
     seed = previous;
     return;
   }
@@ -129,6 +132,9 @@ static void slab(P root, P normal, P across, float r, float angle) {
     stoneFace(upper[i], lower[j], upper[j], lit(hue, .81f), beam, radial);
     stoneFace(upper[i], upper[j], lip, hue, beam, normal);
   }
+}
+static void slab(P root, P normal, P across, float r, float angle) {
+  rootedBlock(root, normal, across, r, angle, 0);
 }
 // Seat each block on a specific triangle of bankStrip. A centre on
 // an interpolated contour would float over concave bends in the bank.

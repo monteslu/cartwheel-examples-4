@@ -6,10 +6,10 @@
   "title": "title.jpg",
   "screenshots": [
     { "path": "squall.jpg", "label": "Race in a squall above the harbour" },
-    { "path": "paired-slide.jpg", "label": "Slide together above the channel" },
+    { "path": "pack.jpg", "label": "Go from fifth to first above the lighthouse" },
     { "path": "sprint.jpg", "label": "Win two heats in a sprint match" },
     { "path": "ghost.jpg", "label": "Chase your best Slalom line" },
-    { "path": "harbour.jpg", "label": "Race to the lighthouse" },
+    { "path": "pack-slide.jpg", "label": "Watch all five riders take the bend" },
     { "path": "rain-slide.jpg", "label": "Relive a wet slide from the roadside" }
   ]
 }

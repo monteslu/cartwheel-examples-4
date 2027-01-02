@@ -7,7 +7,8 @@ static void manualHud(void) {
     bool ready = g.manualDistance >= 4 && g.manualTicks >= 18;
     bool high = g.frontLift >= MANUAL_WARNING;
     cw_color ink = g.overBalance || high ? APRICOT : ready ? AQUA : CW_WHITE;
-    snprintf(text, sizeof text, "MANUAL    %.1f m", g.manualDistance);
+    bool crossing = g.skim.state == FORD_MANUAL || g.skim.state == FORD_EXIT;
+    snprintf(text, sizeof text, "%s    %.1f m", crossing ? "SKIM" : "MANUAL", g.manualDistance);
     label(heavy, text, 1685, 189, 29, .3f, ink);
     box(1685, 224, 324, 9, C(0x48627aff));
     box(1652, 224, 140, 9, AQUA);
@@ -15,6 +16,13 @@ static void manualHud(void) {
     box(1523 + 324 * g.frontLift, 224, 7, 22, CW_WHITE);
     if (g.overBalance)
       label(heavy, g.washout ? "TOO FAR" : "SET DOWN", 1685, 260, 23, 1, APRICOT);
+    else if (g.skim.state == FORD_EXIT) {
+      if (g.holdJump)
+        prompt("Release {jump}", 1685, 247, 26);
+      else
+        label(heavy, "Set down", 1685, 260, 25, 1, AQUA);
+    } else if (g.skim.state == FORD_MANUAL && !high)
+      prompt("Hold {jump} across", 1685, 247, 26);
     else if (!g.holdJump)
       prompt("Tap {jump} to keep up", 1685, 247, 25);
     else if (high)
@@ -186,4 +194,45 @@ static void edgeHud(void) {
   box(1685, 253, 330, 6, C(0x48627aff));
   if (fill > 0)
     box(1520 + 165 * fill, 253, 330 * fill, 6, e->ready ? AQUA : APRICOT);
+}
+
+// Lead into the manual from dry ground. Once balanced, give the same
+// controls and warning line as a normal manual, with the far bank as cue.
+static bool fordGuide(void) {
+  if (g.skim.notice)
+    return true;
+  float frames = ticksToFord(&g);
+  return frames > 0 && frames < 146 && !g.rear && !g.bike.airTicks && !g.berm.load && !g.transfer.roll &&
+         !g.driftTicks;
+}
+static void fordHud(void) {
+  char text[64];
+  bool scored = g.skim.state == FORD_SCORED;
+  if (g.skim.notice) {
+    box(1685, 216, 370, 104, INK);
+    label(heavy, scored ? (newSkim ? "SKIM    /    NEW BEST" : "SKIM    /    BOOST") : "SKIM    /    MISSED",
+          1685, 194, 25, 1, scored ? AQUA : APRICOT);
+    if (scored)
+      snprintf(text, sizeof text, "%.1f km/h    %.1f m", .1f * roundf(36 * g.skim.speed), g.lastManual);
+    else
+      snprintf(text, sizeof text, "Keep the front up");
+    label(heavy, text, 1685, 238, 29, .61f, CW_WHITE);
+    return;
+  }
+  float ticks = ticksToFord(&g);
+  bool sweet = ticks >= SKIM_LATE && ticks <= SKIM_EARLY;
+  box(1685, 224, 370, 120, INK);
+  if (bestSkim)
+    snprintf(text, sizeof text, "SKIM    %.1f km/h", .1f * bestSkim);
+  else
+    snprintf(text, sizeof text, "STREAM SKIM");
+  label(heavy, text, 1685, 189, 26, 1, sweet ? AQUA : CW_WHITE);
+  float start = 1523, step = 324.f / 100;
+  box(1685, 221, 324, 8, C(0x48627aff));
+  box(start + step * (100 - .5f * (SKIM_LATE + SKIM_EARLY)), 221, step * (SKIM_EARLY - SKIM_LATE), 8, AQUA);
+  box(start + step * (100 - fminf(ticks, 100)), 221, 7, 21, CW_WHITE);
+  if (ticks >= SKIM_LATE)
+    prompt(sweet ? "Hold  {jump}  now" : "Hold  {jump}  in green", 1685, 240, 26);
+  else
+    label(heavy, "Ride through", 1685, 252, 25, .3f, CW_WHITE);
 }

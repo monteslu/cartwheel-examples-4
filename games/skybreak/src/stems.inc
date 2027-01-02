@@ -11,29 +11,29 @@ typedef struct {
 
 // Move every copy of a shared point together. The flowering stem is often
 // three times taller than its neighbours, so flatten it from its own height.
-// Only apply changes in pressure. The joint between stem and head has the
-// same displacement through the whole stroke and as the plant springs back.
-static int bendTuft(GrassStem *stem, P *v, float pressure) {
-  float stroke = pressure - stem->pressure;
-  stem->pressure = pressure;
+// Calculate from the unladen position at this tick. Integrating offsets
+// into world-space floats would leave a different crease in each replay.
+static int bendTuft(GrassStem *stem, P *v, const P *rest, float stroke) {
+  stem->pressure = stroke;
   P move = mul(add(mul(stem->down, .78f), mul(stem->normal, -.86f)), stroke * stem->h);
   P stalk = stem->headVertices
                 ? mul(add(mul(stem->down, .89f), mul(stem->normal, -.94f)), stroke * stem->stalk)
                 : move;
   P *p = v + stem->first;
-  for (int j = 0; j < stem->longLeaves; j++, p += 9) {
+  const P *q = rest + stem->first;
+  for (int j = 0; j < stem->longLeaves; j++, p += 9, q += 9) {
     P tip = j ? move : stalk;
     P mid = mul(tip, !j && stem->headVertices ? .61f : .42f);
-    p[2] = add(p[2], mid);
+    p[2] = add(q[2], mid);
     p[3] = p[7] = p[2];
-    p[5] = add(p[5], mid);
+    p[5] = add(q[5], mid);
     p[6] = p[5];
-    p[8] = add(p[8], tip);
+    p[8] = add(q[8], tip);
   }
-  for (int j = 0; j < stem->shoots; j++, p += 3)
-    p[2] = add(p[2], move);
+  for (int j = 0; j < stem->shoots; j++, p += 3, q += 3)
+    p[2] = add(q[2], move);
   for (int j = 0; j < stem->headVertices; ++j)
-    p[j] = add(p[j], stalk);
+    p[j] = add(q[j], stalk);
   return (int)(p - v) + stem->headVertices;
 }
 

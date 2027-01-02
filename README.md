@@ -16,14 +16,15 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Crossing the trail above the valley](games/skybreak/art/transfer.jpg)
+![Skimming a stream on one wheel above Crownline](games/skybreak/art/skim.jpg)
 
-On **Crownline**, choose **Trail** and pedal after the red jersey. Hold
-Down as you ride up the right bank. Steer left and tap Jump to cross the
-rut. Turn uphill as you land. Press the right shoulder button to change
-between Helmet, Shoulder and Chase.
+On **Crownline**, choose **Trail** and follow the red jersey. As the
+stream comes into view, hold Jump when the marker reaches the green.
+Ride through on the rear wheel and release Jump to set the front wheel
+down. Press the right shoulder button to change views. Hold both
+shoulder buttons to watch the crossing at half speed.
 
-[Watch the 24-second descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/skybreak-bank-transfer-0.56.0.mp4) · [Bank transfers](games/skybreak/README.md#bank-transfers) · [Big Air](games/skybreak/README.md#big-air) · [Riding guide](games/skybreak/README.md#riding)
+[Watch Stream Skim](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/skybreak-skim-0.57.0.mp4) · [Cross the bank](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/skybreak-bank-transfer-0.56.0.mp4) · [Bank transfers](games/skybreak/README.md#bank-transfers) · [Big Air](games/skybreak/README.md#big-air) · [Riding guide](games/skybreak/README.md#riding)
 
 To try a double, tap Jump and then Brake in the Trail menu. Pick
 **The Plunge**, pedal into the green zone and jump. Hold Up and tap
@@ -34,14 +35,13 @@ the tyres meet the slope.
 
 ## Foreshore
 
-![Racing through the spray in Squall](games/foreshore/art/squall.jpg)
+![Overtaking four riders on the descent to the lighthouse](games/foreshore/art/pack.jpg)
 
-Chase Blue down the cliff road to the harbour. Tuck into the draft,
-watch for oncoming headlights and release your hand slide on the way
-out of the bend. In **Open**, press **North** for Squall or **D-pad up**
-for a best-of-three sprint match.
+In **Open**, press **East** to race the Pack. Start in fifth, slip into
+Green’s draft and find a way through four riders before the lighthouse.
+Press **North** for rain in Squall or **D-pad up** for a sprint match.
 
-[Watch a wet race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/foreshore-squall-0.56.0.mp4) · [See a sprint decided by 22 cm](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/foreshore-preview-sprints.mp4) · [Controls, classes and replays](games/foreshore/README.md) · [Earlier gallery](https://github.com/monteslu/cartwheel-examples-4/tree/v0.55.0#foreshore)
+[Race the Pack](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/foreshore-pack-0.57.0.mp4) · [Watch a wet race](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/foreshore-squall-0.56.0.mp4) · [See a sprint decided by 22 cm](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/foreshore-preview-sprints.mp4) · [Controls, classes and replays](games/foreshore/README.md) · [Earlier gallery](https://github.com/monteslu/cartwheel-examples-4/tree/v0.55.0#foreshore)
 
 ## Trash Kingdoms
 

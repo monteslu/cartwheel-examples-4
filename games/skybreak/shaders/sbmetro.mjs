@@ -1,3 +1,4 @@
+import { covered } from './sbsample.mjs';
 import { districtLight, ridgeShadow, valleySun, valleyAir } from './sbvalley.mjs';
 // Real footprints, setbacks and roof levels supply the silhouettes.
 // The louvres are integrated out once the spacing falls below a pixel.
@@ -21,11 +22,11 @@ function railColour(TSL, p, uv, grid, position, normal, eye, open, light) {
   const filter = abs(dFdx(uv))
     .add(abs(dFdy(uv)))
     .mul(0.64)
-    .add(0.008);
+    .add(0.008).toVar();
   const ground = texture(p.plan, grid).rgb.toVar();
-  const fine = texture(p.grit, position.xz.mul(vec2(0.145, -0.114)));
+  const fine = texture(p.grit, position.xz.mul(vec2(0.145, -0.114))).toVar();
   const cross = vec2(dot(position.xz, vec2(0.019, -0.035)), dot(position.xz, vec2(0.044, 0.017)));
-  const rough = texture(p.grit, cross);
+  const rough = texture(p.grit, cross).toVar();
   const scatter = clamp(fine.g.mul(2.6).add(rough.g.mul(1.62)).add(0.33), 0.42, 1.69);
   const stone = ground
     .mul(vec3(0.083, 0.082, 0.075))
@@ -40,7 +41,7 @@ function railColour(TSL, p, uv, grid, position, normal, eye, open, light) {
   );
   const stain = band(x, 0.76, 0.44);
   const steel = band(x, 0.76, 0.115).mul(smoothstep(0.143, 1.53, across).oneMinus());
-  const crown = pow(max(0, dot(normal, eye)), 5)
+  const crown = pow(clamp(dot(normal, eye), 0, 1), 5)
     .mul(open)
     .mul(steel);
   const track = stone
@@ -116,7 +117,6 @@ export function surface({ TSL, p, base, caster }) {
     abs,
     cross,
     normalize,
-    select,
     smoothstep,
     length,
     dFdx,
@@ -133,14 +133,20 @@ export function surface({ TSL, p, base, caster }) {
     reflect,
   } = TSL;
   const eye = cameraPosition.sub(positionWorld);
-  const uv = attribute('facade', 'vec2');
-  const paint = attribute('stone', 'vec3');
-  const raw = normalize(cross(dFdx(positionWorld), dFdy(positionWorld))).toVar();
-  const flat = select(dot(eye, raw).lessThan(0), raw.negate(), raw);
-  const canopy = abs(uv.y.add(4)).lessThan(1.16);
-  const round = vec2(uv.x, uv.y.add(4));
-  const lobe = vec3(round.x, TSL.sqrt(max(0.002, dot(round, round).oneMinus())), round.y);
-  const normal = select(canopy, lobe, flat);
+  const uv = covered(TSL, attribute('facade', 'vec2'));
+  const paint = covered(TSL, attribute('stone', 'vec3'));
+  const dx = dFdx(positionWorld).toVar(), dy = dFdy(positionWorld).toVar();
+  const size = max(length(dx),length(dy)).toVar();
+  const plane = cross(dx,dy).toVar();
+  const raw = plane.div(max(1e-9,length(plane))).toVar();
+  const flat = mix(raw.negate(),raw,TSL.step(0,dot(eye,raw)));
+  const canopy = TSL.step(1.16,abs(uv.y.add(4))).oneMinus();
+  // A covered MSAA sample may lie on a tree much smaller than its
+  // pixel. Project the extrapolated centre back onto the unit sphere
+  // before using it for a reflection or a specular power.
+  const round = clamp(vec2(uv.x, uv.y.add(4)), -1, 1);
+  const lobe = normalize(vec3(round.x, TSL.sqrt(max(0.002, dot(round, round).oneMinus())), round.y));
+  const normal = mix(flat,lobe,canopy);
   const sun = max(0, dot(normal, p.sun));
   const eyeRay = normalize(eye).negate().toVar();
   const reflected = reflect(eyeRay, normal).toVar();
@@ -212,10 +218,12 @@ export function surface({ TSL, p, base, caster }) {
   const direct = mix(vec3(3.75, 3.21, 2.36), vec3(4.92, 3.46, 1.91), evening)
     .mul(sun.mul(open)).add(indirect);
   const cells = abs(fract(uv).sub(0.5));
+  // Evaluate derivatives and implicitly filtered samples before selecting
+  // a surface. Adjacent lanes can shade different materials.
   const filter = abs(dFdx(uv))
     .add(abs(dFdy(uv)))
     .mul(0.55)
-    .add(0.014);
+    .add(0.014).toVar();
   // Recessed pairs of narrow windows in brick, wider bays on the
   // offices, curtain walls with deep vertical fins on the towers.
   const stoneKey = floor(paint.mul(317).add(.37));
@@ -264,13 +272,14 @@ export function surface({ TSL, p, base, caster }) {
     .toVar();
   const aim = site.add(delta.mul(portion).mul(p.mapBox.w));
   const cast = aim.sub(p.sun.xz.mul(altitude(tile).div(p.sun.y)));
-  const shadeAtRoof = districtLight(TSL, p.shade, cast.div(p.mapBox.w)).ceiling;
+  const rayWidth = max(1.84, size.mul(4096).div(p.mapBox.w).mul(.81)).toVar();
+  const shadeAtRoof = districtLight(TSL, p.shade, cast.div(p.mapBox.w), rayWidth).ceiling;
   const warm = smoothstep(-5, 14, altitude(tile).sub(shadeAtRoof));
   const stone = tile.gba.mul(warm.mul(0.95).add(0.154)).add(vec3(0.036, 0.05, 0.078));
   const reflectedCity = mix(vec3(0.055, 0.083, 0.121), stone, survey);
   const horizon = reflected.y.add(sin(dot(reflected.xz, vec2(29, 53))).mul(0.047));
   const sky = mix(reflectedCity, vec3(0.29, 0.443, 0.663), smoothstep(-0.48, 0.09, horizon).mul(skyView));
-  const glint = pow(max(0, dot(reflected, p.sun)), 103).mul(open);
+  const glint = pow(clamp(dot(reflected, p.sun), 0, 1), 103).mul(open);
   const edge = pow(clamp(dot(normal, eyeRay.negate()).oneMinus(), 0, 1), 4);
   const tint = mix(vec3(.472,.363,.286),vec3(.379,.634,.796),plan);
   const pane = mix(vec3(.855,.912,.968),tint,.71).mul(skyView.mul(.61).add(.61));
@@ -320,9 +329,9 @@ export function surface({ TSL, p, base, caster }) {
     dot(positionWorld, vec3(0.467, 0.217, 0.113)),
     dot(positionWorld, vec3(0.097, -0.194, -0.357)),
   );
-  const pavement = texture(p.grit, across.mul(0.0681)).g;
-  const flake = texture(p.grit, across.mul(0.0187)).g;
-  const grain = texture(p.grit, across.yx.mul(vec2(-0.033, 0.037))).r;
+  const pavement = texture(p.grit, across.mul(0.0681)).g.toVar();
+  const flake = texture(p.grit, across.mul(0.0187)).g.toVar();
+  const grain = texture(p.grit, across.yx.mul(vec2(-0.033, 0.037))).r.toVar();
   const wear = clamp(pavement.mul(4.7).add(flake.mul(2.3)).add(0.343), 0.42, 1.32);
   const track = smoothstep(0.48, 1.08, abs(abs(uv.x).sub(2.24)))
     .oneMinus()
@@ -341,7 +350,6 @@ export function surface({ TSL, p, base, caster }) {
     const t = smoothstep(0,1,fract(axis));
     return mix(a,b,t).sub(.5).toVar();
   };
-  const size = max(length(dFdx(positionWorld)),length(dFdy(positionWorld)));
   const branch = crownNoise(positionWorld.mul(.489)).mul(smoothstep(.89,4.01,size).oneMinus());
   const twigs = crownNoise(positionWorld.zxy.mul(1.21).add(branch.zyx.mul(.92)))
     .mul(smoothstep(.49,1.67,size).oneMinus());
@@ -357,17 +365,21 @@ export function surface({ TSL, p, base, caster }) {
   // A pitched roof and a bare flat roof weather very differently.
   // The seams on rolled zinc are visible only across a sunlit slope.
   const fall = smoothstep(.015,.087,normal.y.oneMinus());
-  const roofTilt = dot(positionWorld.xz,vec2(normal.z,normal.x.negate()));
+  // Across a roof facet its normal is constant. Project the original
+  // pixel footprint along the seam instead of differentiating the normal.
+  const axis = vec2(normal.z,normal.x.negate());
+  const roofTilt = dot(positionWorld.xz,axis);
+  const seamWidth = abs(dot(dx.xz,axis)).add(abs(dot(dy.xz,axis)));
   const dust = clamp(wear.mul(.65).add(grain.mul(1.74)).add(.212),.52,1.33);
   const runoff = smoothstep(.42,.48,abs(fract(roofTilt.mul(2.94)).sub(.5))).mul(fall)
-    .mul(smoothstep(.081,.33,abs(dFdx(roofTilt)).add(abs(dFdy(roofTilt)))).oneMinus());
+    .mul(smoothstep(.081,.33,seamWidth).oneMinus());
   const oxidized = mix(vec3(.63,.71,.82),vec3(1.15,1.05,.896),plan);
   const dry = mix(facade,facade.mul(dust).mul(oxidized).add(runoff.mul(open).mul(.11)),roof);
-  const wall = select(canopy, leaf, select(uv.y.lessThan(-5.55), lane, dry));
+  const wall = mix(mix(lane,dry,TSL.step(-5.55,uv.y)),leaf,canopy);
   const cosine = max(0, dot(normalize(eye).negate(), p.sun));
   const rails = railColour(TSL, p, uv, grid, positionWorld, normal, eyeRay.negate(), open, direct);
   const street = streetColour(TSL, uv, paint, filter, wear, grain, direct);
-  const quarters = select(paint.r.greaterThan(16),street,select(uv.y.lessThan(-8),rails,wall));
+  const quarters = mix(mix(rails,wall,TSL.step(-8,uv.y)),street,TSL.step(paint.r,16).oneMinus());
   const color = valleyAir(TSL, p, p.shade, quarters, length(eye), cosine, site, height);
   return { output: vec4(color.mul(base.color.rgb).add(base.emissive), 1) };
 }

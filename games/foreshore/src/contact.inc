@@ -128,7 +128,39 @@ static void setBoard(Rig *r, float s, float x, float angle, float lean, float sl
 // Use the world-space centres of the actual turned tyres. A narrow
 // core beneath the tread sits within a softer pool below the truck.
 static float maxWheelGap;
-static void truckShadows(Rig *r, bool blue) {
+// The extra riders share a sliding road texture. The right margin
+// carries one small mask per rider for the wheel and glove shadows,
+// rasterised from the actual transforms of their trucks and pucks.
+static void packContact(int channel, const PackRider *m, P point, bool glove) {
+  float station = -point.z;
+  float v = station - m->s;
+  if (fabsf(v) > 1.22f)
+    return;
+  float row = floorf(station);
+  float centre = road(row) + (road(row + 1) - road(row)) * (station - row);
+  float x = point.x - centre - m->x;
+  if (fabsf(x) > 1.22f)
+    return;
+  float a = PAD_W * .5f + 64 * x, b = PAD_W * .5f + 64 * v;
+  int radius = glove ? 10 : 8;
+  for (int j = (int)b - radius; j <= (int)b + radius; j++) {
+    if (j < 0 || j >= PAD_W)
+      continue;
+    uint8_t *strip = packFilm->pixels + 4 * (j * PACK_W + MARK_W) + channel;
+    for (int k = (int)a - radius; k <= (int)a + radius; k++) {
+      if (k < 0 || k >= PAD_W)
+        continue;
+      float dz = (b - j - .5f) / 64;
+      float dx = (k + .5f - a) / 64 + dz * (road(row + 1) - road(row));
+      float d = sqrtf(dx * dx + dz * dz);
+      float shade = glove ? 1 - ease((d - .03f) / .112f)
+                          : .59f * (1 - ease((d - .016f) / .031f)) + .36f * (1 - ease((d - .018f) / .089f));
+      strip[k * 4] = (uint8_t)fmaxf(strip[k * 4], shade * 255);
+    }
+  }
+}
+static void truckShadows(Rig *r, bool blue, const PackRider *member) {
+  int channel = (int)(r - rigs) - 2;
   bool active = r->body->visible && !r->paint->transparent;
   for (int k = 0; k < 2; k++) {
     float patch[4] = {-1200, 0, -1200, 0};
@@ -140,16 +172,34 @@ static void truckShadows(Rig *r, bool blue) {
         float gap = tyreHeight(centre, axis, PT(0, 1, 0));
         maxWheelGap = fmaxf(maxWheelGap, fabsf(gap));
         P point = t3_vec3_apply_mat4(PT(j ? .123f : -.123f, -.047f, 0), &r->axle[k]->matrix_world);
+        if (member)
+          packContact(channel, member, point, false);
         patch[j * 2] = point.x;
         patch[j * 2 + 1] = point.z;
       }
     }
-    cw_surface_set(seal, "fsseal",
-                   blue ? k ? "blueRear" : "blueFront"
-                   : k  ? "backPair"
-                        : "frontPair",
-                   patch, 4);
+    if (!member)
+      cw_surface_set(seal, "fsseal",
+                     blue ? k ? "blueRear" : "blueFront"
+                     : k  ? "backPair"
+                          : "frontPair",
+                     patch, 4);
   }
   P patch = active ? r->puck : PT(-1200, 0, 0);
-  cw_surface_set(seal, "fsseal", blue ? "bluePalm" : "palm", (float[]){patch.x, patch.z}, 2);
+  if (member)
+    packContact(channel, member, patch, true);
+  else
+    cw_surface_set(seal, "fsseal", blue ? "bluePalm" : "palm", (float[]){patch.x, patch.z}, 2);
+}
+static void roadShadows(const Race *run) {
+  truckShadows(&rigs[0], true, NULL);
+  truckShadows(&rigs[1], false, NULL);
+  if (run->mode != PACK)
+    return;
+  for (int i = 0; i < PAD_W; i++)
+    memset(packFilm->pixels + 4 * (i * PACK_W + MARK_W), 0, 4 * PAD_W);
+  for (int i = 1; i < PACK_RIVALS; i++)
+    truckShadows(&rigs[i + 1], false, &run->pack.member[i]);
+  t3_texture_add_update_rect(packFilm, MARK_W, 0, PAD_W, PAD_W);
+  packFilm->version++;
 }

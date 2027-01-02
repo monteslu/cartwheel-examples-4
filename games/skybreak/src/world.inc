@@ -471,6 +471,7 @@ static float ravineDepth(float s) {
 static float branchWidth(float s) {
   return .43f - .062f * ravineDepth(s) + .068f * sinf(.76f * s) + .087f * tuftField(s * .168f, 2.65f);
 }
+#include "ford.inc"
 static P ground(float s, float x) {
   float d = fmaxf(0, -x * mountainSide() - .8f);
   float cliff = fmaxf(0, fabsf(x) - shoulder(s, x < 0 ? -1 : 1));
@@ -519,7 +520,7 @@ static P ground(float s, float x) {
   // Bench the compacted line into the hillside. The uphill verge rises
   // into the cut, while the downhill shoulder rounds off into the drop.
   p.y += bankRise(s, x * mountainSide());
-  return p;
+  return scourFord(s, p);
 }
 // The rider travels along the flight arc when there is no ground under
 // the wheels. The cut in the hillside must never pull the camera down.
@@ -567,6 +568,12 @@ static void turf(float s, int i, int layer) {
           fill = fminf(fill, .59f - .51f * depth);
         }
       }
+    }
+    if (atFord(s)) {
+      float wet = wetStone(s, a);
+      border += wet * (-.58f - border);
+      // Negative cover below the worn tread range is saturated gravel.
+      fill += wet * (-3.48f - fill);
     }
     trailCoord[n - 1] = (t3_vec4){x, wheelDistance(s), border, fill};
     return;
@@ -788,6 +795,8 @@ static bool showRival(void) {
 #include "bank.inc"
 #include "sward.inc"
 #include "seep.inc"
+#include "rapids.inc"
+#include "drops.inc"
 #include "erosion.inc"
 #include "shale.inc"
 static t3_mesh *detail[PATCHES];
@@ -831,6 +840,8 @@ static void plant(int id, int batch) {
     }
     float alongStrip = s - id * METRES;
     Footing foot = footing(alongStrip, x);
+    if (atFord(s) && wetStone(s, foot.base) > .23f + r * .67f)
+      continue;
     // Young leaves grow against gravity as well as out of the soil.
     // Share the bank's upward bias on the steep outer edge of the strip.
     float bank = turnProgress((fabsf(x) - border) / fmaxf(.05f, rim - border));
@@ -1177,6 +1188,7 @@ static void advanceStrip(int id) {
     weatherTread(id, 0, CONTACT / 2);
   } else if (pending.step == 1) {
     weatherTread(id, CONTACT / 2, CONTACT);
+    shingleShade(id);
     material(PLAIN);
     roots(id);
     undergrowth(id, false);
@@ -1209,6 +1221,7 @@ static void patch(int id) {
   flexed[slot] = false;
   stemCount[slot] = stemCount[PATCHES];
   memcpy(stems[slot], stems[PATCHES], stemCount[slot] * sizeof(GrassStem));
+  memcpy(restMeadow[slot], xyz, n * sizeof(P));
   storeMeadow(&detail[slot], MAXV);
   finishStrip(id, slot);
   seepStrip(id, slot);
@@ -1543,6 +1556,8 @@ static void view(void) {
     makeControls();
     prepareGhost();
     prepareSeep();
+    prepareRapids();
+    prepareDrops();
     prepareMist();
     registerCity();
   }
@@ -1550,6 +1565,8 @@ static void view(void) {
   if (route != g.route || uncut != g.trail || relightCity) {
     if (world) {
       releaseSeep();
+      releaseRapids();
+      releaseDrops();
       releaseMist();
       releaseKit();
       t3_release(world);
@@ -1601,6 +1618,8 @@ static void view(void) {
     staticCourse = true;
     bandCount = 0;
     traceCourse();
+    if (route == CROWNLINE)
+      locateSpring();
     traceMountain(end);
     setSun();
     lightRiders();
@@ -1613,6 +1632,8 @@ static void view(void) {
     if (route == CROWNLINE)
       parkGrove();
     forest(end);
+    if (route == CROWNLINE)
+      springRocks();
     ridge(end);
     if (route == CLOUDSPIRE)
       ravine(end);
@@ -1621,6 +1642,8 @@ static void view(void) {
     clouds(end);
     staticCourse = false;
     if (route == CROWNLINE) {
+      buildRapids();
+      buildDrops();
       launchEagle();
       launchFerries();
       startTraffic();
@@ -2053,6 +2076,8 @@ static void view(void) {
   P up = cross(right, forward);
   headVertical = up.y;
   if (route == CROWNLINE) {
+    moveRapids();
+    moveDrops(right,up);
     moveCrowd(s);
     overflight();
     moveDivide(PT(x, y, z), forward, right, up);
@@ -2077,6 +2102,8 @@ static void shutdownGame(void *u) {
   (void)u;
   if (world) {
     releaseSeep();
+    releaseRapids();
+    releaseDrops();
     releaseMist();
     releaseKit();
     t3_release(world);

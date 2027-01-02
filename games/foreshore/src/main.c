@@ -47,8 +47,10 @@ typedef struct {
   int time, high, runs, split[GATES];
   RunLine line;
   int rainBest, rainScore, rainWins;
+  int packBest, packScore, packWins;
 } Records;
 _Static_assert(offsetof(Records, rainBest) == 5728, "Keep the pre-Squall save layout intact");
+_Static_assert(offsetof(Records, packBest) == 5740, "Keep Squall records in their original position");
 _Static_assert(sizeof(Records) <= CW_SHELL_GAME_SAVE_MAX, "Foreshore saved line exceeds the save slot");
 static RunLine attempt;
 static struct {
@@ -86,6 +88,8 @@ static void paceGhost(void) {
   ghost.view += .092f * (target - ghost.view);
 }
 static int bestTime(int mode) {
+  if (mode == PACK)
+    return book->packBest;
   return mode == SLALOM ? book->time : mode == SQUALL ? book->rainBest : book->best[mode];
 }
 static void saveResult(void) {
@@ -102,6 +106,12 @@ static void saveResult(void) {
     if (g.points > book->high)
       book->high = g.points;
     book->runs++;
+  } else if (g.mode == PACK) {
+    if (!oldBest || g.ticks < oldBest)
+      book->packBest = g.ticks;
+    if (g.points > book->packScore)
+      book->packScore = g.points;
+    book->packWins++;
   } else if (g.mode == SQUALL) {
     if (!oldBest || g.ticks < oldBest)
       book->rainBest = g.ticks;
@@ -144,7 +154,7 @@ static void resetDemo(void) {
   wipeMarks();
   raceClass(&attract, chosen);
   titleTicks = 0;
-  int opening = chosen == SLALOM ? 1015 : 253;
+  int opening = chosen == SLALOM ? 1015 : chosen == PACK ? 45 : 253;
   for (int k = 0; k < opening; k++) {
     exhibition(&attract);
     if (k >= opening - 68)
@@ -230,6 +240,8 @@ static void readControls(void) {
   }
   if (cw_action_just_pressed(0, buttons[4])) {
     cw_input_rumble_stop(0);
+    if (g.phase == TITLE && !practice.lesson && (chosen == OPEN || chosen == PACK))
+      chosen = chosen == OPEN ? PACK : OPEN;
     begin(1, NULL);
     return;
   }
@@ -264,8 +276,8 @@ static void readControls(void) {
     int dir = (raw > .564f) - (raw < -.564f);
     if (!menuAxis && dir) {
       // Leave the shortcuts to Pro (right) and Cruise (left) intact.
-      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO, CRUISE},
-                                           {PRO, SLALOM, OPEN, CRUISE, PRO}};
+      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO, CRUISE, CRUISE},
+                                           {PRO, SLALOM, OPEN, CRUISE, PRO, PRO}};
       chosen = turn[dir > 0][chosen];
       menuAxis = dir;
       resetDemo();
@@ -331,7 +343,7 @@ static void readControls(void) {
   } else
     recordRide(&recording, &g, stick, tuck, slide);
   skateTrace(&g);
-  if (g.ticks == 13 || g.ticks == 29)
+  if (g.mode != PACK && (g.ticks == 13 || g.ticks == 29))
     impact(KICK, .42f, g.ticks == 13 ? 1.03f : .88f);
   if (!practice.lesson && g.notice == 75 && g.event == EXIT)
     impact(SNAP, .329f, 1.07f);
@@ -369,7 +381,7 @@ static void readControls(void) {
     if (!match.heat)
       saveResult();
     cw_input_rumble(0, .31f, .48f, 191);
-  } else if (match.heat && g.phase == BEATEN) {
+  } else if ((match.heat || g.mode == PACK) && g.phase == BEATEN) {
     cw_input_rumble(0, .28f, .185f, 143);
   } else if (g.phase == TRAFFIC || g.phase == SHOULDER)
     cw_input_rumble(0, .71f, .4f, 260);
@@ -383,10 +395,12 @@ static void readControls(void) {
     cw_input_rumble(0, .396f, .11f, 92);
   else if (tapped)
     cw_input_rumble(0, .112f, .18f, 38);
-  else if (g.ticks == 13 || g.ticks == 29)
+  else if (g.mode != PACK && (g.ticks == 13 || g.ticks == 29))
     cw_input_rumble(0, .134f, .081f, 52);
   else if (g.slide > .71f && g.ticks % 9 == 0 && (g.drift < 8 || g.drift > 19))
     cw_input_rumble(0, .055f, .14f, 43);
+  else if (g.mode == PACK && g.ticks % 7 == 0 && g.pack.pressure > .16f)
+    cw_input_rumble(0, .23f * g.pack.pressure, .39f * g.pack.pressure, 69);
   else if (g.mode == SQUALL && g.ticks % 8 == 0 && runoff(g.s, g.x) > .57f)
     cw_input_rumble(0, .129f * runoff(g.s, g.x), .229f * runoff(g.s, g.x), 61);
   else if (!solo(&g) && (g.rival < g.s) != (previousGap < 0) && fabsf(g.rivalX - g.x) < 1.44f)
@@ -498,6 +512,17 @@ static void init(void *u) {
   cw_debug_f32("game.highView", &lensWeight[2]);
   cw_debug_i32("game.wins", &book->wins[0]);
   cw_debug_i32("game.rainBest", &book->rainBest);
+  cw_debug_i32("game.packBest", &book->packBest);
+  cw_debug_i32("game.packScore", &book->packScore);
+  cw_debug_i32("game.packWins", &book->packWins);
+  cw_debug_i32("game.packRank", &g.pack.rank);
+  cw_debug_i32("game.packTaken", &g.pack.mask);
+  cw_debug_i32("game.packLeader", &g.pack.lead);
+  cw_debug_f32("game.packPressure", &g.pack.pressure);
+  cw_debug_i32("game.reviewPackRank", &replay.run.pack.rank);
+  cw_debug_i32("game.reviewPackTaken", &replay.run.pack.mask);
+  cw_debug_i32("game.drillPackRank", &drill.run.pack.rank);
+  cw_debug_i32("game.drillPackTaken", &drill.run.pack.mask);
   cw_debug_i32("game.rainScore", &book->rainScore);
   cw_debug_i32("game.rainWins", &book->rainWins);
   cw_debug_i32("game.droplets", &shower.count);

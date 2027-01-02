@@ -20,7 +20,7 @@ static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
 static int bestBalance, newManual, bestEdge, newEdge, bestGap, newGap;
-static int bestSlide, newSkid, bestSweep, bestTransfer, newTransfer;
+static int bestSlide, newSkid, bestSweep, bestTransfer, newTransfer, bestSkim, newSkim;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay, airLens, helmetFlips;
 static float headVertical;
@@ -291,6 +291,8 @@ static void draw(void *u, double dt) {
       transferHud();
     else if (sliding)
       slideHud();
+    else if (fordGuide())
+      fordHud();
     else if (g.rear || (!g.bike.airTicks && (g.washout || g.setDown)))
       manualHud();
     else if (g.transfer.notice && !g.bike.airTicks && !g.berm.load)
@@ -344,7 +346,7 @@ static void draw(void *u, double dt) {
     }
     if (g.linked && !g.bike.airTicks) {
       // Keep the streak clear of the landing distance.
-      int y = sliding || g.transfer.notice || g.transfer.roll         ? 312
+      int y = fordGuide() || sliding || g.transfer.notice || g.transfer.roll ? 322
               : g.rear                                                ? 335
               : g.setDown && g.manualEntry != MANUAL                  ? 312
               : (g.landing || g.setDown || g.washout || ridingBerm()) ? 284
@@ -678,6 +680,9 @@ static void fixed(void *u, double dt) {
     ++podiumTime;
   if (replayInput(tap, held))
     return;
+  // Reserve the two-button shortcut without changing the live camera.
+  if (replayHeld)
+    tap[6] = false;
   if (atLine() || g.phase == FALL) {
     if (tap[6])
       finishShot = (finishShot + 1) % 3;
@@ -761,7 +766,7 @@ static void fixed(void *u, double dt) {
       g.copycat = g.flow && copySelected;
       if (g.copycat)
         g.rival = 8.47f;
-      newBest = newStreak = newManual = newEdge = newGap = newTransfer = 0;
+      newBest = newStreak = newManual = newEdge = newGap = newTransfer = newSkim = 0;
       oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
       currentLine = (Recording){0};
       readLap(&personal, records, g.route);
@@ -804,6 +809,7 @@ static void fixed(void *u, double dt) {
     float oldMargin = g.direct ? marginAtWheel() : 0;
     float oldS = g.s;
     bool bermReady = g.berm.ready, edgeReady = g.rim.ready;
+    float approach = ticksToFord(&g);
     // The click precedes the sweet spot by one typical reaction time.
     bool approaching = g.jump.id && !g.jump.launch && !g.jump.landing && ticksToLip(&g) > 13;
     bool descending = pumpWindow(&g);
@@ -816,6 +822,10 @@ static void fixed(void *u, double dt) {
         hitSound(PAWL, .38f, .83f, 0);
         cw_input_rumble(0, .25f, .09f, 82);
       }
+    }
+    if (approach > SKIM_EARLY + 10 && ticksToFord(&g) <= SKIM_EARLY + 10 && fordGuide() && !hideDisplay) {
+      hitSound(PAWL, .34f, 1.32f, .22f);
+      cw_input_rumble(0,.034f,.238f,63);
     }
     if (!edgeReady && g.rim.ready) {
       hitSound(PAWL, .37f, 1.41f, -.45f * bankSide(g.route));
@@ -846,6 +856,7 @@ static void fixed(void *u, double dt) {
       cw_input_rumble(0, .14f, .48f, 82);
     saveCheckpoint(&checkpoint, &g);
     recordTrail(held[3], height > 0 && !g.height);
+    crossWater(1,1,true);
     if (g.phase == FALL) {
       approachTick = findApproach();
       finishHidden = finishShot = 0;
@@ -901,6 +912,10 @@ static void fixed(void *u, double dt) {
       }
       if (g.gap.notice == CLIFF_REPORT)
         awardNotch();
+      if (g.skim.notice == SKIM_REPORT) {
+        newSkim = storeSkim(records,&g);
+        bestSkim = skimRecord(records,&g);
+      }
       if (g.transfer.notice == TRANSFER_REPORT) {
         newTransfer = storeTransfer(records, &g);
         bestTransfer = transferRecord(records, &g);
@@ -910,6 +925,7 @@ static void fixed(void *u, double dt) {
         bestEdge = edgeRecord(records, &g);
       }
       if (newBest || newStreak || jersey || sweep || (newGap && g.gap.notice == CLIFF_REPORT) ||
+          (newSkim && g.skim.notice == SKIM_REPORT) ||
           (newTransfer && g.transfer.notice == TRANSFER_REPORT) || (newEdge && g.rim.notice == EDGE_REPORT) ||
           (newManual && g.setDown == MANUAL_NOTICE) || (newSkid && g.driftBoost == SLIDE_REPORT))
         cw_shell_save_commit();
@@ -1110,6 +1126,7 @@ static void init(void *u) {
   cw_debug_i32("game.finishHidden", &finishHidden);
   cw_debug_i32("game.replay", &replay);
   cw_debug_i32("game.lens", &replayShot);
+  cw_debug_i32("game.highlight", &reelTick);
   cw_debug_f32("game.trackside", &tracksideStation);
   cw_debug_f32("game.framing", &tracksideFrame);
   cw_debug_f32("game.lensX", &tracksideEye.x);
@@ -1144,6 +1161,13 @@ static void init(void *u) {
   cw_debug_f32("game.gapLast", &g.gap.last);
   cw_debug_i32("game.bestTransfer", &bestTransfer);
   cw_debug_i32("game.newTransfer", &newTransfer);
+  cw_debug_i32("game.skim", &g.skim.state);
+  cw_debug_i32("game.skimWet", &g.skim.wet);
+  cw_debug_i32("game.skimNotice", &g.skim.notice);
+  cw_debug_f32("game.skimSpeed", &g.skim.speed);
+  cw_debug_f32("game.skimGain", &g.skim.gain);
+  cw_debug_i32("game.bestSkim", &bestSkim);
+  cw_debug_i32("game.newSkim", &newSkim);
   cw_debug_i32("game.crossing", &g.transfer.flight);
   cw_debug_i32("game.turnBack", &g.transfer.roll);
   cw_debug_i32("game.transfers", &g.transfer.runs);

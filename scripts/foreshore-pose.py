@@ -1,6 +1,7 @@
 """Bake the CC0 skater to a race stance, speed tuck, carve, slide and push.
 
 Pass the path to the unpacked cyclist.json and the output skate.bin. The
+moving joint data is saved beside the poses as skate-joints.bin. The
 bind coordinates match the right-handed model. Forward changes sign only
 when writing the cart's vertices. Lengths are in metres throughout.
 """
@@ -624,6 +625,60 @@ def impact_cap(kit, transforms, suffix):
                  (.081,.006,.006,dark),(.094,.006,.006,trim),(.095,.004,.004,dark),
                  (.095,.001,.001,dark)],12)
 
+# The clothing already carries pose-dependent folds and visibility.
+# Save attachment weights and the moving pivots for the rider's gaze,
+# counterbalance and leg rotation. A calf turns about the hip-to-ankle
+# line so both ends stay put and the shoe remains on the deck.
+PIVOTS = ["head","upperarm_L","upperarm_R","forearm_L","forearm_R",
+          "thigh_L","thigh_R","foot_L","foot_R","hand_L","hand_R","calf_L","calf_R"]
+def pose_pivots(t):
+    return A([t[k][0]@joints[k]+t[k][1] for k in PIVOTS])
+
+def attachments(kit, guards_start, guard_faces, helmet_start, helmet_end, limbs, t):
+    table=np.zeros((kit.count, 3),dtype=np.uint8)
+    bones=A(mesh["JOINTS_0"])[used]
+    w=A(mesh["WEIGHTS_0"])[used]
+    # The thumb base extends back into the cuff. Treat all of its
+    # weights as hand weights just as skeleton() does, otherwise a
+    # finger-weighted sleeve seam lags behind a rising elbow.
+    links=["hand"+k[-2:] if k.startswith(("thumb_","index_","middle_","pinky_","ring_")) else k
+           for k in model["bones"]]
+    weight=[]
+    for keys in (("neck","head"),("upperarm_L","forearm_L","hand_L"),
+                 ("upperarm_R","forearm_R","hand_R"),("thigh_L","calf_L"),("thigh_R","calf_R")):
+        mask=A([k in keys for k in links])
+        weight.append((mask[bones]*w).sum(1))
+    strength=A(weight).T
+    table[:guards_start,0]=np.argmax(strength,axis=1)+1
+    table[:guards_start,1]=np.round(np.clip(strength.max(1),0,1)*255)
+    lower=A([k.startswith(("forearm","hand")) for k in links])
+    table[:guards_start,2]=np.round(np.clip((lower[bones]*w).sum(1),0,1)*255)
+    assert (table[:guards_start][wrist[used]>-.06,1:] == 255).all()
+    # Keep every guard shell rigid, including its straps and edge trim.
+    # Adjacent guard bands share vertices along their bevels.
+    group=kit.points[1]
+    leaders=np.arange(len(group))
+    a,b,c=guard_faces.reshape(-1,3).T
+    while True:
+        previous=leaders.copy()
+        edge=np.minimum.reduce((leaders[a],leaders[b],leaders[c]))
+        for col in (a,b,c):
+            np.minimum.at(leaders,col,edge)
+        leaders=leaders[leaders]
+        if np.array_equal(leaders,previous):break
+    piv=pose_pivots(t)
+    pieces=A([2,3,4,5,4,5])
+    for leader in np.unique(leaders):
+        indices=np.flatnonzero(leaders==leader)
+        centre=group[indices].mean(0)
+        pick=np.argmin(norm(piv[[3,4,7,8,11,12]]-centre,axis=1))
+        table[guards_start+indices]=[pieces[pick],255,128 if pick<2 else 0]
+    table[helmet_start:helmet_end]=[1,255,0]
+    for start,end,part in limbs: table[start:end]=[part,255,255 if part<=3 else 0]
+    assert set(np.unique(table[:,0]))==set(range(6))
+    return table
+
+
 def arrange(stance):
     kit=Parts()
     t,p,n,hands=skeleton(**stance)
@@ -637,23 +692,36 @@ def arrange(stance):
     sign=np.where(np.sum(smooth*n,axis=1)<0,-1,1)[:,None]
     n=unit(.17*n+.83*unit(smooth)*sign)
     kit.add(p,n,tailoring.copy(),suit_faces)
+    guards_start=kit.count
     p,n,idx,c=guards(joints,t)
     kit.add(p,n,np.column_stack((c,np.full(len(p),4))),idx)
+    helmet_start=kit.count
     helmet(t,kit)
+    helmet_end=kit.count
+    limbs=[]
     for sign in (-1,1):
+        start=kit.count
         impact_cap(kit,t,"_L" if sign==1 else "_R")
+        limbs.append((start,kit.count,4 if sign==1 else 5))
         skate_shoe(t,kit,sign)
     for h in hands:
+        start=kit.count
         gauntlet(kit,h)
-    return tuple(np.concatenate(sequence) for sequence in (kit.points,kit.normals,kit.colors,kit.indices))
+        limbs.append((start,kit.count,2 if h[0]==1 else 3))
+    weights=attachments(kit,guards_start,idx,helmet_start,helmet_end,limbs,t) if not stance else None
+    geometry=tuple(np.concatenate(seq) for seq in (kit.points,kit.normals,kit.colors,kit.indices))
+    return (*geometry,weights)
 
 def bake(output):
     poses=[]
     occ=[]
     soles=[]
+    pivots=[]
     for i,stance in enumerate(STANCES):
-        p,n,c,idx=arrange(stance)
+        p,n,c,idx,links=arrange(stance)
+        if not i: weights=links
         transforms,_,_,hands=skeleton(**stance)
+        pivots.append(pose_pivots(transforms))
         for r,d in transforms.values():
             assert np.allclose(r.T@r,np.eye(3),atol=1.e-6)
         for hand,palm,axis,_,normal,_ in hands:
@@ -709,6 +777,10 @@ def bake(output):
             f.write(np.column_stack([normals,ambient]).tobytes())
             f.write(bytes(-f.tell()%4))
             assert f.tell()==start+(i+1)*stride
+    with open(Path(output).with_name("skate-joints.bin"),"wb") as f:
+        f.write(struct.pack("<4sIII",b"FSJ1",len(p),len(PIVOTS),len(poses)))
+        f.write((A(pivots)*[1,1,-1]).astype("<f4").tobytes())
+        f.write(weights.tobytes())
 
 if __name__ == "__main__":
     bake(sys.argv[2])

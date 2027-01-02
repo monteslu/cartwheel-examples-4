@@ -220,6 +220,23 @@ static bool storeTransfer(RecordBook *book, const Ride *r) {
   book->flips[NARROWS][transferSlot(r)] = width;
   return true;
 }
+// Two words beyond the last transfer. Store tenths of a kilometre
+// per hour at rear-wheel exit, separately for each steering mode.
+enum { SKIM_FIRST = TRANSFER_FIRST + 2 * ROUTES };
+_Static_assert(SKIM_FIRST + 2 <= FLIP_STAMPS, "Reserve the slide and manual slots");
+static int skimRecord(const RecordBook *book, const Ride *r) {
+  return r->route == CROWNLINE ? book->flips[NARROWS][SKIM_FIRST + !!r->direct] : 0;
+}
+static bool storeSkim(RecordBook *book, const Ride *r) {
+  if (!r->trail || r->route != CROWNLINE || r->practice || r->jump.id || r->phase != RACING ||
+      r->skim.notice != SKIM_REPORT || r->skim.state != FORD_SCORED || !(r->skim.speed > 0))
+    return false;
+  int speed = (int)fminf(65535, roundf(36 * r->skim.speed));
+  if (speed <= skimRecord(book, r))
+    return false;
+  book->flips[NARROWS][SKIM_FIRST + !!r->direct] = speed;
+  return true;
+}
 // Each Crownline word has two Diamond flags at the bottom. Keep the
 // longest edge run per route and steering setting in the upper 14 bits.
 // Older carts OR in a flag and leave those bits alone.

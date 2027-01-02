@@ -1,3 +1,4 @@
+import { covered } from './sbsample.mjs';
 import { enamel as frameTint } from './sbenamel.mjs';
 // One atlas contains all four postures at every pedal angle. Each
 // sample occupies three adjacent texels, with one byte per component.
@@ -54,7 +55,7 @@ export function material(ctx, moving, shade) {
   if (ctx.caster) return {};
   const { TSL, p, base } = ctx;
   const { vec2, vec3, vec4, attribute, positionWorld, cameraPosition, modelWorldMatrix,
-    dot, normalize, varying, texture, clamp, mix, max, abs, pow, smoothstep } = TSL;
+    dot, normalize, texture, clamp, mix, max, abs, pow, smoothstep } = TSL;
   const rig = moving ? pedalCycle(ctx, shade) :
     { position: base.position, normal: attribute('facet', 'vec3') };
   const relative = positionWorld.sub(p.origin);
@@ -63,8 +64,8 @@ export function material(ctx, moving, shade) {
 
   // Use bind-space coordinates for the grain. The surface stays sewn
   // into the jersey through a crank revolution or a change of posture.
-  const coords = attribute('paintUV', 'vec2');
-  const bind = varying(TSL.positionGeometry).toVar();
+  const coords = covered(TSL, attribute('paintUV', 'vec2'));
+  const bind = covered(TSL, TSL.positionGeometry).toVar();
   const grainUV = vec2(bind.x.add(bind.z.mul(.432)), bind.y.sub(bind.z.mul(.873)));
   const grit = texture(p.grain, grainUV.mul(.716)).sub(.5).toVar();
   const weave = texture(p.grain, grainUV.mul(vec2(1.84, 3.32))).sub(.5).toVar();
@@ -73,7 +74,7 @@ export function material(ctx, moving, shade) {
   const shell = max(0, p.finish.w.negate());
   const glass = shell.mul(coords.x);
   const thread = smoothstep(.068, .19, p.finish.x).oneMinus();
-  const bodyNormal = normalize(varying(modelWorldMatrix.mul(vec4(rig.normal, 0)).xyz)).toVar();
+  const bodyNormal = normalize(covered(TSL, modelWorldMatrix.mul(vec4(rig.normal, 0)).xyz)).toVar();
   const normal = normalize(bodyNormal.add(micro.mul(thread.add(.53)).mul(glass.oneMinus()))).toVar();
   const eye = normalize(cameraPosition.sub(positionWorld));
   const cosine = dot(normal, p.sun);
@@ -93,7 +94,7 @@ export function material(ctx, moving, shade) {
   const shine = pow(max(0, dot(normal, normalize(eye.add(p.sun)))), p.finish.y).mul(p.finish.x);
   const fresnel = pow(clamp(abs(dot(eye, normal)).oneMinus(), 0, 1), 3);
   const rim = p.sky.mul(fresnel).mul(sky).mul(p.finish.z);
-  const pigment = attribute('pigment', 'vec3');
+  const pigment = covered(TSL, attribute('pigment', 'vec3'));
   // Select channels directly on the texel. Nested channel selections
   // on a vec3 view can fail during Tint's SPIR-V lowering.
   const texel = texture(p.colour, coords);
@@ -101,7 +102,7 @@ export function material(ctx, moving, shade) {
   const light = bounce.add(p.beam.mul(direct).mul(max(0, cosine)));
   const reflection = vec3(1, .94, .86).mul(shine).mul(direct).mul(p.beam.g);
   const surf = pigment.mul(light).add(rim).add(reflection);
-  const coating = attribute('coating', 'float');
+  const coating = covered(TSL, attribute('coating', 'float'));
   // Soft kit replaces the original racing bib with the fabric panels.
   // The close tyre uses the same channel for the thickness of dirt.
   let coverage;

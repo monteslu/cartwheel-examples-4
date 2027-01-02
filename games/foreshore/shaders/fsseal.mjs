@@ -6,6 +6,7 @@ export const name = 'fsseal';
 export const params = {
   aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', echo:'vec4', frontPair:'vec4',backPair:'vec4',palm:'vec2',blueFront:'vec4',blueRear:'vec4',
   tracks:{...random,mipmaps:false}, bluePalm:'vec2', ...lamps,
+  packFilm:{...random,mipmaps:false}, gold:'vec4', violet:'vec4', mint:'vec4',
   puddleEye:'vec4', puddleF:'vec3', puddleR:'vec3', puddleU:'vec3',
   puddle:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false},
 };
@@ -137,7 +138,16 @@ export function surface(ctx) {
     return smoothstep(-.81,-.51,age).mul(smoothstep(9,12,age).oneMinus());
   };
   const deposit = texture(p.tracks,vec2(q.x.mul(.1).add(.5),q.y.mul(.0625)));
-  const slide = max(deposit.r.mul(behind(p.racer)),deposit.g.mul(behind(p.rival)));
+  const slide = TSL.Fn(()=>{
+  const amount=max(deposit.r.mul(behind(p.racer)),deposit.g.mul(behind(p.rival))).toVar();
+  TSL.If(p.gold.y.greaterThan(0),()=>{
+    const streaks=texture(p.packFilm,vec2(q.x.mul(.08).add(.4),q.y.mul(.0625))).rgb;
+    const age=vec3(behind(p.gold),behind(p.violet),behind(p.mint));
+    const film=streaks.mul(age);
+    amount.assign(max(amount,max(film.r,max(film.g,film.b))));
+  });
+  return amount;
+  })();
   const fleck = clamp(rough.y.mul(.47).add(micro.r.mul(.41)).add(fines.x.mul(.34))
     .add(stone.mul(.48)).add(.22),0,.825).mul(wear.oneMinus());
   const painted = mix(asphalt,paint.mul(stone.mul(1.48).add(.61)),stencil);
@@ -166,7 +176,7 @@ export function surface(ctx) {
     const along = d.y.mul(body.z).add(d.x.mul(body.w));
     return smoothstep(.17,1,length(vec2(side.div(w),along.div(h)))).oneMinus();
   };
-  const ao = max(contact(p.racer,.49,.91),contact(p.rival,.49,.91));
+
   const patch = point => length(positionWorld.xz.sub(point));
   const wheels = axle => min(patch(axle.xy),patch(axle.zw));
   const distance = min(min(wheels(p.frontPair),wheels(p.backPair)),
@@ -174,7 +184,22 @@ export function surface(ctx) {
   const tyre = smoothstep(.016,.047,distance).oneMinus().mul(.59)
     .add(smoothstep(.018,.107,distance).oneMinus().mul(.36));
   const palm = smoothstep(.03,.142,min(patch(p.palm),patch(p.bluePalm))).oneMinus();
-  const rolling = max(palm,tyre);
+  const packed=TSL.Fn(()=>{
+  const ao = max(contact(p.racer,.49,.91),contact(p.rival,.49,.91)).toVar();
+  const rolling = max(palm,tyre).toVar();
+  TSL.If(p.gold.y.greaterThan(0),()=>{
+    // The right edge of this rider's tyre trace carries the live
+    // contact shadows from the moving trucks and palm.
+    for (const [board,component] of [[p.gold,'r'],[p.violet,'g'],[p.mint,'b']]) {
+      const rel=clamp(q.sub(board.xy),-1.22,1.22);
+      const uv=rel.mul(vec2(.08,.125)).add(vec2(.9,.15625));
+      rolling.assign(max(rolling,texture(p.packFilm,uv)[component]));
+      ao.assign(max(ao,contact(board,.49,.91)));
+    }
+  });
+  return vec2(ao,rolling);
+  })().toVar();
+  const ao=packed.x,rolling=packed.y;
   // Low beams and tyre contact follow the nearest car through the
   // bends. The spot is wider and weaker at the end of each light cone.
   const front = p.frontTyres.xy.add(p.frontTyres.zw).mul(.5);

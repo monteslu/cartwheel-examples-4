@@ -61,5 +61,11 @@ lambert+trans+ds+l0000+xsbgwheel
 # extend: ../shaders/sbseep.mjs
 lambert+trans+ds+l0000+xsbseep
 
+# extend: ../shaders/sbrapid.mjs
+lambert+trans+ds+l0000+xsbrapid
+
+# extend: ../shaders/sbsplash.mjs
+lambert+trans+ds+l0000+xsbsplash
+
 # extend: ../shaders/sbmist.mjs
 lambert+trans+l0000+xsbmist

@@ -49,6 +49,7 @@ float wetGrip(const Race *r) {
   return fminf(1, gripFraction(water, slip) + 2.6f * r->slide / (12.6f + 7.9f * r->slide));
 }
 
+static void launchPack(Race *r);
 void raceClass(Race *r, int mode) {
   *r = (Race){.phase = RIDING,
               .mode = mode,
@@ -60,12 +61,14 @@ void raceClass(Race *r, int mode) {
               .rivalX = .63f,
               .blue = {.line = .63f, .wake = .63f, .hand = 1, .rolling = 9},
               .side = 1};
+  if (mode == PACK)
+    launchPack(r);
 }
 void start(Race *r) { raceClass(r, OPEN); }
 int coming(const Race *r, float *metres) {
   *metres = 1e5f;
   int nearest = -1;
-  if (!solo(r))
+  if (motorRoad(r))
     for (int i = 0; i < CARS; i++) {
       float gap = traffic(i, r->ticks) - r->s;
       if (gap > 0 && gap < *metres) {
@@ -295,7 +298,10 @@ static void powerslide(Race *r, bool slide, bool tuck) {
       // Recover part of the lost pace as the wheels hook up again.
       // The board cannot leave faster than the entry speed.
       float saved = fminf(2.96f, .82f * fmaxf(0, r->entry - r->speed));
-      r->speed += saved;
+      if (r->mode == PACK)
+        r->pack.released += saved;
+      else
+        r->speed += saved;
       r->awardAt = r->s + 31;
       r->exits++;
       earn(r, EXIT, 150);
@@ -310,6 +316,7 @@ static void powerslide(Race *r, bool slide, bool tuck) {
   r->plant += clamp(.194f * (hand - r->plant), -.091f, .091f);
 }
 
+#include "pack.inc"
 void ride(Race *r, float steer, bool tuck, bool slide) {
   if (r->phase != RIDING)
     return;
@@ -318,7 +325,9 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
     r->notice--;
   if (r->combo > 0)
     r->combo--;
-  if (!solo(r)) {
+  if (r->mode == PACK)
+    packDraft(r, tuck, slide);
+  else if (!solo(r)) {
     opponent(r);
     draft(r, tuck, slide);
   }
@@ -328,7 +337,7 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   powerslide(r, slide, tuck);
   float v = r->speed;
   float gravity = 1.45f + 5 * (grade(r->s) - grade(r->s + 1));
-  float drag = v * v * (.0053f - .0034f * r->tuck) * (1 - .61f * r->tow);
+  float drag = v * v * (.0053f - .0034f * r->tuck) * (1 - (r->mode == PACK ? .779f : .61f) * r->tow);
   float edge = easeIn((fabsf(r->x) - 3.286f) / .719f);
   r->penalty = edge;
   if (edge > .32f)
@@ -342,6 +351,17 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   bool rain = r->mode == SQUALL;
   float water = rain ? runoff(r->s, r->x) : 0;
   float slip = 0;
+  if (r->mode == PACK) {
+    float chatter = easeIn((fabsf(bend) - 8.11f) / 4.56f);
+    float load = chatter * (1 - r->slide);
+    r->pack.pressure += (.135f + .29f * r->slide) * (load - r->pack.pressure);
+    friction += 9.45f * r->pack.pressure * (1 - r->slide);
+    if (r->drift > 0 && r->drift <= 45)
+      friction -= 7.16f * easeIn((fabsf(bend) - 2.7f) / 3.44f) * r->slide;
+    float restored = fminf(.143f, r->pack.released);
+    friction -= restored * 60;
+    r->pack.released -= restored;
+  }
   if (rain) {
     slip = skateSlip(bend, water, r->slide);
     friction += v * v * (.000157f + .00113f * water * water) - 1.58f * water * r->slide + 6.48f * slip;
@@ -352,6 +372,10 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   float assist = r->mode == PRO ? 0 : r->mode == CRUISE ? .67f : r->mode == SLALOM ? .48f : .255f;
   float grip = 12.6f + 7.9f * r->slide;
   float damping = 2.87f + .62f * edge;
+  if (r->mode == PACK) {
+    grip *= 1 - .43f * r->pack.pressure;
+    damping -= .826f * r->pack.pressure;
+  }
   if (rain) {
     // In standing water the board keeps carrying sideways. A loaded
     // glove and a committed slide pull it back into the turn.
@@ -363,7 +387,9 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   float from = r->s, previousX = r->x;
   r->x += r->vx / 60;
   r->s += r->speed / 60;
-  if (!solo(r))
+  if (r->mode == PACK)
+    racePack(r, from, previousX);
+  else if (!solo(r))
     steerRival(r, previousX);
   // The wheels slow during a sideways slide and resume rolling as
   // the truck comes back into line with the direction of travel.
@@ -379,7 +405,7 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   }
   if (r->mode == SLALOM)
     crossGate(r, from, previousX);
-  if (!solo(r)) {
+  if (motorRoad(r)) {
     for (int i = 0; i < CARS; i++) {
       float d = traffic(i, r->ticks) - r->s;
       float gap = fabsf(lane(i) - r->x);
@@ -391,6 +417,22 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
         earn(r, CLOSE, 225);
       }
     }
+  }
+  if (r->mode == PACK && r->phase == RIDING && (r->s >= FINISH || r->rival >= FINISH)) {
+    // Compare every front wheel at the same instant. A slower board
+    // can still be just ahead when it crosses the timing beam.
+    float first = fminf(1, (FINISH - from) / (r->s - from));
+    for (int i = 0; i < PACK_RIVALS; i++) {
+      const PackRider *m = &r->pack.member[i];
+      first = fminf(first, 1 + (FINISH - m->s) * 60 / m->speed);
+    }
+    r->pack.rank = 1;
+    for (int i = 0; i < PACK_RIVALS; i++) {
+      const PackRider *m = &r->pack.member[i];
+      if (m->s - (1 - first) * m->speed / 60 > from + (r->s - from) * first)
+        r->pack.rank++;
+    }
+    r->phase = r->pack.rank == 1 ? WON : BEATEN;
   }
   if (r->phase == RIDING && (r->s >= FINISH || (!solo(r) && r->rival >= FINISH)))
     r->phase = solo(r) || r->s >= r->rival ? WON : BEATEN;
@@ -473,6 +515,16 @@ void seekRide(const Recording *tape, Race *copy, int target, void (*trace)(const
 // An unattended title run takes its line from the same bends and
 // traffic as a player. It exercises both slides and the tuck.
 static void demonstrate(Race *r, Recording *tape) {
+  if (r->mode == PACK) {
+    // Leave a pocket of space before changing sides. Delay the slide
+    // until the wheels are loaded enough to carry speed out of it.
+    float line = .68f * tanhf(57 * curve(r->s + 9));
+    float bend = curve(r->s + r->speed * .125f) * r->speed * r->speed;
+    float stick = (.745f * bend + 8 * (line - r->x) - 2.054f * r->vx) / 10.4f;
+    bool slide = r->drift ? r->drift <= 18 : fabsf(bend) > 10.12f && r->s >= r->awardAt;
+    ride(r, stick, true, slide);
+    return;
+  }
   if (solo(r)) {
     int i = r->trial.gate;
     float signedTurn = curve(r->s + r->speed * .114f);

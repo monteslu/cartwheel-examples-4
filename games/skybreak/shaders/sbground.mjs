@@ -1,3 +1,4 @@
+import { covered } from './sbsample.mjs';
 import { crossHill } from './sbwind.mjs';
 export const albedo = { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true, srgb: true };
 export const params = {
@@ -15,7 +16,7 @@ export const params = {
 export function relief({ TSL, p, base }, albedo, height, specular, ledges = null, damp = null) {
   const { attribute, cameraPosition, positionWorld, dot, cross, normalize, length, dFdx, dFdy,
     vec4, mix, abs, smoothstep, clamp, max, pow, select } = TSL;
-  const light = attribute('sunfall', 'vec3');
+  const light = covered(TSL, attribute('sunfall', 'vec3'));
   const ray = cameraPosition.sub(positionWorld).toVar();
   const distance = length(ray).toVar();
   const dx = dFdx(positionWorld).toVar(), dy = dFdy(positionWorld).toVar();
@@ -130,7 +131,7 @@ export function meadow({ TSL, p }) {
   const seed = slopeSample(line.mul(vec2(13.9,27.1)).add(drift),
     rise.mul(vec2(13.9,27.1)).add(drift));
   const nap = swath(vec2(31.21, 42.87),fleck.zx.mul(.89).add(lay.mul(1.33)));
-  const light = attribute('sunfall', 'vec3');
+  const light = covered(TSL, attribute('sunfall', 'vec3'));
   const sunlit = smoothstep(.14, .97, light.g);
   const eye = normalize(TSL.cameraPosition.sub(point));
   const facing = TSL.pow(max(0,dot(eye.negate(),p.sun)),3);

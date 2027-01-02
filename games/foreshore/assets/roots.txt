@@ -5,6 +5,7 @@ meadow.png
 gneiss.png
 flora.png
 skate.bin
+skate-joints.bin
 road.png
 wheels.wav
 fonts/Lato-BlackItalic.ttf

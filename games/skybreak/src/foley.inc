@@ -1,13 +1,13 @@
 // Suspension, loose grit and the freehub are independent of the wind bed.
 // Synthesize the short mechanical transients once, then vary pitch and pan
 // from the contact velocity. There is no asset IO in the physics loop.
-enum { TYRES, HUB, GRIT, WHOOSH, PAWL, REAR_TYRE, FORK, CHAIN, FOLEY_COUNT };
+enum { TYRES, HUB, GRIT, WHOOSH, PAWL, REAR_TYRE, FORK, CHAIN, WADE, FOLEY_COUNT };
 static cw_sound sounds[FOLEY_COUNT];
 // Keep the rush of air, freewheel and contact noise on independent
 // loops. Backing off the pedals uncovers the ratchet. Dropping into
 // the wake of another rider shields the helmet from the headwind.
-static cw_sound rolling, airNoise, ratchet, fans, scrub, straw;
-static cw_voice trail, headwind, freewheel, spectators, stones, grass;
+static cw_sound rolling, airNoise, ratchet, fans, scrub, straw, rapidsSound;
+static cw_voice trail, headwind, freewheel, spectators, stones, grass, waterfall;
 static float rushGain, hubGain, soilGain, sodGain;
 static int cheering, shoutTicks, callDelay;
 static cw_voice mountainside;
@@ -57,6 +57,43 @@ static cw_sound scuffBed(bool leaves) {
   free(pcm);
   return sound;
 }
+// Deep eddies below the lip carry further than the sharp noise of
+// bubbles around the rocks. Vary the bubble resonance with each burst.
+static cw_sound runningWater(void) {
+  enum { RATE = 24000, LENGTH = 79403, JOIN = 1241 };
+  float *pcm = malloc(LENGTH * sizeof *pcm);
+  if (!pcm)
+    CW_FATAL("Cannot allocate spring audio");
+  unsigned bits = 0xec61a54fu;
+  float deep = 0, mid = 0, upper = 0, bubbles = 0, phase = 0, resonance = 0;
+  for (int i = 0; i < LENGTH + JOIN; ++i) {
+    bits ^= bits << 13;
+    bits ^= bits >> 17;
+    bits ^= bits << 5;
+    float sample = (bits >> 8) / 8388608.f - 1;
+    deep += .022f * (sample - deep);
+    mid += .175f * (sample - mid);
+    upper += .49f * (sample - upper);
+    if (sample > .9976f) {
+      resonance = .094f + .62f * (bits & 255) / 255.f;
+      bubbles = .032f + .125f * ((bits >> 8) & 255) / 255.f;
+      phase = 0;
+    }
+    phase += resonance;
+    resonance *= 1.0018f;
+    bubbles *= .977f;
+    float wave = .28f * (upper - mid) + .36f * (mid - deep) + .54f * deep + .92f * bubbles * sinf(phase);
+    if (i < LENGTH)
+      pcm[i] = wave;
+    else {
+      int j = i - LENGTH;
+      pcm[j] += (wave - pcm[j]) * (1 - turnProgress(j / (float)JOIN));
+    }
+  }
+  cw_sound sound = cw_sound_from_pcm(pcm, LENGTH, 1, RATE, NULL);
+  free(pcm);
+  return sound;
+}
 static void startBeds(void) {
   rolling = cw_sound_load("trail.wav", NULL);
   airNoise = cw_sound_load("headwind.wav", NULL);
@@ -64,6 +101,8 @@ static void startBeds(void) {
   fans = cw_sound_load("finish.wav", NULL);
   scrub = scuffBed(false);
   straw = scuffBed(true);
+  rapidsSound = runningWater();
+  waterfall = loopAtRest(rapidsSound);
   stones = loopAtRest(scrub);
   grass = loopAtRest(straw);
   trail = loopAtRest(rolling);
@@ -80,6 +119,7 @@ static void stopBeds(void) {
   if (cheering)
     cw_voice_stop(spectators, .16f);
   cw_voice_set_volume(stones, 0);
+  cw_voice_set_volume(waterfall, 0);
   cw_voice_set_volume(grass, 0);
   rushGain = hubGain = soilGain = sodGain = 0;
   cheering = 0;
@@ -92,6 +132,14 @@ static void mountainSound(float speed, float gain, bool coast) {
   float lift = turnProgress(g.height * 3.3f);
   float close = cameraMode == HELMET ? 1 : cameraMode == SHOULDER ? .88f : .77f;
   float wake = 1 - .61f * g.draft - .17f * g.tuck;
+  float local = 0;
+  if (g.route == CROWNLINE) {
+    float metres = courseRun(CROWNLINE, springStation) - courseRun(CROWNLINE, g.s);
+    local = turnProgress((51 - fabsf(metres)) / 41) / (1 + .014f * metres * metres);
+    cw_voice_set_pan(waterfall, .37f * tanhf(metres * .19f) - .11f * g.lookX);
+    cw_voice_set_pitch(waterfall, .733f + .27f * local + .074f * tanhf(metres / 4));
+  }
+  cw_voice_set_volume(waterfall, .64f * local * gain);
   if (g.trail) {
     // Rocks and bends shelter the helmet. A slight crosswind shifts
     // the rush between the ears when the rider comes into the open.
@@ -281,6 +329,14 @@ static void makeFoley(void) {
         y += (air - dirt) * .16f * (1 - expf(-63 * rebound)) * expf(-16 * rebound);
         break;
       }
+      case WADE: {
+        float slap = expf(-19.4f * t), tail = expf(-8.1f * t);
+        dirt += .057f * (air - dirt);
+        ring = .986f * ring + .014f * (r > .73f);
+        float fizz = (.47f * (air - dirt) + .15f * r + .39f * gravel * (r - air)) * (.61f + ring * 4);
+        y = slap * (1.68f * dirt + .34f * air) + tail * fizz;
+        break;
+      }
       case HUB: {
         float u = fmodf(t, .017f);
         ring += .56f + .12f * r;
@@ -301,6 +357,21 @@ static void makeFoley(void) {
 }
 static void hitSound(int effect, float gain, float pitch, float pan) {
   cw_audio_play(sounds[effect], &(cw_play_desc){.volume = gain, .pitch = pitch, .pan = pan});
+}
+static void crossWater(float reach, float pitch, bool haptic) {
+  if (!atFord(g.s) || g.tick < 1 || g.phase != RACING)
+    return;
+  ContactSample a = track[1][g.tick % TRAIL_TICKS];
+  ContactSample last = track[1][(g.tick - 1) % TRAIL_TICKS];
+  for (int i = 0; i < 2; ++i) {
+    if (a.wheel[i].load <= .095f || last.wheel[i].load > .095f)
+      continue;
+    float strength = fminf(1, .35f + .78f * a.wheel[i].load);
+    hitSound(WADE, .78f * strength * reach, pitch * (i ? 1.19f : .86f) * (.81f + .21f * strength),
+             i ? .24f : -.21f);
+    if (haptic)
+      cw_input_rumble(0, .13f * strength, .26f * strength, i ? 45 : 81);
+  }
 }
 static void rideSound(float height, float oldBank, float oldGap, bool brake) {
   if (g.phase != RACING) {
@@ -366,6 +437,11 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(PAWL, .46f, 1.62f, -pan);
     hitSound(GRIT, .44f, .85f, pan);
   }
+  if (g.trail && g.skim.notice == SKIM_REPORT) {
+    hitSound(HUB, .54f, 1.53f, .32f);
+    hitSound(WHOOSH, .51f, 1.13f, -.21f);
+    cw_input_rumble(0, .33f, .18f, 134);
+  }
   if (g.trail && g.rim.notice == EDGE_REPORT) {
     hitSound(GRIT, .33f, 1.21f, -.39f * bankSide(g.route));
     hitSound(WHOOSH, .19f + .13f * g.rim.gain, .89f + .11f * g.rim.gain, pan);
@@ -428,6 +504,7 @@ static void shutdownRide(void *u) {
   cw_sound_free(ratchet);
   cw_sound_free(fans);
   cw_sound_free(straw);
+  cw_sound_free(rapidsSound);
   cw_sound_free(scrub);
   shutdownGame(u);
 }

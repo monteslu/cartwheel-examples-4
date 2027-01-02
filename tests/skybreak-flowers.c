@@ -75,7 +75,7 @@ static void press(void) {
   P rest[CAP];
   memcpy(rest, xyz, sizeof xyz);
   for (int j = 0; j < 8; ++j) {
-    assert(bendTuft(&stem, xyz, 1) == n);
+    assert(bendTuft(&stem, xyz, rest, 1) == n);
     assert(xyz[ROOT + 8].y > 0 && xyz[ROOT + 8].y < .024f);
     assert(fabsf(xyz[ROOT + 17].y - .14f * stem.h) < 1e-6f);
     assert(fabsf(xyz[ROOT + 53].y - .14f * stem.h) < 1e-6f);
@@ -83,11 +83,10 @@ static void press(void) {
     for (int i = ROOT + 54; i < n; i++) {
       assert(fabsf(dist(xyz[ROOT + 8], xyz[i]) - dist(rest[ROOT + 8], rest[i])) < 1e-6f);
     }
-    bendTuft(&stem, xyz, .71f);
-    bendTuft(&stem, xyz, .03f);
-    bendTuft(&stem, xyz, 0);
-    for (int i = 0; i < n; i++)
-      assert(dist(xyz[i], rest[i]) < 1e-6f);
+    bendTuft(&stem, xyz, rest, .71f);
+    bendTuft(&stem, xyz, rest, .03f);
+    bendTuft(&stem, xyz, rest, 0);
+    assert(!memcmp(xyz, rest, n * sizeof(P)));
   }
   Petals clip = {0};
   clipFlower(&clip, &stem, .119f, 2);

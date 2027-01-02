@@ -356,7 +356,7 @@ static void ridingGuide(void) {
                         "{down}   Tuck behind a rival",
                         "{camera}   Change view",
                         "{display}   Toggle HUD",
-                        "Hold {display}   Watch your replay"};
+                        "Hold {display}  Replay    {display} + {camera}  Highlight"};
   const char *right[] = {"{jump}   Tap again in the air to spin",
                          "{brake} + {left|right}   Drift on dirt",
                          "{brake} + {left|right}   Whip in the air",
@@ -383,6 +383,14 @@ static void ridingGuide(void) {
   }
   railTitle(heavy, "Ride", 213, 335, 45, 0, APRICOT);
   railTitle(heavy, g.trail ? "Trail technique" : "Tricks & replay", 888, 335, 45, 0, APRICOT);
+  if (g.trail && g.route == CROWNLINE) {
+    if (bestSkim) {
+      char mark[42];
+      snprintf(mark, sizeof mark, "BEST SKIM    %.1f km/h", .1f * bestSkim);
+      railTitle(heavy, mark, 1334, 338, 26, .5f, AQUA);
+    } else
+      keyLine("Hold {jump} to skim the stream", 1298, 337, 25, AQUA);
+  }
   for (int j = 0; j < 8; j++) {
     keyLine(left[j], 211, 404 + 55 * j, 32, CW_WHITE);
     keyLine(g.trail ? descent[j] : right[j], 886, 404 + 55 * j, 32, CW_WHITE);

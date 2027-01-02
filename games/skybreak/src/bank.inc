@@ -58,6 +58,8 @@ static void growBank(int id, int slot) {
           float u = rnd(), v = rnd();
           P base = u + v < 1 ? add(a, add(mul(dx, u), mul(ds, v)))
                              : add(d, add(mul(t3_vec3_sub(c, d), 1 - u), mul(t3_vec3_sub(b, d), 1 - v)));
+          if (atFord(s) && wetStone(s, base) > .31f + .55f * v)
+            continue;
           float patch = .86f * tuftField(.81f * base.x + .47f * base.z, .78f * base.z - .57f * base.x) +
                         .44f * tuftField(3.4f * base.x, 2.9f * base.z - .31f * base.y);
           if (patch < -.28f && rnd() < .54f)

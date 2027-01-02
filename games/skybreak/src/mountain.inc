@@ -245,8 +245,14 @@ static void traceMountain(int end) {
     }
   }
   weatherRidge(end);
-  if (route == CROWNLINE)
+  if (route == CROWNLINE) {
     erodeBluffs(end);
+    for (int s = 98; s <= 107; s++) {
+      P *row = section(-1, s);
+      for (int j = 0; rangeSpan[j] < 38; ++j)
+        row[j] = scourFord(s, row[j]);
+    }
+  }
 }
 static P flank(float s, int side, int row) {
   float rim = shoulder(s, side);
@@ -306,5 +312,5 @@ static P flank(float s, int side, int row) {
     q = add(q, lateral(crownAxis(s), arch * (.088f * chip + .31f * fissure)));
   } else
     q.x += side * v * (1 - v) * grain;
-  return q;
+  return scourFord(s, q);
 }

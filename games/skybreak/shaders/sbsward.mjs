@@ -1,3 +1,4 @@
+import { covered } from './sbsample.mjs';
 // Long grass on the far folds. At a grazing angle the lens sees
 // successive tips and stems even when the ground is a pixel wide.
 import { crossHill } from './sbwind.mjs';
@@ -7,7 +8,7 @@ export const params = { sun: 'vec3', wind: 'float', focus: 'float', station: 'fl
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
   const { attribute, vec3, vec4, smoothstep, length, cameraPosition, positionWorld, normalize, dot, max, pow } = TSL;
-  const leaf = attribute('plume', 'vec4');
+  const leaf = covered(TSL, attribute('plume', 'vec4'));
   const stem = attribute('shoot', 'vec2');
   const at = base.position;
   const { gust, crosswind } = crossHill(TSL, at, p.wind);

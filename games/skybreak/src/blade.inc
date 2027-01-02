@@ -20,11 +20,31 @@ static void makeBlades(void) {
   if (!cw_surface_apply(blades, "sbblade"))
     CW_FATAL("Could not apply grass surface");
 }
-static void bindSilhouettes(void) {
+static t3_mesh *rapids;
+static void bindRiders(t3_material *m, const char *name) {
   const char *textures[FIELD] = {"rival", "bike", "aqua", "gold"};
   for (int j = 0; j < FIELD; j++)
-    cw_surface_set_texture(blades, "sbblade", textures[j],
-                           rigs[j < riderCount ? j : 0].shadow->materials[0]->map);
+    cw_surface_set_texture(m, name, textures[j], rigs[j < riderCount ? j : 0].shadow->materials[0]->map);
+}
+static void bindSilhouettes(void) {
+  bindRiders(blades, "sbblade");
+  if (rapids)
+    bindRiders(rapids->materials[0], "sbrapid");
+}
+static void castRiders(t3_material *m, const char *name) {
+  cw_surface_set(m, name, "axisU", (float[]){shadowX.x, shadowX.y, shadowX.z}, 3);
+  cw_surface_set(m, name, "axisV", (float[]){shadowY.x, shadowY.y, shadowY.z}, 3);
+  const char *origins[FIELD] = {"other", "player", "third", "fourth"};
+  for (int j = 0; j < FIELD; j++) {
+    if (j >= riderCount) {
+      cw_surface_set(m, name, origins[j], (float[]){0, 0, 0, 0}, 4);
+      continue;
+    }
+    t3_mesh *mesh = rigs[j].shadow;
+    P p = rigs[j].body->position;
+    float visibility = mesh->base.visible ? mesh->materials[0]->opacity : 0;
+    cw_surface_set(m, name, origins[j], (float[]){p.x, p.y, p.z, visibility}, 4);
+  }
 }
 static void shadeMeadow(void) {
   float seconds = (g.tick + g.fallTicks + titleTicks) / 60.f;
@@ -35,8 +55,7 @@ static void shadeMeadow(void) {
   cw_surface_set_float(cragMaterial, "sbcrag", "wind", seconds);
   if (parkMaterial)
     cw_surface_set_float(parkMaterial, "sbcrown", "wind", seconds);
-  cw_surface_set(blades, "sbblade", "axisU", (float[]){shadowX.x, shadowX.y, shadowX.z}, 3);
-  cw_surface_set(blades, "sbblade", "axisV", (float[]){shadowY.x, shadowY.y, shadowY.z}, 3);
+  castRiders(blades, "sbblade");
   // The shadow map supplies a hard solar silhouette. The tyres and
   // rider also occlude the sky even when a cloud covers the sun.
   // Follow the sprung frame and front fork, including a manual.
@@ -46,17 +65,6 @@ static void shadeMeadow(void) {
   float front = pressure * (1 - turnProgress(g.frontLift / .31f));
   cw_surface_set(blades, "sbblade", "heel", (float[]){heel.x, heel.y, heel.z, pressure}, 4);
   cw_surface_set(blades, "sbblade", "toe", (float[]){toe.x, toe.y, toe.z, front}, 4);
-  const char *origins[FIELD] = {"other", "player", "third", "fourth"};
-  for (int j = 0; j < FIELD; j++) {
-    if (j >= riderCount) {
-      cw_surface_set(blades, "sbblade", origins[j], (float[]){0, 0, 0, 0}, 4);
-      continue;
-    }
-    t3_mesh *mesh = rigs[j].shadow;
-    P p = rigs[j].body->position;
-    float visibility = mesh->base.visible ? mesh->materials[0]->opacity : 0;
-    cw_surface_set(blades, "sbblade", origins[j], (float[]){p.x, p.y, p.z, visibility}, 4);
-  }
 }
 static void leaf(P a, Tint c, float flex) {
   vertex(a, c, 0, 0);

@@ -1,6 +1,6 @@
 # Foreshore
 
-[Race a sprint match](#race-a-sprint-match) · [Watch the three heats and step through a 22 cm finish at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/foreshore-preview-sprints.mp4)
+[Race the Pack](#race-from-the-back-of-the-pack) · [Watch the chase](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/foreshore-pack-0.57.0.mp4) · [Race a sprint match](#race-a-sprint-match) · [Watch the three heats and step through a 22 cm finish at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/foreshore-preview-sprints.mp4)
 
 ![Drawing level with 60 metres left on the coast road](art/pursuit.jpg)
 
@@ -36,11 +36,12 @@ Clear the pass and press **South** for the sprint to the lighthouse. A short nud
 
 ## Choose your run
 
-Use left or right on the title screen to pick a class. Press **North** in Open to try Squall. The demonstration changes with your selection. Each class keeps its own best time and best score.
+Use left or right on the title screen to pick a class. In Open, press **North** for Squall or **East** for Pack. The demonstration changes with your selection. Each class keeps its own best time and best score.
 
 | Class | What to expect |
 |---|---|
 | Open | Race 1.12 km along the cliff road with some steering help. |
+| Pack | Start fifth on a closed road and work your way through the field over the last 560 m. |
 | Squall | Read the runoff in the headlights and beat Blue to the lighthouse in the rain. |
 | Pro | Take on a quicker rival with full control of your line through the bends. |
 | Slalom | Chase a medal through 16 timing gates on a closed road. |
@@ -54,12 +55,24 @@ Use left or right on the title screen to pick a class. Press **North** in Open t
 | South face button | Start, retry or hold to tuck |
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
 | North face button | Toggle Open and Squall on the title screen. During a run, switch between Chase, Trucks and High. |
-| East face button | Return to the title |
+| East face button | Switch between Open and Pack on the title screen. During a run, return to the title. |
 | Start | Pause |
 
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
+
+## Race from the back of the pack
+
+In Open, press **East** and then **South**. You’re already doing 89 km/h at the start. Hold **South** behind Green to catch the draft. Watch where the other riders look as they set up for the first right turn. Drop the inside glove with **West**, then release it as the road straightens. A long slide costs speed.
+
+![Making a run down the middle between four riders near the lighthouse](art/pack.jpg)
+
+The whole road is open. Leave room for the rider ahead to change lanes. You can pass on either side, but following a slower board into a narrowing gap can cost you the lead. A clean pass earns 200 points before the multiplier. Each rival pays out once, even if you trade places several times.
+
+![All five boards in the bend, seen from Rail above the channel](art/pack-slide.jpg)
+
+On the result screen, press **West** to watch from the roadside. Pause with **South** and press **D-pad down** to try a different line through the same riders. They react to your new line. Practice leaves the original race and records intact.
 
 ## Find grip in Squall
 
@@ -173,6 +186,7 @@ scripts/build.sh foreshore
 tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
+node tests/foreshore-pack.mjs
 node tests/foreshore-squall.mjs
 node tests/foreshore-pursuit.mjs
 node tests/foreshore-sprints.mjs
@@ -186,7 +200,9 @@ node tests/cart-art.mjs foreshore
 node tests/cart-version.mjs foreshore
 ```
 
-The simulation test rides all four classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+The simulation test rides all six classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+
+The Pack test wins in 20.85 seconds, checks the riders and their shadows after stepping back through a replay, takes over the last bend, loses the lead on a second run and checks a retry from the shoulder. Pass `--from-cart=/path/to/older/foreshore.wasc` to verify an upgrade with a saved Squall win. Regenerate the controls with `tests/foreshore-rules.sh pack > tests/foreshore-pack.inputs`. Use `node tests/foreshore-pack.mjs webgpu --film` to record one continuous race and replay in `out/gate/foreshore/pack-webgpu.mp4`.
 
 The pursuit test trades the lead five times in Open and checks the two riders’ spacing, glove and tyre contact, skid marks and stereo sound. It compares the rival’s line, slide and wheel travel in the live race and the replay. Then it reverses a slide in Cruise. Pass `--gallery` to capture more views of the three tight corners.
 
@@ -222,7 +238,7 @@ The starting mesh is the [CC0 cyclist by tevy](https://tevy.dev/models/cyclist).
 python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/skate.bin
 ```
 
-The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The board has a concave maple deck, steering trucks and four rotating wheels. Each truck tilts independently to put both tyres on the road triangles beneath them.
+The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The baker also writes `skate-joints.bin` so each Pack rider can turn their head, shift their knees and balance with their arms. The board has a concave maple deck, steering trucks and four rotating wheels. Each truck tilts independently to put both tyres on the road triangles beneath them.
 
 The water reflects a second view of the islands, lantern, boats and piers from below sea level. Watch the passenger ferry threading the channel from the Rail camera. Its wake follows the hull and its cabin lights break up on the ripples. Ten separate ridges and sea stacks change position against one another as the road descends. The buildings and moorings share a shadow map across the inlet. The nearer shadow map follows both riders and the galvanized barriers through the bends.
 

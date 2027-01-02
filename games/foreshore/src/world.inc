@@ -304,6 +304,22 @@ static float rollOut(Race *r, int ticks) {
   r->blue.slide *= 1 - rise;
   r->blue.lean *= 1 - rise;
   r->blue.tuck *= 1 - rise;
+  if (r->mode == PACK) {
+    // Leave each rider in the lane they earned until the winner
+    // has enough of a lead for the salute.
+    r->x = x + (.847f - x) * ease((distance - 11) / 19);
+    for (int i = 0; i < PACK_RIVALS; i++) {
+      PackRider *m = r->pack.member + i;
+      m->s += distance * .835f;
+      m->pose.rolling += distance * .835f;
+      m->pose.slide *= 1 - rise;
+      m->pose.lean *= 1 - rise;
+      m->pose.tuck *= 1 - rise;
+      m->look *= 1 - rise;
+      m->reach *= 1 - rise;
+    }
+    r->rivalX = r->pack.member[r->pack.lead].x;
+  }
   return ease((seconds - .118f) / .748f);
 }
 
@@ -318,6 +334,7 @@ static void view(const Race *run, int title) {
     eye = t3_perspective_camera_new(59, 1920.f / 1080, .06f, 8500);
     const char *names[] = {"coast.png", "meadow.png", "road.png", "gneiss.png", "flora.png"};
     kit = cw_res_load("skate.bin", CW_RES_BINARY);
+    attachments = cw_res_load("skate-joints.bin", CW_RES_BINARY);
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
       surface[i] = cw_res_load(names[i], CW_RES_TEXTURE);
@@ -341,7 +358,7 @@ static void view(const Race *run, int title) {
     buildHarbour();
     buildGrit();
     makeSpray();
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < RIDERS; i++)
       skater(&rigs[i]);
     for (int i = 0; i < CARS; i++)
       sedan(i);
@@ -372,7 +389,7 @@ static void view(const Race *run, int title) {
   for (int i = 0; i < CARS; i++) {
     float t = traffic(i, run->ticks);
     place(cars[i], t, lane(i), 0);
-    cars[i]->visible = !solo(run) && t > run->s - 24 && t < run->s + 310;
+    cars[i]->visible = motorRoad(run) && t > run->s - 24 && t < run->s + 310;
     rollCar(i, t);
     if (cars[i]->visible)
       runWipers(i, time, rain);
@@ -393,12 +410,19 @@ static void view(const Race *run, int title) {
   for (int part = 0; part < COUNT; part++)
     sections[part]->visible =
         FIRST + part * SECTION + SECTION > s - (rail ? 407 : 10) && FIRST + part * SECTION < s + 492;
-  for (int j = 0; j < 2; j++) {
+  bool pack = run->mode == PACK;
+  static const char *patch[RIDERS] = {"rival", "racer", "gold", "violet", "mint"};
+  for (int j = 0; j < RIDERS; j++) {
     Rig *r = &rigs[j];
+    bool local = j == 1;
+    const PackRider *member = (pack && !local) ? &run->pack.member[j ? j - 1 : 0] : NULL;
+    const Rival *pose = member ? &member->pose : &run->blue;
     bool echo = !j && run == &g && run->mode == SLALOM && ghost.shown;
-    r->body->visible = j || !solo(run) || echo;
-    if (!r->body->visible)
+    r->body->visible = local || pack || (!j && (!solo(run) || echo));
+    if (!r->body->visible) {
+      footprint(patch[j], 0, -1000, 0);
       continue;
+    }
     if (!j) {
       // The other race suit becomes a translucent copy of our number
       // 73 in Slalom. Its pose and wheels have no physics or collision.
@@ -410,32 +434,30 @@ static void view(const Race *run, int title) {
       cw_surface_set_float(r->paint, "fsleathers", "echo", echo ? ghost.opacity : 0);
       cw_surface_set_float(r->finish, "fsboard", "echo", echo ? ghost.opacity : 0);
     }
-    bool blue = !j && !echo;
-    // Film alpha controls how far a surface moves during exposure.
-    // Both boards move with the lens. Only the relative velocity of
-    // the rival should open the shutter on their wheels and leathers.
-    float motionScale =
-        blue ? hypotf(run->rivalSpeed - run->speed, run->blue.vx - run->vx) / fmaxf(run->speed, 7) : 0;
+    bool rival = !local && !echo;
+    float rate = member ? member->speed : run->rivalSpeed;
+    float motionScale = rival ? hypotf(rate - run->speed, pose->vx - run->vx) / fmaxf(run->speed, 7) : 0;
     cw_surface_set_float(r->paint, "fsleathers", "motion", fminf(1, motionScale));
     cw_surface_set_float(r->finish, "fsboard", "motion", fminf(1, motionScale));
-    float steer = j ? run->lean : echo ? ghost.rider.lean : run->blue.lean;
-    float plant = j ? run->plant : echo ? ghost.rider.slide : run->blue.slide * run->blue.hand;
-    float tuck = j ? run->tuck : echo ? ghost.rider.tuck : run->blue.tuck;
-    float x = j ? run->x : echo ? ghost.rider.x : run->rivalX;
-    float distance = j ? s : echo ? ghost.rider.s : run->rival;
-    float rolling = j ? run->rolling : echo ? ghost.rider.rolling : run->blue.rolling;
+    float steer = local ? run->lean : echo ? ghost.rider.lean : pose->lean;
+    float plant = local ? run->plant : echo ? ghost.rider.slide : pose->slide * pose->hand;
+    float tuck = local ? run->tuck : echo ? ghost.rider.tuck : pose->tuck;
+    float x = local ? run->x : echo ? ghost.rider.x : member ? member->x : run->rivalX;
+    float distance = local ? s : echo ? ghost.rider.s : member ? member->s : run->rival;
+    float rolling = local ? run->rolling : echo ? ghost.rider.rolling : pose->rolling;
     float side = copysignf(1, plant);
     float slide = ease(fabsf(plant) / .891f);
     steer += (side - steer) * slide;
-    float angle = boardYaw(run, blue, steer, slide);
-    int tick = run->phase == RIDING ? run->ticks - (blue ? 9 : 0) : -1;
-    motion(r, tuck, slide, steer, side, tick, j ? salute : 0, blue);
+    float angle = slipAngle(steer, slide) + (rival ? pose->yaw * (1 - slide) : 0);
+    int tick = run->phase == RIDING && !pack ? run->ticks - (rival ? 9 : 0) : -1;
+    float effort = pack ? (local ? 1 - salute : 1) : 0;
+    float look = member ? member->look : .59f * tanhf(73 * curve(s + run->speed * .66f)) + .28f * steer;
+    float phase = run->ticks * (.118f + .00609f * j) + j * 1.913f;
+    motion(r, tuck, slide, steer, side, tick, local ? salute : 0, rival && kits[j].goofy, look,
+           member ? member->reach : 0, effort, phase);
     setBoard(r, distance, x, angle, steer, slide, rolling);
-    if (!echo)
-      footprint(j ? "racer" : "rival", x, distance, -angle);
+    footprint(patch[j], x, echo ? -1000 : distance, -angle);
   }
-  if (solo(run))
-    footprint("rival", 0, -1000, 0);
   float echo = run == &g && run->mode == SLALOM && ghost.shown ? ghost.opacity : 0;
   cw_surface_set(seal, "fsseal", "echo", (float[]){ghost.rider.x, ghost.rider.s, echo, 0}, 4);
   float yaw = heading(s + 2.55f) + .032f * run->lean;
@@ -467,7 +489,34 @@ static void view(const Race *run, int title) {
     rise += lift;
     pitch += lift * .72f / back;
   }
-  if (title < 0 && run->phase == RIDING && !solo(run)) {
+  if (pack && title < 0 && run->phase == RIDING) {
+    // Keep the line of sight over a passing shoulder in every camera.
+    // The closest helmet can belong to a different rider each bend.
+    float crowd = 0, near = 0;
+    for (int i = 0; i < PACK_RIVALS; i++) {
+      const PackRider *m = &run->pack.member[i];
+      float lead = s - m->s, dx = fabsf(run->x - m->x);
+      float line = ease((2.37f - dx) / 1.58f);
+      float passing = ease((lead + 1.81f) / 3.83f) * ease((9.2f - lead) / 4.11f);
+      crowd = fmaxf(crowd, passing * line);
+      near = fmaxf(near, ease((13 - fabsf(lead)) / 8));
+    }
+    float lift = crowd * (1.62f * truck + .89f * chase) + near * (.38f * chase + .21f * truck);
+    rise += lift;
+    back += near * (.58f * chase + .39f * truck + .84f * high) + crowd * (1.24f * chase + 1.84f * truck);
+    pitch += .79f * lift / back;
+    span += near * (4 * chase + 4 * high + 3 * truck);
+    // Let the whole rolling grid read at launch, then settle behind
+    // the rider in time to see the first apex. Follow a manual
+    // change of lens immediately and leave the replay rail alone.
+    float grid = chase * ease((82 - run->ticks) / 81.f);
+    float offset = 1.36f * grid;
+    side += offset;
+    rise += 1.61f * grid;
+    back += .61f * grid;
+    pitch += .181f * grid;
+    pan -= atan2f(.757f * offset, back);
+  } else if (title < 0 && run->phase == RIDING && !solo(run)) {
     // The rider we just passed can still be between the lens and
     // our back wheel. Follow through the whole overtake from above
     // their helmet, including the very low trucks camera.
@@ -548,7 +597,14 @@ static void view(const Race *run, int title) {
                                    : railLead(&recording, s);
     float move = s + ahead;
     float lift = 0;
-    if (!solo(run)) {
+    if (pack) {
+      for (int i = 0; i < PACK_RIVALS; i++) {
+        const PackRider *m = &run->pack.member[i];
+        float other = fabsf(m->s - s - .5f * ahead);
+        float lateral = fabsf((run->x - 4) * .5f - m->x);
+        lift = fmaxf(lift, ease((3.32f - other) / 2.68f) * ease((1.95f - lateral) / 1.32f));
+      }
+    } else if (!solo(run)) {
       for (int i = 0; i < CARS; i++)
         if (lane(i) < 0)
           lift = fmaxf(lift, ease((33 - fabsf(traffic(i, run->ticks) - move)) / 24.f));
@@ -582,8 +638,7 @@ static void view(const Race *run, int title) {
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
   projectSun(at(s + 7, 0, 1));
-  truckShadows(&rigs[0], true);
-  truckShadows(&rigs[1], false);
+  roadShadows(run);
   // A replay seek can skip an entire vehicle. Its hidden wheels have
   // no world transforms yet and would give the road a zero-length
   // headlight axis. Use the neutral axles if all cars are out of view.
@@ -614,7 +669,7 @@ static void shutdownGame(void *u) {
     clearSpray();
     clearWeather();
     clearHarbour();
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < RIDERS; i++) {
       cw_surface_remove(rigs[i].paint, "fsleathers");
       cw_surface_remove(rigs[i].finish, "fsboard");
       t3_release(rigs[i].finish);
@@ -629,6 +684,7 @@ static void shutdownGame(void *u) {
     for (int i = 0; i < PLAIN; i++)
       cw_res_release(surface[i]);
     cw_res_release(kit);
+    cw_res_release(attachments);
     t3_renderer_destroy(render);
   }
 }

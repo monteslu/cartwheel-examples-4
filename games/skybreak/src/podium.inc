@@ -65,6 +65,7 @@ static void selectRoute(int k) {
   bestSlide = slideRecord(records, &g);
   bestEdge = edgeRecord(records, &g);
   bestTransfer = transferRecord(records, &g);
+  bestSkim = skimRecord(records, &g);
   bestSweep = sweepRecord(records, &g);
   trailBest = trailRecord(records, &g);
   trailFastest = trailTime(records, &g);

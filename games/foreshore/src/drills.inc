@@ -9,7 +9,9 @@ static void drillReport(void) {
                                                  : "FIRST HOME";
   const char *tip = r->phase == SHOULDER  ? "Ease off the turn before you reach the verge."
                     : r->phase == TRAFFIC ? "Cross the centre line before the headlights reach you."
-                    : r->phase == BEATEN  ? "Tuck in behind the blue board to build speed."
+                    : r->phase == BEATEN && r->mode == PACK
+                        ? "Draft behind a board and slip out before it brakes."
+                    : r->phase == BEATEN              ? "Tuck in behind the blue board to build speed."
                     : drill.guide == LEFT_PASS && !ok ? "Stay left of the oncoming car."
                     : drill.guide == LEFT_PASS        ? "You held the inside line past the car."
                     : drill.guide                     ? "You beat the blue rider to the harbour."
@@ -22,7 +24,7 @@ static void drillReport(void) {
   textLeft(heavy, title, 78, 298, 103, -2, CW_WHITE);
   textLeft(sans, tip, 91, 414, 33, 0, CREAM);
   snprintf(line, sizeof line, "From %.2f s      /      %d m      /      %d km/h", drill.mark / 60.f,
-           (int)r->s, (int)(r->speed * 3.6f + .5f));
+           (int)r->s - (r->mode == PACK ? PACK_START : 0), (int)(r->speed * 3.6f + .5f));
   textLeft(heavy, line, 90, 517, 35, 0, CW_WHITE);
   if (r->mode == SLALOM) {
     snprintf(line, sizeof line, "%.2f s      /      %d gates cleared      /      %d missed",
@@ -56,7 +58,8 @@ static void drillOverlay(void) {
            : drill.guide            ? "2 / 2   FINAL BEND"
                                     : "UNRANKED",
            89, 111, 26, 2, AQUA);
-  snprintf(line, sizeof line, "%3d km/h    /    %d m", (int)(r->speed * 3.6f + .5f), (int)r->s);
+  snprintf(line, sizeof line, "%3d km/h    /    %d m", (int)(r->speed * 3.6f + .5f),
+           (int)r->s - (r->mode == PACK ? PACK_START : 0));
   textLeft(heavy, line, 1517, 65, 36, 0, CW_WHITE);
   snprintf(line, sizeof line, "From   %.2f s", drill.mark / 60.f);
   textLeft(heavy, line, 1641, 117, 28, 1, CREAM);

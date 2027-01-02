@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the WebGPU practice, Open, Squall, pursuit, sprint, Slalom, ghost, review and drill tests first.
+# Run the WebGPU practice, Open, Pack, Squall, pursuit, sprint, Slalom, ghost, review and drill tests first.
 # Stills keep the original framing. The cover and icon crop a coast frame from Open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,9 +7,11 @@ src=out/gate/foreshore
 art=games/foreshore/art
 font=games/foreshore/assets/fonts/Lato-BlackItalic.ttf
 capture() {
-  magick "$src/$1-webgpu.png" -sampling-factor 4:4:4 -quality 96 "$art/${2:-$1}.jpg"
+  magick "$src/$1-webgpu.png" -sampling-factor 4:4:4 -quality "${3:-96}" "$art/${2:-$1}.jpg"
 }
-capture title
+capture packOpen title 90
+capture group1143 pack 90
+capture packRail611 pack-slide 90
 capture tuck
 capture slide
 capture close pass

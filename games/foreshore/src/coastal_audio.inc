@@ -2,7 +2,7 @@
 // of a wheel moving sideways have separate speed and pan controls.
 enum { WHEELS, AIRFLOW, SLIP, MOTOR, PASSBY, SURF, KICK, HIT, SNAP, TIMER, RAIN_L, RAIN_R, WASH, SOURCES };
 static cw_voice sound[SOURCES];
-static cw_voice rivalWheels, rivalSlip;
+static cw_voice rivalWheels[PACK_RIVALS], rivalSlip[PACK_RIVALS];
 static float riderPan, riderGain;
 static cw_sound sample[SOURCES];
 static float motorPitch;
@@ -115,32 +115,54 @@ static void setupAudio(void) {
     }
   }
   const cw_play_desc loop = {.loop = true, .volume = .001f};
-  rivalWheels = cw_audio_play(sample[WHEELS], &loop);
-  rivalSlip = cw_audio_play(sample[SLIP], &loop);
-  cw_voice_set_volume(rivalWheels, 0);
-  cw_voice_set_volume(rivalSlip, 0);
+  for (int i = 0; i < PACK_RIVALS; i++) {
+    rivalWheels[i] = cw_audio_play(sample[WHEELS], &loop);
+    rivalSlip[i] = cw_audio_play(sample[SLIP], &loop);
+    cw_voice_set_volume(rivalWheels[i], 0);
+    cw_voice_set_volume(rivalSlip[i], 0);
+  }
   motorPitch = 1;
 }
 // The sound of the other board is a cue for a rider catching us from
 // behind. Pan toward their actual truck position and scrub the wheels
 // into a corner even when the camera cannot see them.
 static void pursuitSound(const Race *r, bool riding, float rate) {
-  float ahead = r->rival - r->s, side = r->rivalX - r->x;
-  float range = hypotf(ahead, side);
-  float pan = side / hypotf(side, .41f * fabsf(ahead) + .591f);
-  float relative = (r->speed - r->rivalSpeed) * ahead + (r->vx - r->blue.vx) * side;
-  float doppler = 1 + relative / (343 * fmaxf(range, 1));
-  float gain = riding && !solo(r) ? ease((16 - range) / 12) / (1 + .32f * range) : 0;
-  float scrub = r->blue.slide;
-  riderGain = gain;
-  riderPan = gain > 0 ? pan : 0;
-  cw_voice_set_volume(rivalWheels,
-                      gain * (.175f + .14f * ease((r->rivalSpeed - 7) / 22)) * (1 - .713f * scrub));
-  cw_voice_set_pitch(rivalWheels, rate * doppler * (.350f + .041f * r->rivalSpeed));
-  cw_voice_set_pan(rivalWheels, riderPan);
-  cw_voice_set_volume(rivalSlip, .381f * gain * scrub);
-  cw_voice_set_pitch(rivalSlip, rate * doppler * (.72f + r->rivalSpeed * .021f));
-  cw_voice_set_pan(rivalSlip, riderPan);
+  bool field = r->mode == PACK;
+  riderPan = riderGain = 0;
+  for (int i = 0; i < PACK_RIVALS; i++) {
+    if (!field && i) {
+      cw_voice_set_volume(rivalWheels[i], 0);
+      cw_voice_set_volume(rivalSlip[i], 0);
+      continue;
+    }
+    const PackRider *m = field ? &r->pack.member[i] : NULL;
+    const Rival *rider = m ? &m->pose : &r->blue;
+    float speed = m ? m->speed : r->rivalSpeed;
+    float ahead = (m ? m->s : r->rival) - r->s, side = (m ? m->x : r->rivalX) - r->x;
+    float range = hypotf(ahead, side);
+    float pan = side / hypotf(side, .41f * fabsf(ahead) + .591f);
+    float relative = (r->speed - speed) * ahead + (r->vx - rider->vx) * side;
+    float doppler = 1 + relative / (343 * fmaxf(range, 1));
+    float gain = riding && !solo(r) ? ease((16 - range) / 12) / (1 + .32f * range) : 0;
+    float scrub = rider->slide;
+    if (field) {
+      // Each compound has its own rolling pitch. Leave room in the
+      // mix for two sets of wheels passing on opposite sides.
+      static const float tuning[PACK_RIVALS] = {1, .886f, 1.081f, .931f};
+      doppler *= tuning[i];
+      gain *= .743f;
+    }
+    if (gain > riderGain) {
+      riderGain = gain;
+      riderPan = pan;
+    }
+    cw_voice_set_volume(rivalWheels[i], gain * (.175f + .14f * ease((speed - 7) / 22)) * (1 - .713f * scrub));
+    cw_voice_set_pitch(rivalWheels[i], rate * doppler * (.350f + .041f * speed));
+    cw_voice_set_pan(rivalWheels[i], gain > 0 ? pan : 0);
+    cw_voice_set_volume(rivalSlip[i], .381f * gain * scrub);
+    cw_voice_set_pitch(rivalSlip[i], rate * doppler * (.72f + speed * .021f));
+    cw_voice_set_pan(rivalSlip[i], gain > 0 ? pan : 0);
+  }
 }
 static void foley(bool active) {
   const Race *run = finishCam.active ? &finishCam.run
@@ -161,7 +183,8 @@ static void foley(bool active) {
   if (rollOutGain > 0)
     rate = .338f + .326f * expf(-elapsed * .009f);
   cw_voice_set_pitch(sound[WHEELS], rate * (.32f + .037f * v));
-  cw_voice_set_volume(sound[SLIP], riding ? (.449f * run->slide + .136f * run->penalty) : 0);
+  cw_voice_set_volume(sound[SLIP],
+                      riding ? (.449f * run->slide + .136f * run->penalty + .255f * run->pack.pressure) : 0);
   cw_voice_set_pitch(sound[SLIP], rate * (.66f + v * .019f));
   cw_voice_set_pan(sound[SLIP], run->plant * .311f);
   cw_voice_set_volume(sound[AIRFLOW],
@@ -172,7 +195,7 @@ static void foley(bool active) {
                                                          : .047f + .15f * ease((run->s - 836) / 247));
   cw_voice_set_pan(sound[SURF], .419f);
   float nearest = 500, pan = 0, pitch = 1;
-  if (riding && !solo(run))
+  if (riding && motorRoad(run))
     for (int i = 0; i < CARS; i++) {
       float along = traffic(i, run->ticks) - run->s;
       if (fabsf(along) < fabsf(nearest)) {

@@ -112,7 +112,7 @@ static void rollers(int hand, unsigned paint) {
   coating = STEEL;
   rod(PT(.032f * hand, 0, 0), PT(.033f * hand, 0, 0), .0042f, .0042f, 0x2b2828, 12);
 }
-static void board(Rig *r, bool local) {
+static void board(Rig *r, unsigned paint) {
   static const cw_surface_param params[] = {BEAM_PARAMS,
                                             LAMP_PARAMS,
                                             {"motion", CW_SURFACE_FLOAT},
@@ -127,7 +127,6 @@ static void board(Rig *r, bool local) {
   cw_surface_set_float(deckPaint, "fsboard", "echo", 0);
   cw_surface_set_texture(deckPaint, "fsboard", "grain", grain);
   cw_surface_set_texture(deckPaint, "fsboard", "panorama", cw_res_texture(surface[VISTA]));
-  unsigned paint = local ? 0xf85d2b : 0x29c1c4;
   material(BOARD);
   laminate(paint);
   baseplate(.344f, 1, paint);

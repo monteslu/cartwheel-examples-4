@@ -1,10 +1,17 @@
 // Both the rooftops and the street survey sample a nested pair of
 // orthographic shadow maps projected along the afternoon sunlight.
-export function districtLight(TSL, image, uv) {
+export function districtLight(TSL, image, uv, footprint) {
   const { abs, max, smoothstep, texture, mix } = TSL;
   const edge = max(abs(uv.x), abs(uv.y));
-  const outer = texture(image, uv.div(3.76).add(.5)).rg;
-  const city = texture(image, uv.add(.5)).ba;
+  // A reflected ray already depends on the plane derivatives. Sampling
+  // its endpoint with implicit derivatives would request an undefined
+  // second derivative. Filter both surveys at the same world footprint.
+  const survey = span => {
+    const map = texture(image, uv.div(span).add(.5));
+    return footprint ? map.level(TSL.log2(max(1,footprint.div(span)))) : map;
+  };
+  const outer = survey(3.76).rg;
+  const city = survey(1).ba;
   const ray = mix(city, outer, smoothstep(.441, .492, edge))
     .mul(smoothstep(1.701, 1.878, edge).oneMinus()).toVar();
   return { shade: ray.x, ceiling: ray.y.mul(ray.y).mul(255 * 255 / 32) };

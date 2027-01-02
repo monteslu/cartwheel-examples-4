@@ -2,7 +2,7 @@ import { air, random, image, canopy } from './fsair.mjs';
 import { sunlight, lighting } from './fsshadow.mjs';
 import { lamps, lowBeams } from './fslamps.mjs';
 export const name = 'fsleathers';
-export const params = { ...lighting, ...lamps, grain: random, panorama: image, team: 'vec4', echo:'float', motion:'float' };
+export const params = { ...lighting, ...lamps, grain: random, panorama: image, team: 'vec4', enamel:'vec4', echo:'float', motion:'float' };
 
 // Seams, piping and numbers use the leather's bind coordinates, so the
 // pieces stay sewn when elbows fold or a glove drops to the pavement.
@@ -76,7 +76,7 @@ function suit({ TSL, p }, a, tailoring) {
   const panel=mix(suede,red.mul(.623),tape);
   const body = mix(mix(panel,sleeves,max(join,arm)),vec3(.083,.079,.075),beltLip);
 
-  // Slanted racing numbers 73 and 46 cut from individual strokes.
+  // Cut the race numbers from individual strokes in cloth coordinates.
   const v = y.sub(1.33);
   const q = vec2(a.x.mul(p.team.w.mul(-2).add(1)).sub(v.mul(.174)),v).toVar();
   const stroke = (x1,y1,x2,y2) => {
@@ -95,7 +95,21 @@ function suit({ TSL, p }, a, tailoring) {
   const bowls = min(min(bar(r,.06),bar(r,0)),bar(r,-.06));
   const three = min(bowls,right(r,-.06,.06));
   const six = min(bowls,min(left(r,-.06,.06),right(r,-.06,0)));
-  const number = mix(min(seven,three),min(four,six),p.team.w);
+  const number=TSL.Fn(()=>{
+  const shape = mix(min(seven,three),min(four,six),p.team.w).toVar();
+  TSL.If(p.enamel.w.greaterThan(.5),()=>{
+    const crossbars=min(min(bar(l,.06),bar(l,0)),bar(l,-.06));
+    const two=min(crossbars,min(left(l,-.06,0),right(l,0,.06)));
+    const eight=min(bowls,min(left(r,-.06,.06),right(r,-.06,.06)));
+    const nine=min(crossbars,min(right(l,-.06,.06),left(l,0,.06)));
+    const one=min(stroke(r,-.06,r,.06),stroke(r-.022,.037,r,.06));
+    const five=min(crossbars,min(right(l,-.06,0),left(l,0,.06)));
+    const last=min(min(right(r,-.06,.06),left(r,-.009,.06)),bar(r,-.009));
+    shape.assign(TSL.select(p.enamel.w.lessThan(1.5),min(two,eight),
+      TSL.select(p.enamel.w.lessThan(2.5),min(nine,one),min(five,last))));
+  });
+  return shape;
+  })();
   const field = mix(body,ink,smoothstep(.016,.019,number).oneMinus().mul(back));
   return mix(field,white,smoothstep(.011,.014,number).oneMinus().mul(back));
 }
@@ -117,10 +131,10 @@ export function surface(ctx) {
   const suede = smoothstep(3.52,3.81,tint.a);
   const fabric = max(coat,suede.mul(.844));
   const skin = mix(vec3(1),p.team.rgb,team);
-  // Pearl white and marine blue helmets, each with a contrasting
-  // exhaust strip and the team's own colours over the crown.
-  const blueLacquer = shell.mul(p.team.w).mul(smoothstep(.519,.717,tint.g));
-  const enamel = mix(skin.mul(tint.rgb),vec3(.027,.113,.194),blueLacquer);
+  // Pearl, marine, gold, violet and sea-green shells. Keep the
+  // contrasting strip and brass trim clear of the team enamel.
+  const lacquer = max(p.team.w,clamp(p.enamel.w,0,1)).mul(shell).mul(smoothstep(.519,.717,tint.g));
+  const enamel = mix(skin.mul(tint.rgb),p.enamel.rgb,lacquer);
   const dye = mix(enamel,suit(ctx,bind,tint.rgb),coat).toVar();
   const ambient = clamp(raw.w,0,1).mul(.89).add(.11).toVar();
   const q = vec2(bind.x.add(bind.z.mul(.63)),bind.y.add(bind.z.mul(.37)));

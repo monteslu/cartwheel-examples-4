@@ -172,6 +172,8 @@ static Hillside stoneAt(int side, int s, int j, int end, float field, P smooth) 
   float sod = field * fminf(1, fmaxf(0, 1 - (d - 9) / (1 + width) + .53f * roll));
   if (route == CROWNLINE)
     sod = crownSod(s, side, d);
+  if (side < 0 && d < 38)
+    sod *= 1 - wetStone(s, p);
   Tint c = route == CATHEDRAL ? (Tint){1.28f, .38f, .16f}
            : route == ICEFALL ? (Tint){.85f, 1.43f, 1.98f}
                               : (Tint){.74f, .81f, .85f};
@@ -312,6 +314,7 @@ static void bankStrip(int end) {
         }
         if (k > 3)
           sod += (b[6].cover - sod) * turnProgress((k - 3) / 3.f);
+        sod *= 1 - wetStone(s, p);
         P normal = bankNormal(side > 0 ? inner : outer, side > 0 ? outer : inner, before[k], next[k], smooth,
                               k ? .89f : .64f);
         float wear = .92f + .12f * sinf(.82f * s + p.y * .067f) + .08f * cosf(1.18f * p.x - p.z * .38f);

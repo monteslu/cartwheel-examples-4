@@ -2,7 +2,11 @@
 // world after a turn or takeoff. Record at simulation rate, even on slow frames.
 enum { TRAIL_TICKS = 30, FRAGMENTS = 9 };
 typedef struct {
+  float x, z, load;
+} Pierce;
+typedef struct {
   float s, x, force, drift, smear;
+  Pierce wheel[2];
 } ContactSample;
 static ContactSample track[FIELD][TRAIL_TICKS];
 static Petals clipped[FIELD][TRAIL_TICKS];
@@ -19,12 +23,23 @@ static void seedTracks(void) {
   memset(track, 0, sizeof track);
   for (int i = 0; i < racers(); i++) {
     float x = lateralLine(i), s = station(i);
-    track[model(i)][g.tick % TRAIL_TICKS] = (ContactSample){s, x, 0, 0, 0};
+    track[model(i)][g.tick % TRAIL_TICKS] = (ContactSample){.s = s, .x = x};
     if (!g.tick && g.cup) {
       for (int j = 0; j <= 4 * s; ++j)
         wheelLine[i][j] = x;
     }
   }
+}
+// Save both axles as they were at contact. Reconstructing the front
+// from the current steering angle would move spray when looking back
+// or rewinding out of a manual.
+static Pierce streamContact(float s, float x, float amount) {
+  if (!atFord(s) || amount <= 0)
+    return (Pierce){0};
+  P point = ground(s, x);
+  float load = amount * turnProgress((.032f - fordMargin(point)) * 4.28f);
+  P at = t3_vec3_sub(point, springOrigin);
+  return (Pierce){dot(at, springBank), dot(at, springRun), load};
 }
 static void recordTrail(bool braking, bool landed) {
   int j = g.tick % TRAIL_TICKS;
@@ -32,14 +47,19 @@ static void recordTrail(bool braking, bool landed) {
     int id = model(rider);
     ContactSample last = track[id][(j + TRAIL_TICKS - 1) % TRAIL_TICKS];
     if (g.tick == 1 && !g.cup)
-      last = (ContactSample){6.5f, rivalLine(6.5f, 0), 0, 0, 0};
+      last = (ContactSample){.s = 6.5f, .x = rivalLine(6.5f, 0)};
     float line = lateralLine(rider), now = station(rider);
     for (int i = (int)(4 * last.s) + 1; i <= 4 * now && i < MAX_STATIONS * 4; i++)
       wheelLine[rider][i] = last.x + (line - last.x) * (.25f * i - last.s) / (now - last.s);
     float flight = g.trail ? (g.guide.airTicks ? 0 : 4) : rivalAir(g.route, now);
     float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
     float amount = fabsf(flight) < 1 || now <= last.s ? 0 : .56f + 1.58f * impact;
-    track[id][j] = (ContactSample){now, line, amount, 0, 0};
+    track[id][j] = (ContactSample){.s = now, .x = line, .force = amount};
+    if (atFord(now) && amount > 0 && !(g.freeride || g.sprint)) {
+      float stride = fmaxf(1, wheelDistance(now + .5f) - wheelDistance(now - .5f));
+      track[id][j].wheel[0] = streamContact(now - .433f / stride, line, 1);
+      track[id][j].wheel[1] = streamContact(now + .799f / stride, line, .93f);
+    }
   }
   float slip = fminf(1, fabsf(g.slide) * .27f);
   float weight = .38f + slip * .56f + .63f * braking + 1.7f * landed;
@@ -52,9 +72,18 @@ static void recordTrail(bool braking, bool landed) {
   float rear = 1.232f * cosf(yaw + .61f * g.drift) - .799f * cosf(yaw);
   float stride = fmaxf(1, wheelDistance(g.s + .5f) - wheelDistance(g.s - .5f));
   float x = g.x - 1.232f * sinf(yaw + .61f * g.drift) + .799f * sinf(yaw);
-  track[1][j] = (ContactSample){g.s - rear / stride, x, force,
-                                -.47f * g.slide - 1.5f * g.drift - 1.84f * edge * bankSide(route),
-                                fmaxf(edge, fmaxf(fabsf(g.drift), g.sideways / 42.f))};
+  ContactSample *tyres = &track[1][j];
+  *tyres = (ContactSample){.s = g.s - rear / stride,
+                           .x = x,
+                           .force = force,
+                           .drift = -.47f * g.slide - 1.5f * g.drift - 1.84f * edge * bankSide(route),
+                           .smear = fmaxf(edge, fmaxf(fabsf(g.drift), g.sideways / 42.f))};
+  if (atFord(g.s) && force > 0) {
+    float load = turnProgress(speed / 16);
+    tyres->wheel[0] = streamContact(tyres->s, x, load * (1 + .37f * landed));
+    tyres->wheel[1] = streamContact(g.s + .799f * cosf(yaw) / stride, g.x + .799f * sinf(yaw),
+                                    load * (1 - turnProgress(g.frontLift / .16f)));
+  }
 }
 static void spray(void) {
   material(PUFF);
@@ -115,6 +144,8 @@ static void scatter(P right, P up) {
       if (i == 1)
         start = add(ground(a.s, a.x), mul(normal, .035f));
       float light = cloudCover(start);
+      if (atFord(a.s) && wetStone(a.s, start) > .61f)
+        continue;
       float grass = sodAt(a.s, a.x);
       float churn = a.smear * a.force;
       float room = downhillEdge(route, a.s) + bankSide(route) * a.x;

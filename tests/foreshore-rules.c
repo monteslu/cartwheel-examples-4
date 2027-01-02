@@ -368,6 +368,7 @@ static void sameRun(const Race *a, const Race *b) {
   assert(a->blue.line == b->blue.line && a->blue.wake == b->blue.wake && a->blue.brake == b->blue.brake);
   assert(a->blue.tuck == b->blue.tuck && a->blue.lean == b->blue.lean && a->blue.slide == b->blue.slide);
   assert(a->blue.rolling == b->blue.rolling && a->blue.hand == b->blue.hand);
+  assert(!memcmp(&a->pack, &b->pack, sizeof a->pack));
   assert(a->trial.clock == b->trial.clock && a->trial.missed == b->trial.missed);
   for (int i = 0; i < GATES; i++) {
     assert(a->trial.split[i] == b->trial.split[i]);
@@ -438,7 +439,7 @@ static void watchRace(int mode) {
     sameRun(&d.run, &poses[mark + 1]);
   }
   startDrill(&d, &tape, OWN_RUN, tape.length, NULL);
-  assert(d.mark == tape.length - 240);
+  assert(d.mark == (tape.length > 240 ? tape.length - 240 : 0));
   startDrill(&d, &tape, OWN_RUN, -3, NULL);
   assert(d.mark == 0);
   startDrill(&d, &tape, OWN_RUN, tape.length - 1, NULL);
@@ -694,7 +695,82 @@ static void squallHandling(void) {
   assert(wins > 3 && lost > 1);
   fprintf(stderr, "Squall: %d analogue wins, %d outpaced, %d crashes\n", wins, lost, 24 - wins - lost);
 }
+// Five independent decks on a closed road. Keep the order by identity
+// so a change of leader cannot hide a jump or an arm pose popping.
+static int packStep(const Race *r, const Race *before) {
+  assert(r->mode == PACK && !solo(r) && !motorRoad(r));
+  assert(r->pack.rank > 0 && r->pack.rank <= PACK_RIVALS + 1);
+  assert(r->pack.lead >= 0 && r->pack.lead < PACK_RIVALS);
+  assert(r->rival == r->pack.member[r->pack.lead].s);
+  assert(r->pack.pressure >= 0 && r->pack.pressure <= 1);
+  int close = 0;
+  for (int i = 0; i < PACK_RIVALS; i++) {
+    const PackRider *a = &before->pack.member[i], *b = &r->pack.member[i];
+    assert(b->s > a->s && r->rival >= b->s);
+    assert(fabsf(b->x - a->x) < .09f && fabsf(b->x) < 3.61f);
+    assert(fabsf(b->speed - a->speed) < .35f);
+    assert(b->pose.rolling > a->pose.rolling);
+    assert(fabsf(b->look) <= 1 && fabsf(b->look - a->look) < .249f);
+    assert(fabsf(b->pose.slide - a->pose.slide) < .14f);
+    assert(fabsf(b->pose.tuck - a->pose.tuck) < .105f);
+    for (int j = i + 1; j <= PACK_RIVALS; j++) {
+      float dx = b->x - (j == PACK_RIVALS ? r->x : r->pack.member[j].x);
+      float ds = b->s - (j == PACK_RIVALS ? r->s : r->pack.member[j].s);
+      assert(hypotf(dx, ds) > 1.02f);
+      if (fabsf(ds) < .93f) {
+        float oldX = a->x - (j == PACK_RIVALS ? before->x : before->pack.member[j].x);
+        assert(dx * oldX > 0);
+        if (fabsf(dx) < 1.48f)
+          close++;
+      }
+    }
+  }
+  return close;
+}
+static void packRuns(bool print) {
+  int wins = 0, losses = 0, close = 0, turns = 0;
+  for (int i = 0; i < 26; i++) {
+    Race r;
+    raceClass(&r, PACK);
+    assert(r.pack.rank == 5 && r.s == PACK_START && r.speed > 24);
+    float metres;
+    assert(coming(&r, &metres) < 0);
+    while (r.phase == RIDING && r.ticks < 2100) {
+      float target = .31f * tanhf(57 * curve(r.s + 9));
+      if (i > 1)
+        target += .165f * (i - 14);
+      float turn = curve(r.s + r.speed * .125f) * r.speed * r.speed;
+      float axis = (.745f * turn + 8 * (target - r.x) - 2.054f * r.vx) / 10.4f;
+      if (i == 0)
+        axis = (axis > .261f) - (axis < -.261f);
+      if (i == 1)
+        axis = 0;
+      bool slide = i != 1 && (r.drift ? r.drift <= 18 : fabsf(turn) > 9.5f && r.s >= r.awardAt);
+      if (i == 0 && print)
+        printf("%d %d\n", (int)axis, slide);
+      for (int k = 0; k < 6 && r.phase == RIDING; k++) {
+        Race before = r;
+        ride(&r, axis, true, slide);
+        close += packStep(&r, &before);
+        if (!i && r.pack.rank != before.pack.rank)
+          turns++;
+      }
+    }
+    if (!i) {
+      assert(r.phase == WON && r.pack.rank == 1 && r.pack.passes == 4 && r.pack.mask == 15);
+      assert(turns >= 8 && r.ticks == 1251 && r.points == 6950 && r.exits == 5);
+    } else if (i == 1)
+      assert(r.phase == BEATEN || r.phase == SHOULDER);
+    assert(r.phase == WON || r.phase == BEATEN || r.phase == SHOULDER);
+    wins += r.phase == WON;
+    losses += r.phase == BEATEN;
+  }
+  assert(wins > 1 && losses > 1 && close > 30);
+  fprintf(stderr, "Pack: %d wins, %d beaten, %d changes of place, %d close pairs\n", wins, losses, turns,
+          close);
+}
 int main(int argc, char **argv) {
+  packRuns(argc > 1 && !strcmp(argv[1], "pack"));
   squallHandling();
   sprints(argc > 1 && !strcmp(argv[1], "sprints"));
   boxIn();

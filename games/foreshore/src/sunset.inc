@@ -10,8 +10,9 @@ static t3_camera *oncoming;
 static t3_render_target *depths;
 static t3_camera *solar;
 static t3_scene *casters;
-static t3_texture *grain, *tracks;
-static t3_texture *newTracks(void);
+static t3_texture *grain, *tracks, *packFilm;
+enum { MARK_W = 640, MARK_H = 512, PAD_W = 160, PACK_W = MARK_W + PAD_W };
+static t3_texture *newTracks(int width);
 static P sun, across, below;
 typedef struct {
   t3_mesh *mesh, *shade;
@@ -95,6 +96,10 @@ static void sunset(void) {
                                                 {"blueFront", CW_SURFACE_VEC4},
                                                 {"blueRear", CW_SURFACE_VEC4},
                                                 {"tracks", CW_SURFACE_TEXTURE},
+                                                {"packFilm", CW_SURFACE_TEXTURE},
+                                                {"gold", CW_SURFACE_VEC4},
+                                                {"violet", CW_SURFACE_VEC4},
+                                                {"mint", CW_SURFACE_VEC4},
                                                 {"echo", CW_SURFACE_VEC4},
                                                 {"bluePalm", CW_SURFACE_VEC2},
                                                 {"puddleEye", CW_SURFACE_VEC4},
@@ -107,8 +112,10 @@ static void sunset(void) {
   cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));
   cw_surface_set_texture(seal, "fsseal", "grain", grain);
   cw_surface_set_texture(seal, "fsseal", "puddle", grain);
-  tracks = newTracks();
+  tracks = newTracks(MARK_W);
+  packFilm = newTracks(PACK_W);
   cw_surface_set_texture(seal, "fsseal", "tracks", tracks);
+  cw_surface_set_texture(seal, "fsseal", "packFilm", packFilm);
   beam("fsseal", seal);
   static const cw_surface_param railParams[] = {{"grain", CW_SURFACE_TEXTURE}, BEAM_PARAMS, LAMP_PARAMS};
   steel = layer("fszinc", railParams, sizeof railParams / sizeof *railParams);
@@ -243,6 +250,8 @@ static void clearSunset(void) {
   t3_release(grain);
   t3_release(tracks);
   tracks = NULL;
+  t3_release(packFilm);
+  packFilm = NULL;
   t3_release(depths);
   t3_release(solar);
   projectionCount = 0;

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.57.0
+
+**Skybreak** adds Stream Skim on Crownline. Hold Jump at the water
+cue. Keep the front wheel up while the rear tyre crosses, then set it
+down on dry ground. A clean run gives you a burst of speed and saves
+your best crossing speed for each steering setting.
+
+Hold Display and Camera together to watch a highlight at half speed.
+Press them together again to change angles. Pedal to get back to the
+same instant on the trail. Grass now springs back to the same shape
+after a rewind, and distant city lights stay still when you pause.
+
+**Foreshore** adds Pack. Press East in Open to start fifth in a field
+of five. Catch the draft, pick a gap and race for the lighthouse over
+the final 560 metres. The riders turn to check their line and lean
+into slides. Each truck follows the road under its own wheels.
+
 ## 0.56.0
 
 **Skybreak** adds bank transfers on all seven Trail routes. Hold Down

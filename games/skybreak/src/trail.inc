@@ -271,6 +271,7 @@ static float cornerLoad(const Ride *r, Gradient slope) {
   return 13.5f * tanhf(yaw * velocity / 19.f);
 }
 #include "manual.inc"
+#include "skim.inc"
 #include "sweep.inc"
 #include "berm.inc"
 #include "transfer.inc"
@@ -505,6 +506,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->phase = FIRST;
   crossNotch(r, s, approachX, air, cleanTouch);
   rideOut(r, uphill * steer, brake, cleanTouch);
+  skimFord(r, brake);
   runEdge(r, distance, uphill * steer, clearance,
           air || w->airTicks || brake || jump || r->rear || r->washout || lock > .08f);
   r->fastest = fmaxf(r->fastest, w->speed);

@@ -116,6 +116,8 @@ static void seedSward(int id) {
       across = unit(t3_vec3_sub(parkPoint(t, d + .13f), p));
       run = unit(t3_vec3_sub(parkPoint(t + .092f, d), p));
     }
+    if (atFord(t) && wetStone(t, p) > .19f)
+      continue;
     float lee = tuftField(.126f * p.x + .28f * p.z, .24f * p.y - .111f * p.z);
     float rain = tuftField(.44f * p.z - .184f * p.x, .24f * p.z + .171f * p.y);
     float tuft = tuftField(p.x * .841f + .52f * p.z, p.z * 1.61f + .54f * p.y);

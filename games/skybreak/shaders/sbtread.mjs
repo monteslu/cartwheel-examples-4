@@ -180,7 +180,12 @@ export function surface(ctx) {
   const occlude = TSL.exp(cross.mul(cross).mul(-6.1).sub(centre.mul(centre).mul(1.47)));
   const near = tyre(-.433).add(tyre(p.roll.z).mul(p.contact.w));
   const ambient = occlude.mul(.385).add(near.mul(.664)).mul(p.contact.z);
-  const albedo = mix(clay, cover, grass).mul(TSL.max(.094, ambient.oneMinus())).toVar();
+  // Below the water line the fines wash out. Expose dark rounded
+  // aggregate and leave the edges of the channel damp with spray.
+  const flood = smoothstep(.57, 3.13, land.w.negate().add(sand.b.mul(.31))).toVar();
+  const ballast = mix(clay, bedrock, .68).mul(vec3(.26,.34,.42));
+  const soil = mix(clay, ballast, flood);
+  const albedo = mix(soil, cover, grass).mul(TSL.max(.094, ambient.oneMinus())).toVar();
 
   const reliefClay = grit.r.mul(.034).add(sand.w.mul(.0031)).add(scuffs.x.mul(.012))
     .mul(press.mul(-.55).add(1)).add(folds.z.mul(.021)).add(furrow.mul(.0071))
@@ -199,5 +204,5 @@ export function surface(ctx) {
   const basin = smoothstep(.095,.61,silt.add(press.mul(.27)).sub(lip.mul(.18)));
   const moisture = grass.oneMinus().mul(basin).mul(packed.mul(.57).add(.36));
   return relief(ctx, albedo, mix(microRelief, stems.g.mul(.051).mul(macro.mul(-.81).add(1)), grass),
-    specular, null, moisture);
+    specular.add(flood.mul(.16)), null, max(moisture, flood));
 }

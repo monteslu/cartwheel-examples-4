@@ -1,3 +1,4 @@
+import { covered } from './sbsample.mjs';
 import { enamel } from './sbenamel.mjs';
 // The brake lever pivots at the master cylinder. The index knuckle
 // flexes with it. The long hydraulic hoses flex under fork compression.
@@ -9,7 +10,7 @@ export const params = {
 
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
-  const { vec2, vec3, vec4, attribute, cameraPosition, positionWorld, normalize, varying,
+  const { vec2, vec3, vec4, attribute, cameraPosition, positionWorld, normalize,
     modelWorldMatrix, mix, dot, clamp, smoothstep, max, pow, abs, texture, sin } = TSL;
   const rest = base.position;
   const flex = attribute('flex', 'vec4');
@@ -19,15 +20,15 @@ export function surface({ TSL, p, base, caster }) {
   const hinge = smoothstep(0, .008, abs(flex.z)).mul(pull).mul(.256)
     .mul(smoothstep(-.05, .05, rest.x).mul(2).sub(1));
   const bend = vec3(axis.x.sub(axis.z.mul(hinge)), axis.y, axis.z.add(axis.x.mul(hinge)));
-  const n = normalize(varying(modelWorldMatrix.mul(vec4(bend, 0)).xyz));
+  const n = normalize(covered(TSL, modelWorldMatrix.mul(vec4(bend, 0)).xyz));
   const view = normalize(cameraPosition.sub(positionWorld)).toVar();
-  const finish = attribute('polish', 'vec4');
+  const finish = covered(TSL, attribute('polish', 'vec4'));
   const gloss = finish.x, metal = finish.y, soft = finish.z, air = finish.w;
   // The coordinates stay on the grip and glove when the levers move.
-  const sample = varying(vec2(rest.x.add(rest.y.mul(.42)), rest.z.sub(rest.y.mul(.91))));
-  const mask = normalize(axis);
+  const sample = covered(TSL, vec2(rest.x.add(rest.y.mul(.42)), rest.z.sub(rest.y.mul(.91))));
+  const mask = normalize(covered(TSL, axis));
   const weights = mask.mul(mask).toVar();
-  const local = varying(rest);
+  const local = covered(TSL, rest);
   const grit = (scale) => {
     const coord = local.mul(scale);
     const side = texture(p.grain, coord.yz).mul(weights.x);
@@ -48,7 +49,7 @@ export function surface({ TSL, p, base, caster }) {
   const red = vec3(.434, .011, .026);
   const gold = vec3(.693, .339, .019);
   const yarn = mix(red, gold, smoothstep(1, 2, p.pressure.w));
-  const dyed = mix(attribute('pigment', 'vec3'), yarn, panel.mul(smoothstep(0, 1, p.pressure.w)));
+  const dyed = mix(covered(TSL, attribute('pigment', 'vec3')), yarn, panel.mul(smoothstep(0, 1, p.pressure.w)));
   const twill = sample.x.mul(2813).add(sample.y.mul(1426)).add(grain.b.mul(.7));
   const visible = smoothstep(1.12, 3.1, TSL.fwidth(twill)).oneMinus();
   const knit = sin(twill).mul(cloth).mul(visible).mul(.093);
@@ -75,7 +76,7 @@ export function surface({ TSL, p, base, caster }) {
   // hoses, lettering, brake levers and glove use their own materials.
   const tube = carbon.mul(smoothstep(2,3,p.lacquer)).mul(smoothstep(.12,.22,soft).oneMinus());
   const finishTint = enamel(TSL,p.lacquer,dot(view,normal),normal.y);
-  const reach = abs(varying(rest.x));
+  const reach = abs(covered(TSL, rest.x));
   const strip = smoothstep(.043,.048,reach).mul(smoothstep(.18,.207,reach).oneMinus());
   const tint = finishTint.mul(strip.mul(.32).add(.1));
   const coating = mix(dyed,dyed.mul(.31).add(tint),tube);

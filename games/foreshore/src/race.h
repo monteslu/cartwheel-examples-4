@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 enum { TITLE, RIDING, WON, BEATEN, SHOULDER, TRAFFIC };
-enum { OPEN, PRO, CRUISE, SLALOM, SQUALL, CLASSES };
+enum { OPEN, PRO, CRUISE, SLALOM, SQUALL, PACK, CLASSES };
 enum { FINISH = 1120, CARS = 7 };
 enum { NONE, TOW, OVERTAKE, CLOSE, EXIT, SAVED, THROUGH, CENTRE, WIDE };
 enum { GATES = 16, MISSED_TICKS = 150, GOLD_TICKS = 43 * 60, SILVER_TICKS = 49 * 60, BRONZE_TICKS = 58 * 60 };
@@ -25,6 +25,16 @@ typedef struct {
   float line, wake, vx, passing;
   float lean, tuck, brake, slide, hand, rolling, yaw;
 } Rival;
+enum { PACK_RIVALS = 4, PACK_START = FINISH / 2 };
+typedef struct {
+  Rival pose;
+  float s, x, speed, look, glance, target, tow, reach;
+} PackRider;
+typedef struct {
+  PackRider member[PACK_RIVALS];
+  int rank, passes, lead, mask;
+  float released, pressure;
+} PackRace;
 typedef struct {
   Rival blue;
   int phase, ticks, passes, event, notice, mode;
@@ -33,8 +43,10 @@ typedef struct {
   float rivalX, rivalSpeed, lean, tow, entry, awardAt, peak, penalty;
   bool wasSliding, passed, credited;
   TimeTrial trial;
+  PackRace pack;
 } Race;
 static inline bool solo(const Race *r) { return r->mode == CRUISE || r->mode == SLALOM; }
+static inline bool motorRoad(const Race *r) { return !solo(r) && r->mode != PACK; }
 float road(float s);
 float grade(float s);
 float heading(float s);

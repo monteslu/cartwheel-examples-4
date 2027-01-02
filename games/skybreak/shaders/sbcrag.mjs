@@ -1,3 +1,4 @@
+import { covered } from './sbsample.mjs';
 // Project stone along all three world axes. The local blend follows the
 // rock face as it turns around a buttress, including overhangs and gullies.
 import { districtLight } from './sbvalley.mjs';
@@ -11,7 +12,7 @@ export function paintCrag(ctx, park) {
   const { TSL, p, caster } = ctx;
   if (caster) return {};
   const { attribute, positionWorld, dot, mix, smoothstep, vec2, vec3, texture } = TSL;
-  const cover = attribute('shelf', park ? 'vec4' : 'vec2');
+  const cover = covered(TSL, attribute('shelf', park ? 'vec4' : 'vec2'));
   const { raw, slope, block, chips, triplanar, noise, q, grass, stems } = meadow(ctx);
   const point = positionWorld;
   const lichen = noise(q.mul(13.7));
@@ -131,7 +132,7 @@ export function paintCrag(ctx, park) {
     const ground = point.xz.sub(p.mapBox.xy).sub(p.sun.xz.mul(h.div(p.sun.y))).div(p.mapBox.w);
     const { ceiling } = districtLight(TSL, p.shade, ground);
     const eaves = smoothstep(6, 28, ceiling.sub(h));
-    const bright = smoothstep(.21, 1.04, attribute('sunfall', 'vec3').r);
+    const bright = smoothstep(.21, 1.04, covered(TSL, attribute('sunfall', 'vec3')).r);
     const occlusion = eaves.mul(bright).mul(vec3(.79, .72, .53)).oneMinus();
     // Shadow beneath jointed plates and the green-black mineral
     // stains left by water seeping down their vertical edges.

@@ -54,6 +54,12 @@ typedef struct {
   int flight, roll, turned, runs, notice;
   float from, across, last, gain;
 } Transfer;
+enum { FORD_DRY, FORD_MANUAL, FORD_EXIT, FORD_SCORED, FORD_OFF };
+enum { SKIM_REPORT = 104, SKIM_MISS = 42, SKIM_EARLY = 48, SKIM_LATE = 23 };
+typedef struct {
+  int state, wet, notice;
+  float speed, gain;
+} Skim;
 enum { EDGE_LENGTH = 3, EDGE_REPORT = 81 };
 #define EDGE_WIDTH .91f
 typedef struct {
@@ -89,6 +95,7 @@ typedef struct {
   Sweep sweep;
   Berm berm;
   Transfer transfer;
+  Skim skim;
   EdgeRun rim;
   CliffGap gap;
   BigAir jump;
@@ -130,6 +137,7 @@ float ticksToLip(const Ride *r);
 bool hopWindow(const Ride *r);
 bool pumpWindow(const Ride *r);
 bool canTransfer(const Ride *r);
+float ticksToFord(const Ride *r);
 int recordIndex(int route, int mode);
 int length(int route);
 float crownAxis(float s);

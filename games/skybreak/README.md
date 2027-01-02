@@ -1,6 +1,6 @@
 # Skybreak
 
-[Cross the bank](#bank-transfers) · [Watch a 24-second descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/skybreak-bank-transfer-0.56.0.mp4) · [Riding](#riding) · [Build and test](#build-and-test)
+[Skim the stream](#stream-skim) · [Watch the run and both replays](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/skybreak-skim-0.57.0.mp4) · [Cross the bank](#bank-transfers) · [Watch a 24-second descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/skybreak-bank-transfer-0.56.0.mp4) · [Riding](#riding) · [Build and test](#build-and-test)
 
 ![Second turn above the city at Lower Bowl](art/volt-skyline.jpg)
 
@@ -653,6 +653,39 @@ Hold Brake and turn in the air. Straighten up before you touch down.
 
 ![Whipping over the crest](art/berm-air.jpg)
 
+#### Stream Skim
+
+![The rear wheel cuts through the stream on Crownline](art/skim.jpg)
+
+1. Choose **Crownline → Trail**. Follow the red jersey down the ridge
+   to the stream that drops over the cliff.
+2. When the white marker enters the green part of the gauge, hold
+   Jump. The bike lifts into a manual. Keep pedalling.
+3. Release Jump when the gauge tells you to. Keep the front tyre
+   clear until the back tyre leaves the water. Set down cleanly for
+   a boost. Braking, hopping over the stream or overbalancing costs
+   the skim. You can still ride through and finish the descent.
+
+The guide shows your fastest clean crossing. Assisted and Direct
+steering have separate records.
+
+**Watch the move again.** Hold Display and Camera together. Trackside
+starts ahead of the move and plays at half speed. Press the pair
+again for Orbit, then Telephoto. Pedal to continue the original ride.
+The same shortcut finds recent jumps, transfers and passes on other
+routes. Hold Display alone for the standard replay controls.
+
+[Watch both replays at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/skybreak-skim-0.57.0.mp4)
+
+The controller test can save review frames and a continuous recording
+in `out/skybreak-ford/`.
+
+```sh
+node tests/skybreak-ford.mjs gl --midday --chase --skim
+node tests/skybreak-ford.mjs webgpu --midday --skim --direct --clean
+node tests/skybreak-ford.mjs gl --tour --video
+```
+
 #### Bank transfers
 
 ![Crossing the rut on Crownline](art/transfer.jpg)
@@ -1278,6 +1311,7 @@ Display on the result screen to watch the approach at half speed.
 | Brake | Tap to step back a frame or hold to skim backwards |
 | Jump | Play at half speed or pause |
 | Display | Show or hide the replay controls |
+| Display + Camera | Watch the highlight, then repeat from the next angle |
 | Pedal or Back | Return to the original ride or result |
 
 Watching a replay preserves the clock, points and record eligibility.

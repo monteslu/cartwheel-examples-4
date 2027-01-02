@@ -1,7 +1,7 @@
 // Each moving mesh and its caster share exactly the same positions.
 // Normals and colours are separate, so a helmet turning into the sun
 // catches that light on its shell, its visor and the edge of the glove.
-enum { POSES = 11 };
+enum { POSES = 11, PIVOTS = 13, RIDERS = 1 + PACK_RIVALS };
 typedef struct {
   t3_object *body, *axle[2], *roller[2][2];
   t3_material *finish;
@@ -10,10 +10,22 @@ typedef struct {
   t3_attribute *positions, *normals;
   P puck;
   const uint8_t *poses;
+  const P *joint;
+  const uint8_t *skin;
   int count, stride;
 } Rig;
-static Rig rigs[2];
-static cw_res kit;
+static Rig rigs[RIDERS];
+static const struct {
+  unsigned suit, wheels;
+  Tint crown;
+  int number;
+  bool goofy;
+} kits[RIDERS] = {{0x059eca, 0x29c1c4, {.027f, .113f, .194f}, 0, true},
+                  {0xe6431f, 0xf85d2b, {1, 1, 1}, 0, false},
+                  {0xffb30e, 0xffcc22, {.77f, .315f, .036f}, 1, false},
+                  {0xb45cfa, 0xc68df5, {.228f, .047f, .36f}, 2, true},
+                  {0x1dbb73, 0x64d889, {.021f, .292f, .128f}, 3, false}};
+static cw_res kit, attachments;
 
 static t3_object *mount(t3_object *root, float x, float y, float z) {
   t3_object *part = t3_object_new();
@@ -28,7 +40,7 @@ static void named(t3_geometry *g, const char *key, const void *data, int count, 
   t3_geometry_set_named_attribute(g, key, a);
   t3_release(a);
 }
-static void gear(Rig *r, bool local) {
+static void gear(Rig *r, int rider) {
   const cw_blob *asset = cw_res_blob(kit);
   if (!asset || asset->len < 16 || memcmp(asset->data, "FS04", 4))
     CW_FATAL("Missing Foreshore race suit");
@@ -42,6 +54,15 @@ static void gear(Rig *r, bool local) {
   const uint8_t *swatch = (const uint8_t *)(anchor + vertices);
   r->poses = swatch + 4 * vertices;
   r->stride = 48 + ((vertices * 10 + 3) & ~3u);
+  const cw_blob *bones = cw_res_blob(attachments);
+  if (!bones || bones->len != 16 + frames * PIVOTS * sizeof(P) + 3 * vertices ||
+      memcmp(bones->data, "FSJ1", 4))
+    CW_FATAL("Invalid Foreshore rider joints");
+  const uint32_t *meta = (const uint32_t *)bones->data;
+  if (meta[1] != vertices || meta[2] != PIVOTS || meta[3] != frames)
+    CW_FATAL("Foreshore joints do not match the suit");
+  r->joint = (const P *)(meta + 4);
+  r->skin = (const uint8_t *)(r->joint + frames * PIVOTS);
   r->count = vertices;
   static t3_vec4 dye[MAXV];
   for (unsigned i = 0; i < vertices; i++) {
@@ -54,14 +75,16 @@ static void gear(Rig *r, bool local) {
                                             {"grain", CW_SURFACE_TEXTURE},
                                             {"panorama", CW_SURFACE_TEXTURE},
                                             {"team", CW_SURFACE_VEC4},
+                                            {"enamel", CW_SURFACE_VEC4},
                                             {"echo", CW_SURFACE_FLOAT}};
   t3_material *m = r->paint = layer("fsleathers", params, sizeof params / sizeof *params);
   beam("fsleathers", m);
   cw_surface_set_texture(m, "fsleathers", "grain", grain);
   cw_surface_set_texture(m, "fsleathers", "panorama", cw_res_texture(surface[VISTA]));
   cw_surface_set_float(m, "fsleathers", "echo", 0);
-  Tint team = t3_color_hex(local ? 0xe6431f : 0x059eca);
-  cw_surface_set(m, "fsleathers", "team", (float[]){team.r, team.g, team.b, local ? 0 : 1}, 4);
+  Tint team = t3_color_hex(kits[rider].suit), shell = kits[rider].crown;
+  cw_surface_set(m, "fsleathers", "team", (float[]){team.r, team.g, team.b, kits[rider].goofy}, 4);
+  cw_surface_set(m, "fsleathers", "enamel", (float[]){shell.r, shell.g, shell.b, kits[rider].number}, 4);
   t3_geometry *geom = t3_geometry_new();
   t3_attribute *index = t3_attribute_new(T3_UINT32, idx, indices, 1);
   t3_geometry_set_index(geom, index);
@@ -85,13 +108,106 @@ static void gear(Rig *r, bool local) {
 
 #include "deck.inc"
 static void skater(Rig *r) {
-  bool local = r == &rigs[1];
+  int rider = (int)(r - rigs);
   parent = r->body = mount((t3_object *)world, 0, 0, 0);
-  gear(r, local);
-  board(r, local);
+  gear(r, rider);
+  board(r, kits[rider].wheels);
 }
+// Blend the pivots with exactly the same weights as the skinned body.
+// Steering an elbow at the shoulder moves the whole glove. Moving the
+// knee around the hip-to-ankle line keeps the shoe planted on the deck.
+static void balance(Rig *r, const float *weights, float stance, float look, float crowd, float steer,
+                    float hand, float slide, float tuck, float phase, float effort) {
+  P pivot[PIVOTS] = {{0}};
+  for (int k = 0; k < POSES; k++) {
+    if (weights[k] <= .00001f)
+      continue;
+    for (int j = 0; j < PIVOTS; j++) {
+      P p = r->joint[k * PIVOTS + j];
+      p.x *= stance;
+      pivot[j] = add(pivot[j], mul(p, weights[k]));
+    }
+  }
+  P origin[6] = {{0}, pivot[0], pivot[1], pivot[2], pivot[5], pivot[6]};
+  t3_quat turn[6], elbow[2];
+  int rider = (int)(r - rigs);
+  // Different builds and ways of counterbalancing. Gold opens the
+  // outside elbow on a slide. Green keeps it low, close to the chest.
+  static const struct {
+    float height, breadth, reach, fold;
+  } style[RIDERS] = {{.018f, -.023f, -.122f, .084f},
+                     {0, 0, 0, 0},
+                     {.058f, .092f, .334f, -.298f},
+                     {-.068f, -.058f, .185f, .278f},
+                     {-.024f, .046f, -.356f, .415f}};
+  // Follow the bend with the eyes before the deck commits, then
+  // check a closing rider without sending the shoulders with the head.
+  float shake = (.008f + .018f * crowd) * sinf(phase * .67f);
+  float yaw = (-.83f * look + shake) * (1 - .64f * slide) * effort;
+  turn[1] = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 1, 0), yaw),
+                             t3_quat_from_axis_angle(PT(0, 0, 1), (.071f * look + .046f * steer) * effort));
+  for (int j = 0; j < 2; j++) {
+    float side = j ? -stance : stance;
+    float balance = look - .31f * steer;
+    float floatArm = (1 - tuck) * (.097f * side * sinf(phase + .71f * j) - .214f * balance);
+    float fold = side * (.088f * crowd + .06f * tuck);
+    float lower = (1 - slide * (hand * side > 0)) * effort;
+    float extension = style[rider].reach * (.264f + .736f * slide) * (1 - tuck);
+    float roll = (floatArm - fold + side * extension) * lower;
+    float sway = (.095f * balance + .047f * side * sinf(phase * 1.17f)) * (1 - .48f * tuck) * lower;
+    turn[2 + j] = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 0, 1), roll),
+                                   t3_quat_from_axis_angle(PT(0, 1, 0), sway));
+    P upper = t3_vec3_sub(pivot[3 + j], pivot[1 + j]);
+    P forearm = t3_vec3_sub(pivot[9 + j], pivot[3 + j]);
+    P hinge = cross(upper, forearm);
+    if (dot(hinge, hinge) < .000001f)
+      hinge = PT(1, 0, 0);
+    float bend =
+        style[rider].fold * (.22f + .78f * slide) + .234f * crowd + .082f * sinf(phase * .64f + side);
+    elbow[j] = t3_quat_from_axis_angle(unit(hinge), bend * lower * (1 - .84f * tuck));
+    P axis = unit(t3_vec3_sub(pivot[7 + j], pivot[5 + j]));
+    float load = (j ? .115f : .089f) * steer - .052f * balance + .019f * sinf(phase + j * .817f);
+    turn[4 + j] = t3_quat_from_axis_angle(axis, load * (1 - .83f * slide) * effort);
+  }
+  P *v = r->positions->array;
+  t3_vec4 *n = r->normals->array;
+  for (int i = 0; i < r->count; i++) {
+    int part = r->skin[i * 3], alpha = r->skin[i * 3 + 1];
+    P normal = PT(n[i].x, n[i].y, n[i].z);
+    if (part == 2 || part == 3) {
+      int arm = part - 2;
+      float flex = r->skin[i * 3 + 2] / 255.f;
+      P d = t3_vec3_sub(v[i], pivot[3 + arm]);
+      v[i] = add(v[i], mul(t3_vec3_sub(t3_vec3_apply_quat(d, elbow[arm]), d), flex));
+      normal = add(normal, mul(t3_vec3_sub(t3_vec3_apply_quat(normal, elbow[arm]), normal), flex));
+    }
+    if (alpha && part && part < 6) {
+      P offset = t3_vec3_sub(v[i], origin[part]);
+      P moved = t3_vec3_apply_quat(offset, turn[part]);
+      float w = alpha / 255.f;
+      v[i] = add(v[i], mul(t3_vec3_sub(moved, offset), w));
+      P spun = t3_vec3_apply_quat(normal, turn[part]);
+      normal = add(normal, mul(t3_vec3_sub(spun, normal), w));
+    }
+    // Keep both soles, the cuff and the loaded puck in world units.
+    // Grow from the ankle up and keep the helmet rigid.
+    float mask = ease((v[i].y - .224f) / .213f);
+    float height = mask * style[rider].height;
+    float width = mask * style[rider].breadth;
+    v[i].x += width * (part == 1 ? pivot[0].x : v[i].x);
+    v[i].y += height * ((part == 1 ? pivot[0].y : v[i].y) - .224f);
+    if (part != 1) {
+      normal.x /= 1 + width;
+      normal.y /= 1 + height;
+    }
+    n[i].x = normal.x;
+    n[i].y = normal.y;
+    n[i].z = normal.z;
+  }
+}
+
 static void motion(Rig *r, float tuck, float slide, float steer, float hand, int tick, float salute,
-                   bool blue) {
+                   bool blue, float look, float crowd, float effort, float phase) {
   // Rider 46 leads with the other foot. Swap the two carving keys and
   // the support hands before reflecting the skeleton. The board still
   // steers into the same turn and the puck stays on the inside.
@@ -142,6 +258,8 @@ static void motion(Rig *r, float tuck, float slide, float steer, float hand, int
       normal[i].w += (uint8_t)v[3] * (weight / 255);
     }
   }
+  if (effort > .0001f)
+    balance(r, weights, stance, look, crowd, steer, hand, slide, tuck, phase, effort);
   r->positions->version++;
   r->normals->version++;
   for (int k = 0; k < 8; k += 2)

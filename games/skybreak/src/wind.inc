@@ -2,6 +2,7 @@ enum { TUFTS = 2540 };
 static GrassStem stems[PATCHES + 1][TUFTS];
 static int stemCount[PATCHES + 1];
 static bool flexed[PATCHES];
+static P restMeadow[PATCHES][MAXV];
 
 // Reject whole swaths of grass with one interval per wheel. Include the
 // airborne samples too, since the end of a segment can be a landing.
@@ -75,13 +76,13 @@ static void flattenGrass(void) {
       if (!g.freeride)
         for (int j = 0; j < racers(); j++)
           pressed = fmaxf(pressed, tyreLoad(model(j), b));
-      if (!pressed && !b->pressure)
-        continue;
       if (pressed)
         flexed[slot] = true;
+      if (pressed == b->pressure)
+        continue;
       if (b->first < first)
         first = b->first;
-      past = bendTuft(b, v, pressed);
+      past = bendTuft(b, v, restMeadow[slot], pressed);
     }
     if (past > first) {
       t3_attribute_add_update_range(a, first, past - first);

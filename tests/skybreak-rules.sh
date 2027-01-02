@@ -9,6 +9,8 @@ if (( $# == 0 )); then
   "$dir/parcels"
   "${CC:-cc}" -std=c11 -O2 -Wall -Wextra tests/skybreak-flowers.c -lm -o "$dir/flowers"
   "$dir/flowers"
+  "${CC:-cc}" -std=c11 -O2 -Wall -Wextra tests/skybreak-reel.c -lm -o "$dir/reel"
+  "$dir/reel"
   node scripts/skybreak-courts.mjs --check
 fi
 "$dir/rules" "$@"
