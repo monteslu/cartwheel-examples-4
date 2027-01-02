@@ -20,10 +20,12 @@ static void resultHeader(const char *outcome, cw_color ink) {
   skyBand(1190, 1920, 0, 1080, C(0x071726ef), C(0x05111efe));
   wordmark(1196, 98);
   static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT", "TRAIL"};
-  label(heavy, g.copycat ? "COPYCAT" : events[mode], 1722, 99, 32, 3, APRICOT);
+  label(heavy, g.river.active ? "RIVER RUN" : g.copycat ? "COPYCAT" : events[mode], 1722, 99, 32, 3, APRICOT);
   resultLine(157);
   char subtitle[72];
-  if (g.sprint)
+  if (g.river.active)
+    snprintf(subtitle, sizeof subtitle, "Crownline    /    %d m    /    %s", (int)roundf(wheelDistance(RIVER_FINISH)), g.direct ? "Direct" : "Assisted");
+  else if (g.sprint)
     snprintf(subtitle, sizeof subtitle, "%s    /    %s", name[g.route], sprintName[g.route][g.sprint - 1]);
   else if (g.trail && g.gap.runs)
     snprintf(subtitle, sizeof subtitle, "%s    /    %d of %d cliff gaps", name[g.route], g.gap.runs, NOTCHES);
@@ -234,10 +236,13 @@ static void rideResult(void) {
     snprintf(text, sizeof text, "PERSONAL BEST    /    %.2f s", best[recordIndex(k, RACE_MODE)] / 60.f);
   railTitle(heavy, text, 1193, 749, 32, .6f, AQUA);
 }
+#include "riverhud.inc"
 static void resultPanel(void) {
   if (finishHidden)
     return;
-  if (g.trail)
+  if (g.river.active)
+    riverResult();
+  else if (g.trail)
     trailResult();
   else if (g.copycat)
     copyFinish();

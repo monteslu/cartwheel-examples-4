@@ -315,7 +315,7 @@ static void slalom(bool record, bool chase) {
       ride(&r, dir, true, slide);
       recordLine(&line, &before, &r);
       assert(r.phase == WON || !validLine(&line, r.trial.clock));
-      poses[r.ticks] = (Ghost){r.s, r.x, r.lean, r.tuck, r.plant, r.rolling};
+      poses[r.ticks] = (Ghost){r.s, r.x, r.lean, r.tuck, r.plant, r.rolling, r.airBrake, r.glance};
     }
   }
   assert(validLine(&line, r.trial.clock));
@@ -362,6 +362,7 @@ static void sameRun(const Race *a, const Race *b) {
   assert(a->points == b->points && a->event == b->event && a->exits == b->exits && a->passes == b->passes);
   assert(a->speed == b->speed && a->s == b->s && a->x == b->x && a->vx == b->vx);
   assert(a->rolling == b->rolling && a->lean == b->lean && a->tuck == b->tuck && a->slide == b->slide);
+  assert(a->airBrake == b->airBrake && a->glance == b->glance && a->lookBack == b->lookBack);
   assert(a->rival == b->rival && a->rivalX == b->rivalX && a->rivalSpeed == b->rivalSpeed);
   assert(a->plant == b->plant && a->side == b->side);
   assert(a->blue.vx == b->blue.vx && a->blue.passing == b->blue.passing && a->blue.yaw == b->blue.yaw);
@@ -398,7 +399,13 @@ static void watchRace(int mode) {
     float axis = .85f * sinf(.0573f * tick) + .12f * cosf(.311f * tick);
     bool slide = mode == CRUISE || tick % 83 >= 62;
     bool tuck = tick % 17 < 11;
-    recordRide(&tape, &r, axis, tuck, slide);
+    uint8_t keys = riderKeys(tuck, slide);
+    if (tick % 181 >= 123)
+      keys |= AIR_BRAKE;
+    if (tick % 131 < 27)
+      keys |= LOOK_BACK;
+    recordRide(&tape, &r, axis, keys);
+    assert(tape.buttons[tick] == keys);
     assert(tape.event[tick] == (r.notice == 75 ? r.event : NONE));
     poses[r.ticks] = r;
   }
@@ -429,13 +436,13 @@ static void watchRace(int mode) {
     startDrill(&d, &tape, OWN_RUN, mark, NULL);
     assert(d.mark == mark && d.countdown == COUNT_IN);
     for (int i = 0; i < COUNT_IN; i++) {
-      bool didMove = drillStep(&d, &tape, -1, true, true);
+      bool didMove = drillStep(&d, &tape, -1, riderKeys(true, true));
       assert(didMove == (i >= COUNT_IN - mark));
     }
     assert(d.state == IN_CONTROL && d.countdown == 0);
     sameRun(&d.run, &poses[mark]);
     // The original controls should generate the original next pose.
-    assert(drillStep(&d, &tape, tape.steer[mark], tape.buttons[mark] & 1, tape.buttons[mark] & 2));
+    assert(drillStep(&d, &tape, tape.steer[mark], tape.buttons[mark]));
     sameRun(&d.run, &poses[mark + 1]);
   }
   startDrill(&d, &tape, OWN_RUN, tape.length, NULL);
@@ -444,11 +451,11 @@ static void watchRace(int mode) {
   assert(d.mark == 0);
   startDrill(&d, &tape, OWN_RUN, tape.length - 1, NULL);
   while (d.state == COUNTDOWN)
-    drillStep(&d, &tape, 1, false, false);
+    drillStep(&d, &tape, 1, riderKeys(false, false));
   int last = tape.length - 1;
-  assert(drillStep(&d, &tape, tape.steer[last], tape.buttons[last] & 1, tape.buttons[last] & 2));
+  assert(drillStep(&d, &tape, tape.steer[last], tape.buttons[last]));
   assert(d.state == (r.phase == WON ? COMPLETED : TRY_AGAIN));
-  assert(!drillStep(&d, &tape, 1, true, false));
+  assert(!drillStep(&d, &tape, 1, riderKeys(true, false)));
   sameRun(&d.run, &r);
   assert(memcmp(&saved, &tape, sizeof tape) == 0);
   for (int tick = r.ticks + 72; tick >= 0; tick -= 17) {
@@ -474,7 +481,7 @@ static void reviewClearance(void) {
   Race r;
   raceClass(&r, CRUISE);
   while (r.phase == RIDING)
-    recordRide(&tape, &r, sinf(.019f * r.ticks) > .13f ? 1 : -1, true, false);
+    recordRide(&tape, &r, sinf(.019f * r.ticks) > .13f ? 1 : -1, riderKeys(true, false));
   seekRide(&tape, &r, 0, NULL);
   float last = 0;
   while (playRide(&tape, &r)) {
@@ -503,14 +510,14 @@ static void cornerDrills(void) {
     for (int attempt = 1; attempt <= 3; attempt++) {
       startDrill(&d, &tape, guide, mark, NULL);
       while (d.state == COUNTDOWN)
-        drillStep(&d, &tape, 0, false, false);
+        drillStep(&d, &tape, 0, riderKeys(false, false));
       assert(d.tries == attempt && d.run.ticks == mark);
       int direction = guide == LEFT_PASS ? -1 : 1;
       int duration = attempt == 1 ? 0 : attempt == 2 ? 900 : guide == LEFT_PASS ? 60 : 39;
       while (d.state == IN_CONTROL) {
         int age = d.run.ticks - mark;
         assert(age < 900);
-        drillStep(&d, &tape, age < duration ? direction : 0, true, false);
+        drillStep(&d, &tape, age < duration ? direction : 0, riderKeys(true, false));
       }
       assert(d.state == (attempt == 3 ? COMPLETED : TRY_AGAIN));
     }
@@ -527,7 +534,7 @@ static void fromGrid(const Match *m, const Race *run) {
     Race r = *run;
     Match copy = *m;
     while (r.phase == RIDING)
-      raceHeat(&copy, &r, 0, tuck, false);
+      raceHeat(&copy, &r, 0, riderKeys(tuck, false));
     assert(r.phase != WON);
   }
 }
@@ -547,7 +554,7 @@ static void splitDecision(void) {
       r.rival = stripe - (blue ? .04f : .157f);
       r.speed = blue ? 32 : 16;
       r.rivalSpeed = blue ? 16 : 32;
-      raceHeat(&m, &r, 0, true, false);
+      raceHeat(&m, &r, 0, riderKeys(true, false));
       assert(r.s >= stripe && r.rival >= stripe);
       assert((r.s > r.rival) == blue);
       assert((r.phase == BEATEN) == blue);
@@ -576,7 +583,7 @@ static void sprints(bool print) {
         for (int frame = 0; frame < ROLL_IN; frame++) {
           Race before = r, demo = r;
           exhibition(&demo);
-          raceHeat(&m, &r, -1, false, true);
+          raceHeat(&m, &r, -1, riderKeys(false, true));
           assert(r.s == demo.s && r.rival == demo.rival && r.x == demo.x && r.ticks == opening + frame + 1);
           assert(r.phase == RIDING && m.roll == ROLL_IN - frame - 1);
           pursuitTick(&r, &before);
@@ -601,7 +608,7 @@ static void sprints(bool print) {
           trace[used++] = (char)('0' + steer + 1 + 3 * slide);
           for (int i = 0; i < 6 && r.phase == RIDING; i++) {
             Race last = r;
-            raceHeat(&m, &r, steer, win || slideTest, slide);
+            raceHeat(&m, &r, steer, riderKeys(win || slideTest, slide));
             if (r.phase != TRAFFIC && r.phase != SHOULDER)
               pursuitTick(&r, &last);
           }
@@ -621,7 +628,7 @@ static void sprints(bool print) {
         if (output)
           printf("%d %d %d %d %d %.3f %s\n", mode, sector, m.launch, r.ticks, r.phase, m.margin, trace);
         int tick = r.ticks;
-        raceHeat(&m, &r, -1, false, true);
+        raceHeat(&m, &r, -1, riderKeys(false, true));
         assert(r.ticks == tick && m.wins + m.losses == heat + 1);
       }
       assert(m.wins == 2 && m.losses == 1);
@@ -634,7 +641,7 @@ static void sprints(bool print) {
         if (j)
           nextHeat(&m, &r);
         while (r.phase == RIDING)
-          raceHeat(&m, &r, 1, false, false);
+          raceHeat(&m, &r, 1, riderKeys(false, false));
         assert(r.phase != WON && m.losses == j + 1);
       }
       nextHeat(&m, &r);
@@ -769,7 +776,72 @@ static void packRuns(bool print) {
   fprintf(stderr, "Pack: %d wins, %d beaten, %d changes of place, %d close pairs\n", wins, losses, turns,
           close);
 }
+static void shoulderControls(bool record) {
+  // Looking behind can only affect the pose and view. The same
+  // steering and all the nearby riders continue toward the finish.
+  for (int mode = OPEN; mode < CLASSES; mode++) {
+    Race face, check, brake;
+    raceClass(&face, mode);
+    check = brake = face;
+    for (int t = 0; t < 80; t++) {
+      float turn = .19f * sinf(t * .078f);
+      rideKeys(&face, turn, HOLD_TUCK);
+      rideKeys(&check, turn, HOLD_TUCK | LOOK_BACK);
+      rideKeys(&brake, turn, HOLD_TUCK | AIR_BRAKE);
+      Race plain = check;
+      plain.lookBack = false;
+      plain.glance = 0;
+      sameRun(&face, &plain);
+      assert(face.phase == RIDING && brake.phase == RIDING);
+      assert(check.lookBack && check.glance > 0);
+    }
+    assert(brake.speed < face.speed - 1 && brake.airBrake > .998f && brake.tuck < .001f);
+    for (int t = 0; t < 25; t++)
+      rideKeys(&brake, .76f, HOLD_TUCK | HAND_SLIDE | AIR_BRAKE);
+    assert(brake.slide > .94f && brake.airBrake < .001f);
+    for (int t = 0; t < 55; t++)
+      rideKeys(&check, 0, HOLD_TUCK);
+    assert(!check.lookBack && check.glance == 0);
+  }
+  // All sixteen combinations fit in each half of a sample byte.
+  Posture posture = {0};
+  RunLine line = {0};
+  for (int i = 1; i <= LINE_STEPS; i++) {
+    line.count = i + 1;
+    Race a = {.s = i * 1.6f - .16f, .airBrake = (i % 4) / 3.f, .glance = ((i / 4) % 4) / 3.f};
+    Race b = a;
+    b.s += .33f;
+    recordPosture(&posture, &line, &a, &b);
+  }
+  for (int i = 0; i <= LINE_STEPS; i++) {
+    Ghost g = {.s = i * 1.6f};
+    followPosture(&posture, &g);
+    assert(fabsf(g.airBrake - (i % 4) / 3.f) < .0002f);
+    assert(fabsf(g.glance - ((i / 4) % 4) / 3.f) < .0002f);
+  }
+  // Trade a little speed after the first pair of corners. This puts
+  // Blue alongside for the final car instead of far up the road.
+  Race wet;
+  raceClass(&wet, SQUALL);
+  int changes = 0;
+  while (wet.phase == RIDING) {
+    bool slide;
+    int dir = (int)raceAim(&wet, 1.1f, 0, false, &slide);
+    int i = wet.ticks / 6;
+    bool brake = (i >= 223 && i < 231) || (i >= 303 && i < 309);
+    if (record)
+      printf("%d %d 1 %d\n", dir, slide, brake);
+    for (int j = 0; j < 6 && wet.phase == RIDING; j++) {
+      bool lead = wet.rival <= wet.s;
+      rideKeys(&wet, dir, riderKeys(true, slide) | (brake ? AIR_BRAKE : 0));
+      changes += (wet.rival <= wet.s) != lead;
+    }
+  }
+  assert(wet.phase == WON && wet.ticks == 2742 && wet.points == 6425 && changes == 5);
+  assert(wet.s - wet.rival > .5f && wet.s - wet.rival < .6f);
+}
 int main(int argc, char **argv) {
+  shoulderControls(argc > 1 && !strcmp(argv[1], "stance"));
   packRuns(argc > 1 && !strcmp(argv[1], "pack"));
   squallHandling();
   sprints(argc > 1 && !strcmp(argv[1], "sprints"));

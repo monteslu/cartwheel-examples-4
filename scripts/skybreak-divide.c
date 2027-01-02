@@ -1,8 +1,6 @@
-// Bake the high country beyond the river. Run from the repository root.
-// cc -std=c11 -O3 -fopenmp -fno-math-errno scripts/skybreak-divide.c -lm -lpng -o /tmp/divide
-// OMP_NUM_THREADS=6 /tmp/divide games/skybreak/assets/divide.bin games/skybreak/assets/divide.png
-// Only the last pass works in polar coordinates. Water, rock and light
-// all see a single continuous elevation field in metres.
+// Adapt USGS 3DEP elevation to the fictional setting on Crownline.
+// Run scripts/skybreak-survey.sh to rebuild the terrain and lighting.
+#include <tiffio.h>
 #include "../games/skybreak/src/crownlight.h"
 #include "../games/skybreak/src/divide.h"
 #include <math.h>
@@ -12,18 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum {
-  N = 3072,
-  COUNT = N * N,
-  RES = 512,
-  BINS = 16384,
-  W = DIVIDE_X * DIVIDE_RAYS,
-  H = DIVIDE_Y * DIVIDE_ROWS
-};
-static const float cell = 35.f, tau = 6.28318530718f;
-static float field[RES][RES], bed[COUNT], river[COUNT], change[COUNT];
-static unsigned order[COUNT], next[COUNT];
-static uint8_t atlas[H][W][3];
+enum { N = 5120, COUNT = N * N, RES = 512, W = DIVIDE_X * DIVIDE_RAYS, H = DIVIDE_Y * DIVIDE_ROWS };
+static const float cell = 29.f, tau = 6.28318530718f;
+static float field[RES][RES], bed[COUNT];
+static uint8_t atlas[H][W][4];
 static uint16_t profile[DIVIDE_ROWS][DIVIDE_RAYS];
 static float mix(float a, float b, float k) { return a + (b - a) * k; }
 static float sat(float x) { return fminf(1, fmaxf(0, x)); }
@@ -45,19 +35,6 @@ static float value(float x, float z) {
   int a = i & mask, b = (i + 1) & mask, c = j & mask, d = (j + 1) & mask;
   return mix(mix(field[c][a], field[c][b], u), mix(field[d][a], field[d][b], u), v);
 }
-static float fracture(float x, float z) {
-  float sum = 0, amp = .54f, modulation = 1;
-  for (int k = 0; k < 8; k++) {
-    float ridge = 1 - fabsf(value(x, z));
-    sum += amp * ridge * ridge * modulation;
-    modulation = fminf(1, .44f + ridge * .82f);
-    float u = 1.786f * x + 1.048f * z;
-    z = 1.786f * z - 1.048f * x + 54.7f;
-    x = u + 11.98f;
-    amp *= .531f;
-  }
-  return sum;
-}
 // Continue the two channels at the north and south survey boundaries.
 // Return distance normal to the channel, so width survives a hairpin.
 static float floodplain(float x, float z) {
@@ -70,80 +47,118 @@ static float floodplain(float x, float z) {
   float dx = 726 * .00146f * cosf(a) + 195 * .00317f * cosf(b) + 1440 * .00043f * cosf(c) - .183f;
   return hypotf((x - mid) / sqrtf(1 + dx * dx), fminf(0, k));
 }
-static float rock(float x, float z) {
-  float dist = hypotf(x, z), bank = value(.000062f * x, .000071f * z);
-  float north = value(x * .000065f + 93, z * .000102f);
-  float cut = value(x * .00012f - 82, z * .00008f + 92);
-  // Separate watersheds with broad, folded spurs. Change the strike with
-  // the bedrock and break the major divides into gneiss and talus.
-  float u = x + 1430 * cut + 380 * value(.000355f * x + 9, .00046f * z) + 79 * value(.00196f * x, .0019f * z);
-  float v = z + 1670 * north + 355 * value(.00049f * x + 38, .00061f * z) +
-            101 * value(.00154f * x, .00181f * z + 28);
-  float rise = range(8200 + 1600 * bank, 18300 + 3400 * north, dist);
-  float mass = range(14100 + 3400 * cut, 30500 + 6000 * bank, dist);
-  float chains = sat(.52f + .77f * value(.000041f * u + 23, .000034f * v + 78) + .37f * bank);
-  float watershed = fracture(.000119f * u + .000049f * v, .00008f * v - .000027f * u);
-  float hills = fracture(.00024f * v - .00011f * u + 126, .00019f * u + .000085f * v + 41);
-  float riverBed = floodplain(x, z);
-  float channel = range(140, 3510, riverBed);
-  float plain = range(7740, 10500, dist) * (24 + 64 * hills) * range(147, 1550, riverBed);
-  float foothills = rise * (89 + 1350 * hills * hills + 274 * cut) * channel;
-  float peak = mass * (.43f + .64f * chains) * (450 + 3820 * watershed * watershed + 834 * watershed);
-  float floor = range(27400, 43000, dist) * 730;
-  float basin = range(130, 4100, riverBed);
-  return fmaxf(0,
-               plain + fmaxf(0, foothills) * (.94f - .62f * mass) + (floor + peak) * (.04f + .96f * basin));
+// USGS tiles have six gutter samples on each side. Mosaic in geographic
+// coordinates before projecting so the 46/47 and 122 joins are seamless.
+enum { ARC = 3600, PAIR = ARC * 2, BORDER = 6, TILE = 512 };
+static float mosaic[PAIR][PAIR];
+// Register GeoTIFF and GDAL fields before reading the first directory.
+// Check tile position and spacing, including the six-sample margin.
+static void registerGeo(TIFF *t) {
+  static const TIFFFieldInfo fields[] = {
+      {33550, -1, -1, TIFF_DOUBLE, FIELD_CUSTOM, 1, 1, "ModelPixelScale"},
+      {33922, -1, -1, TIFF_DOUBLE, FIELD_CUSTOM, 1, 1, "ModelTiepoint"},
+      {34735, -1, -1, TIFF_SHORT, FIELD_CUSTOM, 1, 1, "GeoKeyDirectory"},
+      {34736, -1, -1, TIFF_DOUBLE, FIELD_CUSTOM, 1, 1, "GeoDoubleParams"},
+      {34737, -1, -1, TIFF_ASCII, FIELD_CUSTOM, 1, 0, "GeoAsciiParams"},
+      {42112, -1, -1, TIFF_ASCII, FIELD_CUSTOM, 1, 0, "GDALMetadata"},
+      {42113, -1, -1, TIFF_ASCII, FIELD_CUSTOM, 1, 0, "GDALNoData"},
+  };
+  TIFFMergeFieldInfo(t, fields, sizeof fields / sizeof fields[0]);
 }
-// Sort by half metres. No channel sends water to a pixel at the same
-// level, so a single sweep accumulates discharge for every catchment.
-static int band(float h) { return (int)fminf(BINS - 1, 2 * h); }
-static void erode(void) {
-  unsigned bins[BINS] = {0};
-  for (int i = 0; i < COUNT; i++)
-    bins[band(bed[i])]++;
-  for (int i = 1; i < BINS; i++)
-    bins[i] += bins[i - 1];
-  for (int i = 0; i < COUNT; i++)
-    order[--bins[band(bed[i])]] = i;
-  const int dir[] = {1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1};
-#pragma omp parallel for schedule(static)
-  for (int i = 0; i < COUNT; i++) {
-    river[i] = 1;
-    next[i] = i;
-    float fall = .001f;
-    if (i < N || i >= COUNT - N || i % N == 0 || i % N == N - 1)
-      continue;
-    for (int k = 0; k < 8; k++) {
-      int q = i + dir[k];
-      float drop = (bed[i] - bed[q]) * (k < 4 ? 1 : .7071068f);
-      if (drop > fall && band(bed[i]) > band(bed[q])) {
-        fall = drop;
-        next[i] = q;
+static int importDEM(const char *directory, int lat, int lon) {
+  char name[4096];
+  snprintf(name, sizeof name, "%s/USGS_1_n%dw%d.tif", directory, lat, lon);
+  TIFF *t = TIFFOpen(name, "r");
+  if (!t)
+    return 0;
+  uint32_t w = 0, h = 0, tw = 0, th = 0;
+  uint16_t format = 0, bits = 0, samples = 0;
+  TIFFGetField(t, TIFFTAG_IMAGEWIDTH, &w);
+  TIFFGetField(t, TIFFTAG_IMAGELENGTH, &h);
+  TIFFGetField(t, TIFFTAG_SAMPLEFORMAT, &format);
+  TIFFGetField(t, TIFFTAG_BITSPERSAMPLE, &bits);
+  TIFFGetField(t, TIFFTAG_SAMPLESPERPIXEL, &samples);
+  TIFFGetField(t, TIFFTAG_TILEWIDTH, &tw);
+  TIFFGetField(t, TIFFTAG_TILELENGTH, &th);
+  double *pixel = NULL, *tie = NULL;
+  uint16_t scales = 0, points = 0;
+  if (!TIFFGetField(t, 33550, &scales, &pixel) || scales < 2 || !TIFFGetField(t, 33922, &points, &tie) ||
+      points < 6 || fabs(pixel[0] * ARC - 1) > .00001 || fabs(pixel[1] * ARC - 1) > .00001 ||
+      fabs((tie[3] + lon) * ARC + BORDER - tie[0]) > .001 ||
+      fabs((tie[4] - lat) * ARC - BORDER + tie[1]) > .001) {
+    fprintf(stderr, "Unexpected survey bounds in %s\n", name);
+    TIFFClose(t);
+    return 0;
+  }
+  if (w != ARC + 2 * BORDER || h != w || format != SAMPLEFORMAT_IEEEFP || bits != 32 || samples != 1 ||
+      tw != TILE || th != TILE) {
+    fprintf(stderr, "Unexpected tile format in %s\n", name);
+    TIFFClose(t);
+    return 0;
+  }
+  static float block[TILE][TILE];
+  for (int ty = 0; ty < (int)h; ty += TILE) {
+    for (int tx = 0; tx < (int)w; tx += TILE) {
+      if (TIFFReadTile(t, block, tx, ty, 0, 0) != (tmsize_t)sizeof block) {
+        TIFFClose(t);
+        return 0;
+      }
+      for (int y = 0; y < TILE; y++) {
+        int j = y + ty - BORDER;
+        if (j < 0 || j >= ARC)
+          continue;
+        for (int x = 0; x < TILE; x++) {
+          int i = x + tx - BORDER;
+          if (i < 0 || i >= ARC)
+            continue;
+          float p = block[y][x];
+          if (!isfinite(p) || p < -20 || p > 4800) {
+            TIFFClose(t);
+            return 0;
+          }
+          mosaic[(48 - lat) * ARC + j][(123 - lon) * ARC + i] = p;
+        }
       }
     }
   }
-  for (int k = COUNT - 1; k >= 0; k--) {
-    unsigned i = order[k], dest = next[i];
-    if (dest != i)
-      river[dest] += river[i];
+  TIFFClose(t);
+  return 1;
+}
+static float bilinear(float u, float v) {
+  if (u < 0 || v < 0 || u >= PAIR - 1 || v >= PAIR - 1)
+    return 0;
+  int x = (int)u, y = (int)v;
+  float a = mix(mosaic[y][x], mosaic[y][x + 1], u - x);
+  float b = mix(mosaic[y + 1][x], mosaic[y + 1][x + 1], u - x);
+  return mix(a, b, v - y);
+}
+// Adapt the eastern Sound and the western Cascades to the fictional
+// city. Orient the view into the valley, keep the massif at the head
+// of the run and ease the inner floodplain into the existing river.
+static float inland(float x, float z) {
+  float latitude = 47.31f + z / 111187.f;
+  float u = ARC * (.987f + x / (111510.f * cosf(latitude * tau / 360.f))) - .5f;
+  float v = ARC * (.69f - z / 111187.f) - .5f;
+  float h = bilinear(u, v);
+  // Preserve flat reservoirs and water on the contour map. Derive
+  // coverage at the survey resolution, before the coarser mesh.
+  float variation = 0;
+  if (h < 1600) {
+    float east = bilinear(u + 1.19f, v), west = bilinear(u - 1.19f, v);
+    float north = bilinear(u, v - 1.09f), south = bilinear(u, v + 1.09f);
+    variation = fabsf(east - h) + fabsf(west - h) + fabsf(north - h) + fabsf(south - h);
   }
-#pragma omp parallel for schedule(static)
-  for (int i = N; i < COUNT - N; i++) {
-    float h = bed[i];
-    float flow = logf(1 + river[i]);
-    float slope = (h - bed[next[i]]) / cell;
-    float stream = (.36f + .67f * flow) * sqrtf(fmaxf(0, slope));
-    float fan = 0;
-    for (int k = 0; k < 8; k++) {
-      float diff = bed[i + dir[k]] - h;
-      float angle = cell * (k >= 4 ? 1.4142f : 1) * (.58f + .35f * range(1250, 3400, h));
-      fan += copysignf(fmaxf(0, fabsf(diff) - angle), diff);
-    }
-    change[i] = fminf(.52f * (h - bed[next[i]]), stream) - fan * .089f;
-  }
-#pragma omp parallel for schedule(static)
-  for (int i = 0; i < COUNT; i++)
-    bed[i] = fmaxf(0, bed[i] - change[i]);
+  float lake = h < .35f || (h < 1600 && variation < .003f);
+  float d = hypotf(x, z);
+  float bank = value(.000064f * x, .000074f * z);
+  float channel = floodplain(x, z);
+  float weight = range(8200 + 1240 * bank, 16000 + 1360 * bank, d);
+  float river = 1 - range(13600, 23500, d);
+  float bend = mix(1, range(118, 1490, channel), river);
+  float land = fmaxf(0, h) * weight * bend;
+  // Encode lakes below zero for classification. Their surface height
+  // remains positive when reconstructing slopes, horizons and normals.
+  return lake && weight > .97f && bend > .96f ? -land - .01f : land;
 }
 static float at(float x, float z) {
   float u = x / cell + N * .5f, v = z / cell + N * .5f;
@@ -153,65 +168,69 @@ static float at(float x, float z) {
   float *s = bed + i + j * N;
   return mix(mix(s[0], s[1], u - i), mix(s[N], s[N + 1], u - i), v - j);
 }
-// Intersect the sunlight with the sculpted ridges. The sky occupies
-// less solid angle at the bottom of a ravine. Snow persists on the
-// sheltered side of a ridge and breaks up on its steepest faces.
-static void paint(float x, float z, float h, uint8_t *rgb) {
+static uint8_t wet[COUNT];
+static float coverage(float x, float z) {
+  float u = x / cell + N * .5f, v = z / cell + N * .5f;
+  int i = (int)u, j = (int)v;
+  if (i < 0 || j < 0 || i >= N - 1 || j >= N - 1)
+    return 0;
+  uint8_t *p = wet + i + j * N;
+  return mix(mix(p[0], p[1], u - i), mix(p[N], p[N + 1], u - i), v - j);
+}
+static float exposure(float x, float z, float h, float dx, float dz, float up, float sx, float sy, float sz) {
+  float cosine = (sx * dx + sy + sz * dz) * up / sqrtf(sx * sx + sy * sy + sz * sz);
+  if (cosine <= 0)
+    return 0;
+  // A solar radius of 0.27 degrees gives progressively softer edges
+  // as the casting ridge recedes from the hillside receiving its shadow.
+  float lit = 1;
+  for (float k = 43; k < 15500; k = 1.095f * k + 19) {
+    float diff = h + sy * k - at(x + sx * k, z + sz * k);
+    lit = fminf(lit, range(-.009f, .014f, diff / k));
+    if (lit == 0)
+      break;
+  }
+  return lit * cosine;
+}
+// The two sun paths, sky visibility and vegetation share one linear
+// texture. Material tint, air and cloud shadows are applied on the GPU.
+static uint8_t channel(float v) { return (uint8_t)roundf(255 * sat(v)); }
+static void paint(float x, float z, float h, uint8_t *rgba) {
   float dx = (at(x - cell, z) - at(x + cell, z)) / (2 * cell);
   float dz = (at(x, z - cell) - at(x, z + cell)) / (2 * cell);
   float up = 1 / sqrtf(1 + dx * dx + dz * dz);
-  float sun = sqrtf(CROWN_SUN_X * CROWN_SUN_X + CROWN_SUN_Y * CROWN_SUN_Y + CROWN_SUN_Z * CROWN_SUN_Z);
-  float light = (CROWN_SUN_X * dx + CROWN_SUN_Y + CROWN_SUN_Z * dz) * up / sun;
-  float penumbra = 1;
-  for (float k = 54; k < 9340; k = 1.143f * k + 18) {
-    float d = h + CROWN_SUN_Y * k - at(x + CROWN_SUN_X * k, z + CROWN_SUN_Z * k);
-    penumbra = fminf(penumbra, range(-.036f, .048f, d / k));
-    if (penumbra == 0)
-      break;
-  }
+  float noon = exposure(x, z, h, dx, dz, up, CROWN_SUN_X, CROWN_SUN_Y, CROWN_SUN_Z);
+  float late = exposure(x, z, h, dx, dz, up, LOW_SUN_X, LOW_SUN_Y, LOW_SUN_Z);
   float bowl = 0;
-  for (int i = 0; i < 6; i++) {
-    float a = i * tau / 6.f;
-    float u = cosf(a), v = sinf(a);
-    float horizon = 0;
-    for (float t = 73; t < 2450; t *= 2.8f)
+  for (int i = 0; i < 8; i++) {
+    float angle = i * tau / 8;
+    float u = cosf(angle), v = sinf(angle), horizon = 0;
+    for (float t = 72; t < 6500; t *= 2.12f)
       horizon = fmaxf(horizon, (at(x + u * t, z + v * t) - h) / t);
     bowl += horizon / sqrtf(1 + horizon * horizon);
   }
-  float sky = .77f + .23f * up - .107f * bowl;
-  float broad = value(x * .00024f, z * .00027f);
-  float rockfall = .68f * value(.0021f * x, .0031f * z) + .32f * value(.0079f * x, .0085f * z);
-  float moisture = value(.000071f * x, .00012f * z);
-  float meadow = range(-.27f, .43f, broad + .52f * rockfall) * up;
-  float rock = range(1180, 1930, h + 384 * moisture + 256 * rockfall + 1160 * (1 - up));
-  float snow = range(2170, 2650, h + 435 * moisture + 355 * rockfall - 395 * light - 1720 * (1 - up));
-  snow *= range(.44f, .79f, up + .204f * rockfall);
-  float storm = range(-.55f, .24f, value(.000126f * x + 31, .000156f * z) + .53f * broad + .12f * rockfall);
-  float bounce = range(-.21f, .22f, light) * .05f;
-  float beam = (.34f + .66f * storm) * sat(light) * penumbra;
-  float strata = .83f + .28f * rockfall + .2f * sin(.0091f * h - .0018f * x + .0029f * z + 1.4f * broad);
-  float edge = floodplain(x, z) - 111 - 54 * rockfall - 49 * broad;
-  float flood = range(-15, 37, edge) + range(120, 2115, h);
-  float water = (1 - sat(flood)) * range(-103, -2, z > 0 ? z - 9087 : -z - 9378);
-  float heath = range(71, 297, h) * .37f + .63f;
-  static const float waters[] = {.139f, .247f, .324f};
-  static const float forest[] = {.058f, .099f, .057f}, fieldColour[] = {.233f, .275f, .113f};
-  static const float stone[] = {.257f, .224f, .201f}, ice[] = {.89f, .918f, .96f};
-#ifdef SKYBREAK_LOW_SUN
-  static const float direct[] = {1.85f, 1.31f, .773f}, fill[] = {.214f, .306f, .482f};
-#else
-  static const float direct[] = {1.28f, 1.12f, .92f}, fill[] = {.255f, .33f, .47f};
-#endif
-  for (int l = 0; l < 3; l++) {
-    float albedo = mix(forest[l], fieldColour[l], meadow) * (.80f + .15f * heath + .64f * rockfall);
-    albedo = mix(albedo, stone[l] * strata, rock);
-    albedo = mix(albedo, ice[l], snow);
-    float radiance = mix(albedo * (sky * fill[l] + direct[l] * (beam + bounce)), waters[l], water);
-    // The runtime decodes these channels as sRGB.
-    float linear = sat(radiance * .592f);
-    float t = linear > .0031308f ? 1.055f * powf(linear, 1.f / 2.4f) - .055f : linear * 12.92f;
-    rgb[l] = (uint8_t)roundf(sat(t) * 255);
-  }
+  float sky = sat(.68f + .32f * up - .088f * bowl);
+  float broad = value(.00044f * x, .00053f * z);
+  float stone = .69f * value(.00371f * x, .00288f * z) + .31f * value(.00991f * x, .01019f * z);
+  float needles = value(.000151f * x, .00021f * z);
+  float open = range(-.09f, .59f, broad + .41f * stone + .26f * needles);
+  float meadow = open * range(.73f, .956f, up);
+  float tree = range(1030, 1590, h + 1004 * (1 - up) + 253 * stone + 304 * needles);
+  // Snowline is independent of the time of day. Deep cut faces and
+  // southerly exposures shed much more than glacial accumulation bowls.
+  float snow = range(1740, 2180, h + 270 * needles + 239 * stone + 172 * dz * up - 1460 * (1 - up));
+  snow *= range(.34f, .72f, up + .17f * stone);
+  float biome = .218f + .083f * stone + .045f * needles + .234f * meadow;
+  biome = mix(biome, .674f + .044f * stone, tree);
+  biome = mix(biome, .985f, snow);
+  float d = hypotf(x, z);
+  float meanders = range(9160, 9520, fabsf(z)) * (1 - range(13800, 21000, d));
+  float river = meanders * (1 - range(87, 154, floodplain(x, z) + 16 * stone));
+  float water = fmaxf(coverage(x, z), river);
+  rgba[0] = channel(noon);
+  rgba[1] = channel(late);
+  rgba[2] = channel(sky);
+  rgba[3] = channel(mix(fmaxf(.135f, biome), .017f, water));
 }
 static void bake(void) {
 #pragma omp parallel for schedule(dynamic, 2)
@@ -229,17 +248,23 @@ static void bake(void) {
   }
 }
 int main(int argc, char **argv) {
-  if (argc != 3)
+  if (argc != 4)
     return 1;
+  TIFFSetTagExtender(registerGeo);
+  for (int north = 47; north <= 48; north++)
+    for (int west = 122; west <= 123; west++)
+      if (!importDEM(argv[3], north, west))
+        return 1;
   init();
 #pragma omp parallel for schedule(static)
   for (int i = 0; i < COUNT; i++) {
     float x = (i % N - N / 2) * cell, z = (i / N - N / 2) * cell;
-    if (x * x + z * z < 52400.f * 52400.f)
-      bed[i] = rock(x, z);
+    if (x * x + z * z > 73120.f * 73120.f)
+      continue;
+    float raw = inland(x, z);
+    wet[i] = raw < 0;
+    bed[i] = raw < 0 ? -raw - .01f : raw;
   }
-  for (int j = 0; j < 9; j++)
-    erode();
   bake();
   int top = 0;
   FILE *file = fopen(argv[1], "wb");
@@ -255,7 +280,7 @@ int main(int argc, char **argv) {
     }
   if (ferror(file) || fclose(file) != 0)
     return 1;
-  png_image image = {.version = PNG_IMAGE_VERSION, .width = W, .height = H, .format = PNG_FORMAT_RGB};
+  png_image image = {.version = PNG_IMAGE_VERSION, .width = W, .height = H, .format = PNG_FORMAT_RGBA};
   if (!png_image_write_to_file(&image, argv[2], 0, atlas, 0, NULL)) {
     fprintf(stderr, "%s\n", image.message);
     return 1;

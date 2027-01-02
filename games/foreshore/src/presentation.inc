@@ -106,10 +106,11 @@ static void entrance(void) {
   else if (chosen == SLALOM && book->time)
     textLeft(sans, "Match your best to save a ghost.", 844, 853, 30, 0, CREAM);
   action("{left} {right}  Carve", 93, 962, 33);
-  action("{tuck}  Hold to tuck", 448, 962, 33);
-  action("{slide}  Slide", 826, 962, 33);
-  action("{camera}  Race view", 1148, 962, 33);
-  textLeft(heavy, "GULL POINT", 1595, 983, 28, 3, CREAM);
+  action("{tuck}  Tuck", 389, 962, 33);
+  action("{slide}  Slide", 617, 962, 33);
+  action("{air_brake}  Air brake", 863, 962, 33);
+  action("{look_back}  Look back", 1183, 962, 33);
+  action("{camera}  Race view", 1537, 962, 33);
 }
 
 static void pressure(float value, float x, float y, float w, cw_color colour) {
@@ -185,6 +186,12 @@ static void speedo(void) {
 }
 #include "slalom.inc"
 static void advisory(const Race *run) {
+  if (run->airBrake > .094f) {
+    int y = run->mode == SLALOM ? 801 : 842;
+    slash(795, y, 311, 66, INK);
+    label(heavy, "AIR BRAKE", 960, y + 30, 31, 2, CREAM);
+    pressure(run->airBrake, 798, y + 66, 308, AQUA);
+  }
   float d;
   int car = coming(run, &d);
   float seconds = car < 0 ? 4 : d / (run->speed + 12 + car % 3);
@@ -195,6 +202,9 @@ static void advisory(const Race *run) {
     float dir = lane(car) < 0 ? 1 : -1;
     slash(786, 91, 332, 67, C(0x922f1de8));
     label(heavy, dir > 0 ? "PASS RIGHT" : "PASS LEFT", 960, 125, 31, 3, CW_WHITE);
+  } else if (run->lookBack) {
+    slash(819, 91, 268, 61, INK);
+    label(heavy, "LOOK BACK", 960, 121, 29, 2, CREAM);
   } else if (run->penalty > .18f) {
     slash(793, 87, 319, 62, INK);
     label(heavy, run->x > 0 ? "CARVE LEFT" : "CARVE RIGHT", 960, 118, 29, 3, CREAM);
@@ -216,9 +226,17 @@ static void points(void) {
     label(heavy, lensName[camera], 1785, 953, 26, 1, CREAM);
   }
   if (g.tow > .097f && !solo(&g)) {
-    slash(728, 931, 450, 76, INK);
-    label(heavy, "DRAFTING", 960, 959, 30, 3, AQUA);
-    pressure(g.tow, 781, 983, 351, AQUA);
+    // In the uphill view the rider whose wake we are using can fill
+    // the lower third of the screen. Keep the meter near the gap.
+    if (g.lookBack) {
+      slash(1593, 162, 267, 66, INK);
+      label(heavy, "DRAFTING", 1735, 186, 26, 2, AQUA);
+      pressure(g.tow, 1622, 208, 215, AQUA);
+    } else {
+      slash(728, 931, 450, 76, INK);
+      label(heavy, "DRAFTING", 960, 959, 30, 3, AQUA);
+      pressure(g.tow, 781, 983, 351, AQUA);
+    }
   }
   if (g.mode == SLALOM)
     showSplit();

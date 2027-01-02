@@ -44,7 +44,14 @@ typedef struct {
   bool wasSliding, passed, credited;
   TimeTrial trial;
   PackRace pack;
+  float airBrake, glance;
+  bool lookBack;
 } Race;
+enum { HOLD_TUCK = 1, HAND_SLIDE = 2, AIR_BRAKE = 4, LOOK_BACK = 8 };
+static inline uint8_t riderKeys(bool tuck, bool slide) {
+  return (tuck ? HOLD_TUCK : 0) | (slide ? HAND_SLIDE : 0);
+}
+void rideKeys(Race *race, float steer, uint8_t keys);
 static inline bool solo(const Race *r) { return r->mode == CRUISE || r->mode == SLALOM; }
 static inline bool motorRoad(const Race *r) { return !solo(r) && r->mode != PACK; }
 float road(float s);
@@ -78,7 +85,7 @@ typedef struct {
 static inline bool matchOver(const Match *m) { return m->wins == 2 || m->losses == 2; }
 void newMatch(Match *m, Race *run, int mode, int card);
 void nextHeat(Match *m, Race *run);
-void raceHeat(Match *m, Race *run, float steer, bool tuck, bool slide);
+void raceHeat(Match *m, Race *run, float steer, uint8_t keys);
 
 // The slowest legal speed is 7 m/s. Keep one unrounded analogue input
 // per tick and a complete physics checkpoint every two seconds. This
@@ -91,7 +98,7 @@ typedef struct {
   float steer[REPLAY_LIMIT];
   uint8_t buttons[REPLAY_LIMIT], event[REPLAY_LIMIT];
 } Recording;
-void recordRide(Recording *tape, Race *r, float steer, bool tuck, bool slide);
+void recordRide(Recording *tape, Race *r, float steer, uint8_t keys);
 void seekRide(const Recording *tape, Race *copy, int target, void (*trace)(const Race *));
 bool playRide(const Recording *tape, Race *copy);
 float railLead(const Recording *tape, float station);
@@ -108,7 +115,7 @@ typedef struct {
 } Drill;
 int recordGuide(Recording *tape, int guide);
 void startDrill(Drill *d, const Recording *tape, int guide, int mark, void (*trace)(const Race *));
-bool drillStep(Drill *d, const Recording *tape, float steer, bool tuck, bool slide);
+bool drillStep(Drill *d, const Recording *tape, float steer, uint8_t keys);
 
 // One key every 1.6 m keeps the complete line and four pose channels
 // in a single Cartwheel save slot. The timing splits keep full precision.
@@ -124,7 +131,15 @@ typedef struct {
 } RunLine;
 typedef struct {
   float s, x, lean, tuck, slide, rolling;
+  float airBrake, glance;
 } Ghost;
+// Two postures per byte. Keep the original line and its timing
+// data at the same offsets in the save file.
+typedef struct {
+  uint8_t samples[(LINE_STEPS + 2) / 2];
+} Posture;
+void recordPosture(Posture *p, const RunLine *line, const Race *before, const Race *after);
+void followPosture(const Posture *p, Ghost *rider);
 void startLine(RunLine *line, const Race *start);
 void recordLine(RunLine *line, const Race *before, const Race *after);
 bool validLine(const RunLine *line, int best);

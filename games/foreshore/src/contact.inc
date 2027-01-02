@@ -7,7 +7,7 @@ static float roadContact(P centre, P axis, P up, P point, P normal, bool wheel) 
   float radius = wheel ? .047f * sqrtf(fmaxf(0, 1 - skew * skew)) + .022f * fabsf(skew) : 0;
   return (dot(t3_vec3_sub(point, centre), normal) + radius) / dot(up, normal);
 }
-static float contactHeight(P centre, P axis, P up, bool wheel) {
+static float contactHeight(P centre, P axis, P up, bool wheel, P *surface) {
   float s = -centre.z, row = floorf(s), t = s - row;
   float x = road(row), bend = road(row + 1) - x;
   float u = (centre.x - x - t * bend) / .86f;
@@ -24,6 +24,8 @@ static float contactHeight(P centre, P axis, P up, bool wheel) {
         P normal = unit(cross(t3_vec3_sub(c, a), t3_vec3_sub(edge, a)));
         if (normal.y < 0)
           normal = mul(normal, -1);
+        if (surface)
+          *surface = normal;
         return roadContact(centre, axis, up, a, normal, wheel);
       }
       a = d;
@@ -38,48 +40,63 @@ static float contactHeight(P centre, P axis, P up, bool wheel) {
   float side = (far - h - lon) / .86f;
   float y = h + side * .86f * u + lon * t;
   P normal = unit(PT(-side, 1, lon - side * bend));
+  if (surface)
+    *surface = normal;
   return roadContact(centre, axis, up, PT(centre.x, y, centre.z), normal, wheel);
 }
-static float tyreHeight(P centre, P axis, P up) { return contactHeight(centre, axis, up, true); }
-static float maxHandGap, maxReach;
-// A planted glove is nearly a metre from the centre of the board.
-// Settle the nylon puck on its own road triangle. Distribute the small
-// correction across the forearm, then project the contact shadow there.
+static float tyreHeight(P centre, P axis, P up) { return contactHeight(centre, axis, up, true, NULL); }
+static float maxHandGap, maxReach, maxRimGap, maxRoll;
+// The glove has its own steering axis. Seat the actual face of the
+// nylon pad on the triangle beneath the palm, then distribute only
+// the necessary change in reach along the correct sleeve.
 static void plantHand(Rig *r, P origin, t3_quat frame, float slide) {
   r->puck = PT(-1200, 0, 0);
-  if (slide < .88f)
+  if (slide < .79f)
     return;
-  P *points = r->positions->array;
-  float bottom = .037f;
-  for (int k = 0; k < r->count; k++)
-    bottom = fminf(bottom, points[k].y);
-  if (bottom >= .037f)
+  int finger = r->hand[0].point.y < r->hand[1].point.y ? 0 : 1;
+  Palm pad = r->hand[finger];
+  if (pad.point.y > .091f)
     return;
-  P pad = PT(0, 0, 0);
-  int count = 0;
-  for (int k = 0; k < r->count; k++)
-    if (points[k].y <= bottom + .00051f) {
-      pad = add(pad, points[k]);
-      count++;
-    }
-  pad = mul(pad, 1.f / count);
-  P centre = add(origin, t3_vec3_apply_quat(pad, frame));
-  P up = t3_vec3_apply_quat(PT(0, 1, 0), frame);
-  float gap = contactHeight(centre, PT(0, 0, 0), up, false);
-  float lift = ease((.037f - bottom) / .036f) * fminf(.039f, fmaxf(-.039f, gap));
-  for (int k = 0; k < r->count; k++) {
-    if (points[k].y > .4f)
+  float pressure = ease((.091f - pad.point.y) / .088f);
+  P centre = add(origin, t3_vec3_apply_quat(pad.point, frame));
+  P up = t3_vec3_apply_quat(PT(0, 1, 0), frame), roadNormal = up;
+  float lift = contactHeight(centre, PT(0, 0, 0), up, false, &roadNormal);
+  // A canted board moves the contact point slightly sideways. One
+  // more projection catches the change of slope at a triangle join.
+  P landed = add(centre, mul(up, lift));
+  lift += contactHeight(landed, PT(0, 0, 0), up, false, &roadNormal);
+  lift = pressure * fminf(.039f, fmaxf(-.039f, lift));
+  t3_quat undo = {-frame.x, -frame.y, -frame.z, frame.w};
+  P surface = t3_vec3_apply_quat(roadNormal, undo);
+  P axis = cross(pad.normal, surface);
+  t3_quat to = t3_quat_normalize((t3_quat){axis.x, axis.y, axis.z, 1 + dot(pad.normal, surface)});
+  t3_quat settle = t3_quat_slerp(t3_quat_identity(), to, pressure);
+  P *v = r->positions->array;
+  t3_vec4 *n = r->normals->array;
+  P anchor = add(pad.point, PT(0, lift, 0));
+  for (int k = 0; k < pad.from; k++) {
+    if (r->skin[3 * k] != 2 + finger || v[k].y > .5f)
       continue;
-    P d = t3_vec3_sub(points[k], pad);
-    float radius = dot(d, d);
-    if (radius < .139f)
-      points[k].y += lift * ease((.139f - radius) / .124f);
+    P d = t3_vec3_sub(v[k], pad.point);
+    v[k].y += lift * ease((.139f - dot(d, d)) / .113f);
   }
-  r->puck = add(centre, mul(up, lift));
-  float edge = fabsf(centre.x - road(-centre.z));
-  if (slide > .9999f && edge < 4.21f && bottom < .00061f) {
-    maxHandGap = fmaxf(maxHandGap, fabsf(contactHeight(r->puck, PT(0, 0, 0), up, false)));
+  for (int k = pad.from; k < pad.to; k++) {
+    v[k] = add(anchor, t3_vec3_apply_quat(t3_vec3_sub(v[k], pad.point), settle));
+    P a = t3_vec3_apply_quat(PT(n[k].x, n[k].y, n[k].z), settle);
+    n[k].x = a.x;
+    n[k].y = a.y;
+    n[k].z = a.z;
+  }
+  P puck = add(centre, mul(up, lift));
+  if (pressure > .64f)
+    r->puck = puck;
+  if (slide > .9999f && fabsf(puck.x - road(-puck.z)) < 4.21f) {
+    maxHandGap = fmaxf(maxHandGap, fabsf(contactHeight(puck, PT(0, 0, 0), up, false, NULL)));
     maxReach = fmaxf(maxReach, fabsf(lift));
+    for (int k = pad.to - 58; k < pad.to - 30; k += 7) {
+      P edge = add(origin, t3_vec3_apply_quat(v[k], frame));
+      maxRimGap = fmaxf(maxRimGap, fabsf(contactHeight(edge, PT(0, 0, 0), up, false, NULL)));
+    }
   }
 }
 static float axleHeight(P centre, t3_quat board, t3_quat steer, int dir, float *tilt) {
@@ -93,6 +110,11 @@ static float axleHeight(P centre, t3_quat board, t3_quat steer, int dir, float *
 }
 static void setBoard(Rig *r, float s, float x, float angle, float lean, float slide, float travel) {
   t3_quat frame = boardFrame(s, x, angle);
+  // Carving loads the inside rail. The rider levels the deck as the
+  // wheels break free and the slide begins to run across the road.
+  float bank = -.094f * lean * (1 - .825f * slide);
+  maxRoll = fmaxf(maxRoll, fabsf(bank));
+  frame = t3_quat_multiply(frame, t3_quat_from_axis_angle(PT(0, 0, 1), bank));
   P origin = at(s, x, 0);
   t3_quat steer[2];
   float offset[2], tilt;

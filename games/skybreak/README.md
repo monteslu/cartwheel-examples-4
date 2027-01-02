@@ -1,5 +1,14 @@
 # Skybreak
 
+![From the summit toward the far bank in River Run](art/river-run.jpg)
+
+**River Run** is a 347 m race on Crownline. On the title screen, move
+down once from **Play** and choose **River Run**. Pick a view with
+Camera, change the light with Left or Right and switch between Assisted
+and Direct steering with Brake.
+
+[Ride the race and see the 2 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.58.0/skybreak-river-run-0.58.0.mp4) · [How to pass](#river-run) · [Controls](#riding)
+
 [Skim the stream](#stream-skim) · [Watch the run and both replays](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/skybreak-skim-0.57.0.mp4) · [Cross the bank](#bank-transfers) · [Watch a 24-second descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/skybreak-bank-transfer-0.56.0.mp4) · [Riding](#riding) · [Build and test](#build-and-test)
 
 ![Second turn above the city at Lower Bowl](art/volt-skyline.jpg)
@@ -1453,11 +1462,35 @@ bike an extra burst. Combine it with a spin for 700 points before multipliers.
 
 ![Silver on Cloudspire](art/style-finish.jpg)
 
+## River Run
+
+Press Pedal again to leave the start. Keep it held and tuck with Down.
+The blue bar fills in the slipstream. Watch the distance to red. You can
+try an early pass on the climb, or wait for the drop and pull alongside
+just before the water. Make a short move to either side when the gap
+falls below five metres. On the exposed side, steer back promptly.
+
+Red can draft you too. Hold the tuck once you're in front. Look for
+the two chequered flags above the water. The last 29 metres have a
+split display showing both riders. The first bike to reach the timing
+line wins, even in the air. The clock measures the crossing between
+simulation steps. The winning margin compares both bikes at that
+instant along the slope.
+
+* Tap Camera for three angles on the finish. Hold Display for a slow
+  motion replay of the final two seconds. Pedal returns to the result.
+* Tap Pedal on the result to race again. Back opens the full Crownline
+  descent in Trail. Back again returns to the title.
+* Your fastest winning time is saved separately for Assisted and Direct.
+  Practice, losses and crashes leave both records alone. The full Trail
+  descent has its own clock.
+
 ## Riding
 
 ![Skybreak title overlooking Cloudspire](art/launch.jpg)
 
-Choose **Play** to pick a route or **Settings** to adjust options. Leave the title idle for
+Choose **Play** to pick a route, **River Run** for a short head-to-head
+or **Settings** to adjust options. Leave the title idle for
 five seconds and the game rides Crownline in Trail for 18 seconds. Watch for
 the switch from Chase to Helmet on the climb and Shoulder after the landing.
 The Cloudspire race is next, then a four-rider Cup on Crownline.
@@ -1582,6 +1615,22 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+River Run follows a controller trace from the title to a close win,
+watches the replay and checks a fall, a loss, a cold reload and a second
+win on Direct. The rules test also moves the pass one tick later, which
+should lose by centimetres. The tour and film use the same controls.
+
+```sh
+node tests/skybreak-river-run.mjs webgpu --midday --full
+node tests/skybreak-river-run.mjs gl --shoulder
+node tests/skybreak-river-run.mjs webgpu --tour
+node tests/skybreak-river-run.mjs webgpu --film
+bash scripts/skybreak-river-run.sh
+```
+
+The film stays in `out/skybreak-river-run`. Only the title and a
+gameplay still feed the launcher.
 
 The bank transfer check follows a jump across Crownline, scrubs back
 to the same airborne pose, then reloads the record. Add `--tour` to
@@ -1762,19 +1811,32 @@ version checks the first crest and reopens the route. For the gallery,
 ride the outside fork and the first slide sequence as well.
 
 ```sh
-node tests/skybreak-divide.mjs webgpu --full
+node tests/skybreak-divide.mjs webgpu --valley --full
 node tests/skybreak-divide.mjs gl
 node tests/skybreak-highland.mjs webgpu --switch
 node tests/skybreak-slide.mjs gl --clean --switch
 bash scripts/skybreak-divide.sh
 ```
 
-The elevation samples and sunlight map ship in the cart. To rebuild
-both, follow the two commands at the top of
-[`skybreak-divide.c`](../../scripts/skybreak-divide.c). That program
-erodes a 35 m grid, traces shadows and samples the result along rays
-from the town centre. On the bike the camera moves through that
-landscape, with 48 sections covering the terrain out to 48 km.
+The horizon uses elevation data from the
+[USGS 3D Elevation Program, one arc-second survey](https://data.usgs.gov/datacatalog/data/USGS%3A35f9c4d4-b113-4c8d-8691-47c428c29a5b).
+The landscape adapts the eastern Puget Sound lowlands and the western
+Cascades to a fictional city. The course, its looping ridge and the
+central valley are original. Four tiles supply the relief beyond the
+outer districts. The projection joins the river to that terrain before
+tracing shadows and measuring how much sky each slope can see.
+
+The cart contains 1,478,400 heights in 48 sections out to about 70 km.
+One linear map stores the midday and evening light, sky visibility and
+surface type. In the distance, the amount of air between the rider and
+each ridge depends on its elevation as well as its distance.
+
+To reproduce both assets run `bash scripts/skybreak-survey.sh` from
+the repository root with a C11 compiler, OpenMP, libpng, libtiff, curl and
+sha256sum. It downloads the four pinned editions into a temporary
+directory and checks the digests. To use local tiles, pass a directory of
+`USGS_1_n47w122.tif`, `USGS_1_n47w123.tif`, `USGS_1_n48w122.tif` and
+`USGS_1_n48w123.tif`. Normal builds use only the checked-in maps.
 
 Run these commands from the repository root.
 
@@ -1838,11 +1900,9 @@ colour of the air at each elevation. The source for the cloud map is
 lines give the build commands for regenerating `assets/cumulus.png`
 with OpenMP and libpng. Normal cart builds use the checked-in map.
 
-Run `bash scripts/skybreak-sun.sh` to rebuild the evening sky,
-the illumination on the divide and the cloud shadows. The bake
-checks that all 1,478,400 terrain heights still match the midday
-ridge. It traces the sun through the same water density field
-that forms the clouds. The game projects the trail, the rider,
+Run `bash scripts/skybreak-sun.sh` to rebuild the evening sky and the
+cloud shadows. The bake traces the sun through the same water density
+field that forms the clouds. The game projects the trail, the rider,
 the valley floor and the city onto the resulting light map along
 the slant of the rays.
 

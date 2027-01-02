@@ -62,8 +62,10 @@ static void sedan(int i) {
   fascia(car, i);
   material(GLAZING);
   roof(car, true);
-  for (int sign = -1; sign <= 1; sign += 2)
+  for (int sign = -1; sign <= 1; sign += 2) {
     lamps(car, sign, .019f * car->style, true);
+    tailLens(car, sign, true);
+  }
   material(AUTO);
   mountBlades(i);
   for (int k = 0; k < 4; k++) {

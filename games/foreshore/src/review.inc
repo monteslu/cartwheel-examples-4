@@ -62,8 +62,7 @@ static void drillInput(void) {
   cameraInput();
   stick = steering();
   bool countdown = drill.state == COUNTDOWN;
-  bool moved = drillStep(&drill, &recording, stick, cw_action_pressed(0, buttons[2]),
-                         cw_action_pressed(0, buttons[3]));
+  bool moved = drillStep(&drill, &recording, stick, ridingButtons());
   Race *r = &drill.run;
   if (moved)
     skateTrace(r);

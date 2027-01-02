@@ -19,6 +19,8 @@
 static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
+static int riverBest;
+static bool enteringRiver;
 static int bestBalance, newManual, bestEdge, newEdge, bestGap, newGap;
 static int bestSlide, newSkid, bestSweep, bestTransfer, newTransfer, bestSkim, newSkim;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
@@ -245,7 +247,9 @@ static void draw(void *u, double dt) {
     else
       replayPanel();
   } else if (g.phase == SELECT) {
-    if (guide == 2)
+    if (g.river.active)
+      riverIntro();
+    else if (guide == 2)
       jumpMenu();
     else if (guide)
       ridingGuide();
@@ -268,12 +272,16 @@ static void draw(void *u, double dt) {
       box(960, 985, 610, 72, INK);
       prompt("Hold  {brake}  and tap  {jump}  for a closer look", 960, 970, 28);
     }
-    float remaining = wheelDistance(length(k)) - wheelDistance(g.s);
-    if (g.direct)
-      directMap();
-    breakawayHud();
-    sweepHud();
-    cliffHud();
+    float remaining = wheelDistance(g.river.active ? RIVER_FINISH : length(k)) - wheelDistance(g.s);
+    if (g.river.active)
+      riverHud();
+    else {
+      if (g.direct)
+        directMap();
+      breakawayHud();
+      sweepHud();
+      cliffHud();
+    }
     box(1685, 99, 370, 104, INK);
     snprintf(str, sizeof str, "%02d", (int)roundf(roadSpeed() * 3.6f));
     label(heavy, str, 1568, 86, roadSpeed() >= 27.65f ? 56 : 67, -1, CW_WHITE);
@@ -285,7 +293,9 @@ static void draw(void *u, double dt) {
     label(heavy, g.practice ? "PRACTICE" : str, 1751, 122, 23, 1, AQUA);
     bool sliding = !g.bike.airTicks && !g.rear &&
                    (g.driftTicks >= 5 || (g.skidTime && !g.landing && !g.washout && !g.setDown));
-    if (g.flip && g.spot != 1)
+    if (g.river.active && remaining < 29)
+      riverSplit();
+    else if (g.flip && g.spot != 1)
       flipTiming(1685, 215, 340);
     else if (g.transfer.flight || g.transfer.roll)
       transferHud();
@@ -559,6 +569,17 @@ static void begin(int players, void *u) {
   selectRoute(showcase < 0 ? CLOUDSPIRE : preview[showcase].route);
   showcase = -1;
 }
+// A title choice goes straight to the start line. Keep the normal
+// Play selection, attract reel and all seven route indices intact.
+static void chooseRiver(int item, void *u) {
+  (void)item;
+  (void)u;
+  showcase = 0;
+  cw_shell_start(1);
+  enteringRiver = true;
+  g.river.active = 1;
+  riverBest = riverRecord(records, directSelected);
+}
 static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
   (void)u;
   if (screen == CW_SHELL_TITLE) {
@@ -639,10 +660,35 @@ static void fixed(void *u, double dt) {
     return;
   if (g.phase == FALL && g.fallTicks < 72)
     g.fallTicks++;
+  // The title item is accepted on Pedal. The shell may begin the
+  // match inside this very update. Launch only on the next press.
+  if (enteringRiver) {
+    enteringRiver = false;
+    return;
+  }
   bool tap[10], held[10];
   for (int i = 0; i < 10; i++) {
     tap[i] = cw_action_just_pressed(0, button[i]);
     held[i] = cw_action_pressed(0, button[i]);
+  }
+  if (g.river.active && g.phase == SELECT && !tap[2]) {
+    if (tap[5]) {
+      selectRoute(CROWNLINE);
+      return;
+    }
+    if (tap[3]) {
+      directSelected ^= 1;
+      selectRoute(CROWNLINE);
+      g.river.active = 1;
+      riverBest = riverRecord(records, directSelected);
+    }
+    if (tap[0] != tap[1])
+      lateLight ^= 1;
+    if (tap[6])
+      cameraMode = (cameraMode + 1) % VIEWS;
+    if (tap[0] != tap[1] || tap[3] || tap[6])
+      hitSound(PAWL, .42f, .97f, 0);
+    return;
   }
   if (jumpButtons(tap))
     return;
@@ -704,7 +750,7 @@ static void fixed(void *u, double dt) {
     } else if (held[3] || held[0] != held[1]) {
       seekRide(g.tick + (held[3] ? -3 : held[1] ? 1 : -1));
     }
-  } else if (g.phase == FALL && tap[8] && approachTick >= 0) {
+  } else if (g.phase == FALL && tap[8] && !tap[2] && approachTick >= 0) {
     finishHidden = finishShot = 0;
     resumeApproach();
     hitSound(PAWL, .51f, 1.38f, 0);
@@ -750,13 +796,18 @@ static void fixed(void *u, double dt) {
       stopBeds();
       podiumTime = finishHidden = finishShot = 0;
       checkpoint = (Ride){0};
-      reset(&g, g.route, true);
+      bool river = g.river.active;
+      if (river)
+        startRiverRun(&g);
+      else
+        reset(&g, g.route, true);
       if (mode == CUP_MODE)
         startCup(&g);
       if (mode == SPRINT_MODE)
         startSprint(&g, selectedSprint);
       if (mode == TRAIL_MODE) {
-        startTrail(&g);
+        if (!river)
+          startTrail(&g);
         g.direct = directSelected;
         g.jersey = jerseyRank(records, g.route, g.direct);
         g.paint = fittedPaint();
@@ -794,7 +845,7 @@ static void fixed(void *u, double dt) {
     outlookInput(held, tap, look);
     if (g.trail && !g.scope && tap[9] && g.bike.airTicks)
       startTrailFlip(&g, steer);
-    else if (g.trail && !g.jump.id && !g.scope && tap[9] && challenge(&g)) {
+    else if (g.trail && !g.river.active && !g.jump.id && !g.scope && tap[9] && challenge(&g)) {
       hitSound(PAWL, .42f, 1.55f, 0);
       cw_input_rumble(0, .08f, .26f, 65);
     }
@@ -882,6 +933,16 @@ static void fixed(void *u, double dt) {
         g.phase = RACING;
         g.jump.rolled = ROLLOUT;
         screenJump();
+      }
+    } else if (g.river.active) {
+      if (atLine()) {
+        newBest = storeRiver(records, &g);
+        riverBest = riverRecord(records, g.direct);
+        if (newBest)
+          cw_shell_save_commit();
+        bool won = g.phase == FIRST;
+        hitSound(PAWL, .63f, won ? 1.81f : .81f, 0);
+        cw_input_rumble(0, won ? .54f : .28f, .24f, 155);
       }
     } else if (g.trail) {
       newBest = storeTrail(records, &g);
@@ -972,6 +1033,8 @@ static void init(void *u) {
                                  .prompts_setting = true,
                                  .game_save_size = sizeof(RecordBook),
                                  .game_save_version = 3,
+                                 .title_items = {"River Run"},
+                                 .title_item = chooseRiver,
                                  .start = begin,
                                  .menu_update = menu,
                                  .font = heavy,
@@ -981,6 +1044,11 @@ static void init(void *u) {
   records = cw_shell_game_save();
   best = records->best;
   countSprints();
+  cw_debug_i32("game.river", &g.river.active);
+  cw_debug_i32("game.riverTime", &g.river.time);
+  cw_debug_i32("game.riverBest", &riverBest);
+  cw_debug_i32("game.riverPasses", &g.river.passes);
+  cw_debug_f32("game.riverGap", &g.river.margin);
   cw_debug_i32("game.sprint", &g.sprint);
   cw_debug_i32("game.sprintTime", &sprintClock);
   cw_debug_i32("game.sprintBest", &sprintBest);

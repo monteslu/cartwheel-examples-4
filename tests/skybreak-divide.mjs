@@ -8,6 +8,7 @@ import { checkWorld } from './lib/skybreak-frame.mjs';
 
 const gpu = process.argv[2] || 'webgpu';
 const all = process.argv.includes('--full');
+const midday = process.argv.includes('--midday');
 const root = ROOT + '/out/skybreak-divide/';
 mkdirSync(root, { recursive: true });
 const cart = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak-divide' });
@@ -35,7 +36,7 @@ async function sample(key, level = 0) {
   assert.equal(s.mode, 5);
   assert.equal(s.phase, 1);
   assert.equal(s.scope, level);
-  const file = root + 'view-' + key + '-' + gpu + '.png';
+  const file = root + (midday ? 'day-' : 'view-') + key + '-' + gpu + '.png';
   await cart.shot(file);
   if (level < 2) checkWorld(file);
   console.log(
@@ -71,6 +72,17 @@ async function survey(key, turn) {
     if (i) await ride(48, { ...brake, right: true });
     still(await sample(key + '-seven-' + i, 3));
   }
+  if (key === 'summit' && process.argv.includes('--valley')) {
+    // The course loses altitude through the frame. Follow the arc from
+    // the river past the inner districts at the foot of the headland.
+    await ride(58, { ...brake, down: true });
+    for (let i = 0; i < 7; ++i) {
+      if (i) await ride(49, { ...brake, right: true });
+      still(await sample('basin-' + i, 3));
+    }
+    await tap('south', brake);
+    still(await sample('basin', 1));
+  }
   await ride(87, pedal);
   const rolling = await sample(key + '-resume');
   assert.ok(rolling.velocity > 0 && rolling.distance > stopped.distance);
@@ -79,6 +91,12 @@ async function survey(key, turn) {
 try {
   await ride(15);
   for (const key of ['south', 'left', 'up', 'up', 'l']) await tap(key);
+  if (midday) {
+    await tap('west');
+    assert.equal((await read()).guide, 1);
+    await tap('right');
+  }
+  assert.equal((await read()).sunset, +!midday);
   await ride(103, pedal);
   await sample('start');
   await ride(350, pedal);

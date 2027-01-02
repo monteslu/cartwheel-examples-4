@@ -317,9 +317,20 @@ static void powerslide(Race *r, bool slide, bool tuck) {
 }
 
 #include "pack.inc"
-void ride(Race *r, float steer, bool tuck, bool slide) {
+void ride(Race *r, float steer, bool tuck, bool slide) { rideKeys(r, steer, riderKeys(tuck, slide)); }
+void rideKeys(Race *r, float steer, uint8_t keys) {
   if (r->phase != RIDING)
     return;
+  bool slide = keys & HAND_SLIDE;
+  bool stand = (keys & AIR_BRAKE) && !slide;
+  bool tuck = (keys & HOLD_TUCK) && !stand;
+  r->lookBack = keys & LOOK_BACK;
+  r->glance += ((float)r->lookBack - r->glance) * (r->lookBack ? .153f : .193f);
+  r->airBrake += ((float)stand - r->airBrake) * (stand ? .121f : slide ? .297f : .158f);
+  if (r->glance < .0001f)
+    r->glance = 0;
+  if (r->airBrake < .0001f)
+    r->airBrake = 0;
   r->ticks++;
   if (r->notice > 0)
     r->notice--;
@@ -338,6 +349,9 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
   float v = r->speed;
   float gravity = 1.45f + 5 * (grade(r->s) - grade(r->s + 1));
   float drag = v * v * (.0053f - .0034f * r->tuck) * (1 - (r->mode == PACK ? .779f : .61f) * r->tow);
+  // The rider opens out above the slipstream. A brief check on a
+  // straight trades speed for room without kicking the board sideways.
+  drag += .00462f * v * v * r->airBrake * (1 - r->slide);
   float edge = easeIn((fabsf(r->x) - 3.286f) / .719f);
   r->penalty = edge;
   if (edge > .32f)
@@ -462,7 +476,7 @@ float railLead(const Recording *tape, float station) {
   }
   return 3.56f;
 }
-void recordRide(Recording *tape, Race *r, float steer, bool tuck, bool slide) {
+void recordRide(Recording *tape, Race *r, float steer, uint8_t keys) {
   int tick = r->ticks;
   if (!tick)
     for (int i = 0; i < SWEEPS; i++)
@@ -471,10 +485,10 @@ void recordRide(Recording *tape, Race *r, float steer, bool tuck, bool slide) {
     if (tick % CHECKPOINT == 0)
       tape->state[tick / CHECKPOINT] = *r;
     tape->steer[tick] = steer;
-    tape->buttons[tick] = tuck + 2 * slide;
+    tape->buttons[tick] = keys;
     tape->length = tick + 1;
   }
-  ride(r, steer, tuck, slide);
+  rideKeys(r, steer, keys);
   if (r->x < -1.19f)
     for (int i = 0; i < SWEEPS; i++)
       for (int k = 0; k < OFFSETS; k++)
@@ -488,8 +502,7 @@ bool playRide(const Recording *tape, Race *copy) {
   int tick = copy->ticks;
   if (tick >= tape->length || copy->phase != RIDING)
     return false;
-  int keys = tape->buttons[tick];
-  ride(copy, tape->steer[tick], keys & 1, keys & 2);
+  rideKeys(copy, tape->steer[tick], tape->buttons[tick]);
   return true;
 }
 
@@ -555,7 +568,7 @@ static void demonstrate(Race *r, Recording *tape) {
   else if (r->drift > 0)
     brake = true;
   if (tape)
-    recordRide(tape, r, steer, true, brake);
+    recordRide(tape, r, steer, riderKeys(true, brake));
   else
     ride(r, steer, true, brake);
 }
@@ -596,7 +609,7 @@ void startDrill(Drill *d, const Recording *tape, int guide, int mark, void (*tra
   *d = (Drill){.state = COUNTDOWN, .countdown = COUNT_IN, .guide = guide, .mark = mark, .tries = tries};
   seekRide(tape, &d->run, mark - COUNT_IN, trace);
 }
-bool drillStep(Drill *d, const Recording *tape, float steer, bool tuck, bool slide) {
+bool drillStep(Drill *d, const Recording *tape, float steer, uint8_t keys) {
   Race *r = &d->run;
   if (d->state == COUNTDOWN) {
     // Near the start, hold the launch pose for the missing approach
@@ -609,7 +622,7 @@ bool drillStep(Drill *d, const Recording *tape, float steer, bool tuck, bool sli
   if (d->state != IN_CONTROL)
     return false;
   bool approaching = d->guide == LEFT_PASS && traffic(5, r->ticks) >= r->s - 2.382f;
-  ride(r, steer, tuck, slide);
+  rideKeys(r, steer, keys);
   if (r->phase != RIDING) {
     d->state = r->phase == WON ? COMPLETED : TRY_AGAIN;
   } else if (d->guide == LEFT_PASS) {

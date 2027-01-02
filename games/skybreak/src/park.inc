@@ -135,5 +135,6 @@ static void makePark(void) {
   // A daylight change keeps the trails but replaces the solar map.
   // Rebind even when the material and the path network were cached.
   cw_surface_set_texture(parkMaterial, "sbcrown", "shade", cityShade);
+  cw_surface_set_texture(parkMaterial, "sbcrown", "air", valleyAir);
   lightLand("sbcrown");
 }

@@ -3,7 +3,7 @@
 export const name = 'sbmist';
 export const params = {
   layers: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
-  sun: 'vec3',
+  sun: 'vec4', // Direction to the sun and reciprocal atlas column count.
 };
 
 export function surface({ TSL, p, caster }) {
@@ -60,7 +60,13 @@ export function surface({ TSL, p, caster }) {
       // light leaking between adjacent atlas tiles at grazing angles.
       const layer = point.y.mul(3).add(3).toVar();
       const low = min(5, floor(layer)).toVar();
-      const uv = point.xz.mul(55.5).add(56).div(112).add(vec2(heart.w, low)).div(vec2(5, 7)).toVar();
+      const uv = point.xz
+        .mul(47.5)
+        .add(48)
+        .div(96)
+        .add(vec2(heart.w, low))
+        .mul(vec2(p.sun.w, 1 / 7))
+        .toVar();
       const a = texture(p.layers, uv).level(0);
       const b = texture(p.layers, uv.add(vec2(0, 1 / 7))).level(0);
       const sample = mix(a, b, layer.sub(low)).toVar();
@@ -70,7 +76,7 @@ export function surface({ TSL, p, caster }) {
       point.addAssign(direction);
     });
     const opacity = transmission.oneMinus().toVar();
-    const silver = pow(max(0, dot(ray, p.sun)), 7)
+    const silver = pow(max(0, dot(ray, p.sun.xyz)), 7)
       .mul(0.63)
       .add(1);
     return vec4(light.mul(silver).div(max(0.0001, opacity)), opacity);

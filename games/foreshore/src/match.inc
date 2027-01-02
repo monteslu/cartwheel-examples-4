@@ -13,9 +13,9 @@ static void startHeat(int card) {
 }
 // Return true for lead-in ticks whose controls and feedback belong to
 // the starter. The regular riding feedback takes over on the signal.
-static bool stepHeat(float steer, bool tuck, bool slide) {
+static bool stepHeat(float steer, uint8_t keys) {
   int roll = match.roll;
-  raceHeat(&match, &g, steer, tuck, slide);
+  raceHeat(&match, &g, steer, keys);
   keepFrame();
   if (roll) {
     skateTrace(&g);

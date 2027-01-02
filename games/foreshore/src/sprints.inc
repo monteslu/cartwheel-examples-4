@@ -35,7 +35,7 @@ void newMatch(Match *m, Race *r, int mode, int card) {
   r->mode = mode == PRO ? PRO : OPEN;
   nextHeat(m, r);
 }
-void raceHeat(Match *m, Race *r, float steer, bool tuck, bool slide) {
+void raceHeat(Match *m, Race *r, float steer, uint8_t keys) {
   if (!m->heat || r->phase != RIDING)
     return;
   if (m->roll) {
@@ -52,7 +52,7 @@ void raceHeat(Match *m, Race *r, float steer, bool tuck, bool slide) {
     return;
   }
   float first = r->s, second = r->rival, line = sectors[m->sector].line;
-  ride(r, steer, tuck, slide);
+  rideKeys(r, steer, keys);
   if (r->phase != TRAFFIC && r->phase != SHOULDER) {
     if (r->s < line && r->rival < line)
       return;

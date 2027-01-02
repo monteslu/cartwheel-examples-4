@@ -208,7 +208,7 @@ static void groundStrip(float s, float x, float b) {
   groundPoint(s + 1, b);
   groundPoint(s + 1, x);
 }
-enum { FIRST = -40, SECTION = 40, COUNT = (FINISH + 90 - FIRST + SECTION - 1) / SECTION };
+enum { FIRST = -160, SECTION = 40, COUNT = (FINISH + 90 - FIRST + SECTION - 1) / SECTION };
 static t3_object *sections[COUNT];
 static t3_object *pavement[COUNT];
 static t3_object *gantry[SPRINTS];
@@ -217,9 +217,13 @@ static t3_object *gantry[SPRINTS];
 static void course(void) {
   for (int i = 0; i < COUNT * SECTION + 3; i++)
     guardBase[i] = surfaceHeight(FIRST + i - 1, 4.256f);
-  seed = 274;
+  seed = 0x1c749bc3u;
   for (int part = 0; part < COUNT; part++) {
     int m = FIRST + part * SECTION;
+    // Keep the original forest on the race course. The three extra
+    // sections uphill of the start only come into view looking back.
+    if (m == -40)
+      seed = 274;
     parent = sections[part] = mount((t3_object *)world, 0, 0, 0);
     material(ROAD);
     for (int i = m; i < m + SECTION; i++)
@@ -298,6 +302,8 @@ static float rollOut(Race *r, int ticks) {
   r->slide *= 1 - rise;
   r->plant *= 1 - rise;
   r->tuck *= 1 - ease(seconds / .481f);
+  r->airBrake *= 1 - ease(seconds / .421f);
+  r->glance *= 1 - ease(seconds / .286f);
   r->rival += distance * .835f;
   r->rivalX += (-1.93f - r->rivalX) * settle;
   r->blue.rolling += distance * .835f;
@@ -379,6 +385,7 @@ static void view(const Race *run, int title) {
       wipeMarks();
   }
   bool rain = run->mode == SQUALL;
+  bool rear = run->lookBack && run->phase == RIDING && title < 0 && !replay.active && !finishCam.active;
   setWeather(rain, time);
   shower.count = 0;
   shower.mesh->base.visible = false;
@@ -389,7 +396,7 @@ static void view(const Race *run, int title) {
   for (int i = 0; i < CARS; i++) {
     float t = traffic(i, run->ticks);
     place(cars[i], t, lane(i), 0);
-    cars[i]->visible = motorRoad(run) && t > run->s - 24 && t < run->s + 310;
+    cars[i]->visible = motorRoad(run) && t > run->s - (rear ? 310 : 24) && t < run->s + 310;
     rollCar(i, t);
     if (cars[i]->visible)
       runWipers(i, time, rain);
@@ -405,11 +412,11 @@ static void view(const Race *run, int title) {
   int gate = match.heat ? match.sector : SPRINTS - 1;
   for (int j = 0; j < SPRINTS; j++) {
     float away = sectors[j].line - s;
-    gantry[j]->visible = j == gate && away < 492 && away > (rail ? -407 : -10);
+    gantry[j]->visible = j == gate && away < 492 && away > (rail || rear ? -407 : -10);
   }
   for (int part = 0; part < COUNT; part++)
     sections[part]->visible =
-        FIRST + part * SECTION + SECTION > s - (rail ? 407 : 10) && FIRST + part * SECTION < s + 492;
+        FIRST + part * SECTION + SECTION > s - (rail || rear ? 407 : 10) && FIRST + part * SECTION < s + 492;
   bool pack = run->mode == PACK;
   static const char *patch[RIDERS] = {"rival", "racer", "gold", "violet", "mint"};
   for (int j = 0; j < RIDERS; j++) {
@@ -450,11 +457,14 @@ static void view(const Race *run, int title) {
     steer += (side - steer) * slide;
     float angle = slipAngle(steer, slide) + (rival ? pose->yaw * (1 - slide) : 0);
     int tick = run->phase == RIDING && !pack ? run->ticks - (rival ? 9 : 0) : -1;
-    float effort = pack ? (local ? 1 - salute : 1) : 0;
-    float look = member ? member->look : .59f * tanhf(73 * curve(s + run->speed * .66f)) + .28f * steer;
+    float effort = (pack ? 1 : .79f) * (local ? 1 - salute : 1);
+    float look =
+        member ? member->look : .59f * tanhf(73 * curve(distance + run->speed * .66f)) + .28f * steer;
+    float brake = local ? run->airBrake : echo ? ghost.rider.airBrake : 0;
+    float glance = local ? run->glance : echo ? ghost.rider.glance : 0;
     float phase = run->ticks * (.118f + .00609f * j) + j * 1.913f;
     motion(r, tuck, slide, steer, side, tick, local ? salute : 0, rival && kits[j].goofy, look,
-           member ? member->reach : 0, effort, phase);
+           member ? member->reach : 0, effort, phase, brake, glance);
     setBoard(r, distance, x, angle, steer, slide, rolling);
     footprint(patch[j], x, echo ? -1000 : distance, -angle);
   }
@@ -628,6 +638,45 @@ static void view(const Race *run, int title) {
     pitch = (y - aim) / fmaxf(.24f, range);
     roll = 0;
   }
+  if (rear) {
+    // Place the lens in front of the board. Look uphill over the
+    // leading shoulder, keeping enough clearance for an overtaking
+    // board, a car roof, or the gate on either side.
+    float gapToBlue = run->rival - s;
+    float pair = motorRoad(run) ? ease((gapToBlue - .811f) / 1.543f) * ease((5.88f - gapToBlue) / 2.27f) : 0;
+    float extent = 3.79f + 1.296f * pair;
+    float move = s + extent;
+    float lateral = fmaxf(-3.46f, fminf(3.46f, run->x + .601f));
+    float clear = 0;
+    for (int i = 0; i < (pack ? PACK_RIVALS : solo(run) ? 0 : 1); i++) {
+      float ahead = (pack ? run->pack.member[i].s : run->rival) - s;
+      float side = (pack ? run->pack.member[i].x : run->rivalX) - run->x;
+      float overlap = ease((2.07f - fabsf(side)) / 1.56f);
+      clear = fmaxf(clear, ease((ahead + .12f) / 2.31f) * ease((6.55f - ahead) / 2.93f) * overlap);
+    }
+    if (motorRoad(run)) {
+      for (int i = 0; i < CARS; i++) {
+        float gap = traffic(i, run->ticks) - move;
+        float overlap = ease((3.68f - fabsf(lateral - lane(i))) / 2.22f);
+        clear = fmaxf(clear, ease((14 - fabsf(gap)) / 9) * overlap);
+      }
+    }
+    if (run->mode == SLALOM) {
+      for (int i = 0; i < GATES; i++) {
+        clear = fmaxf(clear, .62f * ease((6.81f - fabsf(gates[i].station - move)) / 5.25f));
+      }
+    }
+    x = road(move) + lateral;
+    z = -move;
+    y = surfaceHeight(move, lateral) + 1.64f + 1.32f * clear + .317f * run->airBrake;
+    float dx = road(s) + run->x - x;
+    yaw = atan2f(dx, -extent);
+    pitch =
+        (y - surfaceHeight(s, run->x) - .895f - .135f * run->airBrake) / hypotf(extent, dx) + .054f * pair;
+    span = 62.5f + 4 * clear;
+    pan = .054f;
+    roll = -.035f * run->lean;
+  }
   eye->base.up = PT(roll * cosf(yaw), 1, roll * sinf(yaw));
   eye->fov = span;
   t3_camera_update_projection_matrix(eye);
@@ -637,7 +686,7 @@ static void view(const Race *run, int title) {
   cw_surface_set_float(sea, "fscoast", "seconds", time);
   t3_renderer_reset_bindings(render);
   t3_renderer_set_size(render, w, h);
-  projectSun(at(s + 7, 0, 1));
+  projectSun(at(s + (rear ? -5 : 7), 0, 1));
   roadShadows(run);
   // A replay seek can skip an entire vehicle. Its hidden wheels have
   // no world transforms yet and would give the road a zero-length
@@ -661,7 +710,7 @@ static void view(const Race *run, int title) {
     speed = rail || finishCam.paused ? 0 : speed * .5f;
   if (practice.lesson)
     speed = practice.state == TRYING ? speed / (practice.lesson == LESSON_SLIDE ? 3 : 2) : 0;
-  expose(w, h, (heading(s) - yaw) * .5f, .108f, speed, 1.077f);
+  expose(w, h, rear ? 0 : (heading(s) - yaw) * .5f, .108f, speed, 1.077f);
 }
 static void shutdownGame(void *u) {
   (void)u;

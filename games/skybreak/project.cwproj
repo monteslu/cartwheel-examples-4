@@ -9,6 +9,6 @@ export.windows-x64.platform = "windows-x64"
 export.macos-arm64.platform = "macos"
 export.android-arm64.platform = "android-arm64"
 author = "Luis Montes"
-description = "Ride seven mountain trails above a river city, reefs and glaciers. Follow your guide in Trail, race four bikes in the Cup, match tricks in Copycat or chase 28 gold times in Sprint."
+description = "Race the red jersey to a mountain stream in River Run. Ride seven descents in Trail, challenge the Cup field or chase 28 gold times in Sprint."
 art = art
 players = 1

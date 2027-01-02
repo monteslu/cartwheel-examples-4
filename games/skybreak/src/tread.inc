@@ -11,14 +11,15 @@ static t3_material *landMaterial(const char *name, int albedo, t3_texture *field
                                             {"focus", CW_SURFACE_FLOAT},   {"wind", CW_SURFACE_FLOAT},
                                             {"contact", CW_SURFACE_VEC4},  {"roll", CW_SURFACE_VEC4}};
   enum { COMMON = 8 };
-  static cw_surface_param crown[COMMON + 3];
+  static cw_surface_param crown[COMMON + 4];
   if (paths) {
     memcpy(crown, params, COMMON * sizeof *params);
     crown[COMMON] = (cw_surface_param){"paths", CW_SURFACE_TEXTURE};
     crown[COMMON + 1] = (cw_surface_param){"shade", CW_SURFACE_TEXTURE};
     crown[COMMON + 2] = (cw_surface_param){"mapBox", CW_SURFACE_VEC4};
+    crown[COMMON + 3] = (cw_surface_param){"air", CW_SURFACE_TEXTURE};
   }
-  int count = COMMON + (paths ? 3 : albedo == SOIL ? 2 : 0);
+  int count = COMMON + (paths ? 4 : albedo == SOIL ? 2 : 0);
   if (!cw_surface_register(
           &(cw_surface_desc){.name = name, .params = paths ? crown : params, .param_count = count}))
     CW_FATAL("Could not register terrain surface");

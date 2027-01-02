@@ -34,6 +34,33 @@ void recordLine(RunLine *line, const Race *before, const Race *after) {
     line->ticks = after->ticks;
 }
 
+// A 1.6 m line segment lasts at least two simulation ticks. The
+// shoulder posture fits in a nibble alongside each existing key,
+// leaving all earlier record positions unchanged on upgrade.
+void recordPosture(Posture *p, const RunLine *line, const Race *before, const Race *after) {
+  if (line->count < 2 || line->count > LINE_STEPS + 1)
+    return;
+  int i = line->count - 1;
+  float at = (float)(i * FINISH) / LINE_STEPS;
+  if (at <= before->s || at > after->s)
+    return;
+  float t = (at - before->s) / (after->s - before->s);
+  int brake = (int)roundf(3 * blend(before->airBrake, after->airBrake, t));
+  int glance = (int)roundf(3 * blend(before->glance, after->glance, t));
+  int shift = (i & 1) * 4;
+  int mask = 15 << shift;
+  p->samples[i / 2] = (p->samples[i / 2] & ~mask) | ((brake | (glance << 2)) << shift);
+}
+static int stanceAt(const Posture *p, int i) { return (p->samples[i / 2] >> ((i & 1) * 4)) & 15; }
+void followPosture(const Posture *p, Ghost *rider) {
+  float at = clamp(rider->s * (LINE_STEPS / (float)FINISH), 0, LINE_STEPS);
+  int i = (int)at;
+  if (i == LINE_STEPS)
+    i--;
+  int a = stanceAt(p, i), b = stanceAt(p, i + 1);
+  rider->airBrake = blend(a & 3, b & 3, at - i) / 3;
+  rider->glance = blend(a >> 2, b >> 2, at - i) / 3;
+}
 static int timeAdded(const RunLine *line, int count) {
   int ticks = 0;
   for (int i = 0; i < count; i++)

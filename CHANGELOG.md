@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.58.0
+
+**Skybreak** adds River Run to the title screen. Draft behind the red
+jersey, pull alongside and race through the flags above the ford.
+The split display tracks both riders over the last 29 metres. Crossings
+are timed between simulation steps. Each steering setting saves its own
+fastest win. The 347 m race and full Trail records are independent.
+
+Crownline now curves around a deeper valley. The river towns reach
+into the basin beneath the far cliff. Elevation samples adapted from
+the USGS 3D Elevation Program extend the view to about 70 km.
+The same terrain carries both sun angles. The cliff and the streets
+below it now share the same light and haze.
+
+**Foreshore** adds air braking and a rear view. Hold the left shoulder
+to rise out of a tuck and open your stance. Hold the right to check
+the pack. Riders’ boots stay planted as the board leans. The wet
+road reflects following cars in the rear view.
+
+[Skybreak race and replay](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.58.0/skybreak-river-run-0.58.0.mp4) · [Foreshore in the rain](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.58.0/foreshore-stance-0.58.0.mp4)
+
 ## 0.57.0
 
 **Skybreak** adds Stream Skim on Crownline. Hold Jump at the water

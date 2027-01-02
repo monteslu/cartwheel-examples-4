@@ -142,14 +142,14 @@ static void bumper(const Car *car, int side) {
         0xd36526, 6);
   }
 }
-static void plate(int index) {
-  const float z = 2.235f, y = .412f;
+static void plate(int index, int facing) {
+  const float z = facing > 0 ? 2.235f : -2.159f, y = facing > 0 ? .412f : .516f;
   coating = TYRE;
-  block(0, y, z - .013f, .227f, .064f, .011f, 0x141115);
+  block(0, y, z - facing * .013f, .227f, .064f, .011f, 0x141115);
   coating = LINING;
   block(0, y, z, .218f, .059f, .003f, 0xf4e2b6);
-  block(-.19f, y, z + .004f, .027f, .059f, .002f, 0x255278);
-  block(-.19f, y + .007f, z + .008f, .014f, .016f, .001f, 0xfdd584);
+  block(-facing * .19f, y, z + facing * .004f, .027f, .059f, .002f, 0x255278);
+  block(-facing * .19f, y + .007f, z + facing * .008f, .014f, .016f, .001f, 0xfdd584);
   // Four digits and a county stripe on each plate.
   const int fleetNo[] = {7734, 8651, 3620, 2984, 7093, 8532, 9146};
   const unsigned char digits[] = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111};
@@ -164,21 +164,25 @@ static void plate(int index) {
     for (int j = 0; j < 7; j++)
       if (digits[number % 10] & (1 << j)) {
         const float *g = stroke[j];
-        block(x + g[0], y + g[1], z + .004f, g[2], g[3], .002f, 0x262432);
+        block(facing * (x + g[0]), y + g[1], z + facing * .004f, g[2], g[3], .002f, 0x262432);
       }
   }
-  block(.026f, y, z + .004f, .011f, .005f, .002f, 0x824331);
+  block(facing * .026f, y, z + facing * .004f, .011f, .005f, .002f, 0x824331);
   for (int side = -1; side <= 1; side += 2)
-    rod(PT(side * .177f, y + .042f, z), PT(side * .177f, y + .042f, z + .009f), .005f, .005f, 0x282326, 6);
+    rod(PT(side * .177f, y + .042f, z), PT(side * .177f, y + .042f, z + facing * .009f), .005f, .005f,
+        0x282326, 6);
 }
+#include "tailgate.inc"
 static void fascia(const Car *car, int index) {
   float lift = .019f * car->style;
   grille(car, lift);
   for (int side = -1; side <= 1; side += 2) {
     bumper(car, side);
     lamps(car, side, lift, false);
-    coating = LAMP;
-    block(side * .575f, .682f, -2.112f, .173f, .063f, .019f, 0xab1910);
+    rearPanel(car, side);
+    tailLens(car, side, false);
+    rearLight(car, side);
   }
-  plate(index);
+  plate(index, 1);
+  plate(index, -1);
 }

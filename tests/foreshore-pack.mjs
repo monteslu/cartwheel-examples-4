@@ -138,6 +138,8 @@ for (const gpu of hosts.length ? hosts : ['gl', 'webgpu']) {
     if (first) continue;
     await rideTo(h, input, tick, route.length * 6);
     const win = await check('packWin', result, true);
+    console.log(gpu, 'sole gap and displacement', win['game.soleGap'], win['game.soleShift']);
+    console.log(gpu, 'puck rim gap, board roll', win['game.rimGap'], win['game.deckRoll']);
     console.log(
       gpu,
       'wheel gap, slide puck lift and gap',
@@ -147,6 +149,8 @@ for (const gpu of hosts.length ? hosts : ['gl', 'webgpu']) {
     );
     assert(win['game.wheelGap'] < 0.001);
     assert(win['game.handGap'] < 0.0005 && win['game.handAdjust'] > 0.0004);
+    assert(win['game.soleGap'] < 0.0003 && win['game.soleShift'] > 0.001);
+    assert(win['game.rimGap'] < 0.002 && win['game.deckRoll'] > 0.08);
     assert(win['game.distance'] - win['game.rival'] > 2.5);
     // Two changes of position in one bend, then the last charge
     // from fourth to first in under three seconds.

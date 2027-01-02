@@ -38,11 +38,30 @@ static P finishCamera(float s, float angle, float *facing, float *pitch) {
   P normal = uphillNormal(s, slope);
   float sweep = finishShot == 1 ? 2.26f + .39f * u : finishShot == 2 ? .31f + .2f * u : 1.04f + .28f * u;
   float side = mountainSide();
+  if (g.river.active && !finishShot) {
+    // Shoot back across both flying bikes, with the valley behind them.
+    // Leave just enough fore-aft offset to clear the timing pole.
+    sweep = 2.21f - .37f * u;
+    side = -side;
+  }
   P arm = add(mul(down, cosf(sweep)), lateral(angle, -side * sinf(sweep)));
   float distance = finishShot == 1 ? 4.95f : finishShot == 2 ? 2.82f : 3.96f - .26f * u;
   float rise = finishShot == 1 ? 2.94f - .65f * u : finishShot == 2 ? 1.46f : 1.34f - .34f * u;
   P aim = add(player->position, mul(normal, finishShot == 2 ? 1.09f : .88f));
-  P lens = add(player->position, add(mul(normal, rise), mul(arm, distance)));
+  P axis = player->position;
+  if (g.river.active) {
+    // For a close finish, frame the two wheelbases together. The red
+    // rider can still be climbing the jump as the player descends.
+    float gap = fabsf(g.river.margin);
+    float pair = 1 - turnProgress((gap - 1.83f) / 3.35f);
+    P red = add(ground(g.rival, g.duel.line), PT(0, g.guide.height, 0));
+    P offset = mul(difference(red, player->position), .5f * pair);
+    aim = add(aim, offset);
+    axis = add(axis, offset);
+    distance += ((finishShot == 2 ? 2.41f : .84f) + .68f * gap) * pair;
+    rise += (.37f + .22f * gap) * pair;
+  }
+  P lens = add(axis, add(mul(normal, rise), mul(arm, distance)));
   P ray = difference(aim, lens);
   float horizontal = hypotf(ray.x, ray.z);
   float turn =

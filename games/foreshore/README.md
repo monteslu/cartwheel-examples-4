@@ -1,5 +1,7 @@
 # Foreshore
 
+[Watch a wet race decided by 55 cm](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.58.0/foreshore-stance-0.58.0.mp4) · [Air braking and looking back](#set-up-a-pass)
+
 [Race the Pack](#race-from-the-back-of-the-pack) · [Watch the chase](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/foreshore-pack-0.57.0.mp4) · [Race a sprint match](#race-a-sprint-match) · [Watch the three heats and step through a 22 cm finish at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/foreshore-preview-sprints.mp4)
 
 ![Drawing level with 60 metres left on the coast road](art/pursuit.jpg)
@@ -56,11 +58,21 @@ Use left or right on the title screen to pick a class. In Open, press **North** 
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
 | North face button | Toggle Open and Squall on the title screen. During a run, switch between Chase, Trucks and High. |
 | East face button | Switch between Open and Pack on the title screen. During a run, return to the title. |
+| Left shoulder | Stand into the wind to slow down on a straight |
+| Right shoulder | Look back up the road while you hold it |
 | Start | Pause |
 
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
+
+## Set up a pass
+
+Hold **Left shoulder** to rise out of your tuck and spread your arms. Try it in Cruise first. A short squeeze at speed buys a little space before a tight bend. Keep holding **South** and release the shoulder to tuck again. A hand slide takes priority over the air brake.
+
+Hold **Right shoulder** to check the line behind you, then release it to return to your chosen view. Steering stays relative to the board. The warning for an oncoming car still takes priority. In Slalom, you can look back at your saved line after passing it.
+
+![Checking the four other riders with 50 metres left in a Pack race](art/look-back.jpg)
 
 ## Race from the back of the pack
 
@@ -187,6 +199,10 @@ tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
 node tests/foreshore-pack.mjs
+node tests/foreshore-stance.mjs
+node tests/foreshore-stance.mjs --pack
+node tests/foreshore-stance.mjs --slalom
+node tests/foreshore-stance.mjs --duel
 node tests/foreshore-squall.mjs
 node tests/foreshore-pursuit.mjs
 node tests/foreshore-sprints.mjs
@@ -201,6 +217,10 @@ node tests/cart-version.mjs foreshore
 ```
 
 The simulation test rides all six classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+
+The stance test wins Squall with two bursts of air braking, seeks back to the second one and releases the brake in practice. It checks that a slide overrides braking in Cruise. The extra runs check a five-rider finish, Slalom posture after reloading a saved line and a shoulder check during a two-board slide.
+
+Regenerate the steering and brake inputs with `tests/foreshore-rules.sh stance > tests/foreshore-stance.inputs`. Use `node tests/foreshore-stance.mjs webgpu --film` to record the uncut 6,425-point race in `out/gate/foreshore/stance-webgpu.mp4`. After the WebGPU Pack stance test, `scripts/foreshore-make-art.sh --controls` updates just the title and look-back still.
 
 The Pack test wins in 20.85 seconds, checks the riders and their shadows after stepping back through a replay, takes over the last bend, loses the lead on a second run and checks a retry from the shoulder. Pass `--from-cart=/path/to/older/foreshore.wasc` to verify an upgrade with a saved Squall win. Regenerate the controls with `tests/foreshore-rules.sh pack > tests/foreshore-pack.inputs`. Use `node tests/foreshore-pack.mjs webgpu --film` to record one continuous race and replay in `out/gate/foreshore/pack-webgpu.mp4`.
 
@@ -238,7 +258,7 @@ The starting mesh is the [CC0 cyclist by tevy](https://tevy.dev/models/cyclist).
 python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/skate.bin
 ```
 
-The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The baker also writes `skate-joints.bin` so each Pack rider can turn their head, shift their knees and balance with their arms. The board has a concave maple deck, steering trucks and four rotating wheels. Each truck tilts independently to put both tyres on the road triangles beneath them.
+The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The baker also writes `skate-joints.bin` with joint pivots and rigid transforms so the boots, helmet, knee guards and glove pucks hold their shape between poses. Each rider loads the concave maple deck through their feet. The deck rolls on its bushings while each truck tilts independently to put both tyres on the road triangles beneath them. During a slide, the puck follows the face of the road while the sleeve bends with the arm.
 
 The water reflects a second view of the islands, lantern, boats and piers from below sea level. Watch the passenger ferry threading the channel from the Rail camera. Its wake follows the hull and its cabin lights break up on the ripples. Ten separate ridges and sea stacks change position against one another as the road descends. The buildings and moorings share a shadow map across the inlet. The nearer shadow map follows both riders and the galvanized barriers through the bends.
 

@@ -2,7 +2,7 @@
 // D-pad and right stick now move the camera at a constant screen speed.
 // Leave the aim alone on release so the player can watch the valley.
 static bool canLookOut(void) {
-  return g.trail && g.phase == RACING && !g.bike.airTicks && g.bike.speed <= .045f;
+  return g.trail && !g.river.active && g.phase == RACING && !g.bike.airTicks && g.bike.speed <= .045f;
 }
 static void outlookInput(const bool *held, const bool *tap, cw_vec2 look) {
   if (!held[3] || !canLookOut()) {

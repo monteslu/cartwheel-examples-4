@@ -631,6 +631,7 @@ static void forest(int end) {
 #include "course.inc"
 // Build each short finish once with its feet on the sloped trail.
 // The riders can still see the finish with the instruments off.
+#include "streamers.inc"
 static t3_object *finishGate[SPRINTS];
 static void shortFinishes(void) {
   material(PLAIN);
@@ -660,6 +661,7 @@ static void shortFinishes(void) {
     }
     finishGate[i] = flush();
   }
+  riverFinish();
 }
 static void ridge(int length) {
   mountainRange(length);
@@ -2012,6 +2014,7 @@ static void view(void) {
     skyReflection(i, fabsf(s - (patchId[i] + .5f) * METRES));
   for (int i = 0; i < SPRINTS; ++i)
     finishGate[i]->visible = g.sprint == i + 1;
+  timeRiver();
   for (unsigned i = 0; i < bandCount; i++) {
     Band *band = &bands[i];
     band->mesh->visible = !(hideDisplay && i >= signsBegin && i < signsEnd) && band->highest > y - 2450 &&

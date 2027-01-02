@@ -123,6 +123,16 @@ for (const gpu of hosts.length ? hosts : ['gl', 'webgpu']) {
     await rideTo(h, input, t, route.length * 6);
     const victory = await check('wetFinish', { ...won, ...dry }, true);
     assert(victory['game.wheelGap'] < 0.0003);
+    assert(victory['game.soleGap'] < 0.0003 && victory['game.soleShift'] > 0.001);
+    assert(victory['game.handGap'] < 0.0005 && victory['game.rimGap'] < 0.002);
+    assert(victory['game.deckRoll'] > 0.08);
+    console.log(
+      gpu,
+      'wet tyre, sole, palm and rim gaps',
+      ...['wheelGap', 'soleGap', 'handGap', 'rimGap', 'handAdjust', 'deckRoll'].map(
+        (key) => victory['game.' + key],
+      ),
+    );
     await play(96);
     await check('wetSalute', { ...won, ...dry }, true);
     if (!previous) {

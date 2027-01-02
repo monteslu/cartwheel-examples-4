@@ -48,11 +48,14 @@ typedef struct {
   RunLine line;
   int rainBest, rainScore, rainWins;
   int packBest, packScore, packWins;
+  Posture posture;
 } Records;
 _Static_assert(offsetof(Records, rainBest) == 5728, "Keep the pre-Squall save layout intact");
 _Static_assert(offsetof(Records, packBest) == 5740, "Keep Squall records in their original position");
+_Static_assert(offsetof(Records, posture) == 5752, "Keep Pack records in their original position");
 _Static_assert(sizeof(Records) <= CW_SHELL_GAME_SAVE_MAX, "Foreshore saved line exceeds the save slot");
 static RunLine attempt;
+static Posture attemptPosture;
 static struct {
   Ghost rider;
   int ready, enabled, shown, delta, notice;
@@ -74,17 +77,18 @@ static void paceGhost(void) {
     return;
   }
   ghost.rider = followLine(&book->line, g.ticks);
+  followPosture(&book->posture, &ghost.rider);
   ghost.delta = lineDelta(&book->line, &g);
   // Fade on approach so a ghost never hides the player, the next
   // timing post, or the low camera during a close overtake.
-  float lead = ghost.rider.s - g.s;
+  float lead = (ghost.rider.s - g.s) * (g.lookBack ? -1 : 1);
   float reach = hypotf(lead, ghost.rider.x - g.x);
   float fade = fminf((reach - .619f) / 1.307f, (lead + 1.199f) / 1.416f);
   fade = fminf(fade, (127 - lead) / 29.f);
   fade = fminf(fade, (book->line.ticks - g.ticks) / 29.f);
   ghost.opacity = .436f * fmaxf(0, fminf(1, fade));
   ghost.shown = ghost.opacity > .009f;
-  float target = ghost.shown ? fminf(1, ghost.opacity * 3.6f) : 0;
+  float target = ghost.shown && !g.lookBack ? fminf(1, ghost.opacity * 3.6f) : 0;
   ghost.view += .092f * (target - ghost.view);
 }
 static int bestTime(int mode) {
@@ -100,6 +104,7 @@ static void saveResult(void) {
     if (!oldBest || time < oldBest || (time == oldBest && !ghost.ready)) {
       book->time = time;
       book->line = attempt;
+      book->posture = attemptPosture;
       ghost.ready = validLine(&book->line, time);
       memcpy(book->split, g.trial.split, sizeof book->split);
     }
@@ -132,7 +137,7 @@ static void saveResult(void) {
 #include "world.inc"
 #include "coastal_audio.inc"
 static cw_font heavy, sans;
-static cw_action buttons[8];
+static cw_action buttons[10];
 #define ORANGE C(0xff682aff)
 #define INK C(0x170f24d9)
 static void label(cw_font f, const char *str, float x, float y, float size, float space, cw_color c) {
@@ -169,7 +174,7 @@ static void begin(int players, void *u) {
   match = (Match){0};
   finishCam.active = 0;
   replay.active = replay.guide = replay.first = recording.length = finishTicks = practiceFinish = 0;
-  maxHandGap = maxReach = maxWheelGap = 0;
+  soleGap = soleShift = maxHandGap = maxReach = maxWheelGap = maxRimGap = maxRoll = 0;
   oldBest = award = delta = 0;
   menuAxis = 0;
   lensTicks = 0;
@@ -209,13 +214,20 @@ static void startRun(void) {
   match = (Match){0};
   finishCam.active = 0;
   replay.active = replay.guide = replay.first = recording.length = finishTicks = practiceFinish = 0;
-  maxHandGap = maxReach = maxWheelGap = 0;
+  soleGap = soleShift = maxHandGap = maxReach = maxWheelGap = maxRimGap = maxRoll = 0;
   oldBest = award = delta = 0;
   lensNotice = 0;
   raceClass(&g, chosen);
   resetGhost();
-  if (chosen == SLALOM)
+  if (chosen == SLALOM) {
+    attemptPosture = (Posture){0};
     startLine(&attempt, &g);
+  }
+}
+static uint8_t ridingButtons(void) {
+  return riderKeys(cw_action_pressed(0, buttons[2]), cw_action_pressed(0, buttons[3])) |
+         (cw_action_pressed(0, buttons[8]) ? AIR_BRAKE : 0) |
+         (cw_action_pressed(0, buttons[9]) ? LOOK_BACK : 0);
 }
 static float steering(void) {
   // Give analogue steering more travel near centre. Digital directions
@@ -326,22 +338,24 @@ static void readControls(void) {
     return;
   }
   cameraInput();
-  bool tuck = cw_action_pressed(0, buttons[2]), slide = cw_action_pressed(0, buttons[3]);
+  uint8_t keys = ridingButtons();
+  bool tuck = keys & HOLD_TUCK, slide = keys & HAND_SLIDE;
   float previousStation = g.s;
   float previousGap = g.rival - g.s;
   if (match.heat) {
-    if (stepHeat(stick, tuck, slide))
+    if (stepHeat(stick, keys))
       return;
   } else if (practice.lesson) {
     if (!practiceStep(&practice, &g, stick, tuck, slide))
       return;
   } else if (g.mode == SLALOM) {
     Race before = g;
-    recordRide(&recording, &g, stick, tuck, slide);
+    recordRide(&recording, &g, stick, keys);
     recordLine(&attempt, &before, &g);
+    recordPosture(&attemptPosture, &attempt, &before, &g);
     paceGhost();
   } else
-    recordRide(&recording, &g, stick, tuck, slide);
+    recordRide(&recording, &g, stick, keys);
   skateTrace(&g);
   if (g.mode != PACK && (g.ticks == 13 || g.ticks == 29))
     impact(KICK, .42f, g.ticks == 13 ? 1.03f : .88f);
@@ -395,6 +409,8 @@ static void readControls(void) {
     cw_input_rumble(0, .396f, .11f, 92);
   else if (tapped)
     cw_input_rumble(0, .112f, .18f, 38);
+  else if (g.airBrake > .18f && (keys & AIR_BRAKE) && g.ticks % 8 == 0)
+    cw_input_rumble(0, .205f * g.airBrake * g.speed / 34, .071f * g.airBrake, 65);
   else if (g.mode != PACK && (g.ticks == 13 || g.ticks == 29))
     cw_input_rumble(0, .134f, .081f, 52);
   else if (g.slide > .71f && g.ticks % 9 == 0 && (g.drift < 8 || g.drift > 19))
@@ -420,8 +436,9 @@ static void init(void *u) {
   (void)u;
   cw_project_load_input();
   cw_quality_full_resolution(true);
-  const char *actions[] = {"left", "right", "tuck", "slide", "back", "camera", "ghost", "drill"};
-  for (int i = 0; i < 8; i++)
+  const char *actions[] = {"left",   "right", "tuck",  "slide",     "back",
+                           "camera", "ghost", "drill", "air_brake", "look_back"};
+  for (int i = 0; i < 10; i++)
     buttons[i] = cw_action_find(actions[i]);
   heavy = cw_font_load("fonts/Lato-BlackItalic.ttf", &(cw_font_desc){.sdf_padding = 8});
   sans = cw_ui_font_sans();
@@ -484,6 +501,10 @@ static void init(void *u) {
   cw_debug_f32("game.wheelGap", &maxWheelGap);
   cw_debug_f32("game.handGap", &maxHandGap);
   cw_debug_f32("game.handAdjust", &maxReach);
+  cw_debug_f32("game.soleGap", &soleGap);
+  cw_debug_f32("game.soleShift", &soleShift);
+  cw_debug_f32("game.rimGap", &maxRimGap);
+  cw_debug_f32("game.deckRoll", &maxRoll);
   cw_debug_i32("game.hasGhost", &ghost.ready);
   cw_debug_i32("game.ghostOn", &ghost.enabled);
   cw_debug_i32("game.ghostShown", &ghost.shown);
@@ -508,6 +529,13 @@ static void init(void *u) {
   cw_debug_i32("game.reason", &practice.fault);
   cw_debug_i32("game.transition", &lensTicks);
   cw_debug_f32("game.stick", &stick);
+  cw_debug_f32("game.airBrake", &g.airBrake);
+  cw_debug_f32("game.glance", &g.glance);
+  cw_debug_f32("game.drillBrake", &drill.run.airBrake);
+  cw_debug_f32("game.reviewBrake", &replay.run.airBrake);
+  cw_debug_f32("game.reviewGlance", &replay.run.glance);
+  cw_debug_f32("game.ghostBrake", &ghost.rider.airBrake);
+  cw_debug_f32("game.ghostGlance", &ghost.rider.glance);
   cw_debug_f32("game.lowView", &lensWeight[1]);
   cw_debug_f32("game.highView", &lensWeight[2]);
   cw_debug_i32("game.wins", &book->wins[0]);

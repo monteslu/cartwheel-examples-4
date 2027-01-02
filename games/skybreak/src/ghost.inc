@@ -224,6 +224,23 @@ static bool storeTransfer(RecordBook *book, const Ride *r) {
 // per hour at rear-wheel exit, separately for each steering mode.
 enum { SKIM_FIRST = TRANSFER_FIRST + 2 * ROUTES };
 _Static_assert(SKIM_FIRST + 2 <= FLIP_STAMPS, "Reserve the slide and manual slots");
+// Winning times in thousandths. The unassisted event has its own mark.
+// Red crosses well inside a minute even with the longer approach.
+enum { RIVER_FIRST = SKIM_FIRST + 2 };
+_Static_assert(RIVER_FIRST + 2 <= FLIP_STAMPS, "Keep both river times outside the race recording");
+static int riverRecord(const RecordBook *book, int direct) {
+  return book->flips[NARROWS][RIVER_FIRST + !!direct];
+}
+static bool storeRiver(RecordBook *book, const Ride *bike) {
+  if (!bike->river.active || bike->phase != FIRST || bike->practice || bike->river.time <= 0 ||
+      bike->river.time > UINT16_MAX)
+    return false;
+  uint16_t *best = &book->flips[NARROWS][RIVER_FIRST + !!bike->direct];
+  if (*best && *best <= bike->river.time)
+    return false;
+  *best = (uint16_t)bike->river.time;
+  return true;
+}
 static int skimRecord(const RecordBook *book, const Ride *r) {
   return r->route == CROWNLINE ? book->flips[NARROWS][SKIM_FIRST + !!r->direct] : 0;
 }
@@ -355,6 +372,8 @@ static int trailRecord(const RecordBook *book, const Ride *bike) {
   return bike->direct ? (int)(book->direct[k] >> DIRECT_BITS) : book->trailStreak[k];
 }
 static bool storeTrail(RecordBook *book, const Ride *bike) {
+  if (bike->river.active)
+    return false;
   if (!bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
     return false;
   int k = bike->route, best = trailTime(book, bike);
@@ -369,7 +388,7 @@ static bool storeTrail(RecordBook *book, const Ride *bike) {
   return true;
 }
 static bool storeTrailStreak(RecordBook *book, const Ride *bike) {
-  if (!bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
+  if (bike->river.active || !bike->trail || bike->practice || bike->phase != FIRST || bike->tick <= 0)
     return false;
   int k = bike->route;
   if (bike->longest <= trailRecord(book, bike))

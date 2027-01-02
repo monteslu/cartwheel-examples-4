@@ -5,7 +5,8 @@ enum { TERRACE = 3072, DISTRICT = 4096, SHADOW_SPAN = TOWN_SPAN * 376 / 100 };
 // Reserve a strip of undevelopable ground under the rock before
 // placing the terraces. Rasterise the actual valley walls straight down,
 // independent of the direction or length of the afternoon shadows.
-enum { FOOTPRINT = 960, VALLEY_SPAN = TOWN_SPAN * 2, BEDROCK = 4 };
+// Cover the outermost residential lots at the original 8.125 m spacing.
+enum { FOOTPRINT = 1920, VALLEY_SPAN = TOWN_SPAN * 4, BEDROCK = 4 };
 static uint8_t escarpment[FOOTPRINT][FOOTPRINT];
 static bool underCliff(P p, float radius) {
   const float k = FOOTPRINT / (float)VALLEY_SPAN;
@@ -136,8 +137,10 @@ static void makeDistrict(void) {
 static void freeDistrict(void) {
   if (!citySky)
     return;
-  if (parkMaterial)
+  if (parkMaterial) {
     cw_surface_set_texture(parkMaterial, "sbcrown", "shade", NULL);
+    cw_surface_set_texture(parkMaterial, "sbcrown", "air", NULL);
+  }
   freeDivide();
   cw_surface_remove(citySky, "sbsky");
   cw_surface_remove(metro, "sbmetro");
@@ -716,6 +719,32 @@ static void beyondQuays(void) {
   }
 }
 
+// Neighbourhoods follow the roads and villages in the outer survey.
+// Several will be seen against the inside wall of the headland. Keep
+// grazing land between them and reserve each actual street address.
+static float centreHeight(P p) {
+  static const struct { float x, z, u, v, tilt, top; } centres[] = {
+      {439,-4248,468,726,.38f,482}, {1046,-4680,361,547,-.53f,347},
+      {1314,-5308,499,662,-.3f,626}, {1057,-5718,391,338,.71f,393},
+      {1706,-6635,766,480,.27f,348}, {2688,-4567,691,327,.12f,369},
+      {3519,-3942,347,832,.46f,297}, {3943,-4586,626,531,-.43f,434},
+      {-1703,-5187,539,716,.51f,395}, {-2148,-5690,568,357,.03f,269},
+      {-2983,-5898,596,618,.27f,505}, {-3691,-4794,433,661,-.6f,284},
+      {-4423,-3356,818,539,.92f,418}, {-3964,-1761,525,474,-.3f,319},
+      {-4977,1224,774,648,.61f,319}, {4986,812,575,731,.41f,294},
+  };
+  float peak=0;
+  for (unsigned j=0; j<sizeof centres/sizeof centres[0]; j++) {
+    float dx=p.x-centres[j].x, dz=p.z-centres[j].z;
+    if (fabsf(dx)>1400 || fabsf(dz)>1400)
+      continue;
+    float a=centres[j].tilt;
+    float d=hypotf((dx+a*dz)/centres[j].u,(dz-a*dx)/centres[j].v);
+    peak=fmaxf(peak,centres[j].top*turnProgress(1.1f-d));
+  }
+  return peak;
+}
+
 // The small river towns beyond the ring roads are visible as separate
 // settlements. Project the address back through the valley and county
 // registrations from sbsky. Stop well before the camera's far plane.
@@ -745,6 +774,15 @@ static void riverTowns(void) {
     float w = 10 + rnd() * 12, d = 7 + rnd() * 8;
     P alongLot = lateral(axis, w), acrossLot = along(axis, d);
     float height = (9 + 19 * rnd() + hill * (12 + 64 * rnd() * rnd())) * reach;
+    float core = centreHeight(base) * reach;
+    if (core > 18) {
+      float bias = rnd();
+      float rise = height + core * (.15f + .82f*bias*bias);
+      float width = 10 + 5*rnd() + 10*turnProgress(rise/351);
+      const unsigned finish[] = {0x5d7385,0x93afb0,0xbebbb0,0x546767,0xce997e,0x7e897d};
+      tower(base,width,rise,axis,t3_color_hex(finish[(int)(rnd()*6)]));
+      continue;
+    }
     if (height < 8 || !fitsSite(base, alongLot, acrossLot, true))
       continue;
     Tint roof = t3_color_hex((lot[4] << 16) + (lot[5] << 8) + lot[6]);

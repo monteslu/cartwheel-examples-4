@@ -1,3 +1,4 @@
+import { valleyAir } from './sbvalley.mjs';
 import { covered } from './sbsample.mjs';
 import { crossHill } from './sbwind.mjs';
 export const albedo = { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true, srgb: true };
@@ -67,7 +68,17 @@ export function relief({ TSL, p, base }, albedo, height, specular, ledges = null
   const depth = distance.mul(p.haze.w);
   const mist = smoothstep(9, 580, depth).mul(0.21).add(smoothstep(100, 2080, depth).mul(0.79));
   const mask = p.focus.mul(smoothstep(0, 25, distance).oneMinus()).oneMinus();
-  return { output: vec4(mix(color.mul(base.color.rgb).add(base.emissive), p.haze.rgb, mist), mask) };
+  const surface = color.mul(base.color.rgb).add(base.emissive);
+  if (ledges) {
+    // The cliff and the city beneath it share a single column of air.
+    // The upper grass can see the sun above a shaded riverbank.
+    const light = clamp(dot(view.negate(), p.sun), 0, 1);
+    const ground = positionWorld.xz.sub(p.mapBox.xy);
+    const h = positionWorld.y.sub(p.mapBox.z);
+    const land = valleyAir(TSL, p, p.shade, surface, distance, light, ground, h);
+    return { output: vec4(land, mask) };
+  }
+  return { output: vec4(mix(surface, p.haze.rgb, mist), mask) };
 }
 
 // The edges of the moving tread and the hillside meet in world space.

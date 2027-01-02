@@ -1,7 +1,7 @@
 #include "divide.h"
-// Preserve the true parallax out to 48 km. The sky pass scales the
+// Preserve the true parallax out to 70 km. The sky pass scales the
 // terrain about the eye so it fits the same clip range as the city.
-static const float countryScale = .179f;
+static const float countryScale = .123f;
 enum {
   DIVIDE_SPURS = 24,
   DIVIDE_RANGES = 2,
@@ -101,8 +101,8 @@ static void buildDivide(void) {
     mat->side = T3_DOUBLE_SIDE;
     if (!cw_surface_apply(mat, "sbdivide"))
       CW_FATAL("Cannot light the mountain divide");
-    const char *atlas = builtForSunset ? "alpenglow.png" : "divide.png";
-    cw_res_texture_set_srgb(atlas, true);
+    const char *atlas = "divide.png";
+    cw_res_texture_set_srgb(atlas, false);
     ridges = cw_res_load(atlas, CW_RES_TEXTURE);
     t3_texture *slope = cw_res_texture(ridges);
     slope->wrap_s = T3_REPEAT;

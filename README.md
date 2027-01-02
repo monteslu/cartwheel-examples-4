@@ -16,13 +16,19 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
-![Skimming a stream on one wheel above Crownline](games/skybreak/art/skim.jpg)
+![Chasing red from the summit of Crownline in River Run](games/skybreak/art/river-run.jpg)
+
+Choose **River Run** on the title screen for a 347 m head-to-head.
+Hold Pedal and Down to draft behind red, then move alongside on the
+descent. First across the flags beyond the water wins. Press the
+right shoulder button to change between Helmet, Shoulder and Chase.
+
+[Watch the 2 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.58.0/skybreak-river-run-0.58.0.mp4) · [Race controls](games/skybreak/README.md#river-run)
 
 On **Crownline**, choose **Trail** and follow the red jersey. As the
 stream comes into view, hold Jump when the marker reaches the green.
 Ride through on the rear wheel and release Jump to set the front wheel
-down. Press the right shoulder button to change views. Hold both
-shoulder buttons to watch the crossing at half speed.
+down. Hold both shoulder buttons to watch the crossing at half speed.
 
 [Watch Stream Skim](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.57.0/skybreak-skim-0.57.0.mp4) · [Cross the bank](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/skybreak-bank-transfer-0.56.0.mp4) · [Bank transfers](games/skybreak/README.md#bank-transfers) · [Big Air](games/skybreak/README.md#big-air) · [Riding guide](games/skybreak/README.md#riding)
 
@@ -35,7 +41,12 @@ the tyres meet the slope.
 
 ## Foreshore
 
-![Overtaking four riders on the descent to the lighthouse](games/foreshore/art/pack.jpg)
+![Checking the pack behind you on the descent to the lighthouse](games/foreshore/art/look-back.jpg)
+
+Hold the **left shoulder** to air brake on a straight. Hold the **right
+shoulder** to see who's on your tail. Release it to face the road again.
+
+[Watch two air brakes and five lead changes](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.58.0/foreshore-stance-0.58.0.mp4) · [Set up a pass](games/foreshore/README.md#set-up-a-pass)
 
 In **Open**, press **East** to race the Pack. Start in fifth, slip into
 Green’s draft and find a way through four riders before the lighthouse.

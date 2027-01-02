@@ -178,16 +178,12 @@ export function surface({ TSL, p, base, caster }) {
   // Coloured haze over the last rows of fields. The air is deeper
   // where we see along the plane, thinning above the distant hills.
   const terrain = horizon.mul(vec3(.301, .314, .32)).add(tintFar.mul(.487));
-  // The skyline must remain continuous across the texture seam. A
-  // broad chain has many smaller folds, all in angular coordinates.
-  const fold = (x, z) => TSL.sin(dot(level, vec2(x, z)));
-  const sweep = fold(9.44, -3.12).add(fold(6.9, 11.12).mul(.65)).toVar();
-  const crest = fold(19.8, 23.33).add(fold(32.6, -16).mul(.57)).add(fold(-77, 85).mul(.27));
-  const ridge = sweep.mul(.0032).add(crest.mul(.00179)).add(fold(216, -139).mul(.00032)).add(.002);
-  const veil = smoothstep(-.002, .046, dip.sub(lat)).oneMinus();
+  // The last measured ring subtends a dip of atan(1250 / 69928).
+  // The ridgelines themselves occlude the sky. Continue the distant
+  // plain under that ring without drawing a second crest over it.
   const haze = mix(tintFar, blue, cosine.mul(.38).add(.394));
-  const hillsFar = mix(terrain, haze, veil.mul(.76));
-  const sky = mix(clear, hillsFar, smoothstep(-.0025, .005, dip.sub(lat).add(ridge))).toVar();
+  const hillsFar = mix(terrain, haze, smoothstep(.021, .061, dip).oneMinus().mul(.76));
+  const sky = mix(clear, hillsFar, smoothstep(.02, .038, dip)).toVar();
   // Register the three aerial surveys by the bridges, stadium, park
   // and railway. There is only one coordinate for each address.
   const uv = point.div(p.mapBox.w).toVar();

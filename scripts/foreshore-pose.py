@@ -347,7 +347,11 @@ glass = (.06,.13,.197,2)
 class Parts:
     def __init__(self):
         self.points,self.normals,self.colors,self.indices = [],[],[],[]
+        self.rigid=[]
         self.count=0
+
+    def shell(self,start,bone):
+        self.rigid.append((start,self.count,PIVOTS.index(bone)))
 
     def add(self,p,n,c,idx):
         self.points.append(p)
@@ -470,6 +474,7 @@ def helmet(t,kit):
 def skate_shoe(t,kit,sign):
     """Cupsole, suede upper, padded collar, tongue and six pairs of eyelets."""
     suffix = "_L" if sign==1 else "_R"
+    shell_start=kit.count
     rot, offset=t["foot"+suffix]
     base=rot@joints["foot"+suffix]+offset
     calf, d=t["calf"+suffix]
@@ -519,11 +524,15 @@ def skate_shoe(t,kit,sign):
     kit.rings(A([skin(a,f,q) for f,q in [(.874,0),(.938,.005),(1,.005),(1.024,-.002),(.91,-.012)]]),
               [trim,trim,suede,ink,ink])
     # Ankles continue upward from the shoe into the shin guard.
+    kit.shell(shell_start,"foot"+suffix)
+    shell_start=kit.count
     kit.sleeve(base,top-base,rot[:,0],[
         (-.011,.031,.037,ink),(.021,.041,.042,ink),(.047,.045,.048,suede),
         (.063,.048,.052,ink),(.067,.052,.056,ink),(.075,.052,.056,trim),
         (.079,.05,.053,ink),(.104,.051,.053,suede),(.113,.048,.051,coal),
         (.133,.044,.047,coal),(.146,.021,.026,coal)])
+    kit.shell(shell_start,"foot"+suffix)
+    shell_start=kit.count
     # Reinforced heel and toe. Keep the upper's piping separate from
     # the rubber stripe to show the lip where the two pieces are sewn.
     b=np.linspace(pi-.81,pi+.81,21)
@@ -558,14 +567,19 @@ def skate_shoe(t,kit,sign):
             for a,b in zip(points,points[1:]):
                 kit.sleeve(a,b-a,rot[:,1],[(0,.0034,.0018,lace),(norm(b-a),.0034,.0018,lace)],8)
 
+    kit.shell(shell_start,"foot"+suffix)
 
 def gauntlet(kit,hand):
     sign,palm,axis,right,normal,elbow=hand
+    wrist_joint="hand_L" if sign==1 else "hand_R"
+    start=kit.count
     # Ribbed gauntlet, soft leather shell and four independent fingers.
     kit.sleeve(palm,palm-elbow,right,[
         (-.087,.041,.044,trim),(-.082,.044,.047,coal),(-.069,.043,.046,coal),
         (-.065,.043,.046,red),(-.061,.043,.046,red),(-.054,.042,.045,trim),
         (-.032,.04,.043,coal),(-.019,.038,.042,trim),(.007,.036,.037,coal)])
+    kit.shell(start,wrist_joint)
+    start=kit.count
     kit.sleeve(palm,axis,right,[
         (-.028,.029,.027,coal),(.003,.038,.031,trim),(.023,.045,.032,coal),
         (.066,.048,.032,coal),(.084,.043,.028,trim),(.094,.034,.012,coal)])
@@ -590,6 +604,7 @@ def gauntlet(kit,hand):
         (.018,.051,.049,coal),(.036,.053,.052,coal),(.039,.052,.052,trim),
         (.042,.049,.049,amber),(.045,.049,.049,bone),(.061,.048,.048,bone),
         (.064,.044,.044,bone),(.064,.001,.001,bone)],28)
+    kit.shell(start,wrist_joint)
 
 def impact_cap(kit, transforms, suffix):
     """Replaceable slider above each knee cup, with ribs and recessed fasteners."""
@@ -698,10 +713,12 @@ def arrange(stance):
     helmet_start=kit.count
     helmet(t,kit)
     helmet_end=kit.count
+    kit.shell(helmet_start,"head")
     limbs=[]
     for sign in (-1,1):
         start=kit.count
         impact_cap(kit,t,"_L" if sign==1 else "_R")
+        kit.shell(start,"calf_L" if sign==1 else "calf_R")
         limbs.append((start,kit.count,4 if sign==1 else 5))
         skate_shoe(t,kit,sign)
     for h in hands:
@@ -710,7 +727,23 @@ def arrange(stance):
         limbs.append((start,kit.count,2 if h[0]==1 else 3))
     weights=attachments(kit,guards_start,idx,helmet_start,helmet_end,limbs,t) if not stance else None
     geometry=tuple(np.concatenate(seq) for seq in (kit.points,kit.normals,kit.colors,kit.indices))
-    return (*geometry,weights)
+    return (*geometry,weights,kit.rigid)
+
+def orientation(base,target):
+    # Recover the exact orientation of each formed part around its
+    # joint. A cuff follows the forearm, while the palm has a separate
+    # axis and the contact surface of the slider must stay circular.
+    u,_,vt=np.linalg.svd(base.T@target)
+    r=(u@vt).T
+    assert np.linalg.det(r)>.9999
+    assert norm(base@r.T-target,axis=1).max()<.000001
+    w=.5*np.sqrt(1+np.trace(r))
+    assert w>.06
+    vector=A([r[2,1]-r[1,2],r[0,2]-r[2,0],r[1,0]-r[0,1]])/(4*w)
+    q=A([*vector,w])
+    q[abs(q)<1e-8]=0
+    assert abs(norm(q)-1)<1e-6
+    return q
 
 def bake(output):
     poses=[]
@@ -718,8 +751,11 @@ def bake(output):
     soles=[]
     pivots=[]
     for i,stance in enumerate(STANCES):
-        p,n,c,idx,links=arrange(stance)
-        if not i: weights=links
+        p,n,c,idx,links,parts=arrange(stance)
+        if not i:
+            weights=links
+            shells=parts
+        assert parts==shells
         transforms,_,_,hands=skeleton(**stance)
         pivots.append(pose_pivots(transforms))
         for r,d in transforms.values():
@@ -778,8 +814,13 @@ def bake(output):
             f.write(bytes(-f.tell()%4))
             assert f.tell()==start+(i+1)*stride
     with open(Path(output).with_name("skate-joints.bin"),"wb") as f:
-        f.write(struct.pack("<4sIII",b"FSJ1",len(p),len(PIVOTS),len(poses)))
+        f.write(struct.pack("<4sIIII",b"FSJ2",len(p),len(PIVOTS),len(poses),len(shells)))
         f.write((A(pivots)*[1,1,-1]).astype("<f4").tobytes())
+        for start,end,bone in shells:
+            f.write(struct.pack("<III",start,end,bone))
+            local=[(p[start:end]-centre[bone])*[1,1,-1] for (p,_),centre in zip(poses,pivots)]
+            turns=A([orientation(local[0],part) for part in local])
+            f.write(turns.astype("<f4").tobytes())
         f.write(weights.tobytes())
 
 if __name__ == "__main__":

@@ -28,9 +28,50 @@ function depth(TSL, q, bend) {
   ).toVar();
 }
 
-export function wetSeal({ TSL, p }, q, bend, face, albedo, stone, stencil, grain, street, sun, light) {
+// World-space drop arrivals. Each patch of road has its own clock
+// and each impact lands somewhere new. A leading ring refracts the
+// bright reflection, then a weaker trough follows it outwards.
+function impacts(TSL, p, q, pixel) {
+  const { vec2, texture, fract, floor, length, abs, smoothstep, max } = TSL;
+  const patches = vec2(q.x.mul(2.832).add(q.y.mul(0.918)), q.y.mul(2.832).sub(q.x.mul(0.918))).toVar();
+  const id = floor(patches);
+  const random = texture(p.grain, id.add(0.5).div(256)).level(0).toVar();
+  const storm = p.squall.y.mul(random.w.mul(1.19).add(0.754)).add(random.z);
+  const location = fract(random.xy.add(floor(storm).mul(vec2(0.6431, 0.3723))));
+  const v = fract(patches).sub(0.5).sub(location.sub(0.5).mul(0.429)).toVar();
+  const age = fract(storm).toVar();
+  const radius = length(v).toVar();
+  const phase = radius.sub(age.mul(0.402)).sub(0.014);
+  const width = pixel.mul(1.63).add(0.021);
+  const crest = smoothstep(0.001, width, abs(phase)).oneMinus();
+  const trough = smoothstep(0.001, width.mul(1.343), abs(phase.add(0.045))).oneMinus();
+  const fade = smoothstep(0.021, 0.511, age)
+    .oneMinus()
+    .mul(smoothstep(0.003, 0.028, pixel).oneMinus());
+  const impulse = crest.sub(trough.mul(0.471)).mul(fade).toVar();
+  return {
+    normal: v.div(max(radius, 0.024)).mul(impulse),
+    highlight: crest.mul(fade),
+  };
+}
+
+export function wetSeal(
+  { TSL, p },
+  q,
+  bend,
+  face,
+  albedo,
+  stone,
+  stencil,
+  grain,
+  street,
+  sun,
+  light,
+  slide,
+  pixel,
+) {
   const { positionWorld, vec2, vec3, dot, clamp, texture, max, smoothstep, mix, abs, pow } = TSL;
-  const water = depth(TSL, q, bend);
+  const water = depth(TSL, q, bend).mul(slide.mul(0.754).oneMinus());
   const disturbed = water.add(grain.x.mul(0.27)).add(grain.z.mul(0.16)).sub(stone.mul(0.29));
   const pool = smoothstep(0.26, 0.534, disturbed).toVar();
   const gloss = clamp(pool.mul(0.743).add(stencil.mul(0.173)).add(water.mul(0.311)), 0, 1);
@@ -43,14 +84,17 @@ export function wetSeal({ TSL, p }, q, bend, face, albedo, stone, stencil, grain
   const clip = smoothstep(0.422, 0.498, max(abs(delta.x), abs(delta.y))).oneMinus();
   const slope = q.mul(vec2(3.711, 0.793)).add(vec2(p.squall.y.mul(0.103), p.squall.y.mul(0.892)));
   const flow = texture(p.grain, slope.div(256)).rg.sub(0.5);
-  const ripples = texture(p.grain, q.mul(0.235).add(vec2(0, p.squall.y.mul(0.29)))).ba.sub(0.5);
+  const pulses = impacts(TSL, p, q, pixel);
+  const wind = vec2(q.x.mul(0.217).add(q.y.mul(0.067)), q.y.mul(0.217).sub(q.x.mul(0.067)));
+  const ripples = texture(p.grain, wind.add(flow.mul(0.143)).add(vec2(0, p.squall.y.mul(0.29)))).ba.sub(0.5);
   const rough = gloss.mul(0.82).oneMinus();
   const roughness = grain.xy
     .mul(0.039)
     .add(ripples.mul(0.022))
     .mul(rough)
     .add(ripples.mul(0.002))
-    .add(flow.mul(0.0045));
+    .add(flow.mul(0.0045))
+    .add(pulses.normal.mul(pool).mul(0.021));
   const uv = delta
     .add(0.5)
     .add(roughness.mul(vec2(0.64, 1.274)))
@@ -72,5 +116,7 @@ export function wetSeal({ TSL, p }, q, bend, face, albedo, stone, stencil, grain
   const clearCoat = gloss.mul(0.627).add(0.281).mul(fresnel.mul(0.799).add(0.265));
   const colour = albedo.mul(light).mul(stencil.mul(0.54).add(0.639)).mul(water.mul(0.353).oneMinus());
   const crossing = mix(colour, reflected, clamp(clearCoat, 0, 0.822));
-  return crossing.add(street.mul(gloss.mul(1.673).add(0.547)));
+  const ring = pulses.highlight.mul(pool);
+  const spray = vec3(0.035, 0.044, 0.056).add(street.mul(0.32)).mul(ring);
+  return crossing.add(street.mul(gloss.mul(1.673).add(0.547))).add(spray);
 }

@@ -1,7 +1,13 @@
 // Make a small volume atlas once per scene. Each column is a separate
 // turbulent air mass, each row a horizontal slice through that mass.
-enum { FIELDS = 5, LEVELS = 7, TILE = 112, ATLAS_W = FIELDS * TILE, ATLAS_H = LEVELS * TILE };
-static unsigned char mistMap[ATLAS_H][ATLAS_W][4];
+// At most 2700 m with at least 43 m between centres. All fields fit
+// in one 6336-pixel-wide texture, including the end of the longest ride.
+enum { MAX_WISPS = (2700 + 120) / 43 + 1, LEVELS = 7, TILE = 96 };
+typedef struct {
+  P center;
+  float width, height, depth, slant;
+  int flip;
+} Wisp;
 static float lattice[32][32][32];
 static float mixMist(float a, float b, float f) { return a + (b - a) * f; }
 static float smoothMist(float t) {
@@ -18,13 +24,23 @@ static float noise3(float x, float y, float z) {
   }
   return mixMist(layer[0], layer[1], w);
 }
-static void mistAtlas(void) {
+static t3_texture *mistAtlas(int count, const Wisp *wisps) {
+  unsigned saved = seed;
+  int stride = count * TILE;
+  t3_texture *atlas = t3_data_texture_new(stride, LEVELS * TILE, NULL);
   seed = 8972 + route;
   for (int z = 0; z < 32; z++)
     for (int y = 0; y < 32; y++)
       for (int x = 0; x < 32; x++)
         lattice[z][y][x] = rnd() - .5f;
-  for (int f = 0; f < FIELDS; f++) {
+  for (int f = 0; f < count; f++) {
+    Wisp w = wisps[f];
+    int signX = w.flip & 1 ? -1 : 1, signZ = w.flip & 2 ? -1 : 1;
+    // Project the sky ray through this sheared volume, one vertical slice at a time.
+    float step = (TILE - 1) * w.height / ((LEVELS - 1) * day.direction.y);
+    float du = signX * step * day.direction.x / w.width;
+    float dv = signZ * step * (day.direction.z - w.slant * day.direction.x) / w.depth;
+    uint8_t *column = atlas->pixels + 4 * f * TILE;
     float x0 = 8 + 21 * rnd(), z0 = 9 + 17 * rnd(), y0 = 4 + 13 * rnd();
     for (int l = 0; l < LEVELS; l++)
       for (int j = 0; j < TILE; j++)
@@ -49,33 +65,51 @@ static void mistAtlas(void) {
           }
           float density =
               smoothMist((shape - .079f) * 1.82f) * smoothMist((1 - u * u - v * v - .91f * h * h) * 5);
-          unsigned char *p = mistMap[l * TILE + j][f * TILE + i];
+          uint8_t *p = column + 4 * ((l * TILE + j) * stride + i);
           p[3] = (unsigned char)(density * 255);
         }
-    // Integrate optical depth towards this valley's sun. Higher wisps
-    // stay bright and denser folds pick up the colour of the open sky.
-    for (int l = 0; l < LEVELS; l++)
+    // Reconstruct broken light and the ridge penumbra within each wisp.
+    // Neighbouring texels share the same distant skyline.
+    enum { GRID = 12 };
+    for (int l = 0; l < LEVELS; l++) {
+      float visible[GRID + 1][GRID + 1];
+      for (int z = 0; z <= GRID; ++z) {
+        for (int x = 0; x <= GRID; ++x) {
+          float dx = signX * w.width * (2.f * x / GRID - 1);
+          float dz = signZ * w.depth * (2.f * z / GRID - 1) + w.slant * dx;
+          P sample = add(w.center, PT(dx, w.height * (l / 3.f - 1), dz));
+          visible[z][x] = cloudCover(sample);
+        }
+      }
       for (int j = 0; j < TILE; j++)
         for (int i = 0; i < TILE; i++) {
-          unsigned char *p = mistMap[l * TILE + j][f * TILE + i];
+          uint8_t *p = column + 4 * ((l * TILE + j) * stride + i);
+          float u = i * (float)GRID / (TILE - 1), v = j * (float)GRID / (TILE - 1);
+          int x = i == TILE - 1 ? GRID - 1 : (int)u, z = j == TILE - 1 ? GRID - 1 : (int)v;
+          float a0 = mixMist(visible[z][x], visible[z][x + 1], u - x);
+          float a1 = mixMist(visible[z + 1][x], visible[z + 1][x + 1], u - x);
+          float sun = mixMist(a0, a1, v - z);
           float depth = 0;
           for (int k = l + 1; k < LEVELS; k++) {
-            int a = i + (int)(3 * (k - l) * day.direction.x / day.direction.y);
-            int b = j + (int)(5 * (k - l) * day.direction.z / day.direction.y);
+            int a = i + (int)roundf((k - l) * du);
+            int b = j + (int)roundf((k - l) * dv);
             if ((unsigned)a < TILE && (unsigned)b < TILE)
-              depth += mistMap[k * TILE + b][f * TILE + a][3] / 255.f;
+              depth += column[4 * ((k * TILE + b) * stride + a) + 3] / 255.f;
           }
-          float direct = .53f / (1 + .58f * depth);
+          float direct = .40f * sun / (1 + w.height * .028f * depth);
           p[0] = 255 * fminf(1, day.sky.r + direct * day.beam.r);
           p[1] = 255 * fminf(1, day.sky.g + direct * day.beam.g);
           p[2] = 255 * fminf(1, day.sky.b + direct * day.beam.b);
         }
+    }
   }
+  seed = saved;
+  return atlas;
 }
 static t3_texture *mistVolume;
 static t3_material *condensation;
 static void prepareMist(void) {
-  static const cw_surface_param inputs[] = {{"layers", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3}};
+  static const cw_surface_param inputs[] = {{"layers", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC4}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbmist", .params = inputs, .param_count = 2}))
     CW_FATAL("Cannot register valley mist");
 }
@@ -121,28 +155,15 @@ static void vapour(P center, float width, float height, float depth, float slant
   t3_release(mesh);
 }
 static void clouds(int end) {
-  mistAtlas();
-  condensation = t3_mesh_lambert_material_new(0xffffff);
-  condensation->transparent = true;
-  condensation->depth_write = condensation->fog = false;
-  if (!cw_surface_apply(condensation, "sbmist"))
-    CW_FATAL("Cannot apply valley mist");
-  mistVolume = t3_data_texture_new(ATLAS_W, ATLAS_H, &mistMap[0][0][0]);
-  mistVolume->flip_y = false;
-  mistVolume->min_filter = mistVolume->mag_filter = T3_LINEAR;
-  mistVolume->wrap_s = mistVolume->wrap_t = T3_CLAMP_TO_EDGE;
-  cw_surface_set_texture(condensation, "sbmist", "layers", mistVolume);
-  cw_surface_set(condensation, "sbmist", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z},
-                 3);
+  Wisp wisps[MAX_WISPS];
   seed = 348821 + route;
-  int last = -1;
+  int count = 0;
   for (float s = 8; s < end + 120; s += 43 + 102 * rnd()) {
+    if (count >= MAX_WISPS)
+      CW_FATAL("Valley mist exceeds atlas size");
     int side = rnd() < .5f ? 1 : -1;
     float width = 64 + 68 * rnd(), depth = 40 + 42 * rnd(), thickness = 3 + 5 * rnd();
-    int field = (int)(rnd() * FIELDS);
-    if (field == last)
-      field = (field + 1) % FIELDS;
-    last = field;
+    (void)rnd(); // Preserve positions after retiring the shared field index.
     P center = add(centerline(s),
                    PT(side * (width * .86f + 10 + 38 * rnd()), elevation(route, s) - 58 - 100 * rnd(), 0));
     if (route == CROWNLINE) {
@@ -150,6 +171,22 @@ static void clouds(int end) {
       center.y = elevation(route, s) - 178 - 130 * rnd();
     }
     float slant = rnd() - .5f;
-    vapour(center, width, thickness * 3.2f, depth, slant, field, (seed >> 12) & 3);
+    wisps[count++] = (Wisp){center, width, thickness * 3.2f, depth, slant, (seed >> 12) & 3};
+  }
+  condensation = t3_mesh_lambert_material_new(0xffffff);
+  condensation->transparent = true;
+  condensation->depth_write = condensation->fog = false;
+  if (!cw_surface_apply(condensation, "sbmist"))
+    CW_FATAL("Cannot apply valley mist");
+  mistVolume = mistAtlas(count, wisps);
+  mistVolume->flip_y = false;
+  mistVolume->min_filter = mistVolume->mag_filter = T3_LINEAR;
+  mistVolume->wrap_s = mistVolume->wrap_t = T3_CLAMP_TO_EDGE;
+  cw_surface_set_texture(condensation, "sbmist", "layers", mistVolume);
+  cw_surface_set(condensation, "sbmist", "sun",
+                 (float[]){day.direction.x, day.direction.y, day.direction.z, 1.f / count}, 4);
+  for (int i = 0; i < count; i++) {
+    Wisp w = wisps[i];
+    vapour(w.center, w.width, w.height, w.depth, w.slant, i, w.flip);
   }
 }

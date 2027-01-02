@@ -6,8 +6,8 @@ static float separation(const Ride *r) {
   return copysignf(hypotf(run, rise), r->rival - r->s);
 }
 bool canChallenge(const Ride *r) {
-  if (!r->trail || r->phase != RACING || r->duel.time || r->duel.notice || r->bike.speed < 4 ||
-      r->bike.airTicks)
+  if (!r->trail || r->river.active || r->phase != RACING || r->duel.time || r->duel.notice ||
+      r->bike.speed < 4 || r->bike.airTicks)
     return false;
   float lead = separation(r);
   return lead > 3 && lead < 17 && r->s + 32 < length(r->route);
@@ -35,6 +35,16 @@ static float chasePace(const Ride *r, Gradient slope) {
   Ride red = {.route = r->route, .s = r->rival, .bike = r->guide, .speed = r->rivalSpeed};
   float begin = ease(CHASE_LIMIT - r->duel.time, 0, 80);
   red.tuck = begin * (.31f + .26f * sinf(.081f * r->rival + .42f * r->route));
+  // Get low on the run to the water. If the player gets by, red
+  // can use the same slipstream, at the same range and lateral offset.
+  if (r->river.active) {
+    float low = ease(r->rival, 46, 61) * (1 - ease(r->rival, 84, 102));
+    red.tuck += (1 - red.tuck) * low * .77f;
+    float lead = -separation(r), offset = fabsf(r->duel.line - r->x);
+    float wake = (1 - ease(offset, .32f, 1.24f)) * ease(lead, .68f, 2.5f) * (1 - ease(lead, 7, 14));
+    float drag = wake * .00135f * red.bike.speed * red.bike.speed;
+    return trailDrive(&red, slope, true, false, 0) + drag;
+  }
   return trailDrive(&red, slope, true, false, 0);
 }
 static float pursue(Ride *r, float drive, bool brake) {

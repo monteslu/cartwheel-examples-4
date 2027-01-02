@@ -1,7 +1,20 @@
 // Each moving mesh and its caster share exactly the same positions.
 // Normals and colours are separate, so a helmet turning into the sun
 // catches that light on its shell, its visor and the edge of the glove.
-enum { POSES = 11, PIVOTS = 13, RIDERS = 1 + PACK_RIVALS };
+enum { POSES = 11, PIVOTS = 13, SHELLS = 13, RIDERS = 1 + PACK_RIVALS };
+enum { HEAD = 0, FRONT = 7, REAR, PALM_L, PALM_R, KNEE_L, KNEE_R };
+typedef struct {
+  uint32_t first, end, bone;
+  t3_quat orientation[POSES];
+} Shell;
+typedef struct {
+  P joint[PIVOTS];
+  t3_quat turn[PIVOTS];
+} Pose;
+typedef struct {
+  P point, normal;
+  int from, to;
+} Palm;
 typedef struct {
   t3_object *body, *axle[2], *roller[2][2];
   t3_material *finish;
@@ -9,8 +22,10 @@ typedef struct {
   t3_material *paint;
   t3_attribute *positions, *normals;
   P puck;
+  Palm hand[2];
   const uint8_t *poses;
-  const P *joint;
+  const P *joint, *anchor;
+  const Shell *shell;
   const uint8_t *skin;
   int count, stride;
 } Rig;
@@ -51,18 +66,28 @@ static void gear(Rig *r, int rider) {
     CW_FATAL("Invalid Foreshore race suit size");
   const uint32_t *idx = header + 4;
   const P *anchor = (const P *)(idx + indices);
+  r->anchor = anchor;
   const uint8_t *swatch = (const uint8_t *)(anchor + vertices);
   r->poses = swatch + 4 * vertices;
   r->stride = 48 + ((vertices * 10 + 3) & ~3u);
   const cw_blob *bones = cw_res_blob(attachments);
-  if (!bones || bones->len != 16 + frames * PIVOTS * sizeof(P) + 3 * vertices ||
-      memcmp(bones->data, "FSJ1", 4))
+  if (!bones || bones->len != 20 + frames * PIVOTS * sizeof(P) + SHELLS * sizeof(Shell) + 3 * vertices ||
+      memcmp(bones->data, "FSJ2", 4))
     CW_FATAL("Invalid Foreshore rider joints");
   const uint32_t *meta = (const uint32_t *)bones->data;
-  if (meta[1] != vertices || meta[2] != PIVOTS || meta[3] != frames)
+  if (meta[1] != vertices || meta[2] != PIVOTS || meta[3] != frames || meta[4] != SHELLS)
     CW_FATAL("Foreshore joints do not match the suit");
-  r->joint = (const P *)(meta + 4);
-  r->skin = (const uint8_t *)(r->joint + frames * PIVOTS);
+  r->joint = (const P *)(meta + 5);
+  r->shell = (const Shell *)(r->joint + frames * PIVOTS);
+  const uint32_t order[SHELLS] = {HEAD,  KNEE_R, REAR,   REAR,   REAR,   KNEE_L, FRONT,
+                                  FRONT, FRONT,  PALM_L, PALM_L, PALM_R, PALM_R};
+  for (int i = 0; i < SHELLS; i++) {
+    const Shell *s = &r->shell[i];
+    if (s->bone != order[i] || s->first >= s->end || s->end > vertices || s->end - s->first < 58 ||
+        (i ? s->first != r->shell[i - 1].end : !s->first))
+      CW_FATAL("Invalid Foreshore equipment attachment");
+  }
+  r->skin = (const uint8_t *)(r->shell + SHELLS);
   r->count = vertices;
   static t3_vec4 dye[MAXV];
   for (unsigned i = 0; i < vertices; i++) {
@@ -116,18 +141,9 @@ static void skater(Rig *r) {
 // Blend the pivots with exactly the same weights as the skinned body.
 // Steering an elbow at the shoulder moves the whole glove. Moving the
 // knee around the hip-to-ankle line keeps the shoe planted on the deck.
-static void balance(Rig *r, const float *weights, float stance, float look, float crowd, float steer,
-                    float hand, float slide, float tuck, float phase, float effort) {
-  P pivot[PIVOTS] = {{0}};
-  for (int k = 0; k < POSES; k++) {
-    if (weights[k] <= .00001f)
-      continue;
-    for (int j = 0; j < PIVOTS; j++) {
-      P p = r->joint[k * PIVOTS + j];
-      p.x *= stance;
-      pivot[j] = add(pivot[j], mul(p, weights[k]));
-    }
-  }
+static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, float steer, float hand,
+                    float slide, float tuck, float phase, float effort, float brake, float glance) {
+  P *pivot = pose->joint;
   P origin[6] = {{0}, pivot[0], pivot[1], pivot[2], pivot[5], pivot[6]};
   t3_quat turn[6], elbow[2];
   int rider = (int)(r - rigs);
@@ -144,6 +160,7 @@ static void balance(Rig *r, const float *weights, float stance, float look, floa
   // check a closing rider without sending the shoulders with the head.
   float shake = (.008f + .018f * crowd) * sinf(phase * .67f);
   float yaw = (-.83f * look + shake) * (1 - .64f * slide) * effort;
+  yaw += (1.315f * stance - yaw) * glance * (1 - .77f * slide);
   turn[1] = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 1, 0), yaw),
                              t3_quat_from_axis_angle(PT(0, 0, 1), (.071f * look + .046f * steer) * effort));
   for (int j = 0; j < 2; j++) {
@@ -154,7 +171,9 @@ static void balance(Rig *r, const float *weights, float stance, float look, floa
     float lower = (1 - slide * (hand * side > 0)) * effort;
     float extension = style[rider].reach * (.264f + .736f * slide) * (1 - tuck);
     float roll = (floatArm - fold + side * extension) * lower;
+    roll += side * brake * (.076f + .177f * side + .097f * sinf(phase * .477f));
     float sway = (.095f * balance + .047f * side * sinf(phase * 1.17f)) * (1 - .48f * tuck) * lower;
+    sway += glance * stance * .213f * lower + brake * (.173f * side + .056f);
     turn[2 + j] = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 0, 1), roll),
                                    t3_quat_from_axis_angle(PT(0, 1, 0), sway));
     P upper = t3_vec3_sub(pivot[3 + j], pivot[1 + j]);
@@ -164,14 +183,16 @@ static void balance(Rig *r, const float *weights, float stance, float look, floa
       hinge = PT(1, 0, 0);
     float bend =
         style[rider].fold * (.22f + .78f * slide) + .234f * crowd + .082f * sinf(phase * .64f + side);
+    bend += (.089f + .176f * side) * brake;
     elbow[j] = t3_quat_from_axis_angle(unit(hinge), bend * lower * (1 - .84f * tuck));
     P axis = unit(t3_vec3_sub(pivot[7 + j], pivot[5 + j]));
-    float load = (j ? .115f : .089f) * steer - .052f * balance + .019f * sinf(phase + j * .817f);
+    float load = (j ? .167f : .126f) * steer - .052f * balance + .019f * sinf(phase + j * .817f);
+    load += brake * (j ? -.149f : .076f) * stance;
     turn[4 + j] = t3_quat_from_axis_angle(axis, load * (1 - .83f * slide) * effort);
   }
   P *v = r->positions->array;
   t3_vec4 *n = r->normals->array;
-  for (int i = 0; i < r->count; i++) {
+  for (unsigned i = 0; i < r->shell[0].first; i++) {
     int part = r->skin[i * 3], alpha = r->skin[i * 3 + 1];
     P normal = PT(n[i].x, n[i].y, n[i].z);
     if (part == 2 || part == 3) {
@@ -192,8 +213,8 @@ static void balance(Rig *r, const float *weights, float stance, float look, floa
     // Keep both soles, the cuff and the loaded puck in world units.
     // Grow from the ankle up and keep the helmet rigid.
     float mask = ease((v[i].y - .224f) / .213f);
-    float height = mask * style[rider].height;
-    float width = mask * style[rider].breadth;
+    float height = mask * style[rider].height * effort;
+    float width = mask * style[rider].breadth * effort;
     v[i].x += width * (part == 1 ? pivot[0].x : v[i].x);
     v[i].y += height * ((part == 1 ? pivot[0].y : v[i].y) - .224f);
     if (part != 1) {
@@ -204,10 +225,29 @@ static void balance(Rig *r, const float *weights, float stance, float look, floa
     n[i].y = normal.y;
     n[i].z = normal.z;
   }
+  // Carry the rigid mounts around the same joints as the sleeve
+  // and trouser cloth. The moulded parts keep their size on every build.
+  pose->turn[HEAD] = turn[1];
+  for (int arm = 0; arm < 2; arm++) {
+    int palm = PALM_L + arm, knee = KNEE_L + arm;
+    P u = add(pivot[3 + arm], t3_vec3_apply_quat(t3_vec3_sub(pivot[palm], pivot[3 + arm]), elbow[arm]));
+    pivot[palm] = add(origin[2 + arm], t3_vec3_apply_quat(t3_vec3_sub(u, origin[2 + arm]), turn[2 + arm]));
+    pose->turn[palm] = t3_quat_multiply(turn[2 + arm], elbow[arm]);
+    pivot[knee] =
+        add(origin[4 + arm], t3_vec3_apply_quat(t3_vec3_sub(pivot[knee], origin[4 + arm]), turn[4 + arm]));
+    pose->turn[knee] = turn[4 + arm];
+  }
+  for (int j = 0; j < PIVOTS; j++) {
+    float mask = ease((pivot[j].y - .224f) / .213f) * effort;
+    pivot[j].x *= 1 + mask * style[rider].breadth;
+    pivot[j].y += mask * style[rider].height * (pivot[j].y - .224f);
+  }
 }
 
+#include "equipment.inc"
+
 static void motion(Rig *r, float tuck, float slide, float steer, float hand, int tick, float salute,
-                   bool blue, float look, float crowd, float effort, float phase) {
+                   bool blue, float look, float crowd, float effort, float phase, float brake, float glance) {
   // Rider 46 leads with the other foot. Swap the two carving keys and
   // the support hands before reflecting the skeleton. The board still
   // steers into the same turn and the puck stays on the inside.
@@ -231,39 +271,59 @@ static void motion(Rig *r, float tuck, float slide, float steer, float hand, int
     weights[poses[k]] += (1 - at + k) * fade;
     weights[poses[k + 1]] += (at - k) * fade;
   }
-  if (salute > 0) {
+  if (brake > 0) {
+    // Recover height through the front knee, then open the shoulders
+    // in the wind. Give the planted hand full priority in a slide.
+    brake *= 1 - slide;
+    float reach = brake * (1 - .34f * carve);
     for (int i = 0; i < POSES; i++)
-      weights[i] *= 1 - salute;
-    weights[10] = salute;
+      weights[i] *= 1 - reach;
+    weights[0] += reach * .748f;
+    weights[10] += reach * .252f;
+  }
+  if (salute > 0) {
+    // Open the arms before lifting the hands over the helmet.
+    float open = ease(salute / .61f), raised = ease((salute - .31f) / .69f);
+    for (int i = 0; i < POSES; i++)
+      weights[i] *= 1 - open;
+    weights[0] += open - raised;
+    weights[10] = raised;
   }
   P *position = r->positions->array;
   t3_vec4 *normal = r->normals->array;
   memset(position, 0, sizeof(P) * r->count);
   memset(normal, 0, sizeof *normal * r->count);
   float contact[12] = {0};
+  Pose pose = {0};
+  for (int j = 0; j < PIVOTS; j++)
+    pose.turn[j] = t3_quat_identity();
   for (int frame = 0; frame < POSES; frame++) {
     float weight = weights[frame];
     if (weight <= .00001f)
       continue;
     const float *sole = (const float *)(r->poses + frame * r->stride);
-    for (int k = 0; k < 12; k++)
-      contact[k] += sole[k] * weight;
+    for (int j = 0; j < PIVOTS; j++) {
+      P p = mirrorStance(r->joint[frame * PIVOTS + j], stance);
+      pose.joint[j] = add(pose.joint[j], mul(p, weight));
+    }
     const int16_t *p = (const int16_t *)(sole + 12);
     const int8_t *v = (const int8_t *)(p + 3 * r->count);
-    for (int i = 0; i < r->count; i++, p += 3, v += 4) {
+    unsigned first = r->shell[0].first;
+    for (unsigned i = 0; i < first; i++, p += 3, v += 4) {
       position[i] = add(position[i], mul(PT(p[0] * stance, p[1], p[2]), .0001f * weight));
       normal[i].x += v[0] * stance * (weight / 127);
       normal[i].y += v[1] * (weight / 127);
       normal[i].z += v[2] * (weight / 127);
       normal[i].w += (uint8_t)v[3] * (weight / 255);
     }
+    for (int i = (int)first; i < r->count; i++, v += 4)
+      normal[i].w += (uint8_t)v[3] * (weight / 255);
   }
   if (effort > .0001f)
-    balance(r, weights, stance, look, crowd, steer, hand, slide, tuck, phase, effort);
+    balance(r, &pose, stance, look, crowd, steer, hand, slide, tuck, phase, effort, brake, glance);
+  mountEquipment(r, &pose, weights, stance, contact);
   r->positions->version++;
   r->normals->version++;
-  for (int k = 0; k < 8; k += 2)
-    contact[k] *= stance;
   cw_surface_set(r->finish, "fsboard", "front", contact, 4);
   cw_surface_set(r->finish, "fsboard", "rear", contact + 4, 4);
   cw_surface_set(r->finish, "fsboard", "pressure", contact + 8, 4);

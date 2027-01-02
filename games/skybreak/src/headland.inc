@@ -5,12 +5,12 @@ typedef struct {
   float x, z, y, rim;
 } Divide;
 static const Divide promontory[] = {
-    {281, -476, -228, 29},    {276, -539, -194, 51},     {261, -588, -192, 57},     {235, -672, -201, 61},
-    {192, -793, -217, 57},    {135, -921, -243, 50},     {101, -1083, -258, 61},    {70, -1241, -277, 52},
-    {66, -1432, -286, 54},    {78, -1647, -303, 57},     {128, -1846, -319, 74},    {217, -2066, -343, 65},
-    {356, -2260, -388, 112},  {527, -2444, -419, 134},   {730, -2582, -365, 89},    {981, -2692, -341, 113},
-    {1287, -2798, -385, 78},  {1650, -2840, -473, 121},  {2047, -2819, -487, 115},  {2375, -2750, -568, 109},
-    {2727, -2776, -731, 125}, {3156, -3003, -1036, 137}, {3658, -3284, -1267, 124}, {4305, -3371, -1603, 154},
+    {281, -476, -228, 29},    {276, -539, -194, 51},    {261, -588, -192, 57},   {235, -672, -201, 61},
+    {192, -793, -217, 57},    {135, -921, -243, 50},    {101, -1083, -258, 61},  {70, -1241, -277, 52},
+    {56, -1498, -309, 57},     {21, -1836, -351, 67},    {-154, -2246, -390, 52},  {-411, -2735, -431, 83},
+    {-720, -3538, -425, 102},  {-881, -4531, -399, 121}, {-886, -5616, -378, 108}, {-568, -6774, -328, 97},
+    {44, -7847, -301, 119},    {1110, -8650, -253, 138}, {2398, -9017, -287, 112}, {3770, -8840, -344, 85},
+    {5047, -8205, -401, 116},  {6236, -7282, -593, 118}, {7047, -6301, -948, 165}, {7721, -5762, -1610, 148},
 };
 enum {
   NORTH_DETAIL = 2,
@@ -168,6 +168,20 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float delta = base * (1 - base);
   float extent = 117 + 38 * flank + 57 * tuftField(arc * .005f, side * .948f);
   reach += base * extent + delta * (12 * debris + 13 * runoff);
+  // Across the basin the tilted lava beds break into long terraces
+  // above the fans. Their paired scarps remain legible from the high pass.
+  float farSide = turnProgress((arc - 1260) / 1995);
+  float swell = tuftField(.00183f * along, .00231f * dip + .32f * flank);
+  float rill = tuftField(.00622f * along - .00051f * depth, .00152f * depth + .28f * swell);
+  float bank = turnProgress(4.87f * (shelf + .26f * fault + .035f));
+  // Follow each bed around the escarpment. Lower undulations stay
+  // continuous across the narrow fissures left by cross-cutting faults.
+  float foldAxis = p.y - depth + 27*swell + 12*fault + 5*line + 91*tuftField(.00036f * along, 2.73f);
+  float layer = tuftField(.00043f * along, .0128f*foldAxis);
+  float resistant = turnProgress(4.5f*(layer + .17f*rill));
+  float terrace = 74*swell + 25*rill + 28*(bank-.5f) + 19*resistant + 32*layer;
+  float plain = .192f * depth + terrace * apron + fan * .71f + base * extent;
+  reach += farSide * (.68f + .18f * bench) * (plain - reach);
   p = add(p, mul(right, side * reach));
   p.y -= depth + base * (1.61f - .61f * base) * (floor + 5) - delta * (29 * debris + 14 * runoff);
   float pasture = turnProgress((1 - u) * 6.4f + .63f + .51f * bed - .17f * depth);
@@ -190,6 +204,10 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
                          (.5f * lower.edge - .29f * lower.height) * (1 - worn);
   mineral *= 1 + exposure * (.28f - fractureShadow);
   mineral *= 1 - base * (.24f + .14f * debris);
+  float streak = turnProgress(.44f + .93f * rill + .43f * throat);
+  float lightBed = .62f + .44f*resistant + .19f*layer - .26f*streak + .14f*bank;
+  mineral += farSide * apron * (1 - talus) * (.74f * lightBed - .77f * mineral);
+  mineral *= 1 - farSide * apron * (.09f + .22f * streak - .08f * bank);
   return (Hillside){p, lit(hue, mineral), pasture};
 }
 // Keep the spur in the unused strip west of the climbing route on

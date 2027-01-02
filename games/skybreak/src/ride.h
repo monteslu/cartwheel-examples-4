@@ -85,6 +85,12 @@ typedef struct {
   int id, launch, apex, landing, rolled, peak, pump, whip, rank, missed, trick;
   float station, offset;
 } BigAir;
+// A short head-to-head from the summit to the far bank of the stream.
+#define RIVER_FINISH 122.f
+typedef struct {
+  int active, time, passes, lead;
+  float margin;
+} RiverRun;
 typedef struct {
   int route, phase, tick, gates, chain, notice, result, marker, fallTicks, cleared, missedGap;
   int practice, spin, spinStart, tricks, landing;
@@ -99,6 +105,7 @@ typedef struct {
   EdgeRun rim;
   CliffGap gap;
   BigAir jump;
+  RiverRun river;
   int paint, eagleTick;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
   int sprint; // 1 to SPRINTS, zero on the full route
@@ -182,6 +189,7 @@ float riderTurn(const Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
 void startCup(Ride *r);
 void startTrail(Ride *r);
+void startRiverRun(Ride *r);
 bool trailFlipWindow(const Ride *r);
 bool startTrailFlip(Ride *r, float steer);
 bool canChallenge(const Ride *r);

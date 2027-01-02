@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { ROOT, call } from './lib/romdev.mjs';
 
 export const trace = (name) => readFileSync(ROOT + '/tests/' + name + '.inputs', 'utf8').trim().split('\n').map((row) => {
-  const [direction, slide, tuck=1] = row.split(' ').map(Number);
+  const [direction, slide, tuck=1, brake=0] = row.split(' ').map(Number);
   const buttons = tuck ? { south: true } : {};
   if (direction) buttons[direction < 0 ? 'left' : 'right'] = true;
   if (slide) buttons.west = true;
+  if (brake) buttons.l = true;
   return buttons;
 });
 export const race = trace('foreshore');

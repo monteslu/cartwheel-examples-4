@@ -187,9 +187,10 @@ static void foley(bool active) {
                       riding ? (.449f * run->slide + .136f * run->penalty + .255f * run->pack.pressure) : 0);
   cw_voice_set_pitch(sound[SLIP], rate * (.66f + v * .019f));
   cw_voice_set_pan(sound[SLIP], run->plant * .311f);
-  cw_voice_set_volume(sound[AIRFLOW],
-                      riding ? (.094f + .496f * wind) * (1 - .44f * run->tow) * (1 - .187f * run->tuck) : 0);
-  cw_voice_set_pitch(sound[AIRFLOW], rate * (.756f + .48f * wind));
+  cw_voice_set_volume(sound[AIRFLOW], riding ? (.094f + .496f * wind) * (1 - .44f * run->tow) *
+                                                   (1 - .187f * run->tuck + .382f * run->airBrake)
+                                             : 0);
+  cw_voice_set_pitch(sound[AIRFLOW], rate * (.756f + .48f * wind - .137f * run->airBrake));
   cw_voice_set_volume(sound[SURF], !active               ? 0
                                    : run->phase == TITLE ? .201f
                                                          : .047f + .15f * ease((run->s - 836) / 247));
