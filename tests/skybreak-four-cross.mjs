@@ -22,7 +22,7 @@ assert.ok(!joker || !lateBrake);
 assert.ok(!fall || (!film && !lateBrake));
 assert.ok(!lateBrake || (full && (upper || direct) && !film));
 const prefix = [upper ? 'summit' : 'lower', direct ? 'direct' : 'assisted', want('late') ? 'late' : 'day', ['helmet', 'shoulder', 'chase'][camera]].join('-') +
-  (dq ? '-dq' : fall ? '-fall' : lateBrake ? '-brake' : '');
+  (dq ? '-dq' : fall ? '-fall' : lateBrake ? '-brake' : '') + (want('clouds') ? '-clouds' : '');
 const source = cartPath('skybreak');
 const scratch = full ? mkdtempSync(join(tmpdir(), tag + '-')) : null;
 let cart;
@@ -67,6 +67,21 @@ async function grid(cold = false) {
   if (!upper) await tap('down');
   if (direct !== !!init.direct) await tap('north');
   if (want('late') !== !!init.sunset) await tap('right');
+  if (want('clouds')) {
+    // Changing the inversion must leave the light, line and steering
+    // alone. Check the return to clear weather on both hills as well.
+    assert.equal(init.cloudSea, 0);
+    for (const layer of full && !cold ? [1, 0, 1] : [1]) {
+      await tap('left');
+      const weather = await read();
+      assert.equal(weather.cloudSea, layer);
+      assert.equal(weather.sunset, +want('late'));
+      assert.equal(weather.direct, +direct);
+      assert.equal(weather.openRidge, upper ? 2 : 1);
+      assert.equal(weather.tick, 0);
+      assert.equal(weather.joker, +joker);
+    }
+  }
   for (let n = (camera + 3 - init.camera) % 3; n > 0; --n) await tap('r');
   return mark(cold ? 'saved' : 'grid', { phase: 0, mode: 5, river: 1, showdown: 0,
     openRidge: upper ? 2 : 1, fourCross: 1, crossPlace: 4, crossPasses: 0,

@@ -6,6 +6,15 @@ static t3_mesh *lens;
 #include "visor.inc"
 static void setupExposure(void) {
   static const cw_surface_param params[] = {{"film", CW_SURFACE_TEXTURE},
+                                            {"depth", CW_SURFACE_TEXTURE},
+                                            {"air", CW_SURFACE_TEXTURE},
+                                            {"shadow", CW_SURFACE_TEXTURE},
+                                            {"c2w", CW_SURFACE_MAT4},
+                                            {"mapBox", CW_SURFACE_VEC4},
+                                            {"planes", CW_SURFACE_VEC4},
+                                            {"pixel", CW_SURFACE_VEC2},
+                                            {"sun", CW_SURFACE_VEC3},
+                                            {"inversion", CW_SURFACE_VEC3},
                                             {"exposure", CW_SURFACE_FLOAT},
                                             {"aperture", CW_SURFACE_FLOAT},
                                             {"visor", CW_SURFACE_TEXTURE},
@@ -29,6 +38,9 @@ static void setupExposure(void) {
   visor->min_filter = visor->mag_filter = T3_LINEAR;
   visor->wrap_s = visor->wrap_t = T3_CLAMP_TO_EDGE;
   cw_surface_set_texture(m, "sbfilm", "visor", visor);
+  if (!cw_surface_set_texture(m, "sbfilm", "depth", film->depth_texture))
+    CW_FATAL("Cannot bind Skybreak depth");
+  cw_surface_set(m, "sbfilm", "mapBox", (float[]){TOWN_X, TOWN_Z, TOWN_Y, TOWN_SPAN}, 4);
   cw_surface_set_float(m, "sbfilm", "exposure", 1);
   lens = t3_mesh_new(geo, m);
   t3_object_add((t3_object *)resolve, (t3_object *)lens);
@@ -67,7 +79,20 @@ static void exposeTrail(P forward, P right, P up, float heading) {
     wheel[1] = -dot(axle, right) * travel / vertical;
     wheel[2] = 1;
   }
-  cw_surface_set(lens->materials[0], "sbfilm", "wheel", wheel, 3);
+  t3_material *m = lens->materials[0];
+  cw_surface_set(m, "sbfilm", "wheel", wheel, 3);
+  // The film pass has its own orthographic camera. Bring the scene
+  // camera with it, including the full roll, zoom and replay lens.
+  cw_surface_set(m, "sbfilm", "c2w", eye->base.matrix_world.e, 16);
+  float tanY = tanf(69 * (3.14159265f / 360)) / eye->zoom;
+  cw_surface_set(m, "sbfilm", "pixel", (float[]){1.f / film->width, 1.f / film->height}, 2);
+  cw_surface_set(m, "sbfilm", "planes", (float[]){eye->near, eye->far, tanY, cw_gpu_reversed_depth()}, 4);
+  cw_surface_set(m, "sbfilm", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
+  float seconds = windSeconds();
+  float cloud[3] = {2.73f * seconds, -1.78f * seconds, route == CROWNLINE && g.river.open && lowCloud};
+  cw_surface_set(m, "sbfilm", "inversion", cloud, 3);
+  cw_surface_set_texture(m, "sbfilm", "air", route == CROWNLINE ? valleyAir : visor);
+  cw_surface_set_texture(m, "sbfilm", "shadow", route == CROWNLINE ? cityShade : visor);
   // Adapt to the light of the stretch being ridden, rather than to
   // every individual shadow crossing the camera. The samples depend
   // only on position, so a paused replay keeps exactly the same light.

@@ -14,7 +14,8 @@ const dir = join(ROOT, 'out', tag);
 mkdirSync(dir, { recursive: true });
 const direct = want('direct');
 const film = want('film'), full = want('full'), split = film && want('first-split');
-const prefix = [direct ? 'direct' : 'assisted', want('late') ? 'late' : 'day', ['helmet', 'shoulder', 'chase'][camera]].join('-');
+const prefix = [direct ? 'direct' : 'assisted', want('late') ? 'late' : 'day', ['helmet', 'shoulder', 'chase'][camera]].join('-') +
+  (want('clouds') ? '-clouds' : '');
 const source = cartPath('skybreak');
 const scratch = full ? mkdtempSync(join(tmpdir(), tag + '-')) : null;
 let cart;
@@ -66,6 +67,20 @@ async function setup(cold = false) {
   const start = await read();
   if (direct !== !!start.direct) await tap('north');
   if (!!start.sunset !== want('late')) await tap('right');
+  if (want('clouds')) {
+    // Changing the inversion must leave the light, line and steering
+    // alone. Return to clear weather before the final selection.
+    assert.equal(start.cloudSea, 0);
+    for (const layer of full && !cold ? [1, 0, 1] : [1]) {
+      await tap('left');
+      const weather = await read();
+      assert.equal(weather.cloudSea, layer);
+      assert.equal(weather.sunset, +want('late'));
+      assert.equal(weather.direct, +direct);
+      assert.equal(weather.openRidge, 3);
+      assert.equal(weather.tick, 0);
+    }
+  }
   for (let n = (camera + 3 - start.camera) % 3; n > 0; --n) await tap('r');
   return mark(cold ? 'saved' : 'grid', { ...grid, camera, sunset: +want('late'), tick: 0, direct: +direct });
 }

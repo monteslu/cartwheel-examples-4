@@ -62,6 +62,21 @@ static void surveyAir(void) {
       float moist = .68f * tuftField(u * .00112f, v * .0017f) + .32f * tuftField(v * .0037f, u * .00261f);
       pixels[0] = (uint8_t)(255 * sunBreak(sunX + u, sunZ + v) + .5f);
       pixels[1] = (uint8_t)(127.5f * (1 + moist));
+      // The blue channel is the height of a bank of valley stratus.
+      // Long rolls break apart at the top, leaving gaps above the river.
+      float gulf = tuftField(.00063f * u + 9.2f, .00093f * v + .48f * moist);
+      float curl = tuftField(.00132f * u + .62f * gulf, .00379f * v + .21f * moist);
+      float mass = tuftField(.00284f * v - .34f * gulf, .00227f * u + .65f * curl);
+      float lane = .0047f * u + .0031f * v + .63f * mass;
+      float wave = tuftField(lane, .0069f * v + .48f * curl);
+      float puffs = tuftField(.013f * v + .8f * mass, .0115f * u + .55f * wave);
+      float billow = tuftField(.027f * v - .011f * u, .032f * u + .46f * puffs);
+      float top = .435f + .396f * gulf + .28f * curl + .178f * mass - .152f * fabsf(wave)
+                  + .105f * puffs + .048f * billow;
+      pixels[2] = (uint8_t)(255 * fminf(1, fmaxf(0, top)) + .5f);
+      // Adjacent levels of the 3D detail field use offset addresses.
+      // Repeat the border sample for interpolation inside a clamped map.
+      pixels[3] = (uint8_t)(127.5f * (1 + tuftValue(col % (SIDE - 1), row % (SIDE - 1))));
       pixels += 4;
     }
   }

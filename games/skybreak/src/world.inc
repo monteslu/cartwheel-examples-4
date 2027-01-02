@@ -1692,7 +1692,9 @@ static void view(void) {
     options.samples = canMultisampleHDR() ? 4 : 0;
     options.type = T3_HALF_FLOAT_TYPE;
     int scale = filmScale(w, h);
+    options.depth_texture = t3_depth_texture_new(w * scale, h * scale, T3_FLOAT_TYPE);
     film = t3_render_target_new(w * scale, h * scale, &options);
+    t3_release(options.depth_texture);
     resolve = t3_scene_new();
     screen = t3_orthographic_camera_new(-1, 1, 1, -1, 0, 2);
     t3_object_set_position((t3_object *)screen, 0, 0, 1);
@@ -1733,6 +1735,10 @@ static void view(void) {
     if (route != g.route)
       panorama(g.route);
     if (relightCity) {
+      // The film outlives the district. Release its old light maps
+      // before allocating a second 4096-square shadow field.
+      cw_surface_set_texture(lens->materials[0], "sbfilm", "air", visor);
+      cw_surface_set_texture(lens->materials[0], "sbfilm", "shadow", visor);
       freeDistrict();
       builtForSunset = !!lateLight;
     }

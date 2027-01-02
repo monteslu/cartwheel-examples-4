@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.76.0
+
+**Skybreak** adds a sea of low clouds below Crownline. Press **Left**
+on an Open Ridge or Four Cross grid to bring it in, then **Right**
+to see it in evening light. In Enduro you can ride down through
+the clouds. The towers and crags disappear at different heights.
+
+The ground, wheels and frame now shade one another in close views.
+All six games use cartwheel-engine v0.308.0 with three.c v0.187.97.
+
 ## 0.75.0
 
 **Skybreak** adds Joker to Four Cross. Press **Select** on the grid.

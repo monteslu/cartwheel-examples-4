@@ -939,8 +939,12 @@ static void fixed(void *u, double dt) {
         openShowdown(&showdown, duelID(&g), g.direct);
       hitSound(PAWL, .55f, showdown.round ? 1.52f : .91f, 0);
     }
-    if (tap[0] != tap[1])
-      lateLight ^= 1;
+    if (tap[0] != tap[1]) {
+      if (g.river.open && tap[0])
+        lowCloud ^= 1;
+      else
+        lateLight ^= 1;
+    }
     if (tap[6])
       cameraMode = (cameraMode + 1) % VIEWS;
     if (tap[0] != tap[1] || tap[3] || step || tap[6])
@@ -1491,6 +1495,7 @@ static void init(void *u) {
   cw_debug_f32("game.guideHeight", &g.guide.height);
   cw_debug_i32("game.guide", &guide);
   cw_debug_i32("game.sunset", &lateLight);
+  cw_debug_i32("game.cloudSea", &lowCloud);
   cw_debug_i32("game.eagleTick", &g.eagleTick);
   cw_debug_f32("game.quillX", &farPrimary.x);
   cw_debug_f32("game.quillY", &farPrimary.y);

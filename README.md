@@ -1,6 +1,6 @@
 # cartwheel-examples-4
 
-Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.307.0.
+Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.308.0.
 Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU and GL.
 
 | Game | Players | Download |
@@ -20,7 +20,9 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 Choose **Four Cross** on the title screen. You start fourth on a
 rolling descent. Follow Red, Teal or Amber through the first bend
-and use the slipstream to pull alongside before the jump.
+and use the slipstream to pull alongside before the jump. On the
+grid, press **Select** for the gold forks in **Joker**. Use **Left**
+to bring clouds into the valley and **Right** to change the light.
 
 [Watch both races](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.72.0/skybreak-four-cross-0.72.0.mp4) · [Four Cross controls](games/skybreak/README.md#four-cross)
 
@@ -455,7 +457,7 @@ All six carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_aut
 | `node tests/check-no-keys.mjs` | the games bind and name no keys |
 
 Run the exploration checks after a native build. The Rainfield and Groundswell plans in `tests/explore/` use engine
-v0.307.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
+v0.308.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
 Each run writes the reduced inputs, search report and per-frame traces under `out/gate/search-*/`.
 The romdev check also saves a screenshot from each renderer.
 

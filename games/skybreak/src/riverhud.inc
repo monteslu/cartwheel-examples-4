@@ -97,6 +97,13 @@ static void raceControls(void) {
     railTitle(heavy, g.direct ? "DIRECT" : "ASSISTED", 426, 956, 30, 1, MIST);
   else
     keyLine(g.direct ? "{brake}   Direct" : "{brake}   Assisted", 426, 956, 34, MIST);
+  if (g.river.open) {
+    keyLine(lowCloud ? "{left}   Cloud sea" : "{left}   Clear", 729, 956, 32, MIST);
+    keyLine(lateLight ? "{right}   Evening" : "{right}   Midday", 1027, 956, 32, MIST);
+    keyLine("{camera}   View", 1320, 956, 32, MIST);
+    keyLine("{back}   Routes", 1579, 956, 32, MIST);
+    return;
+  }
   keyLine(lateLight ? "{left|right}   Evening" : "{left|right}   Midday", 774, 956, 34, MIST);
   keyLine("{camera}   View", 1158, 956, 34, MIST);
   keyLine("{back}   Routes", 1533, 956, 34, MIST);

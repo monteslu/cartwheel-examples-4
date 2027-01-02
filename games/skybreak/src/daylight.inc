@@ -18,7 +18,7 @@ static const Daylight weather[ROUTES] = {
 static Daylight day;
 static const Daylight evening = {
     {LOW_SUN_X, LOW_SUN_Y, LOW_SUN_Z}, {3.58f, 2.65f, 1.46f}, {.198f, .299f, .437f}};
-static int lateLight = 1;
+static int lateLight = 1, lowCloud;
 static bool builtForSunset;
 static cw_res sunlight;
 static const uint8_t *beamMap;

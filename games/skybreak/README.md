@@ -1571,6 +1571,10 @@ The first one on Sun Bowl dives left into the hollow. A second one
 climbs right above the falls. Both come back to the main trail. Ride
 across the grass between them if another rider blocks the turn.
 
+On the grid, tap **Left** to switch between clear air and a sea of low
+clouds. **Right** switches between midday and evening. Try **Enduro**
+to descend from sunlight above the clouds to the last ridge below them.
+
 ## Four Cross
 
 On the title screen choose **Four Cross**. Start at **Sun Bowl** for
@@ -1579,8 +1583,9 @@ Everyone gets a rolling start. You have 482 or 755 metres to get past
 all three bikes.
 
 * **On the grid**, press Up, Down or Jump to switch hills. Press
-  Brake for Direct or Assisted steering and Left or Right to change
-  the light. Camera cycles through Helmet, Shoulder and Chase.
+  Brake for Direct or Assisted steering. Left brings in low clouds
+  and Right changes the light. Camera cycles through Helmet,
+  Shoulder and Chase.
 * **In the pack**, stay one or two bike lengths behind a rider. The
   bar below your position takes on their colour as you pick up speed
   in their slipstream. Listen for tyres and freehubs on either side.
@@ -1626,8 +1631,9 @@ A checkpoint restart restores all four riders' progress in practice.
 
 Choose **Open Ridge** on the title screen. On either meadow grid,
 press **Select**, squeeze the left trigger, or press **Tab** with
-the web player's default keyboard layout. Choose your steering and
-light, then pedal to start. **Up** or **Down** returns to the short races.
+the web player's default keyboard layout. **Left** toggles the cloud
+layer and **Right** changes the light. Choose your steering, then pedal
+to start. **Up** or **Down** returns to the short races.
 
 Follow Red out of the hollow. Tuck behind the rear wheel to close
 the gap, release in the air, then press **Down** again just before
@@ -1716,8 +1722,9 @@ the centre line when you let go of the stick. Watch the grass on the
 left disappear into the valley. There is room to cut a corner there,
 but you can go over the edge.
 
-* **On the grid**, use Left or Right to change the light and Brake to
-  switch between Assisted and Direct steering. Pedal starts the clock.
+* **On the grid**, Left switches the cloud layer and Right changes
+  the light. Brake switches between Assisted and Direct steering.
+  Pedal starts the clock.
 * **Over a crest**, hold Down for speed, release in the air and press
   it again just before the tyres touch to pump the landing.
 * **On a right turn**, let the front wheel climb the bank. To jump
