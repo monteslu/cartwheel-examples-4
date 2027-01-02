@@ -8,6 +8,11 @@ over jumps. Rewind to a previous line and you can see where you rode.
 On Sun Bowl, ride through the shadow of the high bank into sunlight
 and look across the valley at the farms and distant foothills.
 
+This also fixes a blank screen with the standalone WasmCart player
+on WebGPU compatibility devices. All six games use Cartwheel v0.309.0.
+All six carts passed startup, launcher art, version and prompt checks.
+Skybreak also passed a WebGPU rewind and a full GL Joker race.
+
 ## 0.76.0
 
 **Skybreak** adds a sea of low clouds below Crownline. Press **Left**

@@ -624,7 +624,7 @@ static const t3_gen_attribute a_lambert_ds_l0000_xsbdivide[] = {
 /* ── lambert+ds+l0000+xsbfilm ── */
 static const t3_bk_group_layout g_lambert_ds_l0000_xsbfilm_render = { "render", 0, 144, 0, NULL, 0, NULL, 0 };
 static const t3_bk_texture_layout t_lambert_ds_l0000_xsbfilm_object[] = {
-  { "nodeUniform5", 1, T3_BK_SAMPLE_DEPTH, T3_BK_DIM_2D, false, false, false, "ext.sbfilm_depth", 0 },
+  { "nodeUniform5", 1, T3_BK_SAMPLE_UNFILTERABLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.sbfilm_depth", 0 },
   { "nodeUniform8", 2, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.sbfilm_film", 0 },
   { "nodeUniform61", 3, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.sbfilm_air", 0 },
   { "nodeUniform67", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.sbfilm_shadow", 0 },
