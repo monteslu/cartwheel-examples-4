@@ -5,6 +5,26 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../games/skybreak/src/ghost.inc"
+#include "../games/skybreak/src/opening.inc"
+
+static void checkOpening(void) {
+  Ride actor;
+  for (int take = 0; take < 2; ++take) {
+    reset(&actor, CROWNLINE, false);
+    firstJump();
+    float last = 0;
+    for (int frame = 0; frame < 720; ++frame) {
+      openingPose(&actor, frame);
+      assert(!actor.tick && !actor.river.active && actor.phase == SELECT);
+      assert(openingA.phase == RACING && actor.height >= 0);
+      if (frame <= 10 || frame >= 300) assert(!actor.height && !actor.bike.airTicks);
+      assert(actor.s >= last && (!frame || actor.s - last < .2f));
+      if (frame == 130) assert(actor.height > 6 && actor.kick < -.7f && actor.bike.airTicks);
+      if (frame > 360) assert(actor.s == last && fabsf(actor.kick) < .05f);
+      last = actor.s;
+    }
+  }
+}
 
 static RecordBook records;
 static Recording current;
@@ -195,6 +215,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-tucks.inc"
 
 int main(int argc, char **argv) {
+  checkOpening();
   if (argc > 1 && !strcmp(argv[1], "--sweep")) {
     checkSweep();
     return 0;

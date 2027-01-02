@@ -38,26 +38,89 @@ static void wordmark(float x, float y) {
   }
   railTitle(heavy, "SKYBREAK", x + 67, y, 54, -2, CW_WHITE);
 }
-// The shell retains its actual menu (including pointer hit boxes).
-// Draw the type above it so the wordmark stays clean at browser size.
-static void titleMark(void) {
-  for (int i = 0; i < 3; ++i) {
-    float x = 917 + 32 * i;
-    cw_r2d_line(V(x, 180), V(x + 33, 112), 18,
-                i == 0   ? C(0xff531bff)
-                : i == 1 ? C(0xff7d2bff)
-                         : C(0xffad55ff));
+// Leave the right side uncovered for the rider. Size the title to fit
+// the safe area and let larger system text use the spare room in each row.
+static float titleSize(cw_font face, const char *text, float px, float width, float height, float kern) {
+  cw_text_style s = {.size = px, .letter_spacing = kern};
+  float w = cw_font_measure(face, text, &s).width, h = cw_text_drawn_size(face, px);
+  return px * fminf(1, fminf(width / fmaxf(1, w), height / fmaxf(1, h)));
+}
+static void coverText(cw_font face, const char *text, float left, float cy, float size, float kern, cw_color c) {
+  cw_text_style s = {.size = size, .letter_spacing = kern, .color = c};
+  cw_r2d_text(face, text, V(left, cy - .5f * cw_text_drawn_size(face, size)), &s);
+}
+static void raceMenu(void) {
+  cw_shell_set_title_items((const char *[]){"Head to Head", "Speed Trap"});
+}
+static cw_rect demoButton(int item) { return cw_rect_make(item ? 1140 : 1510, 908, 348, 114); }
+static void startScreen(cw_vec2 canvas, cw_shell_title_row *rows, int n, int selected, void *user) {
+  (void)user;
+  if (demo) {
+    // This pass precedes the demo's 3D pass. Register the same areas
+    // the banner paints later. A tap elsewhere goes back to the menu.
+    rows[0].bounds = demoButton(0);
+    rows[1].bounds = demoButton(1);
+    rows[2].bounds = cw_rect_make(0, 0, canvas.x, canvas.y);
+    return;
   }
-  label(heavy, "SKYBREAK", 960, 278, 171, -6, CW_WHITE);
-  label(sans, "DOWNHILL RACING", 962, 405, 35, 10, C(0xf2f9ffff));
+  const float left = 99;
+  skyBand(0, 492, 0, canvas.y, C(0x03111bf4), C(0x061522d5));
+  skyBand(492, 1107, 0, canvas.y, C(0x061522d5), C(0x0a1b2900));
+  for (int j = 0; j < 3; ++j) {
+    float x = left + 15 + j * 19;
+    cw_r2d_line(V(x, 136), V(x + 20, 94), 11, j == 0 ? ORANGE : j == 1 ? C(0xff7c2fff) : C(0xffaf52ff));
+  }
+  float size = titleSize(sans, "DOWNHILL RACING", 28, 525, 40, 7);
+  coverText(sans, "DOWNHILL RACING", left + 92, 113, size, 7, CW_WHITE);
+  size = titleSize(heavy, "SKYBREAK", 164, 715, 172, -6);
+  coverText(heavy, "SKYBREAK", left - 10, 232, size, -6, CW_WHITE);
+  const float top = 371, step = fminf(112, 510.f / n);
+  for (int i = 0; i < n; ++i) {
+    const char *text = rows[i].label;
+    cw_rect r = cw_rect_make(left, top + i * step, 515, step - 10);
+    rows[i].bounds = r;
+    bool current = i == selected;
+    float cy = r.y + r.h * .5f;
+    if (current) {
+      cw_r2d_rect(r, ORANGE);
+      float x = left + r.w - 52;
+      cw_r2d_line(V(x, cy - 15), V(x + 15, cy), 6, C(0x0a121bff));
+      cw_r2d_line(V(x, cy + 15), V(x + 15, cy), 6, C(0x0a121bff));
+    }
+    size = titleSize(heavy, text, 53, r.w - 111, r.h - 16, -.5f);
+    coverText(heavy, text, left + 30, cy - 2, size, -.5f, current ? C(0x08121aff) : CW_WHITE);
+  }
+  const char *subtitle = selected == 0   ? "Choose a mountain and a riding style."
+                         : selected == 1 ? "Race Red once or take on all three descents."
+                         : selected == 2 ? "Hit every gate at top speed."
+                         : selected == 3 ? "Adjust controls, sound and display."
+                                         : "Leave Skybreak.";
+  size = titleSize(sans, subtitle, 31, 765, 49, 0);
+  coverText(sans, subtitle, left + 2, top + n * step + 37, size, 0, C(0xd1e2ecff));
+  const char *hints = "{ui_up|ui_down}  Choose       {ui_accept}  Select";
+  cw_vec2 m = cw_prompt_text_size(sans, hints, 0, 32);
+  size = 32 * fminf(1, fminf(672 / fmaxf(1, m.x), 56 / fmaxf(1, m.y)));
+  cw_prompt_text(sans, hints, 0, V(left, 982), size, CW_WHITE, CW_ALIGN_LEFT);
 }
 static void demoBanner(void) {
   skyBand(0, 735, 871, 1080, C(0x03131fe8), C(0x05131d00));
-  skyBand(1485, 1920, 871, 1080, C(0x03131f00), C(0x05131de8));
+  skyBand(937, 1280, 871, 1080, C(0x03131f00), C(0x05131dd5));
+  skyBand(1280, 1920, 871, 1080, C(0x05131dd5), C(0x05131de8));
   wordmark(79, 949);
   railTitle(sans, name[g.route], 145, 1010, 29, 1, CW_WHITE);
   railTitle(heavy, g.trail ? "TRAIL DEMO" : g.cup ? "CUP DEMO" : "DEMO", 382, 1010, 27, 1, AQUA);
-  cw_prompt_text(heavy, "{ui_accept}  Play", 0, V(1722, 936), 50, CW_WHITE, CW_ALIGN_CENTER);
+  const char *choice[] = {"{ui_accept}  Start line", "{jump}  Ride now"};
+  for (int i = 0; i < 2; ++i) {
+    cw_rect r = demoButton(i);
+    float cx = r.x + .5f * r.w, cy = r.y + .5f * r.h;
+    box(cx, cy, r.w, r.h, i ? C(0x0b1c2df5) : C(0x0a1726da));
+    if (i)
+      cw_r2d_rect(cw_rect_make(r.x, r.y, 7, r.h), ORANGE);
+    cw_vec2 extent = cw_prompt_text_size(heavy, choice[i], 0, 44);
+    float px = 44 * fminf(1, (r.w - 44) / fmaxf(1, extent.x));
+    extent = cw_prompt_text_size(heavy, choice[i], 0, px);
+    cw_prompt_text(heavy, choice[i], 0, V(cx, cy - .5f * extent.y), px, CW_WHITE, CW_ALIGN_CENTER);
+  }
 }
 static void startButton(void) {
   const char *title = mode == CUP_MODE ? "Race" : "Ride";

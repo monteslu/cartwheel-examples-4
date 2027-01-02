@@ -1,5 +1,14 @@
 # Skybreak
 
+![Above the city on Crownline](art/launch.jpg)
+
+Let the title run for five seconds. When Red jumps, press **Jump** or tap
+**Ride now** to take the bars in mid-air. Straighten up and tap **Down**
+just before the tyres touch. Hold **Display** and scrub back with **Brake**
+to see how the demo set up the jump.
+
+[Watch the takeover](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.64.0/skybreak-ride-now-0.64.0.mp4) · [Riding controls](#riding)
+
 ![Racing side by side along the High Wire ridge](art/high-wire.jpg)
 
 Select **Head to Head** and press **Display** on the grid to start
@@ -1610,15 +1619,17 @@ instant along the slope.
 
 ## Riding
 
-![Skybreak title overlooking Cloudspire](art/launch.jpg)
-
 Choose **Play** to pick a route, **Head to Head** to race Red,
 **Speed Trap** to chase an exit speed or **Settings** to adjust options. Leave the title idle for
 five seconds and the game rides Crownline in Trail for 18 seconds. Watch for
 the switch from Chase to Helmet on the climb and Shoulder after the landing.
 The Cloudspire race is next, then a four-rider Cup on Crownline.
-Each of the seven mountains gets a turn. Choose Play during a demo to open that
-route and mode at the start line. Your records and camera settings stay intact.
+Each of the seven mountains gets a turn. On a demo, **Start line** opens that
+route and mode on the grid with your preferred camera. Press **Jump** or tap
+**Ride now** to take over the moving bike in the current camera. You can
+rewind into the demo and try another line. These rides count as practice.
+Start a new race from the grid to set records. Tap the scenery or move the
+selection to return to the menu.
 
 [Watch the earlier Cloudspire demo](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.25.0/skybreak-preview-attract.mp4)
 
@@ -2311,6 +2322,26 @@ to select every mountain, check all cameras and open and close the riding guide.
 Run `scripts/skybreak-routes.sh` after the WebGPU selector and attract rides for the menu photos and video.
 
 Use `node tests/skybreak-play.mjs --attract` to test the idle demo, menu controls and bank recovery on both backends.
+
+The title checks exercise the controller and pointer hit areas. The handoff
+test steps into a moving ride, checks the replay before the handoff and resumes
+on the live bike. The whip test compares the middle 400 rows of the two frames
+pixel for pixel, outside the changing HUD.
+
+```sh
+node tests/skybreak-title.mjs gl
+node tests/skybreak-title.mjs webgpu
+node tests/skybreak-title.mjs gl --touch
+node tests/skybreak-title.mjs webgpu --mouse
+bash scripts/skybreak-title.sh
+node tests/skybreak-handoff.mjs gl whip
+node tests/skybreak-handoff.mjs webgpu whip
+node tests/skybreak-handoff.mjs gl start
+node tests/skybreak-handoff.mjs webgpu chase
+node tests/skybreak-handoff.mjs gl race
+node tests/skybreak-handoff.mjs webgpu cup
+node tests/skybreak-handoff.mjs webgpu whip --film
+```
 Use `node tests/skybreak-rewind.mjs webgpu` to test stepping back and forth,
 clearing the missed gate and resetting the history. Add `--video` to record it.
 Use `node tests/skybreak-replay.mjs webgpu --video` to check the orbit camera, lenses and replay exit.

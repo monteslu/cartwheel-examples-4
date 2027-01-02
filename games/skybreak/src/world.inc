@@ -1928,7 +1928,7 @@ static void view(void) {
       bool intro = cw_shell_screen_now() == CW_SHELL_TITLE && !demo;
       if (intro) {
         // Slide in from the valley, leaving the menu clear of the bike.
-        float ease = turnProgress(titleTicks / 300.f);
+        float ease = turnProgress(coverTicks / 360.f);
         back = 3.24f - .94f * ease;
         above = 2.04f - .46f * ease;
         offset = mountainSide() * (-2.33f + .63f * ease);
@@ -1955,7 +1955,25 @@ static void view(void) {
                                                    : 1;
   if ((g.trap.id || g.river.rain) && !falling && !resultView && !replay && g.phase == RACING)
     zoom -= (cameraMode == HELMET ? .075f : .045f) * turnProgress((g.bike.speed - 22) / 24.f);
-  if (falling) {
+  if (!demo && showcase < 0 && cw_shell_screen_now() == CW_SHELL_TITLE) {
+    // Track the rider's hips rather than the ground over the drop. Start
+    // beside the bike and follow the rear wheel through the whip. The
+    // subject holds the right third even as the lens turns down the face.
+    float lift = turnProgress(coverTicks / 98.f);
+    float land = turnProgress((coverTicks - 148) / 156.f);
+    zoom = 1.21f + .15f * lift - .2f * land;
+    pitch = .17f - .044f * lift + .708f * land;
+    facing = angle - .947f - .271f * lift + 1.257f * land;
+    float distance = zoom * (2.78f - .19f * lift + .04f * land);
+    P focus = add(player->position, t3_vec3_apply_quat(PT(0, .86f, -.08f), player->quaternion));
+    P axis = add(along(facing, cosf(pitch)), PT(0, -sinf(pitch), 0));
+    P towards = add(axis, lateral(facing, (.545f - .064f * lift + .021f * land) / zoom));
+    P lens = add(focus, mul(towards, -distance));
+    x = lens.x;
+    y = lens.y;
+    z = lens.z;
+    bank = 0;
+  } else if (falling) {
     P lens = fallCamera(&facing, &pitch);
     x = lens.x;
     y = lens.y;

@@ -20,7 +20,7 @@ static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
 static int riverBest, trapBest;
-static bool enteringEvent;
+static bool enteringEvent, handoffJump;
 static int bestBalance, newManual, bestEdge, newEdge, bestGap, newGap;
 static int bestSlide, newSkid, bestSweep, bestTransfer, newTransfer, bestSkim, newSkim;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
@@ -30,9 +30,9 @@ enum { ORBIT, TELEPHOTO, TRACKSIDE, SHOTS };
 static int titleTicks, demo, showcase = -1, replay, replayShot;
 // The grid can wait indefinitely. Keep its clock separate from the
 // simulation, then carry that offset through the ride and its replays.
-static int gridTicks;
+static int gridTicks, coverTicks;
 static float mountainSeconds(void) {
-  return (g.tick + g.fallTicks + titleTicks + gridTicks) / 60.f;
+  return (g.tick + g.fallTicks + coverTicks + gridTicks) / 60.f;
 }
 static float tracksideStation, tracksideFrame;
 static float orbitYaw, orbitRange;
@@ -208,6 +208,7 @@ static void jumpGuide(int k) {
 // Inspect after loading a district and after switching routes. The
 // count is a high-water mark in 64 KiB WebAssembly pages.
 static int memoryPages;
+static int demoCamera(int tick) { return tick < 245 ? CHASE : tick < 650 ? HELMET : SHOULDER; }
 static void draw(void *u, double dt) {
 #if defined(__wasm__)
   memoryPages = (int)__builtin_wasm_memory_size(0);
@@ -218,7 +219,7 @@ static void draw(void *u, double dt) {
   bool title = cw_shell_screen_now() == CW_SHELL_TITLE;
   bool playing = cw_shell_hud_shown();
   if (title) {
-    cameraMode = !demo ? SHOULDER : g.tick < 245 ? CHASE : g.tick < 650 ? HELMET : SHOULDER;
+    cameraMode = demo ? demoCamera(g.tick) : SHOULDER;
     hideDisplay = 1;
     // Let the shell process its presentation and audio before painting
     // over the menu during the hands-off part of the demonstration.
@@ -558,11 +559,6 @@ static void draw(void *u, double dt) {
   }
   if (!title || !demo)
     cw_shell_draw();
-  if (title && !demo) {
-    cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
-    titleMark();
-    cw_r2d_end();
-  }
 }
 // Quick start always opens the Cloudspire race. Once the first reel
 // starts, Play opens the exact route and discipline shown on screen.
@@ -572,17 +568,28 @@ static const struct {
     {CROWNLINE, TRAIL_MODE}, {CLOUDSPIRE, RACE_MODE}, {CROWNLINE, CUP_MODE}, {TIDEFALL, RACE_MODE},
     {CATHEDRAL, CUP_MODE},   {VERTIGO, RACE_MODE},    {ICEFALL, CUP_MODE},   {NARROWS, RACE_MODE},
 };
+#include "opening.inc"
 static void titlePose(void) {
-  reset(&g, showcase < 0 ? CLOUDSPIRE : preview[showcase].route, false);
-  if (showcase >= 0 && preview[showcase].mode == TRAIL_MODE)
+  raceMenu();
+  reset(&g, showcase < 0 ? CROWNLINE : preview[showcase].route, false);
+  if (showcase < 0) {
+    firstJump();
+    g.trail = 1;
+    g.paint = fittedPaint();
+  } else if (preview[showcase].mode == TRAIL_MODE)
     startTrail(&g);
 }
 static void begin(int players, void *u) {
   (void)players;
   (void)u;
+  // Keep the wind running across a live takeover. Both the grid and
+  // the ride mix from the last levels the demonstration left behind.
+  if (!demo)
+    stopBeds();
   reviewing = jumpFilm = replay = replayHeld = 0;
-  guide = titleTicks = gridTicks = demo = waitingToRide = 0;
-  stopBeds();
+  guide = coverTicks = titleTicks = gridTicks = demo = waitingToRide = 0;
+  handoffJump = false;
+  raceMenu();
   showdown = (Showdown){0};
   raceShell = 0;
   selectedSprint = 1;
@@ -620,8 +627,19 @@ static void trapGrid(int id) {
 }
 // A title choice goes straight to the start line. Keep the normal
 // Play selection, attract reel and all seven route indices intact.
+static void takeOver(void);
 static void chooseDescent(int item, void *u) {
   (void)u;
+  if (demo) {
+    if (!item)
+      takeOver();
+    else {
+      cw_shell_to_title();
+      demo = titleTicks = coverTicks = 0;
+      titlePose();
+    }
+    return;
+  }
   showcase = 0;
   cw_shell_start(1);
   enteringEvent = true;
@@ -635,13 +653,31 @@ static void chooseDescent(int item, void *u) {
 }
 static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
   (void)u;
-  if (screen == CW_SHELL_TITLE) {
-    // Keep the snow and rider exposed on either side of the type.
-    skyBand(176, 925, 0, 1080, C(0x03152300), C(0x06152194));
-    skyBand(925, 1515, 0, 1080, C(0x06152194), C(0x03152300));
-  } else {
+  if (screen != CW_SHELL_TITLE)
     box(size.x * .5f, size.y * .5f, size.x, size.y, C(0x07142190));
-  }
+}
+static void resetResults(void) {
+  podiumTime = finishHidden = finishShot = 0;
+  newBest = newStreak = newManual = newEdge = newGap = newTransfer = newSkim = newSkid = 0;
+  oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
+  currentLine = (Recording){0};
+  readLap(&personal, records, g.route);
+}
+// The demo already ran real inputs. Keep the whole bike, the opponent
+// pack, the contact history and the exact lens that produced this frame.
+// The shell still assigns the controller and sets up the chosen mode.
+static void takeOver(void) {
+  Ride ride = g;
+  int clock = coverTicks;
+  cw_shell_start(1);
+  g = ride;
+  g.practice = 1;
+  gridTicks = clock;
+  cameraMode = demoCamera(g.tick);
+  hideDisplay = 0;
+  handoffJump = enteringEvent = true;
+  resetResults();
+  hitSound(PAWL, .48f, 1.57f, 0);
 }
 static void menu(cw_shell_screen s, void *u) {
   (void)u;
@@ -655,8 +691,31 @@ static void menu(cw_shell_screen s, void *u) {
   }
   showdown = (Showdown){0};
   raceShell = 0;
-  if (!titleTicks)
-    titlePose();
+  if (!demo) {
+    if (!coverTicks)
+      titlePose();
+    if (showcase < 0) {
+      float height = g.height;
+      openingPose(&g, coverTicks);
+      if (height && !g.height) {
+        hitSound(REAR_TYRE, .25f, .91f, .22f);
+        hitSound(FORK, .17f, .79f, .28f);
+      } else if (!height && g.height)
+        hitSound(HUB, .09f, .93f, .26f);
+    }
+    // The shell pauses the gameplay tree here. Run the air and hub
+    // from its menu tick, in sync with the takeoff and landing.
+    float motion = showcase < 0 ? 1 - turnProgress((coverTicks - 290) / 70.f) : 0;
+    mountainSound(g.bike.speed * motion, .38f * motion, true);
+    if (++coverTicks == 24 * 60 * 60 * 60)
+      coverTicks = 0;
+  }
+  // A rider can press Pedal and Jump together to take control already
+  // pedalling. Claim that chord before Pedal can accept the Play row.
+  if (demo && cw_action_just_pressed(0, button[4])) {
+    takeOver();
+    return;
+  }
   // Navigation cancels the demonstration and starts a fresh idle timer.
   // Leave acceptance to the shell so the controller that started the
   // game retains its normal menu and pause behaviour.
@@ -665,10 +724,11 @@ static void menu(cw_shell_screen s, void *u) {
         cw_action_just_pressed(i, cw_action_find("ui_accept")) ||
         cw_action_just_pressed(i, cw_action_find("ui_start")) ||
         cw_action_just_pressed(i, cw_action_find("ui_back"))) {
-      if (demo)
+      if (demo) {
+        coverTicks = 0;
         titlePose();
+      }
       titleTicks = demo = 0;
-      stopBeds();
       return;
     }
   }
@@ -682,17 +742,22 @@ static void menu(cw_shell_screen s, void *u) {
       startTrail(&g);
     else if (preview[showcase].mode == CUP_MODE)
       startCup(&g);
+    checkpoint = (Ride){0};
     seedTracks();
+    startHistory();
+    cw_shell_set_title_items((const char *[]){"Ride now", "Menu"});
     demo = 1;
   }
   if (!demo)
     return;
   float height = g.height;
+  remember();
   demoStep(&g);
+  saveCheckpoint(&checkpoint, &g);
   recordTrail(false, height > 0 && !g.height);
   mountainSound(roadSpeed(), .44f * fminf(1, fminf(g.tick, 1080 - g.tick) / 45.f), false);
   if (g.tick >= 1080 || g.phase != RACING) {
-    demo = titleTicks = 0;
+    demo = titleTicks = coverTicks = 0;
     showcase = (showcase + 1) % (sizeof preview / sizeof preview[0]);
     titlePose();
     stopBeds();
@@ -702,8 +767,8 @@ static void fixed(void *u, double dt) {
   (void)u;
   (void)dt;
   bool active = cw_shell_update();
-  if (!active && demo)
-    return; // The attract ride sets its own audio envelope.
+  if (!active && cw_shell_screen_now() == CW_SHELL_TITLE)
+    return; // The menu tick mixes both the opening jump and the demo.
   if (active && !replay && g.phase == SELECT) {
     if (shoutTicks || cheering)
       stopBeds();
@@ -733,6 +798,12 @@ static void fixed(void *u, double dt) {
   for (int i = 0; i < 10; i++) {
     tap[i] = cw_action_just_pressed(0, button[i]);
     held[i] = cw_action_pressed(0, button[i]);
+  }
+  // The handoff button must be released before it can raise the
+  // front wheel, even if control changes one tick before touchdown.
+  if (handoffJump) {
+    handoffJump = held[4];
+    held[4] = tap[4] = false;
   }
   if ((g.trap.id || g.river.active) && g.phase == SELECT && !tap[2]) {
     if (tap[5]) {
@@ -899,7 +970,6 @@ static void fixed(void *u, double dt) {
     } else if (tap[2]) {
       if (g.phase != SELECT)
         stopBeds();
-      podiumTime = finishHidden = finishShot = 0;
       checkpoint = (Ride){0};
       bool river = g.river.active;
       if (g.trap.id)
@@ -928,10 +998,7 @@ static void fixed(void *u, double dt) {
       g.copycat = g.flow && copySelected;
       if (g.copycat)
         g.rival = 8.47f;
-      newBest = newStreak = newManual = newEdge = newGap = newTransfer = newSkim = 0;
-      oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
-      currentLine = (Recording){0};
-      readLap(&personal, records, g.route);
+      resetResults();
       seedTracks();
       startHistory();
     } else if (g.phase == SELECT && (tap[0] || tap[1]))
@@ -1157,17 +1224,18 @@ static void init(void *u) {
   cw_shell_init(&(cw_shell_desc){.title = "",
                                  .selection = CW_SHELL_SELECT_INVERSE,
                                  .draw_background = background,
+                                 .draw_title = startScreen,
                                  .max_players = 1,
                                  .shared_screen = true,
                                  .prompts_setting = true,
                                  .game_save_size = sizeof(RecordBook),
                                  .game_save_version = 3,
-                                 .title_items = {"Head to Head", "Speed Trap"},
                                  .title_item = chooseDescent,
                                  .start = begin,
                                  .menu_update = menu,
                                  .font = heavy,
                                  .accent = ORANGE});
+  raceMenu();
   makeFoley();
   startBeds();
   records = cw_shell_game_save();
@@ -1352,6 +1420,7 @@ static void init(void *u) {
   cw_debug_i32("game.reviewing", &reviewing);
   cw_debug_i32("game.waiting", &waitingToRide);
   cw_debug_i32("game.gridTicks", &gridTicks);
+  cw_debug_f32("game.wind", &rushGain);
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
   cw_debug_f32("game.brakePull", &g.brakePull);

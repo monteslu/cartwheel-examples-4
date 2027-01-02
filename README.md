@@ -1,6 +1,6 @@
 # cartwheel-examples-4
 
-Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.305.0.
+Six games built in C with [cartwheel-engine](https://github.com/monteslu/cartwheel-engine) v0.306.0.
 Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU and GL.
 
 | Game | Players | Download |
@@ -15,6 +15,15 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 [All releases and changelogs](https://github.com/monteslu/cartwheel-examples-4/releases)
 
 ## Skybreak
+
+![Above the city on Crownline](games/skybreak/art/launch.jpg)
+
+Let the title run for five seconds. When Red jumps, press **Jump** or tap
+**Ride now** to take the bars in mid-air. Straighten up and tap **Down**
+just before the tyres touch. Hold **Display** and scrub back with **Brake**
+to see how the demo set up the jump.
+
+[Watch the takeover](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.64.0/skybreak-ride-now-0.64.0.mp4) · [Riding controls](games/skybreak/README.md#riding)
 
 ![Two riders on the exposed shoulder of High Wire](games/skybreak/art/high-wire.jpg)
 
@@ -397,7 +406,7 @@ All six carts land in `build/cart-wgpu/carts/`. The extra carts `groundswell_aut
 | `node tests/check-no-keys.mjs` | the games bind and name no keys |
 
 Run the exploration checks after a native build. The Rainfield and Groundswell plans in `tests/explore/` use engine
-v0.305.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
+v0.306.0 to find a route into the first cistern and shape land in a seeded Groundswell match.
 Each run writes the reduced inputs, search report and per-frame traces under `out/gate/search-*/`.
 The romdev check also saves a screenshot from each renderer.
 

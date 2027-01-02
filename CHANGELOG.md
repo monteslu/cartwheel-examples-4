@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.64.0
+
+**Skybreak** opens on a jump above Crownline. Watch the rider set up
+the whip, float over the city and land on the headwall. The new menu
+keeps the riding line in view as you choose an event.
+
+Leave the title for five seconds to start the demo. Press Jump or tap
+**Ride now** to take the bars in flight. Your position, speed and camera
+carry over. Rewind into the demo to try a different approach. Takeovers
+are practice runs. Choose **Start line** for a timed run with records.
+[Watch the handoff](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.64.0/skybreak-ride-now-0.64.0.mp4)
+through all three cameras.
+
+All six games now use cartwheel-engine v0.306.0.
+
 ## 0.63.0
 
 **Skybreak** gives Crownline four descending spurs. Look over the edge
