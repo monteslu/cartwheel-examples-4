@@ -48,6 +48,24 @@ int coming(const Race *race, float *metres);
 bool canRelease(const Race *race);
 void exhibition(Race *race);
 
+// Sprint matches use real approaches from the full descent. Each set
+// sends you to three different sectors. Two wins settle the match.
+enum { SPRINTS = 6, HEATS = 3, ROLL_IN = 90 };
+typedef struct {
+  int warm, line;
+  float gap[2], pace[2];
+} Sector;
+extern const Sector sectors[SPRINTS];
+typedef struct {
+  int card, heat, sector, wins, losses, roll, launch;
+  int results[HEATS];
+  float start, margin;
+} Match;
+static inline bool matchOver(const Match *m) { return m->wins == 2 || m->losses == 2; }
+void newMatch(Match *m, Race *run, int mode, int card);
+void nextHeat(Match *m, Race *run);
+void raceHeat(Match *m, Race *run, float steer, bool tuck, bool slide);
+
 // The slowest legal speed is 7 m/s. Keep one unrounded analogue input
 // per tick and a complete physics checkpoint every two seconds. This
 // recording is transient and never consumes the Slalom save slot.

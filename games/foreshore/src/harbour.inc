@@ -12,21 +12,6 @@ static t3_render_target *portDepths;
 static t3_material *roofShade;
 static P bay;
 
-static void dockGeometry(t3_geometry *geo) {
-  static t3_vec4 paint[MAXV];
-  static P face[MAXV];
-  for (int i = 0; i < n; i += 3) {
-    P a = t3_vec3_sub(xyz[i + 1], xyz[i]), b = t3_vec3_sub(xyz[i + 2], xyz[i]);
-    P norm = cross(a, b);
-    norm = dot(norm, norm) > 1.e-13f ? unit(norm) : PT(0, 1, 0);
-    for (int j = i; j < i + 3; j++) {
-      paint[j] = (t3_vec4){rgb[j].r, rgb[j].g, rgb[j].b, uv[j].x};
-      face[j] = norm;
-    }
-  }
-  named(geo, "marine", paint, n, 4);
-  named(geo, "pierNormal", face, n, 3);
-}
 static void waterlinePaint(void) {
   static const cw_surface_param params[] = {
       BEAM_PARAMS, {"grain", CW_SURFACE_TEXTURE}, {"haze", CW_SURFACE_FLOAT}, {"seconds", CW_SURFACE_FLOAT}};
@@ -190,6 +175,8 @@ static void reflectGroup(t3_object *o) {
   }
 }
 
+#include "offshore.inc"
+#include "packet.inc"
 static void reflectSea(P eye, float angle) {
   // Mirror the camera below mean sea level and centre the reflected
   // field slightly above the horizon to keep steep angles in frame.
@@ -273,10 +260,14 @@ static void buildHarbour(void) {
     reflectGroup(sails[i]);
     t3_release(portPaint);
   }
+  outerIslands();
+  buildPacket();
   coating = 0;
   tex = PLAIN;
 }
 static void clearHarbour(void) {
+  cw_surface_remove(((t3_mesh *)outerRocks->children[0])->materials[0], "fsshelf");
+  cw_surface_remove(((t3_mesh *)ferry->children[0])->materials[0], "fsdock");
   for (int i = -1; i < FLEET; i++) {
     t3_object *group = i < 0 ? port : sails[i];
     t3_mesh *mesh = (t3_mesh *)group->children[0];
@@ -308,6 +299,7 @@ static void nauticalHaze(t3_object *group, float range) {
     }
 }
 static void tide(float s, float time) {
+  packetPosition(time);
   cw_surface_set_global("fsdock", "seconds", &time, 1);
   nauticalHaze(port, hypotf(road(s) - 94, 1212 - s));
   for (int i = 0; i < FLEET; i++) {

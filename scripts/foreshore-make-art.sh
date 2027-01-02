@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the WebGPU practice, Open, pursuit, Slalom, ghost, review and drill tests first.
+# Run the WebGPU practice, Open, pursuit, sprint, Slalom, ghost, review and drill tests first.
 # Stills keep the original framing. The cover and icon crop a coast frame from Open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,6 +23,8 @@ capture cliff
 capture overtake
 capture duel2588 pursuit
 capture pair825 paired-slide
+capture heat0at390 sprint
+capture photo decision
 capture harbour
 capture rail1072 duel
 capture rail2602 replay
@@ -83,4 +85,13 @@ if [[ -f "$src/gull-point-webgpu.mp4" ]]; then
   ffmpeg -nostdin -loglevel error -y -threads 4 -ss 23 -i "$src/gull-point-webgpu.mp4" \
     -c:v libx264 -crf 16 -maxrate 13500k -bufsize 17500k -preset medium -threads 6 \
     -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart games/foreshore/preview/pursuit.mp4
+fi
+
+# node tests/foreshore-sprints.mjs webgpu --film
+# All three heats from the same run with the finish review.
+if [[ -f "$src/sprint-match-webgpu.mp4" ]]; then
+  mkdir -p games/foreshore/preview
+  ffmpeg -nostdin -loglevel error -y -threads 4 -i "$src/sprint-match-webgpu.mp4" \
+    -c:v libx264 -crf 16 -maxrate 9200k -bufsize 12000k -preset medium -threads 6 \
+    -pix_fmt yuv420p -c:a copy -movflags +faststart games/foreshore/preview/sprints.mp4
 fi

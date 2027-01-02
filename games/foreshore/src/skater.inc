@@ -8,6 +8,7 @@ typedef struct {
   t3_mesh *suit;
   t3_material *paint;
   t3_attribute *positions, *normals;
+  P puck;
   const uint8_t *poses;
   int count, stride;
 } Rig;

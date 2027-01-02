@@ -1,5 +1,7 @@
 # Foreshore
 
+[Race a sprint match](#race-a-sprint-match) · [Watch the three heats and step through a 22 cm finish at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/foreshore-preview-sprints.mp4)
+
 ![Drawing level with 60 metres left on the coast road](art/pursuit.jpg)
 
 [Watch the last 25 seconds of the race at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.54.0/foreshore-preview-pursuit.mp4)
@@ -46,7 +48,7 @@ Use left or right on the title screen to pick a class. The demonstration changes
 | Gamepad | Action |
 |---|---|
 | Left stick or D-pad left and right | Carve, or select a class on the title screen |
-| D-pad up | Show or hide your Slalom ghost on the title screen or mid-run |
+| D-pad up | Start a sprint match from Open or Pro, or show or hide your Slalom ghost |
 | D-pad down | Try the corner drills from the title or practise the last four seconds from a result |
 | South face button | Start, retry or hold to tuck |
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
@@ -57,6 +59,22 @@ Use left or right on the title screen to pick a class. The demonstration changes
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
+
+## Race a sprint match
+
+Select **Open** or **Pro** and press **D-pad up** on the title screen. You and Blue roll into the first bend at speed. Watch the three orange lights. Hold **South** to tuck and take the line when **Go** appears. The first rider to win two heats takes the match.
+
+![Holding off a charge up the inside on the last metres of the first sprint](art/sprint.jpg)
+
+Each course has a different approach. Chase through the pines, cross the centre line to go around traffic at the stacks or defend a narrow lead above the port. In Pro the steering help comes off and Blue carries more speed. A collision or a trip off the road costs you the heat. All six sections have their own finish stripe. If the boards cross it on the same tick, the game measures the gap at the instant the first one arrives.
+
+* **South** advances to the next heat. After the match it starts a different set of races.
+* **D-pad up** repeats the same three sprints after the match.
+* **West** on a heat result shows the last 2.5 seconds at half speed. Pause or restart with **South**, step through the finish with **left** or **right**, change the camera with **North** and hide the labels with **up**. **East** returns to the scorecard.
+
+Sprint times and scores stay separate from your full downhill records.
+
+![A 22 cm decision at the lighthouse, seen from the side in the finish replay](art/decision.jpg)
 
 ## Race the clock
 
@@ -141,6 +159,7 @@ tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
 node tests/foreshore-pursuit.mjs
+node tests/foreshore-sprints.mjs
 node tests/foreshore-slalom.mjs
 node tests/foreshore-ghost.mjs
 node tests/foreshore-review.mjs
@@ -153,7 +172,9 @@ node tests/cart-version.mjs foreshore
 
 The simulation test rides all four classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
-The pursuit test trades the lead five times in Open and checks the two riders’ spacing, skid marks and stereo sound. It compares the rival’s line, slide and wheel travel in the live race and the replay. Then it reverses a slide in Cruise. Pass `--gallery` to capture more views of the three tight corners.
+The pursuit test trades the lead five times in Open and checks the two riders’ spacing, glove and tyre contact, skid marks and stereo sound. It compares the rival’s line, slide and wheel travel in the live race and the replay. Then it reverses a slide in Cruise. Pass `--gallery` to capture more views of the three tight corners.
+
+The sprint test runs a three-heat match, reviews the 22 cm decision, tries the same set again, loses in two heats and switches to a Pro sprint. Regenerate the six-tick input windows with `tests/foreshore-rules.sh sprints > tests/foreshore-sprints.inputs`. Use `node tests/foreshore-sprints.mjs webgpu --film` for an uncut match and its finish replay in `out/gate/foreshore/sprint-match-webgpu.mp4`.
 
 The lesson test checks analogue steering, interrupted camera moves, rumble, retries and the transition into Open. Run `node tests/foreshore-coach.mjs webgpu --film` to record a first lesson and the opening of a race in `out/gate/foreshore/learn-to-ride-webgpu.mp4`.
 
@@ -185,7 +206,7 @@ python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/s
 
 The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The board has a concave maple deck, steering trucks and four rotating wheels. Each truck tilts independently to put both tyres on the road triangles beneath them.
 
-The water reflects a second view of the headland, lantern, boats and piers from below sea level. The buildings and moorings share a shadow map across the inlet. The nearer shadow map follows both riders through the bends.
+The water reflects a second view of the islands, lantern, boats and piers from below sea level. Watch the passenger ferry threading the channel from the Rail camera. Its wake follows the hull and its cabin lights break up on the ripples. Ten separate ridges and sea stacks change position against one another as the road descends. The buildings and moorings share a shadow map across the inlet. The nearer shadow map follows both riders and the galvanized barriers through the bends.
 
 [foreshore-flora.mjs](../../scripts/foreshore-flora.mjs) draws the conifer sprays, grass, ferns and sea thrift. Run `node scripts/foreshore-flora.mjs` with ImageMagick installed to rebuild the foliage texture. The roadside trees grow from the actual bank triangles. Sunlight passes between the needles and casts dappled shadows on the road.
 

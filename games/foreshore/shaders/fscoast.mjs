@@ -1,7 +1,7 @@
 import { image, random } from './fsair.mjs';
 export const name = 'fscoast';
 export const params = { panorama:image, grain:random, sun:'vec3', seconds:'float',
-  reflection:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false}, horizon:'vec2' };
+  reflection:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false}, horizon:'vec2', packet:'vec2' };
 
 // The sea is a horizontal plane 138 m below the summit. Intersect it
 // per ray so even the furthest silver glints stay in their proper place
@@ -18,42 +18,111 @@ export function surface({ TSL, p, caster }) {
   // solar disc in its one true direction through the side camera sweep.
   const v = clamp(elevation.mul(-.529).add(.575), .001, .575);
   const front = texture(p.panorama, vec2(forward,v)).rgb;
-  const rear = texture(p.panorama,vec2(ray.x.mul(.225).add(.31),v.mul(.817))).rgb;
-  const violet = mix(vec3(.351,.147,.151),vec3(.079,.096,.174),smoothstep(-.028,.522,ray.y));
-  const twilight = mix(violet,rear.mul(vec3(.669,.542,.692)),smoothstep(-.01,.231,ray.y).mul(.626));
-  const clouds = mix(front,twilight,smoothstep(-.177,.42,ray.z));
+
+  const field = (st) => texture(p.grain, st.div(256)).sub(.5).toVar();
+  const t = p.seconds;
+  const rear=texture(p.panorama,vec2(ray.x.mul(.257).add(.318),v.mul(.825))).rgb;
   const halo = max(0, dot(p.sun,ray)).toVar();
   const golden = pow(halo,10);
   const light = vec3(1,.48,.16);
+  const violet = mix(vec3(.297,.161,.193),vec3(.079,.096,.174),smoothstep(-.028,.522,ray.y));
+  const twilight = mix(violet,rear.mul(vec3(.678,.656,.788)),smoothstep(-.062,.211,ray.y).mul(.877));
+  const clouds = mix(front,twilight,smoothstep(-.203,.306,ray.z));
+  // Wind streaks cross the unseen part of the sky. Project them onto a
+  // cloud deck, compacting the distant bands into the marine inversion.
+  const weather = ray.xz.div(max(.087,ray.y.add(.087))).toVar();
+  const wind = vec2(t.mul(.00361),t.mul(-.00136));
+  const stretch = vec2(weather.x.sub(weather.y.mul(.41)),weather.y.add(weather.x.mul(.31)));
+  const bank = field(stretch.mul(vec2(.71,1.44)).add(wind));
+  const rift = field(stretch.mul(vec2(2.31,4.23)).add(wind.mul(3.5)).add(bank.zw.mul(.912)));
+  const veil = field(stretch.mul(vec2(7.37,14.61)).add(wind.mul(9.71)).add(rift.xy.mul(1.42)));
+  const whorl = field(weather.mul(47.19).add(rift.zw).add(veil.yx.mul(1.64)).add(wind.mul(41.39)));
+  const bronze = bank.r.mul(.9).add(rift.g.mul(.42)).add(veil.z.mul(.198)).add(whorl.a.mul(.079)).toVar();
+  const under = smoothstep(-.131,.483,bronze);
+  const edge = smoothstep(-.291,.135,bronze).mul(smoothstep(.061,.401,bronze).oneMinus());
+  const density = smoothstep(.009,.051,ray.y).mul(smoothstep(.118,.382,ray.y).oneMinus())
+    .mul(smoothstep(-.483,.027,ray.z)).mul(.78);
+  const scud = mix(clouds,vec3(.117,.121,.161),under.mul(density));
+  const litEdge = vec3(.334,.143,.071).mul(density).mul(edge).mul(bank.b.mul(1.131).add(.91));
+  const beyond = scud.add(litEdge);
   const corona = light.mul(pow(halo,343)).mul(.23).add(light.mul(pow(halo,2670)).mul(.48));
-  const sky = clouds.mul(vec3(1,.972,.942)).add(corona);
-
+  const sky = beyond.mul(vec3(1,.972,.942)).add(corona);
   const range = min(8400, cameraPosition.y.add(138).div(max(.002,ray.y.negate())));
   const q = cameraPosition.xz.add(ray.xz.mul(range)).toVar();
-  const field = (st) => texture(p.grain, st.div(256)).sub(.5).toVar();
-  const t = p.seconds;
   const drift = vec2(t.mul(.81),t.mul(-.37));
-  const bays = field(q.mul(.044).add(drift.mul(.039)));
+
+  // Broad patches of sheltered current and catspaws lie on the surface in
+  // world space. Smaller ripples travel across them at separate speeds.
+  const sweep = field(q.mul(.0033).add(drift.mul(.0029)));
+  const bends = field(q.mul(vec2(.0089,.0173)).add(sweep.xz.mul(1.53)).add(drift.mul(.0216)));
+  const bays = field(q.mul(.044).add(drift.mul(.039)).add(bends.zx.mul(1.47)));
   const axis = vec2(q.x.mul(.72).add(q.y.mul(.37)), q.y.mul(.89).sub(q.x.mul(.47)));
-  const wake = field(axis.mul(vec2(.11,.41)).add(drift).add(bays.yw.mul(1.6)));
-  const ripple = field(axis.mul(vec2(.29,1.53)).add(vec2(t.mul(.43),t.mul(2.86))).add(wake.xy));
-  const chop = field(q.mul(vec2(1.68,6.3)).add(drift.yx.mul(4.3)).add(ripple.zw));
-  const slope = wake.xw.mul(.264).add(ripple.yz.mul(.29)).add(chop.yx.mul(.24));
+  const slick = smoothstep(-.324,.233,sweep.a.add(bends.y.mul(.73)).add(bays.g.mul(.438)));
+  const swell = field(axis.mul(vec2(.038,.173)).add(drift.mul(.57)).add(bays.xz.mul(.583)));
+  // A shorter sea returns from the opposite wall of the channel. Add
+  // this across the main swell so the view along the wind has no long
+  // parallel streaks. The capillary waves carry the broken highlights.
+  const returnAxis=vec2(q.x.mul(.713).sub(q.y.mul(.654)),q.x.mul(.711).add(q.y.mul(.789)));
+  const backwash=field(returnAxis.mul(vec2(.251,.092)).add(swell.xy.mul(1.171))
+    .add(vec2(t.mul(.327),t.mul(.19))));
+  const wake = field(axis.mul(vec2(.176,.414)).add(drift).add(swell.zw.mul(1.417))
+    .add(bays.yw.mul(1.6)).add(backwash.wy.mul(.819)));
+  const rip=field(returnAxis.mul(vec2(1.13,.56)).add(wake.xy).add(backwash.gr)
+    .add(vec2(t.mul(1.831),t.mul(-.911))));
+  const ripple = field(axis.mul(vec2(.494,1.53)).add(vec2(t.mul(.43),t.mul(2.86)))
+    .add(wake.xy).add(rip.zw.mul(.463)));
+  const chop = field(q.mul(vec2(2.61,5.3)).add(drift.yx.mul(4.3)).add(ripple.zw).add(rip.yx));
+  const capillary=field(returnAxis.mul(vec2(4.01,7.19)).add(wake.zy)
+    .add(vec2(t.mul(4.317),t.mul(2.186))).add(chop.zw));
+  const crosswind = slick.mul(.469).add(.747);
+  const slope = wake.xw.mul(.223).add(ripple.yz.mul(.231)).add(chop.yx.mul(.189))
+    .add(rip.xw.mul(.173)).add(capillary.zw.mul(.111))
+    .mul(crosswind).add(swell.zy.mul(.079)).add(backwash.rg.mul(.092));
   const N = normalize(vec3(slope.x,1,slope.y)).toVar();
   const half = normalize(p.sun.sub(ray));
   const spec = max(0,dot(N,half)).toVar();
   const broad = pow(spec,42).mul(.32);
   const flash = pow(spec,616).mul(3.1);
-  const flicker = wake.z.mul(.32).add(ripple.r.mul(.42)).add(chop.z.mul(.46)).add(bays.g.mul(.24));
+  const flicker = wake.z.mul(.234).add(ripple.r.mul(.301)).add(chop.z.mul(.306))
+    .add(bays.g.mul(.153)).add(rip.a.mul(.263)).add(capillary.r.mul(.278)).add(backwash.r.mul(.226));
   const rim = pow(clamp(ray.y.add(1),0,1),2);
-  const glass = mix(vec3(.016,.061,.093), vec3(.111,.112,.169), rim);
+
+  const lagoon = mix(vec3(.009,.048,.081),vec3(.016,.114,.112),
+    smoothstep(-.211,.311,bends.r.add(sweep.b)).mul(smoothstep(213,529,abs(q.x)).oneMinus()));
+  const lower = mix(vec3(.076,.09,.158), vec3(.198,.151,.174), smoothstep(.74,.992,rim));
+  const glass = mix(lagoon,lower,rim);
+
   const reflected = mix(glass,vec3(.38,.143,.093),golden.mul(rim));
   const glint = light.mul(broad.add(flash)).mul(smoothstep(-.08,-.016,ray.y).mul(.3).add(.7));
   const stripe = angle.sub(.589).add(wake.y.mul(.061)).add(ripple.w.mul(.052)).add(chop.r.mul(.076));
   const sheen = smoothstep(.029,.288,abs(stripe)).oneMinus().mul(smoothstep(-.51,.42,flicker));
   const shortWave = smoothstep(.36,.56,abs(wake.g.add(ripple.x.mul(.85)).add(chop.b.mul(.62))));
   const copper = light.mul(sheen).mul(shortWave.mul(1.95).add(.54));
-  const water = copper.add(reflected.mul(flicker.mul(2.1).add(1)).add(glint));
+
+  const roll = flicker.mul(1.819).mul(crosswind).add(swell.g.mul(.359)).add(bends.a.mul(.282));
+  const crest = swell.b.mul(.58).add(wake.g.mul(.413)).add(ripple.x.mul(.457)).add(backwash.g.mul(.501));
+  const cap = smoothstep(.114,.491,rip.r.add(chop.b).add(capillary.g.mul(.65)));
+  const sliver = smoothstep(.18,.64,crest).mul(cap.mul(1.32).add(.273));
+  const sheenEdge = vec3(.199,.174,.176).mul(sliver).mul(slick).mul(rim);
+  const body = copper.add(reflected.mul(max(.221,roll.add(.993))).add(glint)).add(sheenEdge);
+
+  // The packet is travelling north. Both wake arms and the churn from
+  // its propellers are born at the hull and decay with distance astern.
+  const relative=q.sub(p.packet).toVar();
+  const jet=relative.y.sub(31);
+  const furrow=relative.y.add(31).toVar();
+  const driftwood=bays.r.mul(1.812).add(wake.b.mul(2.87)).add(swell.r.mul(4.11));
+  const bowline=abs(relative.x).sub(furrow.mul(.246)).add(driftwood).toVar();
+  const spread=smoothstep(-7,16,furrow).mul(smoothstep(24,219,furrow).oneMinus());
+  const arms=smoothstep(1.81,6.37,abs(bowline)).oneMinus().mul(spread);
+  const width=smoothstep(9,141,jet).mul(9).add(7);
+  const foam=smoothstep(1,width,abs(relative.x.add(driftwood))).oneMinus()
+    .mul(smoothstep(-5,14,jet)).mul(smoothstep(0,173,jet).oneMinus());
+  const froth=clamp(arms.mul(.817).add(foam),0,1).mul(clamp(flicker.mul(1.23).add(.681),.179,.97));
+  const breaking=mix(vec3(.403,.391,.463),vec3(.693,.43,.29),golden);
+  const water=mix(body,breaking,froth);
+
+
   // A camera at the mirrored eye projects the actual town, breakwater
   // and sailboats. Short, anisotropic ripples break the reflected image
   // vertically while preserving the contact at each hull.
@@ -63,8 +132,8 @@ export function surface({ TSL, p, caster }) {
   const up = north.mul(.312).add(ray.y).mul(.954618);
   const plane=vec2(east.mul(.331761),up.mul(.663522)).div(max(.028,along)).toVar();
   const limit=smoothstep(.381,.499,max(abs(plane.x),abs(plane.y))).oneMinus();
-  const clip=limit.mul(smoothstep(.19,.31,along)).mul(smoothstep(-.087,-.004,ray.y).oneMinus());
-  const wave = slope.mul(vec2(.013,.061)).add(wake.xz.mul(vec2(.0017,.009)));
+  const clip=limit.mul(smoothstep(.19,.31,along)).mul(smoothstep(-.026,-.002,ray.y).oneMinus());
+  const wave = slope.mul(vec2(.013,.061)).add(wake.xz.mul(vec2(.0017,.009))).mul(smoothstep(.023,.176,abs(ray.y)).mul(.61).add(.39));
   const uv = plane.add(.5).add(wave).toVar();
   const returnLight = texture(p.reflection,uv).mul(.656)
     .add(texture(p.reflection,uv.add(vec2(.00091,.00316))).mul(.18))
@@ -72,7 +141,7 @@ export function surface({ TSL, p, caster }) {
   const silver = returnLight.rgb.mul(vec3(.902,.823,.827));
   const strength=clip.mul(.719);
   const harbour=water.mul(strength.mul(returnLight.a).oneMinus()).add(silver.mul(strength));
-  const mist = mix(vec3(.191,.154,.197),vec3(.521,.214,.136),golden);
+  const mist = mix(vec3(.241,.164,.214),vec3(.569,.229,.139),golden);
   // At grazing angles the capped water intersection becomes a curtain
   // of vertical streaks. All detail merges into the air before the cap.
   const ocean = mix(harbour,mist,smoothstep(840,7430,range));

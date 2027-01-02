@@ -23,6 +23,15 @@ static struct {
   int active, paused, rate, subTick, camera, hidden, seekDir, held, guide, first;
 } replay;
 static Drill drill;
+static Match match;
+static int nextCard;
+// Hold the sprint finish and enough history for the tire traces at
+// the start of a slow motion review. The full-course tape stays separate.
+enum { FINISH_FRAMES = 150, HISTORY = FINISH_FRAMES + 72 };
+static struct {
+  Race run, frames[HISTORY];
+  int active, count, first, frame, paused, camera, half, hidden;
+} finishCam;
 static int finishTicks, practiceFinish;
 static Practice practice;
 static float lensWeight[3] = {1, 0, 0}, lensOrigin[3];
@@ -136,8 +145,10 @@ static void begin(int players, void *u) {
   (void)u;
   practice = (Practice){0};
   drill = (Drill){0};
+  match = (Match){0};
+  finishCam.active = 0;
   replay.active = replay.guide = replay.first = recording.length = finishTicks = practiceFinish = 0;
-  maxWheelGap = 0;
+  maxHandGap = maxReach = maxWheelGap = 0;
   oldBest = award = delta = 0;
   menuAxis = 0;
   lensTicks = 0;
@@ -174,8 +185,10 @@ static void cameraInput(void) {
 static void startRun(void) {
   practice = (Practice){0};
   drill = (Drill){0};
+  match = (Match){0};
+  finishCam.active = 0;
   replay.active = replay.guide = replay.first = recording.length = finishTicks = practiceFinish = 0;
-  maxWheelGap = 0;
+  maxHandGap = maxReach = maxWheelGap = 0;
   oldBest = award = delta = 0;
   lensNotice = 0;
   raceClass(&g, chosen);
@@ -190,7 +203,12 @@ static float steering(void) {
   return raw * (.75f + .25f * fabsf(raw));
 }
 #include "review.inc"
+#include "match.inc"
 static void readControls(void) {
+  if (finishCam.active) {
+    finishInput();
+    return;
+  }
   if (drill.state) {
     drillInput();
     return;
@@ -216,7 +234,13 @@ static void readControls(void) {
   bool startPressed = cw_action_just_pressed(0, buttons[2]);
   bool lessonPressed = cw_action_just_pressed(0, buttons[3]);
   bool drillPressed = cw_action_just_pressed(0, buttons[7]);
+  bool upPressed = cw_action_just_pressed(0, buttons[6]);
   if (g.phase == TITLE) {
+    if (upPressed && (chosen == OPEN || chosen == PRO)) {
+      startRun();
+      startHeat(nextCard);
+      return;
+    }
     if (drillPressed) {
       beginReview(LEFT_PASS);
       return;
@@ -253,7 +277,16 @@ static void readControls(void) {
     return;
   }
   if (!practice.lesson && g.phase != RIDING) {
-    if (startPressed)
+    if (match.heat) {
+      if (startPressed)
+        startHeat(matchOver(&match) ? nextCard : -1);
+      else if (upPressed && matchOver(&match))
+        startHeat(match.card);
+      else if (lessonPressed)
+        reviewSprint();
+      else if (g.phase == WON && finishTicks < 36000)
+        finishTicks++;
+    } else if (startPressed)
       startRun();
     else if (g.phase != TITLE && recording.length && (lessonPressed || drillPressed)) {
       beginReview(OWN_RUN);
@@ -267,7 +300,10 @@ static void readControls(void) {
   bool tuck = cw_action_pressed(0, buttons[2]), slide = cw_action_pressed(0, buttons[3]);
   float previousStation = g.s;
   float previousGap = g.rival - g.s;
-  if (practice.lesson) {
+  if (match.heat) {
+    if (stepHeat(stick, tuck, slide))
+      return;
+  } else if (practice.lesson) {
     if (!practiceStep(&practice, &g, stick, tuck, slide))
       return;
   } else if (g.mode == SLALOM) {
@@ -313,8 +349,11 @@ static void readControls(void) {
     return;
   }
   if (g.phase == WON) {
-    saveResult();
+    if (!match.heat)
+      saveResult();
     cw_input_rumble(0, .31f, .48f, 191);
+  } else if (match.heat && g.phase == BEATEN) {
+    cw_input_rumble(0, .28f, .185f, 143);
   } else if (g.phase == TRAFFIC || g.phase == SHOULDER)
     cw_input_rumble(0, .71f, .4f, 260);
   else if (g.notice == 75)
@@ -367,6 +406,20 @@ static void init(void *u) {
   book = cw_shell_game_save();
   setupAudio();
   cw_debug_i32("game.phase", &g.phase);
+  cw_debug_i32("game.card", &match.card);
+  cw_debug_i32("game.heat", &match.heat);
+  cw_debug_i32("game.sector", &match.sector);
+  cw_debug_i32("game.redWins", &match.wins);
+  cw_debug_i32("game.blueWins", &match.losses);
+  cw_debug_i32("game.roll", &match.roll);
+  cw_debug_i32("game.launch", &match.launch);
+  cw_debug_f32("game.margin", &match.margin);
+  cw_debug_i32("game.finishCam", &finishCam.active);
+  cw_debug_i32("game.finishFrame", &finishCam.frame);
+  cw_debug_i32("game.finishTotal", &finishCam.count);
+  cw_debug_i32("game.finishPaused", &finishCam.paused);
+  cw_debug_i32("game.finishCamera", &finishCam.camera);
+  cw_debug_i32("game.finishTick", &finishCam.run.ticks);
   cw_debug_i32("game.review", &replay.active);
   cw_debug_i32("game.guide", &replay.guide);
   cw_debug_i32("game.guideStart", &replay.first);
@@ -396,6 +449,8 @@ static void init(void *u) {
   cw_debug_f32("game.reviewRivalRolling", &replay.run.blue.rolling);
   cw_debug_i32("game.finishTicks", &finishTicks);
   cw_debug_f32("game.wheelGap", &maxWheelGap);
+  cw_debug_f32("game.handGap", &maxHandGap);
+  cw_debug_f32("game.handAdjust", &maxReach);
   cw_debug_i32("game.hasGhost", &ghost.ready);
   cw_debug_i32("game.ghostOn", &ghost.enabled);
   cw_debug_i32("game.ghostShown", &ghost.shown);

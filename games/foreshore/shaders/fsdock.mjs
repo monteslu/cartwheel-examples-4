@@ -61,5 +61,12 @@ export function surface(ctx) {
   const sweep=vec3(1,.544,.196).mul(peak.mul(12).add(.83)).mul(optic);
   const lamp=dye.rgb.mul(3.47).mul(light);
   const harbour=air(ctx,hull.add(sweep).add(lamp)).output;
-  return {output:vec4(harbour.rgb,p.haze)};
+
+  // The passenger ferry is far outside the harbour's veil. Fade it with
+  // the skerries instead so its rigging and lit saloon stay legible.
+  const out=point.x.greaterThan(502);
+  const reach=length(point.xz.sub(cameraPosition.xz));
+  const coast=mix(hull.add(lamp),vec3(.153,.139,.193),smoothstep(430,2710,reach).mul(.596).add(.184));
+  const fleet=select(out,coast,harbour.rgb);
+  return {output:vec4(fleet,p.haze)};
 }

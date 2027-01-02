@@ -1,7 +1,7 @@
 // The panorama's sun is 34 degrees east of north and five degrees
 // above the horizon. Keep the shadow, rim light and sea aligned with it.
 #include "cartwheel/surface.h"
-static t3_material *foliage, *dapple;
+static t3_material *foliage, *dapple, *steel;
 static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint, *carWindow;
 static t3_render_target *surround, *reflection;
 static t3_camera *mirrorEye;
@@ -68,13 +68,14 @@ static void sunset(void) {
   grain->wrap_s = grain->wrap_t = T3_REPEAT;
   static const cw_surface_param skyParams[] = {
       {"panorama", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},      {"sun", CW_SURFACE_VEC3},
-      {"seconds", CW_SURFACE_FLOAT},    {"reflection", CW_SURFACE_TEXTURE}, {"horizon", CW_SURFACE_VEC2}};
+      {"seconds", CW_SURFACE_FLOAT},    {"reflection", CW_SURFACE_TEXTURE}, {"horizon", CW_SURFACE_VEC2},
+      {"packet", CW_SURFACE_VEC2}};
   t3_render_target_options wave = t3_render_target_options_default();
   wave.type = T3_HALF_FLOAT_TYPE;
   reflection = t3_render_target_new(1024, 512, &wave);
   marina = t3_scene_new();
   marina->fog = t3_fog_linear(0x915f66, 23, 481);
-  mirrorEye = t3_perspective_camera_new(74, 2, .38f, 840);
+  mirrorEye = t3_perspective_camera_new(74, 2, .38f, 5000);
   sea = layer("fscoast", skyParams, sizeof skyParams / sizeof *skyParams);
   cw_surface_set_texture(sea, "fscoast", "reflection", reflection->texture);
   cw_surface_set_texture(sea, "fscoast", "panorama", cw_res_texture(surface[VISTA]));
@@ -103,6 +104,10 @@ static void sunset(void) {
   tracks = newTracks();
   cw_surface_set_texture(seal, "fsseal", "tracks", tracks);
   beam("fsseal", seal);
+  static const cw_surface_param railParams[] = {{"grain", CW_SURFACE_TEXTURE}, BEAM_PARAMS, LAMP_PARAMS};
+  steel = layer("fszinc", railParams, sizeof railParams / sizeof *railParams);
+  cw_surface_set_texture(steel, "fszinc", "grain", grain);
+  beam("fszinc", steel);
   static const cw_surface_param bankParams[] = {
       {"moss", CW_SURFACE_TEXTURE}, {"rock", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE}, BEAM_PARAMS};
   terrainPaint = layer("fsbank", bankParams, sizeof bankParams / sizeof *bankParams);
@@ -140,7 +145,7 @@ static void sunset(void) {
   t3_render_target_options reflective = t3_render_target_options_default();
   reflective.type = T3_HALF_FLOAT_TYPE;
   surround = t3_render_target_new(448, 280, &reflective);
-  oncoming = t3_perspective_camera_new(118, 1.6f, .085f, 4000);
+  oncoming = t3_perspective_camera_new(118, 1.6f, .085f, 8500);
   for (int j = 0; j < 2; j++) {
     t3_material *piece = j ? carPaint : carWindow;
     cw_surface_set_texture(piece, "fstraffic", "panorama", cw_res_texture(surface[VISTA]));
@@ -167,6 +172,7 @@ static void projectSun(P origin) {
   origin =
       add(origin, add(mul(across, (roundf(u) - u) * 27 / 3072), mul(below, (roundf(v) - v) * 12 / 1536)));
   direction("fsseal", "lightAt", origin);
+  direction("fszinc", "lightAt", origin);
   direction("fsboard", "lightAt", origin);
   direction("fsbank", "lightAt", origin);
   direction("fsfrond", "lightAt", origin);
@@ -193,6 +199,8 @@ static void projectSun(P origin) {
   t3_renderer_set_render_target(render, NULL);
 }
 static void clearSunset(void) {
+  cw_surface_remove(steel, "fszinc");
+  t3_release(steel);
   cw_surface_remove(seal, "fsseal");
   cw_surface_remove(sea, "fscoast");
   cw_surface_remove(silhouette, "fsshadow");

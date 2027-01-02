@@ -89,6 +89,8 @@ static void entrance(void) {
     textLeft(heavy, "Gold in 43 s", 411, 743, 33, 1, CREAM);
   action("{slide}    Learn to ride", 96, 831, 36);
   action("{drill}    Corner drills", 467, 831, 36);
+  if (chosen == OPEN || chosen == PRO)
+    action("{ghost}    Sprint match", 844, 831, 36);
   if (chosen == SLALOM && ghost.ready)
     action(ghost.enabled ? "{ghost}    Ghost on" : "{ghost}    Ghost off", 844, 832, 35);
   else if (chosen == SLALOM && book->time)
@@ -115,10 +117,14 @@ static void speedo(void) {
   textLeft(heavy, text, 73, 81, 95, -3, CW_WHITE);
   textLeft(heavy, "KM/H", speed >= 100 ? 265 : 213, 107, 28, 1, CREAM);
   pressure(speed / 120.f, 42, 145, 249, ORANGE);
-  snprintf(text, sizeof text, "%05.2f s", (g.mode == SLALOM ? g.trial.clock : g.ticks) / 60.f);
+  int t = g.mode == SLALOM ? g.trial.clock : g.ticks - match.launch;
+  float finish = match.heat ? sectors[match.sector].line : FINISH;
+  float distance = finish - match.start;
+  float current = (g.s - match.start) / distance;
+  snprintf(text, sizeof text, "%05.2f s", t / 60.f);
   textLeft(heavy, text, 50, 178, 29, .5f, CREAM);
   cornerShade(1920, -528, 229);
-  snprintf(text, sizeof text, "%d m", (int)ceilf(FINISH - g.s));
+  snprintf(text, sizeof text, "%d m", (int)ceilf(finish - g.s));
   label(heavy, text, 1735, 66, 49, -1, CW_WHITE);
   if (!solo(&g)) {
     snprintf(text, sizeof text, "%s %.1f m", g.s >= g.rival ? "Lead" : "Chase", fabsf(g.s - g.rival));
@@ -130,9 +136,9 @@ static void speedo(void) {
     label(heavy, "Cruise", 1735, 121, 31, 1, AQUA);
   float x = 695, y = 51, w = 530;
   slash(x, y, w, 9, C(0x080e1dc7));
-  pressure(g.s / FINISH, x, y, w, ORANGE);
+  pressure(current, x, y, w, ORANGE);
   if (!solo(&g))
-    slash(x + w * g.rival / FINISH - 4, y - 6, 11, 23, AQUA);
+    slash(x + w * fmaxf(0, (g.rival - match.start) / distance) - 4, y - 6, 11, 23, AQUA);
   if (g.mode == SLALOM) {
     if (ghost.ready && ghost.notice)
       textLeft(heavy, ghost.enabled ? "Ghost on" : "Ghost off", 50, 221, 31, 1, AQUA);
@@ -149,7 +155,7 @@ static void speedo(void) {
       slash(x + w * gates[m].station / FINISH - 2, y - 4, 5, 17, ink);
     }
   }
-  slash(x + w * g.s / FINISH - 5, y - 8, 11, 26, CREAM);
+  slash(x + w * current - 5, y - 8, 11, 26, CREAM);
 }
 #include "slalom.inc"
 static void advisory(const Race *run) {
@@ -238,6 +244,7 @@ static void result(void) {
 }
 #include "lesson.inc"
 #include "drills.inc"
+#include "scorecard.inc"
 static void reviewOverlay(void) {
   if (replay.hidden)
     return;
@@ -295,9 +302,18 @@ static void draw(void *u, double dt) {
   (void)u;
   (void)dt;
   bool demo = !drill.state && !replay.active && g.phase == TITLE;
-  view(drill.state ? &drill.run : replay.active ? &replay.run : demo ? &attract : &g, demo ? titleTicks : -1);
+  view(finishCam.active ? &finishCam.run
+       : drill.state    ? &drill.run
+       : replay.active  ? &replay.run
+       : demo           ? &attract
+                        : &g,
+       demo ? titleTicks : -1);
   cw_r2d_begin(&(cw_r2d_pass_desc){.clear = false});
-  if (drill.state)
+  if (finishCam.active)
+    finishOverlay();
+  else if (match.heat)
+    scorecard();
+  else if (drill.state)
     drillOverlay();
   else if (replay.active)
     reviewOverlay();

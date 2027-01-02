@@ -1,35 +1,105 @@
-// Roadside steel beams follow a W section. The timber blocks hold the
-// rail away from the galvanized posts. A separate red lens faces the
-// rider at the outside of a bend.
-static P rail(float s, float x, float h) { return at(s, 4.256f + x, h); }
-static void crashBeam(int step) {
-  static const struct {
-    float x, h;
-    unsigned paint;
-  } fold[] = {{.037, .404, 0x514149},  {-.033, .418, 0x685658}, {-.056, .446, 0x9b7362},
-              {-.056, .474, 0x746064}, {.012, .539, 0x594a51},  {.014, .563, 0x8c7371},
-              {-.054, .624, 0x635460}, {-.054, .669, 0xb28d78}, {-.028, .697, 0xdeb08a},
-              {.039, .706, 0xffd18e},  {.045, .689, 0x946b62}};
+// The W section shadows its own lower lip. Build each new splice on top
+// of the adjoining beams, including the lap seam, nuts and spacers.
+enum { WAVE, POST, CAP_SCREW, LAP, TIMBER_SPACER, REFLECTOR };
+static float guardBase[COUNT * SECTION + 3];
+static void guardGeometry(t3_geometry *geo) {
+  facets(geo, "alloy", "webNormal");
+  // Record height above the sloping verge, independent of the local
+  // bank angle. Salt and scuff lines stay attached to each rib.
+  for (int i = 0; i < n; i++) {
+    float station = -xyz[i].z;
+    float sample = station - FIRST + 1;
+    int k = (int)sample;
+    float h = guardBase[k] + (guardBase[k + 1] - guardBase[k]) * (sample - k);
+    uv[i] = (t3_vec2){station, xyz[i].y - h};
+  }
+  named(geo, "section", uv, n, 2);
+}
+static P rail(float s, float x, float h) {
+  float station = s - FIRST + 1;
+  int i = (int)station;
+  float base = guardBase[i] + (guardBase[i + 1] - guardBase[i]) * (station - i);
+  return PT(road(s) + 4.256f + x, base + h, -s);
+}
+static void washer(float s, float x, float h, float size, bool central) {
+  coating = CAP_SCREW;
+  P b = rail(s, x, h);
+  float radius = size * (central ? 1.19f : 1);
+  P axis = unit(PT(-1, .021f, -tanf(heading(s))));
+  P a = add(b, mul(axis, .0023f));
+  P c = add(b, mul(axis, .0058f));
+  P d = add(b, mul(axis, .017f));
+  rod(b, a, radius * 1.22f, radius * 1.17f, 0x282328, 8);
+  rod(a, c, radius, radius * .93f, rand2((int)(s * 19), 7) > .477f ? 0x846e5a : 0x8b8f8e, 9);
+  rod(c, d, radius * .621f, radius * .574f, 0xc6c6bc, 6);
+}
+static void railPost(float s) {
+  // A rolled web and its pair of flanges are visible between the
+  // centre spacer and the ground. The cap hides the open top.
+  coating = POST;
+  Tint zinc = t3_color_hex(0xa4a09c);
+  for (int side = -1; side <= 1; side += 2) {
+    float k = s + .067f * side;
+    panel(rail(k, .115f, -.191f), rail(k, .223f, -.191f), rail(k, .223f, .722f), rail(k, .115f, .722f), zinc);
+    panel(rail(k, .115f, -.191f), rail(k + side * .009f, .115f, -.191f), rail(k + side * .009f, .115f, .722f),
+          rail(k, .115f, .722f), zinc);
+  }
+  panel(rail(s - .067f, .138f, -.19f), rail(s + .067f, .138f, -.19f), rail(s + .067f, .138f, .722f),
+        rail(s - .067f, .138f, .722f), zinc);
+  panel(rail(s - .075f, .113f, .722f), rail(s + .075f, .113f, .722f), rail(s + .075f, .224f, .722f),
+        rail(s - .075f, .224f, .722f), zinc);
+  coating = TIMBER_SPACER;
+  rod(rail(s, .086f, .552f), rail(s, .151f, .552f), .102f, .104f, 0x926745, 4);
+  coating = CAP_SCREW;
+  rod(rail(s, .022f, .552f), rail(s, .092f, .552f), .031f, .031f, 0x464348, 6);
+  washer(s, .002f, .551f, .027f, true);
+  coating = POST;
+  rod(rail(s, .138f, .535f), rail(s, .291f, .535f), .016f, .015f, 0x3d3338, 6);
+  rod(rail(s, .256f, .535f), rail(s, .289f, .535f), .029f, .026f, 0x928e88, 6);
+}
+static void roadGlass(int step) {
   float s = step;
-  float patina = .762f + .216f * terrain(s * .109f, .289f) + .124f * terrain(s * .41f, .57f);
-  if ((step % 4) == 0) {
-    rod(rail(s, .161f, -.181f), rail(s, .161f, .714f), .076f, .076f, 0x877570, 4);
-    rod(rail(s, .02f, .552f), rail(s, .125f, .552f), .097f, .097f, 0x885637, 4);
-    rod(rail(s, -.015f, .552f), rail(s, .028f, .552f), .02f, .02f, 0xb8a99e, 7);
-    rod(rail(s, -.021f, .552f), rail(s, -.013f, .552f), .012f, .012f, 0x51444d, 6);
-    if (step % 16 == 0 || (curve(s) < -.008f && step % 8 == 0)) {
-      P a = rail(s, .041f, .723f), b = rail(s, .041f, .839f);
-      rod(rail(s, .075f, .681f), b, .019f, .016f, 0x292032, 5);
-      rod(a, add(a, PT(0, 0, .028f)), .064f, .063f, 0x2a2231, 8);
-      a = add(a, PT(0, 0, .031f));
-      rod(a, add(a, PT(0, 0, .009f)), .051f, .046f, 0xff4519, 8);
-      rod(add(a, PT(-.011f, .018f, .01f)), add(a, PT(-.011f, .018f, .012f)), .023f, .018f, 0xffca72, 8);
+  float twist = .032f * rand2(step, 17);
+  P a = rail(s, .079f, .821f), b = rail(s, .079f + twist, .832f);
+  coating = CAP_SCREW;
+  rod(rail(s, .141f, .681f), a, .021f, .016f, 0x393441, 6);
+  rod(b, add(b, PT(0, 0, .03f)), .066f, .067f, 0x2a2231, 9);
+  rod(add(b, PT(0, 0, .03f)), add(b, PT(0, 0, .038f)), .059f, .06f, 0xbeb6aa, 10);
+  a = add(b, PT(0, 0, .038f));
+  coating = REFLECTOR;
+  rod(a, add(a, PT(0, 0, .009f)), .051f, .046f, 0xff4519, 10);
+  rod(add(a, PT(-.011f, .018f, .01f)), add(a, PT(-.011f, .018f, .012f)), .022f, .018f, 0xffcd76, 8);
+}
+static void crashBeam(int step) {
+  static const float fold[][2] = {{.037f, .404f},  {-.033f, .418f}, {-.056f, .446f}, {-.056f, .474f},
+                                  {.012f, .539f},  {.014f, .563f},  {-.054f, .624f}, {-.054f, .669f},
+                                  {-.028f, .697f}, {.039f, .706f},  {.045f, .689f}};
+  float s = step;
+  coating = WAVE;
+  bool post = step % 4 == 0;
+  for (int k = 1; k < 11; k++) {
+    float x0 = fold[k - 1][0], y0 = fold[k - 1][1];
+    float x1 = fold[k][0], y1 = fold[k][1];
+    Tint alloy = t3_color_hex(0xa3a5a7);
+    coating = WAVE;
+    panel(rail(s, x0, y0), rail(s, x1, y1), rail(s + 1, x1, y1), rail(s + 1, x0, y0), alloy);
+    if (post) {
+      float shift = -.0048f;
+      coating = LAP;
+      panel(rail(s - .181f, x0 + shift, y0), rail(s - .181f, x1 + shift, y1), rail(s + .135f, x1 + shift, y1),
+            rail(s + .135f, x0 + shift, y0), alloy);
+      panel(rail(s - .181f, x0, y0), rail(s - .181f, x1, y1), rail(s - .181f, x1 + shift, y1),
+            rail(s - .181f, x0 + shift, y0), t3_color_hex(0x47383c));
     }
   }
-  for (int k = 1; k < (int)(sizeof fold / sizeof *fold); k++) {
-    Tint t = lit(t3_color_hex(fold[k].paint), k == 9 ? 1.193f : patina);
-    panel(rail(s, fold[k - 1].x, fold[k - 1].h), rail(s, fold[k].x, fold[k].h),
-          rail(s + 1, fold[k].x, fold[k].h), rail(s + 1, fold[k - 1].x, fold[k - 1].h), t);
+  if (post) {
+    railPost(s);
+    for (int k = -1; k <= 1; k += 2) {
+      washer(s + k * .103f - .023f, -.0588f, .647f, .0167f, false);
+      washer(s + k * .103f - .023f, -.0608f, .46f, .0167f, false);
+    }
+    if (step % 16 == 0 || (curve(s) < -.008f && step % 8 == 0))
+      roadGlass(step);
   }
 }
 static void marker(int step) {
@@ -67,9 +137,7 @@ static void amberStud(float s) {
 static void verge(int step) {
   if (hasStud(step))
     amberStud(step);
-  if (fenced(step))
-    crashBeam(step);
-  else if (step % 9 == 0)
+  if (!fenced(step) && step % 9 == 0)
     marker(step);
   if (step % 16 == 0) {
     float s = step;
@@ -79,48 +147,49 @@ static void verge(int step) {
   }
 }
 
-// The gantry is a physical part of the last downhill bend. Shapes on
+// The gantry is a physical part of the selected finish. Shapes on
 // the cloth share its bank angle, so the finish is legible from all
 // cameras and still leaves the surface of the road clear.
-static void pennant(float x, float y, float w, float h, float skew, float depth, unsigned paint) {
+static void pennant(float line, float x, float y, float w, float h, float skew, float depth, unsigned paint) {
   float inset = skew * (y - 4.78f);
-  P a = at(FINISH - depth, x + inset, y);
-  P b = at(FINISH - depth, x + w + inset, y);
-  P c = at(FINISH - depth, x + w + inset + skew * h, y + h);
-  P d = at(FINISH - depth, x + inset + skew * h, y + h);
+  P a = at(line - depth, x + inset, y);
+  P b = at(line - depth, x + w + inset, y);
+  P c = at(line - depth, x + w + inset + skew * h, y + h);
+  P d = at(line - depth, x + inset + skew * h, y + h);
   panel(a, b, c, d, t3_color_hex(paint));
 }
-static void finishLine(void) {
+static void finishLine(float line) {
   const unsigned ink = 0x121523, ivory = 0xfff1d4, flame = 0xff5316;
   for (int col = -9; col < 9; col++)
     for (int row = 0; row < 2; row++) {
-      float x = col * .45f, s = FINISH + .45f * row;
+      float x = col * .45f, s = line + .45f * row;
       panel(at(s, x, .011f), at(s, x + .45f, .011f), at(s + .45f, x + .45f, .011f), at(s + .45f, x, .011f),
             t3_color_hex((row + col) % 2 ? ink : ivory));
     }
   for (int sign = -1; sign <= 1; sign += 2) {
     float x = 4.22f * sign;
     for (int k = 0; k < 2; k++) {
-      float z = FINISH + .32f * k;
+      float z = line + .32f * k;
       rod(at(z, x, -.2f), at(z, x, 5.62f), .063f, .06f, 0xa39c9d, 7);
       rod(at(z, x, -.13f), at(z, x, .61f), .153f, .151f, ink, 8);
       rod(at(z, x, .55f), at(z, x, .592f), .155f, .154f, flame, 8);
     }
     for (int j = 0; j < 11; j++)
-      rod(at(FINISH + .32f * (j % 2), x, .59f + j * .45f),
-          at(FINISH + .32f * ((j + 1) % 2), x, 1.04f + j * .45f), .025f, .025f, 0x846f6f, 5);
+      rod(at(line + .32f * (j % 2), x, .59f + j * .45f), at(line + .32f * ((j + 1) % 2), x, 1.04f + j * .45f),
+          .025f, .025f, 0x846f6f, 5);
     for (int k = 0; k < 5; k++)
-      rod(at(FINISH, x, 4.13f + .32f * k), at(FINISH, sign * 3.94f, 4.13f + .32f * k), .028f, .028f, ink, 5);
+      rod(at(line, x, 4.13f + .32f * k), at(line, sign * 3.94f, 4.13f + .32f * k), .028f, .028f, ink, 5);
   }
-  rod(at(FINISH, -4.22f, 5.53f), at(FINISH, 4.22f, 5.53f), .055f, .055f, 0xb1a79d, 8);
-  pennant(-4.13f, 4.08f, 8.26f, 1.38f, 0, 0, ink);
+  rod(at(line, -4.22f, 5.53f), at(line, 4.22f, 5.53f), .055f, .055f, 0xb1a79d, 8);
+  pennant(line, -4.13f, 4.08f, 8.26f, 1.38f, 0, 0, ink);
   for (int sign = -1; sign <= 1; sign += 2) {
-    pennant(-4.13f, 4.75f + sign * .66f, 8.26f, .041f, 0, .012f, flame);
+    pennant(line, -4.13f, 4.75f + sign * .66f, 8.26f, .041f, 0, .012f, flame);
     for (int r = 0; r < 4; r++)
       for (int c = 0; c < 3; c++)
         if ((r + c) % 2)
-          pennant(sign * 3.212f + (c - 1.5f) * .274f, 4.23f + r * .274f, .274f, .274f, .19f, .029f, ivory);
-    pennant(sign * 2.37f - .106f, 4.23f, .18f, 1.096f, .19f, .029f, flame);
+          pennant(line, sign * 3.212f + (c - 1.5f) * .274f, 4.23f + r * .274f, .274f, .274f, .19f, .029f,
+                  ivory);
+    pennant(line, sign * 2.37f - .106f, 4.23f, .18f, 1.096f, .19f, .029f, flame);
   }
   // Each ink stroke is expressed in tenths of a metre. All except
   // the diagonal stroke in the N use the same forward slant.
@@ -133,7 +202,7 @@ static void finishLine(void) {
   };
   for (unsigned i = 0; i < sizeof finish / sizeof *finish; i++) {
     const float *f = finish[i];
-    pennant(.1f * f[0], 4.78f + .1f * f[1], .1f * f[2], .1f * f[3], .19f, .04f, ivory);
+    pennant(line, .1f * f[0], 4.78f + .1f * f[1], .1f * f[2], .1f * f[3], .19f, .04f, ivory);
   }
-  pennant(-.536f, 4.38f, .178f, .8f, .19f - .573f, .04f, ivory);
+  pennant(line, -.536f, 4.38f, .178f, .8f, .19f - .573f, .04f, ivory);
 }

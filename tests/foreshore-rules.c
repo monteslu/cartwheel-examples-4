@@ -519,7 +519,133 @@ static void cornerDrills(void) {
       assert(d.run.phase == WON && d.run.s > d.run.rival);
   }
 }
+static void fromGrid(const Match *m, const Race *run) {
+  // Holding tuck without steering cannot clear any of the twelve
+  // starts. An abandoned controller should lose each race as well.
+  for (int tuck = 0; tuck <= 1; tuck++) {
+    Race r = *run;
+    Match copy = *m;
+    while (r.phase == RIDING)
+      raceHeat(&copy, &r, 0, tuck, false);
+    assert(r.phase != WON);
+  }
+}
+static void splitDecision(void) {
+  // In either direction the first board over the stripe can be second
+  // by the end of the tick. Check both a sector and the full-course line.
+  for (int k = 0; k < 2; k++)
+    for (int blue = 0; blue < 2; blue++) {
+      Race r;
+      start(&r);
+      Match m = {.heat = 1, .sector = k ? SPRINTS - 1 : 0};
+      float stripe = sectors[m.sector].line;
+      r.ticks = k ? 2654 : 884;
+      r.x = -1.62f;
+      r.rivalX = 1.44f;
+      r.s = stripe - (blue ? .157f : .04f);
+      r.rival = stripe - (blue ? .04f : .157f);
+      r.speed = blue ? 32 : 16;
+      r.rivalSpeed = blue ? 16 : 32;
+      raceHeat(&m, &r, 0, true, false);
+      assert(r.s >= stripe && r.rival >= stripe);
+      assert((r.s > r.rival) == blue);
+      assert((r.phase == BEATEN) == blue);
+      assert(m.wins == 1 - blue && m.losses == blue);
+      assert(fabsf(fabsf(m.margin) - .077f) < .001f);
+    }
+}
+static void sprints(bool print) {
+  splitDecision();
+  int schedule[SPRINTS][HEATS] = {0};
+  int close = 0, traffic = 0, shoulder = 0;
+  for (int mode = OPEN; mode <= PRO; mode++)
+    for (int card = 0; card < SPRINTS; card++) {
+      Match m;
+      Race r;
+      newMatch(&m, &r, mode, card);
+      for (int heat = 0; heat < HEATS; heat++) {
+        if (heat)
+          nextHeat(&m, &r);
+        int sector = m.sector;
+        schedule[sector][heat]++;
+        assert(!matchOver(&m) && m.heat == heat + 1 && m.roll == ROLL_IN && r.mode == mode);
+        int opening = r.ticks;
+        nextHeat(&m, &r);
+        assert(r.ticks == opening && m.sector == sector);
+        for (int frame = 0; frame < ROLL_IN; frame++) {
+          Race before = r, demo = r;
+          exhibition(&demo);
+          raceHeat(&m, &r, -1, false, true);
+          assert(r.s == demo.s && r.rival == demo.rival && r.x == demo.x && r.ticks == opening + frame + 1);
+          assert(r.phase == RIDING && m.roll == ROLL_IN - frame - 1);
+          pursuitTick(&r, &before);
+        }
+        assert(m.launch == r.ticks && m.start == r.s && !r.points && !r.notice && !r.drafting);
+        if (!heat)
+          fromGrid(&m, &r);
+        bool win = heat != 1;
+        // Take two different racing lines around the switchback.
+        // Holding the slide through the late bend lets Blue through.
+        bool slideTest = mode == OPEN && card == 0 && heat == 1;
+        bool output = print && (!heat || slideTest);
+        char trace[145];
+        int used = 0;
+        while (r.phase == RIDING) {
+          bool slide;
+          int steer = raceAim(&r, 1, 0, false, &slide);
+          slide &= slideTest || (mode == OPEN && (sector == 0 || sector == 2 || sector == 5));
+          if (!win && !slideTest)
+            steer = card & 1 ? 1 : 0;
+          assert(used + 1 < (int)sizeof trace);
+          trace[used++] = (char)('0' + steer + 1 + 3 * slide);
+          for (int i = 0; i < 6 && r.phase == RIDING; i++) {
+            Race last = r;
+            raceHeat(&m, &r, steer, win || slideTest, slide);
+            if (r.phase != TRAFFIC && r.phase != SHOULDER)
+              pursuitTick(&r, &last);
+          }
+        }
+        trace[used] = 0;
+        assert(win == (r.phase == WON));
+        assert(m.results[heat] == r.phase);
+        assert(m.wins + m.losses == heat + 1);
+        assert(!!matchOver(&m) == (heat == HEATS - 1));
+        if (r.phase == WON || r.phase == BEATEN) {
+          assert(fmaxf(r.s, r.rival) >= sectors[sector].line);
+          assert(win == (m.margin >= 0));
+          close += fabsf(m.margin) < .5f;
+        }
+        traffic += r.phase == TRAFFIC;
+        shoulder += r.phase == SHOULDER;
+        if (output)
+          printf("%d %d %d %d %d %.3f %s\n", mode, sector, m.launch, r.ticks, r.phase, m.margin, trace);
+        int tick = r.ticks;
+        raceHeat(&m, &r, -1, false, true);
+        assert(r.ticks == tick && m.wins + m.losses == heat + 1);
+      }
+      assert(m.wins == 2 && m.losses == 1);
+      int tick = r.ticks;
+      nextHeat(&m, &r);
+      assert(r.ticks == tick && m.heat == 3);
+      // Straight sets take two heats and never accidentally start a third.
+      newMatch(&m, &r, mode, card + SPRINTS);
+      for (int j = 0; j < 2; j++) {
+        if (j)
+          nextHeat(&m, &r);
+        while (r.phase == RIDING)
+          raceHeat(&m, &r, 1, false, false);
+        assert(r.phase != WON && m.losses == j + 1);
+      }
+      nextHeat(&m, &r);
+      assert(m.heat == 2 && m.card == card && matchOver(&m));
+    }
+  for (int s = 0; s < SPRINTS; s++)
+    for (int j = 0; j < HEATS; j++)
+      assert(schedule[s][j] == 2);
+  assert(close && traffic && shoulder);
+}
 int main(int argc, char **argv) {
+  sprints(argc > 1 && !strcmp(argv[1], "sprints"));
   boxIn();
   cornerDrills();
   reviewClearance();

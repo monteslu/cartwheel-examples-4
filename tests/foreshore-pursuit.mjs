@@ -54,6 +54,7 @@ for (const gpu of hosts.length ? hosts : ['webgpu', 'gl']) {
       );
       assert(Math.hypot(ahead, left) > 0.83);
       assert(s['game.wheelGap'] < 0.001);
+      assert(s['game.handGap'] < 0.0005, 'loaded hand slid above the crown');
       if (prior && prior['game.ticks'] === tick - 1) {
         const step = s['game.rivalX'] - prior['game.rivalX'];
         assert(Math.abs(step) < 0.0841 && Math.abs(60 * step - s['game.rivalVx']) < 0.001);
@@ -64,6 +65,8 @@ for (const gpu of hosts.length ? hosts : ['webgpu', 'gl']) {
         assert(gain > 0.32 && gain < 1);
         if (Math.abs(left) > 0.36) assert(left * pan > 0);
       } else {
+        console.log(gpu, 'puck lift and residual gap', s['game.handAdjust'], s['game.handGap']);
+        assert(s['game.handAdjust'] > 0.0004 && s['game.handAdjust'] < 0.039);
         assert.equal(gain, 0);
         assert.equal(s['game.points'], 4850);
       }

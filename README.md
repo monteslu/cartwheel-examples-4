@@ -496,6 +496,16 @@ the red jersey and jump automatically. Aim for the centre of the flags to go fas
 
 ## Foreshore
 
+![The Pines with 19 metres to go](games/foreshore/art/sprint.jpg)
+
+Select **Open** or **Pro** and press **D-pad up** to race a sprint
+match. Win two heats to take it. Press **West** on the scorecard
+and use **left** and **right** to check a close finish frame by frame.
+
+[Watch the three heats and step through a 22 cm finish at 1080p60](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/foreshore-preview-sprints.mp4)
+
+![The deciding heat from the finish line](games/foreshore/art/decision.jpg)
+
 ![Drawing level with 60 metres left on the coast road](games/foreshore/art/pursuit.jpg)
 
 [Watch the last 25 seconds of the race at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.54.0/foreshore-preview-pursuit.mp4)

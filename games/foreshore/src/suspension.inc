@@ -107,8 +107,8 @@ static void groundWheels(int i, bool active) {
     ahead = t3_vec3_transform_direction(PT(0, 0, 1), car);
     right = t3_vec3_transform_direction(PT(1, 0, 0), car);
   }
-  const char *receivers[] = {"fsseal", "fsleathers", "fsboard"};
-  for (int k = 0; k < 3; k++) {
+  const char *receivers[] = {"fsseal", "fsleathers", "fsboard", "fszinc"};
+  for (unsigned k = 0; k < sizeof receivers / sizeof *receivers; k++) {
     cw_surface_set_global(receivers[k], "bulb", (float[]){origin.x, origin.y, origin.z, width}, 4);
     direction(receivers[k], "forward", ahead);
     direction(receivers[k], "lateral", right);

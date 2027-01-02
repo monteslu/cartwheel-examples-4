@@ -122,15 +122,20 @@ static void pursuitSound(const Race *r, bool riding, float rate) {
   cw_voice_set_pan(rivalSlip, riderPan);
 }
 static void foley(bool active) {
-  const Race *run = replay.active ? &replay.run : drill.state ? &drill.run : &g;
-  float rate = replay.active ? 1.f / replay.rate : 1;
+  const Race *run = finishCam.active ? &finishCam.run
+                    : replay.active  ? &replay.run
+                    : drill.state    ? &drill.run
+                                     : &g;
+  float rate = finishCam.active ? .5f : replay.active ? 1.f / replay.rate : 1;
   bool riding = active && run->phase == RIDING && !(replay.active && replay.paused) &&
+                !(finishCam.active && finishCam.paused) &&
                 (!drill.state || drill.state == IN_CONTROL ||
                  (drill.state == COUNTDOWN && drill.countdown <= drill.mark));
   float v = run->speed, wind = ease((v - 5) / 26);
   pursuitSound(run, riding, rate);
   int elapsed = drill.state ? practiceFinish : finishTicks;
-  float rollOutGain = active && !replay.active && run->phase == WON ? .161f * expf(-elapsed * .008f) : 0;
+  float rollOutGain =
+      active && !replay.active && !finishCam.active && run->phase == WON ? .161f * expf(-elapsed * .008f) : 0;
   cw_voice_set_volume(sound[WHEELS], riding ? .22f + .12f * wind + .174f * run->penalty : rollOutGain);
   if (rollOutGain > 0)
     rate = .338f + .326f * expf(-elapsed * .009f);
