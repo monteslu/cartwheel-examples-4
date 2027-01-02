@@ -21,12 +21,15 @@ export function surface(ctx) {
   const level=profile.y;
   const front=abs(normal.z).greaterThan(max(abs(normal.x),abs(normal.y)));
   const horizontal=abs(normal.y).greaterThan(max(abs(normal.x),abs(normal.z)));
-  const station=select(front,positionWorld.x,profile.x);
-  const elevation=select(horizontal,positionWorld.x,level);
-  const section=vec2(station,elevation);
   const zone=i=>smoothstep(.06,.68,abs(alloy.a.sub(i))).oneMinus();
   const web=zone(0), channel=zone(1), bolt=zone(2), lap=zone(3), spacer=zone(4), lens=zone(5);
   const wave=web.add(lap);
+  // The flanges of the pressed steel cross the projection threshold
+  // on changing grades. Keep the same coordinates through those folds
+  // so a bend never reverses the grain or stretches it into a stripe.
+  const station=mix(select(front,positionWorld.x,profile.x),profile.x,wave);
+  const elevation=mix(select(horizontal,positionWorld.x,level),level,wave);
+  const section=vec2(station,elevation);
   const eye=normalize(cameraPosition.sub(positionWorld));
   const face=select(dot(normal,eye).lessThan(0),normal.negate(),normal);
   const field=uv=>texture(p.grain,uv.div(256)).sub(.5).toVar();
@@ -36,15 +39,20 @@ export function surface(ctx) {
   // a texture origin. Streaks bridge the galvanized lap joints.
   const stretch=field(vec2(station.mul(.087),elevation.mul(1.19)));
   const spray=field(section.mul(vec2(.491,4.87)).add(stretch.rg.mul(.834)));
-  const rust=field(vec2(station.mul(16.87).add(elevation.mul(1.29)),elevation.mul(6.18).sub(station.mul(3.53)))
-    .add(stretch.ba.mul(2.87)).add(spray.gb.mul(.918)));
+  // A broad stain collects in pits along the roll direction, before
+  // running downhill across the ribs. Distort its edge at two scales
+  // to avoid a comb of aligned streaks across the sunlit face.
+  const tarnish=field(section.mul(vec2(4.721,1.476)).add(spray.rb.mul(.601)));
+  const pool=field(section.mul(vec2(1.941,15.183)).add(tarnish.zx.mul(.897)).add(spray.zw.mul(1.746)));
+  const rust=field(vec2(station.mul(9.37).add(elevation.mul(7.821)),elevation.mul(18.82).sub(station.mul(2.53)))
+    .add(stretch.ba.mul(2.87)).add(spray.gb.mul(1.763)).add(pool.yx.mul(1.286)));
   const crystal=field(vec2(station.mul(144.79).add(elevation.mul(56.41)),elevation.mul(95.31).sub(station.mul(26.2)))
     .add(rust.zy.mul(.893)));
   const scour=field(vec2(station.mul(1.82),elevation.mul(57.12).add(station.mul(.0441))).add(spray.rg.mul(.739)));
   const sand=field(section.mul(vec2(14.1,143.71)).add(rust.zw.mul(.514)));
   const rough=crystal.r.mul(.314).add(crystal.b.mul(.376)).add(sand.a.mul(.175))
     .add(scour.r.mul(.179).mul(wave));
-  const lead=spray.r.add(stretch.a.mul(.932)).add(rust.g.mul(.523));
+  const lead=spray.r.add(stretch.a.mul(.892)).add(tarnish.b.mul(.41)).add(pool.g.mul(.38)).add(rust.g.mul(.257));
   const gouge=smoothstep(.111,.436,scour.a.add(sand.g.mul(.85)))
     .mul(smoothstep(-.034,.371,spray.g.add(stretch.r.mul(.666))));
   const line=level.add(scour.b.mul(.016)).add(spray.g.mul(.031)).add(stretch.a.mul(.063));
@@ -55,17 +63,23 @@ export function surface(ctx) {
   const salt=smoothstep(.416,.526,shelf).oneMinus().mul(wave);
   const scale=smoothstep(.391,.461,shelf).mul(smoothstep(.431,.493,shelf).oneMinus())
     .mul(smoothstep(-.136,.189,lead.add(rust.b.mul(.813)))).mul(wave);
-  const flow=smoothstep(.263,.679,lead.add(rust.r.mul(.927)));
+  const flow=smoothstep(.196,.837,lead.add(pool.a.mul(.573)).add(rust.r.mul(.381)));
   const mud=smoothstep(.051,.387,level.add(rough.mul(.115))).oneMinus().mul(channel);
-  const streak=clamp(flow.mul(.574).add(lap.mul(.167)).add(salt.mul(.743)).add(mud),0,.957);
+  const streak=clamp(flow.mul(.514).add(lap.mul(.167)).add(salt.mul(.743)).add(mud),0,.957);
   const under=vec3(.072,.032,.018).mul(rough.mul(1.14).add(1));
   const intact=alloy.rgb.mul(rough.add(1)).mul(spray.g.mul(.362).add(stretch.r.mul(.26)).add(1));
-  const tarnish=field(section.mul(vec2(4.721,1.476)).add(spray.rb.mul(.601)));
   const peel=smoothstep(.336,.658,tarnish.g.add(rust.w.mul(.618)).add(rough.mul(.45)))
     .mul(channel).mul(smoothstep(.01,.286,stretch.w.add(spray.x.mul(.91))));
   const raw=mix(intact,vec3(.133,.049,.024).mul(tarnish.r.add(.714)),peel);
   const dull=mix(raw,under,streak).add(vec3(.399,.446,.465).mul(scale));
-  const steel=mix(dull,vec3(.009,.011,.017),scrape);
+  // Salt gathers under each lap. Oxidation follows a narrow drain
+  // down the face, then fans out as the film reaches the bottom fold.
+  const trickle=field(section.mul(vec2(52.36,2.577)).add(tarnish.rb.mul(.692)).add(spray.xy.mul(.631)));
+  const wash=smoothstep(.037,.386,trickle.x.mul(.518).add(pool.z.mul(.461)).add(tarnish.w.mul(.52)).add(rough.mul(.467)));
+  const runoff=wash.mul(smoothstep(.134,.486,spray.r.add(stretch.z).add(lap.mul(.43))))
+    .mul(smoothstep(.471,.717,shelf).oneMinus()).mul(wave);
+  const tide=mix(dull,vec3(.179,.067,.029).mul(rust.r.mul(.92).add(.94)),runoff.mul(.774));
+  const steel=mix(tide,vec3(.009,.011,.017),scrape);
 
   // Reflect the warm sky off the upper fold. The return flange picks up
   // bounce from the road and passing lights glint on the polished bolts.
@@ -82,7 +96,7 @@ export function surface(ctx) {
     .add(channel.mul(.259)).add(lens.mul(.771)).add(rough.mul(.238)),.031,.965)
     .mul(streak.mul(.861).oneMinus()).mul(scrape.mul(.921).oneMinus());
   const flash=pow(max(0,dot(N,normalize(p.sun.add(eye)))),shine.mul(174).add(21));
-  const beam=vec3(2.07,.947,.362).mul(sunlight(ctx,.113));
+  const beam=vec3(2.07,.947,.362).mul(sunlight(ctx,.113,true));
   const illum=sky.add(beam.mul(max(0,dot(N,p.sun))));
   const environment=horizon.mul(shine).add(beam.mul(flash).mul(shine.mul(1.24)));
   const emission=alloy.rgb.mul(lens).mul(1.41);

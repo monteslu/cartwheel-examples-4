@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.74.0
+
+**Foreshore** adds Knockout. Start with five riders on the 1.12 km
+coast road. Stay out of last place at Headland, Narrows and Quay,
+then beat the other survivor to the lighthouse. Each post shows how
+many riders get through. The gap tells you who to catch or hold off.
+
+From Open, press **East**, **D-pad up**, then **South**. Watch the
+riders lean into a bend in Rail view. After the race you can take
+over the replay and practise the pass that decided a cut.
+
 ## 0.73.0
 
 **Skybreak** opens seven side trails through the meadows. Take the

@@ -167,7 +167,7 @@ static float bearingPan(float across, float along, float focus, float distance, 
 // behind. Pan toward their actual truck position and scrub the wheels
 // into a corner even when the camera cannot see them.
 static void pursuitSound(const Race *r, bool riding, float rate) {
-  bool field = r->mode == PACK;
+  bool field = inPack(r);
   riderPan = riderGain = 0;
   for (int i = 0; i < PACK_RIVALS; i++) {
     if (!field && i) {

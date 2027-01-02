@@ -144,7 +144,7 @@ static void skateTrace(const Race *run) {
     return;
   bool connect = trace.run == run && run->ticks == trace.tick + 1 && run->s >= trace.line[0].station &&
                  run->s - trace.line[0].station <= .7f &&
-                 (run->mode == PACK || solo(run) ||
+                 (inPack(run) || solo(run) ||
                   (run->rival >= trace.line[1].station && run->rival - trace.line[1].station <= .7f));
   if (!connect)
     wipeMarks();
@@ -152,7 +152,7 @@ static void skateTrace(const Race *run) {
   trace.tick = run->ticks;
   advanceGrit();
   traceBoard(run, 0, connect);
-  if (run->mode == PACK) {
+  if (inPack(run)) {
     // Rank can change twice in a single bend. Keep each trace bound
     // to a physical board instead of joining the two leaders' tracks.
     Race board = *run;

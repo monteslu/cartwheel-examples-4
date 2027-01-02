@@ -384,6 +384,10 @@ bone = (.818,.77,.659,1)
 carbon = (.008,.014,.022,1)
 amber = (.848,.364,.097,1)
 glass = (.06,.13,.197,2)
+reinforced = (.028,.036,.049,5)
+nylon = (.389,.324,.23,6)
+alloy = (.312,.32,.328,7)
+pearl = (.818,.77,.659,8)
 
 class Parts:
     def __init__(self):
@@ -442,7 +446,10 @@ def helmet(t,kit):
     a=np.linspace(0,2*pi,81)
     def shell(theta,h,w,d,skew=0):
         z = cos(theta)
-        v = np.stack((w*sin(theta), h+.022*(1-z)/2, d*z-skew*np.maximum(-z,0)**2),axis=-1)
+        # Fade the fore-aft rake into the dome. Preserving the full
+        # rake at the very last millimetre leaves a pinched crest.
+        slope=soft(w/.069)
+        v = np.stack((w*sin(theta), h+.011*(1-z*slope), d*z-skew*np.maximum(-z,0)**2),axis=-1)
         return (v+center)@r.T+offset
     profile=[
         (-.148,.032,.081,0,coal),(-.139,.081,.154,-.038,coal),
@@ -457,7 +464,8 @@ def helmet(t,kit):
         (.105,.088,.124,.026,bone),(.121,.072,.108,.018,bone),
         (.133,.057,.084,.014,bone),(.142,.042,.066,.007,bone),
         (.149,.023,.037,.003,bone),(.152,.001,.001,0,bone)]
-    kit.rings(A([shell(a,*row[:4]) for row in profile]),[row[-1] for row in profile])
+    kit.rings(A([shell(a,*row[:4]) for row in profile]),
+              [pearl if row[-1]==bone else row[-1] for row in profile])
     # The visor ends at the temples. Close the back with a contrasting
     # pearl shell, moulded exhaust lip and two sunken vent housings.
     cover=profile[4:17]
@@ -467,13 +475,19 @@ def helmet(t,kit):
         b=np.linspace(pi-limit,pi+limit,51)
         height=h-.012*np.maximum(0,-np.cos(b))**3*sin(j*pi/12)
         shell_rows.append(shell(b,height,w+.0038,d+.0038,e))
-    kit.rings(A(shell_rows),[carbon,carbon,red,red,bone,bone,bone,bone,bone,carbon,amber,bone,bone])
+    kit.rings(A(shell_rows),[carbon,carbon,red,red,pearl,pearl,pearl,pearl,pearl,carbon,amber,pearl,pearl])
     for sign in (-1,1):
         b=np.linspace(pi+sign*.46-.197,pi+sign*.46+.197,14)
         vents=[]
         for h,w,d,e,c in profile[7:13]:
             vents.append(shell(b,h-.007,w+.006,d+.006,e))
-        kit.rings(A(vents),[bone,carbon,trim,carbon,bone,bone])
+        kit.rings(A(vents),[pearl,carbon,trim,carbon,pearl,pearl])
+        # Recessed slats keep the rear exhaust openings dark as they
+        # turn towards the low sun. The raised lip sheds water.
+        for lift in (-.038,-.022,-.006):
+            edge=np.linspace(pi+sign*.46-.183,pi+sign*.46+.183,10)
+            kit.rings(A([shell(edge,lift+dh,.124,d,.031) for dh,d in
+                        [(-.005,.173),(.003,.176),(.004,.17)]]),[reinforced,trim,trim])
         for depth in [.002,.019]:
             h=.019-depth
             b=np.linspace(pi+sign*.082-.029,pi+sign*.082+.029,6)
@@ -489,12 +503,41 @@ def helmet(t,kit):
             height=h0+f*(h1-h0)+.016*(1-f)*np.exp(-34*b*b)
             rows.append(shell(b,height,w-.005*f*f,d-.016*f*f))
         kit.rings(A(rows),[c])
+    # The raised brow shades the visor and its rubber seal. A narrow
+    # gasket sits below the flexible screen along the bridge of the nose.
+    b=np.linspace(-1.49,1.49,63)
+    brow=[(.036,.118,.166,coal),(.041,.122,.17,carbon),(.046,.123,.171,red),
+          (.049,.123,.171,red),(.052,.12,.166,pearl),(.065,.109,.149,pearl)]
+    kit.rings(A([shell(b,h+.006*sin(b)**2,w,d) for h,w,d,_ in brow]),[c for *_,c in brow])
+    base=-.073+.017*np.exp(-34*b*b)
+    kit.rings(A([shell(b,base+h,w,d) for h,w,d in
+                 [(-.004,.118,.176),(-.002,.122,.181),(.001,.123,.182),(.004,.122,.181)]]),
+              [carbon,coal,reinforced,coal])
+    # A recessed mouth vent opens above the chin protector. Narrow
+    # ribs, a lower return and a centre stanchion give it thickness.
     for sign in (-1,1):
+        b=np.linspace(.014*sign,.371*sign,21)
+        h=-.094-.014*np.abs(b)
+        edges=[(-.019,.108,.181,carbon),(-.015,.11,.185,alloy),
+               (-.012,.109,.183,carbon),(.011,.11,.181,carbon),(.015,.112,.183,trim),
+               (.017,.108,.178,carbon)]
+        kit.rings(A([shell(b,h+dh,w,d) for dh,w,d,_ in edges])[:,::sign,:],[c for *_,c in edges])
+        for k in range(1,6):
+            teeth=np.linspace((.055*k+.006)*sign,(.055*k+.023)*sign,4)
+            tooth=-.094-.014*np.abs(teeth)
+            kit.rings(A([shell(teeth,tooth+dh,.111,d) for dh,d in
+                         [(-.012,.183),(-.01,.185),(.009,.184),(.011,.181)]])[:,::sign,:],
+                      [coal,trim,coal,coal])
         # Circular visor hinge, recessed bolts and two rear exhausts.
         pin = r@(center+A([sign*.116,.012,.002]))+offset
         kit.sleeve(pin,r[:,0]*sign,r[:,2],[
             (-.003,.022,.022,carbon),(.005,.021,.021,trim),(.006,.019,.019,carbon),
-            (.007,.01,.01,carbon),(.008,.009,.009,amber),(.009,.001,.001,trim)])
+            (.007,.01,.01,alloy),(.008,.009,.009,alloy),(.009,.001,.001,trim)])
+        for turn in (-1,1):
+            centre=pin+r[:,1]*(.015*turn)
+            kit.sleeve(centre,r[:,0]*sign,r[:,2],[
+               (.006,.003,.003,alloy),(.008,.0026,.0026,alloy),
+               (.009,.0017,.0017,carbon),(.009,.0003,.0003,carbon)],6)
         for step in (.54,1.01):
             b=np.linspace(pi+sign*step-.13,pi+sign*step+.13,11)
             kit.rings(A([shell(b,h,w+.002,d+.002,e) for h,w,d,e,c in profile[16:20]]),[carbon])
@@ -624,13 +667,31 @@ def gauntlet(kit,hand):
     kit.sleeve(palm,axis,right,[
         (-.028,.029,.027,coal),(.003,.038,.031,trim),(.023,.045,.032,coal),
         (.066,.048,.032,coal),(.084,.043,.028,trim),(.094,.034,.012,coal)])
+    # Fingers of the leather overglove curl around the edge of the
+    # slide puck. Each has its own metacarpal, seam and fingertip.
     for k in range(4):
         length=(.073,.085,.078,.061)[k]
         p=palm+axis*.078+right*((k-1.5)*.021*sign)
-        v=unit(axis+normal*.17+right*((k-1.5)*.038*sign))
-        kit.sleeve(p,v,right,[(0,.011,.015,coal),(.012,.012,.016,trim),
-            (.023,.012,.015,coal),(.48*length,.011,.013,coal),
-            (.52*length,.011,.013,amber),(length-.007,.01,.012,coal),(length,.001,.001,trim)],12)
+        spine=unit(axis+right*((k-1.5)*.038*sign))
+        lateral=unit(right-spine*(right@spine))
+        angle=np.linspace(0,2*pi,13)
+        curl=(.443,.528,.612,.756)[k]
+        rings=[]
+        profile=[(0,.011,.015,coal),(.151,.012,.016,trim),(.268,.011,.015,coal),
+            (.356,.011,.014,reinforced),(.427,.011,.013,reinforced),(.46,.011,.013,trim),
+            (.487,.011,.013,coal),(.529,.011,.013,coal),(.612,.01,.012,reinforced),
+            (.705,.011,.012,reinforced),(.756,.011,.012,coal),(.842,.01,.012,coal),
+            (.902,.009,.011,coal),(.969,.006,.008,trim),(1,.001,.001,coal)]
+        origin=p
+        prev=0
+        for at,w,d,_ in profile:
+            bend=.163-curl*(.64*soft((at-.34)/.24)+.36*soft((at-.71)/.17))
+            along=spine*cos(bend)+normal*sin(bend)
+            origin=origin+(at-prev)*length*along
+            prev=at
+            raised=np.cross(along,lateral)
+            rings.append(origin+np.outer(cos(angle)*w,lateral)+np.outer(sin(angle)*d,raised))
+        kit.rings(A(rings),[c for *_,c in profile])
     kit.sleeve(palm-right*(sign*.033)+axis*.031,axis*.79-right*(sign*.59)+normal*.22,normal,
         [(0,.022,.019,coal),(.025,.017,.017,trim),(.064,.014,.015,coal),(.077,.001,.001,trim)],14)
     # Moulded knuckle armour and the contrasting break in its binding.
@@ -643,8 +704,8 @@ def gauntlet(kit,hand):
     # hand-down slides place that contact face on the road.
     kit.sleeve(palm+axis*.047,-normal,right,[
         (.018,.051,.049,coal),(.036,.053,.052,coal),(.039,.052,.052,trim),
-        (.042,.049,.049,amber),(.045,.049,.049,bone),(.061,.048,.048,bone),
-        (.064,.044,.044,bone),(.064,.001,.001,bone)],28)
+        (.042,.049,.049,red),(.045,.049,.049,red),(.049,.048,.048,nylon),
+        (.059,.048,.048,nylon),(.064,.044,.044,nylon),(.064,.001,.001,nylon)],28)
     kit.shell(start,wrist_joint)
 
 def impact_cap(kit, transforms, suffix):

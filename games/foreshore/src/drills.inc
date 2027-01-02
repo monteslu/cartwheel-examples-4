@@ -7,14 +7,14 @@ static void drillReport(void) {
   }
   const Race *r = &drill.run;
   bool ok = drill.state == COMPLETED;
-  const char *title = !ok                        ? "TRY AGAIN"
-                      : drill.guide == LEFT_PASS ? "PASS CLEAR"
-                      : solo(r)                  ? "FINISHED"
-                                                 : "FIRST HOME";
+  const char *title = !ok                             ? "TRY AGAIN"
+                      : drill.cut && drill.cut < CUTS ? "THROUGH"
+                      : drill.guide == LEFT_PASS      ? "PASS CLEAR"
+                      : solo(r)                       ? "FINISHED"
+                                                      : "FIRST HOME";
   const char *tip = r->phase == SHOULDER  ? "Ease off the turn before you reach the verge."
                     : r->phase == TRAFFIC ? "Cross the centre line before the headlights reach you."
-                    : r->phase == BEATEN && r->mode == PACK
-                        ? "Draft behind a board and slip out before it brakes."
+                    : r->phase == BEATEN && inPack(r) ? "Draft behind a board and slip out before it brakes."
                     : r->phase == BEATEN              ? "Tuck in behind the blue board to build speed."
                     : drill.guide == LEFT_PASS && !ok ? "Stay left of the oncoming car."
                     : drill.guide == LEFT_PASS        ? "You held the inside line past the car."
@@ -30,6 +30,12 @@ static void drillReport(void) {
   snprintf(line, sizeof line, "From %.2f s      /      %d m      /      %d km/h", drill.mark / 60.f,
            covered(r), (int)(r->speed * 3.6f + .5f));
   textLeft(heavy, line, 90, 517, 35, 0, CW_WHITE);
+  if (drill.cut && ok) {
+    int i = drill.cut - 1;
+    snprintf(line, sizeof line, "%s      /      %s at %.2f s", cutName[i], placeName[r->ko.place[i]],
+             r->ko.split[i] / 60.f);
+    textLeft(sans, line, 90, 594, 31, 0, CREAM);
+  }
   if (r->mode == SLALOM) {
     snprintf(line, sizeof line, "%.2f s      /      %d gates cleared      /      %d missed",
              r->trial.clock / 60.f, r->trial.gate - r->trial.missed, r->trial.missed);
@@ -86,7 +92,11 @@ static void drillOverlay(void) {
     advisory(r);
   }
   const char *cue;
-  if (slideLesson(drill.guide)) {
+  if (drill.cut && drill.cut > r->ko.safe) {
+    snprintf(line, sizeof line, "%s    /    %s    /    %d m", cutName[drill.cut - 1], placeName[r->pack.rank],
+             (int)ceilf(beams[drill.cut - 1] - r->s));
+    cue = line;
+  } else if (slideLesson(drill.guide)) {
     cue = lessonSlideCue(r, drill.guide);
   } else if (drill.guide == LEFT_PASS) {
     if (drill.passedLeft)

@@ -159,6 +159,32 @@ function suit({ TSL, p }, a, tailoring) {
   return mix(field,white,smoothstep(.011,.014,number).oneMinus().mul(face));
 }
 
+// Helmet coordinates follow the mould rather than the moving head.
+// A sloped speed stripe on the pearl lid, a dark crown on Gold and
+// separate swept cheek panels on the other three helmets.
+function raceLid({TSL,p},q,pearl) {
+  const {vec3,abs,min,max,mix,smoothstep,clamp}=TSL;
+  const id=i=>max(0,abs(p.enamel.w.sub(i)).oneMinus());
+  const blue=id(0).mul(p.team.w), gold=id(1), violet=id(2), mint=id(3);
+  const x=abs(q.x), y=q.y, z=q.z;
+  const width=clamp(TSL.fwidth(q.y).mul(.49),.00095,.007).toVar();
+  const stroke=(v,w)=>smoothstep(width.negate(),width,abs(v).sub(w)).oneMinus();
+  const white=vec3(.793,.743,.646), graphite=vec3(.011,.015,.022);
+  const colour=mix(pearl,p.enamel.rgb,max(p.team.w,clamp(p.enamel.w,0,1)));
+  const base=y.sub(.048).sub(z.mul(.279)).add(x.sub(.072).mul(.283));
+  const rise=y.sub(.079).sub(z.mul(.188)).add(q.x.mul(.227));
+  const angle=mix(base,rise,violet);
+  const block=stroke(angle,.019).mul(violet.oneMinus());
+  const hatch=stroke(angle.add(.027),.0026);
+  const crest=mix(colour,graphite,clamp(smoothstep(.075,.081,y).mul(gold)
+    .add(smoothstep(-.005,.003,angle).oneMinus().mul(mint)),0,1));
+  const flare=mix(crest,p.team.rgb,max(block,stroke(angle.sub(.007),.012).mul(violet)));
+  const dark=mix(flare,graphite,stroke(angle.sub(.024),.0031));
+  const seal=stroke(y.add(.097).add(z.mul(.207)),.0061).mul(smoothstep(.061,.093,x));
+  const flash=max(hatch,max(seal,stroke(y.sub(.039).add(z.mul(.372)),.017).mul(blue)));
+  return mix(dark,white,flash);
+}
+
 export function surface(ctx) {
   const { TSL, p, caster } = ctx;
   if (caster) return {};
@@ -171,16 +197,20 @@ export function surface(ctx) {
   const eye = normalize(cameraPosition.sub(positionWorld));
   const coat = smoothstep(.1,.68,tint.a).oneMinus();
   const glass = smoothstep(.1,.4,abs(tint.a.sub(2))).oneMinus();
-  const shell = smoothstep(.1,.4,abs(tint.a.sub(1))).oneMinus();
-  const team = smoothstep(.1,.4,abs(tint.a.sub(3))).oneMinus();
-  const suede = smoothstep(3.52,3.81,tint.a);
-  const fabric = max(coat,suede.mul(.844));
+  const material = id=>smoothstep(.11,.42,abs(tint.a.sub(id))).oneMinus();
+  const pearl = material(8);
+  const shell = max(material(1),pearl);
+  const team = material(3);
+  const suede = material(4), reinforcement = material(5);
+  const nylon = material(6), screw = material(7);
+  const fabric = max(coat,max(suede.mul(.844),reinforcement));
   const skin = mix(vec3(1),p.team.rgb,team);
   // Pearl, marine, gold, violet and sea-green shells. Keep the
   // contrasting strip and brass trim clear of the team enamel.
   const lacquer = max(p.team.w,clamp(p.enamel.w,0,1)).mul(shell).mul(smoothstep(.519,.717,tint.g));
   const enamel = mix(skin.mul(tint.rgb),p.enamel.rgb,lacquer);
-  const dye = mix(enamel,suit(ctx,bind,tint.rgb),coat).toVar();
+  const finish = mix(enamel,raceLid(ctx,bind,tint.rgb),pearl);
+  const dye = mix(finish,suit(ctx,bind,tint.rgb),coat).toVar();
   const ambient = clamp(raw.w,0,1).mul(.89).add(.11).toVar();
   // Cut each jacket from a different area of hide. No two riders
   // carry the same set of scuffs into a close passing shot.
@@ -196,7 +226,19 @@ export function surface(ctx) {
   const leather = texture(p.grain,q.mul(2.77)).xyz.sub(.5);
   const grain = texture(p.grain,q.mul(.383)).xyz.sub(.5);
   const beads = smoothstep(.154,.344,grain.y.add(leather.x.mul(.46))).mul(p.squall.x);
+  // The hard slide disc picks up long, directional gouges. Leather
+  // wears across the hips and elbow caps and stays darker in seams.
+  const cut = texture(p.grain,q.mul(vec2(1.81,.126)).add(ripple.xy.mul(.018))).xyz.sub(.5);
+  const rash = smoothstep(.137,.387,cut.x.add(leather.g.mul(.297)).add(grain.r.mul(.214)));
+  const score = rash.mul(nylon.add(reinforcement.mul(.716)).add(wear.mul(.623)));
+  const seam = abs(bind.y.sub(1.057).add(bind.z.mul(.081)).add(bind.x.mul(.114)));
+  const crush = smoothstep(.027,.146,seam).oneMinus().mul(coat);
+  const crinkle = ripple.y.mul(.061).add(cut.z.mul(.023)).add(.003);
+  const pinch = abs(seam.add(crinkle).sub(.085));
+  const rolled = smoothstep(.002,.011,pinch).oneMinus().mul(crush);
   const normal = normalize(face.add(leather.mul(.191).add(grain.mul(.073)).add(rub.mul(.083)).mul(fabric))
+    .add(cut.mul(nylon.mul(.211).add(score.mul(.145))))
+    .add(vec3(.014,.189,-.051).mul(rolled))
     .add(grain.mul(beads.mul(.136)).mul(max(shell,glass)))).toVar();
   const rim = pow(clamp(dot(normal,eye),0,1).oneMinus(),3.3);
   const light = max(0,dot(normal,p.sun));
@@ -204,12 +246,14 @@ export function surface(ctx) {
   const sky = mix(vec3(.197,.151,.146),vec3(.596,.694,.901),up);
   const beam = vec3(2.187,1.043,.436);
   const sun = sunlight(ctx,.032);
-  const gloss = max(shell,glass);
+  const gloss = max(screw,max(shell,glass));
   const half = normalize(p.sun.add(eye));
   const highlight = pow(max(0,dot(normal,half)),gloss.mul(108).add(28)).mul(gloss.mul(.64).add(.149)).mul(fabric.mul(.59).oneMinus());
   const flex = texture(p.grain,q.mul(.137)).b.sub(.5);
   const grainTone = leather.g.mul(.36).add(flex.mul(.17)).add(rub.b.mul(.11)).mul(fabric).add(1);
-  const body = dye.mul(grainTone).add(vec3(.086,.071,.057).mul(wear)).mul(sky.mul(ambient).add(beam.mul(sun).mul(light)));
+  const dyed = dye.mul(grainTone).mul(rolled.mul(.173).oneMinus())
+    .add(vec3(.091,.077,.062).mul(wear)).add(vec3(.115,.083,.063).mul(score));
+  const body = dyed.mul(sky.mul(ambient).add(beam.mul(sun).mul(light)));
   const sheen = pow(max(.001,dot(normal,half)),18).mul(coat).mul(.131).mul(sun);
   const soft = pow(clamp(normal.y.mul(.5).add(.5),.001,1),3).mul(.076).mul(coat);
   const spec = beam.mul(highlight).mul(sun);
@@ -243,12 +287,17 @@ export function surface(ctx) {
   const roadLight = mix(vec3(.017,.019,.032),vec3(.083,.044,.021),smoothstep(-.91,-.151,incidence));
   const slope = mix(roadLight,vec3(.038,.053,.082),p.squall.x);
   const angle = pow(max(.001,dot(eye,normal)),2.2);
-  const film = mix(vec3(.179,.423,.744),vec3(.873,.532,.229),angle);
+  // At the edge of the curved shield the thin coating shifts towards
+  // blue. The central tint differs across the field of five riders.
+  const grade=clamp(bind.y.mul(2.47).add(.44).add(angle.mul(.49)),0,1);
+  const warm=mix(vec3(.989,.473,.154),vec3(.47,.759,1),p.team.w.mul(.81));
+  const tintLayer=mix(vec3(.318,.392,.537),warm,grade);
+  const film = mix(vec3(.149,.361,.637),tintLayer,angle.mul(.679).add(.314));
   const floorLight = slope.add(roadPaint.mul(smoothstep(2.26,6.17,travel).oneMinus())).mul(grit)
     .add(mirror.mul(film).mul(grazing.mul(.613).add(.059)));
   const visor = mix(floorLight,mirror.mul(film),skyline)
     .add(mirror.mul(rim).mul(.417)).mul(ambient.mul(.711).add(.289));
-  const coatColour = mix(body.add(leatherSheen),mirror,shell.mul(.094));
+  const coatColour = mix(body.add(leatherSheen),mirror,shell.mul(.118).add(screw.mul(.517)));
   const coated = mix(coatColour,visor,glass);
   const street = lowBeams(ctx,normal,eye,dye,gloss.mul(.718).add(.114));
   const hdr = coated.add(spec).add(flare.add(street).mul(ambient)).toVar();

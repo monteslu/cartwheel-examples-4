@@ -99,25 +99,38 @@ export function surface(ctx) {
   const dry = smoothstep(.14,.394,beds.x.sub(tread.b.mul(.21)));
   const branch = abs(beds.r.sub(tread.g.mul(.461)).add(fines.r.mul(.082)).add(rough.g.mul(.036)));
   const fissure = smoothstep(.001,.017,branch).oneMinus().mul(dry);
-  // Hand-laid utility repairs follow the shoulder. Select incomplete
-  // patches from station and lane, then chip the corners and vary the
-  // aspect ratio, seams and colour of the new stone independently.
-  const id = vec2(TSL.floor(q.x.mul(.25)),TSL.floor(q.y.mul(.083)));
-  const select = texture(p.grain,id.add(vec2(.5,.5)).div(256)).level(0).toVar();
-  const along = fract(q.y.mul(.083)).sub(.5).mul(12.05).add(select.z.sub(.5).mul(3.21));
-  const across = abs(q.x).sub(2.761).add(select.x.sub(.5).mul(1.79));
-  const jagged = fines.w.mul(.047).add(rough.b.mul(.032)).add(micro.r.mul(.023));
-  const l = abs(along).sub(select.y.mul(2.58).add(.68)).add(jagged);
-  const w = abs(across.add(along.mul(select.r.sub(.5)).mul(.11))).sub(select.z.mul(.67).add(.398)).add(jagged);
-  const piece = max(max(l,w),l.add(w).add(select.b.mul(.356))).add(rough.r.mul(.029));
-  const repaired = smoothstep(.641,.844,select.a);
-  const joint = abs(piece).add(jagged.mul(.66));
-  const lip = smoothstep(.008,.043,joint).oneMinus().mul(repaired);
-  const newStone = smoothstep(-.012,.008,piece).oneMinus().mul(repaired);
-  const wear = clamp(line.mul(.61).add(crack.mul(.692)).add(lip.mul(.62))
-    .add(split.mul(.74)).add(fissure.mul(.56)),0,.919);
-  const asphalt = surface.mul(track.oneMinus()).mul(fill.oneMinus()).mul(wear.oneMinus())
-    .mul(newStone.mul(.438).oneMinus()).mul(damp.mul(.437).oneMinus());
+  // The seam coordinates come from the same survey as the crown,
+  // wheel contacts and haptics. Edge cracks wander a few centimetres
+  // from the cut and the exposed pitch is polished by the tyre paths.
+  const repair=attribute('repair','vec4');
+  const ragged=fines.w.mul(.047).add(rough.b.mul(.032)).add(micro.r.mul(.023));
+  const margin=abs(repair.xy).sub(repair.zw).add(tread.yx.mul(.094)).add(ragged);
+  const corner=TSL.fract(repair.z.mul(.619).add(repair.w.mul(.391)));
+  const lapped=margin.x.add(margin.y).add(corner.mul(.391)).add(beds.x.mul(.189));
+  const piece=max(max(margin.x,margin.y),lapped).add(rough.r.mul(.029)).toVar();
+  const blur=min(pixel.mul(.572),.146);
+  const joint=abs(piece).add(ragged.mul(.66));
+  const lip=smoothstep(.013,blur.add(.068),joint).oneMinus().mul(smoothstep(.007,.126,pixel).oneMinus());
+  const newStone=smoothstep(blur.add(.018).negate(),blur.add(.016),piece).oneMinus();
+  const tar=lip.mul(smoothstep(-.171,.274,fines.z.add(tread.w)).mul(.453).add(.546));
+  const patchAge=clamp(repair.w.mul(.082).add(repair.z.mul(.029)).add(courses.y.mul(.481)),0,1);
+  const binder=mix(vec3(.041,.047,.059),vec3(.129,.114,.109),patchAge)
+    .mul(sand.mul(2.133).add(noise).add(.959));
+  // Loose fan of stone and wind-blown red dirt below the cutting.
+  // Drainage collects on the downhill lip, then follows the camber.
+  const drain=field(vec2(q.x.mul(1.39),q.y.mul(.239)).add(beds.zx.mul(.83)));
+  const nearEdge=q.x.negate().add(beds.g.mul(1.31)).add(tread.r.mul(.44));
+  const apron=smoothstep(2.47,3.98,nearEdge)
+    .mul(smoothstep(.179,.542,drain.x.add(courses.x.mul(.861)).add(fines.x.mul(.287))));
+  const bleed=smoothstep(.14,.38,abs(piece.sub(.157))).oneMinus()
+    .mul(smoothstep(.037,.163,repair.y)).mul(smoothstep(-.08,.449,tread.x.add(fines.z.mul(.418))));
+  const swept=mix(surface,binder,newStone.mul(wash.mul(.739).oneMinus()));
+  const dust=clamp(apron.mul(.85).add(bleed.mul(.286)),0,1);
+  const skin=mix(swept,soil,dust);
+  const wear=clamp(line.mul(.61).add(crack.mul(.692)).add(split.mul(.74)).add(fissure.mul(.56))
+    .mul(newStone.mul(.767).oneMinus()).add(tar.mul(.707)),0,.919);
+  const asphalt=skin.mul(track.oneMinus()).mul(fill.mul(newStone.oneMinus()).oneMinus())
+    .mul(wear.oneMinus()).mul(damp.mul(.437).oneMinus());
   const chip = rough.r.mul(.014).add(fines.y.mul(.0079)).add(micro.x.mul(.009));
   const roller=q.x.add(beds.r.mul(.024)).add(tread.z.mul(.012)).toVar();
   const scuff = smoothstep(-.229,-.015,sand.add(rough.b.mul(.504)).add(fines.r.mul(.302))
@@ -131,7 +144,8 @@ export function surface(ctx) {
   const middle = mix(stripe(abs(roller),.063).mul(broken),twin,geometry.w);
   const paint = mix(vec3(.817,.774,.706),vec3(.907,.423,.056),middle)
     .mul(tread.x.mul(.173).add(beds.a.mul(.149)).add(.978));
-  const stencil = max(edge,middle).mul(scuff).mul(wear.oneMinus()).mul(wash.mul(.417).oneMinus());
+  const stencil = max(edge,middle).mul(scuff).mul(wear.oneMinus()).mul(wash.mul(.417).oneMinus())
+    .mul(dust.mul(.822).oneMinus()).mul(newStone.mul(.213).oneMinus());
   // Narrow, powdery wheel deposits pick out the high points in the
   // road. Each board leaves its own sliding window of marks. The
   // channels must not wrap onto the road in front of the other one.
@@ -165,7 +179,7 @@ export function surface(ctx) {
     .add(facets.mul(near).mul(.312)).mul(detail).mul(stencil.mul(.524).oneMinus());
   const N = normalize(normal.add(vec3(ripple.x,0,ripple.y).mul(damp.mul(.67).oneMinus())));
   const H = normalize(p.sun.add(view));
-  const smooth = clamp(rubber.mul(.68).add(newStone.mul(.24)).add(fill).add(line.mul(.94))
+  const smooth = clamp(rubber.mul(.68).add(newStone.mul(.24)).add(tar.mul(.69)).add(fill).add(line.mul(.94))
     .add(beds.b.mul(.42)).add(damp.mul(1.23)).add(stencil.mul(.254)).add(pass.sheen),0,1);
   const sky = mix(vec3(.214,.232,.349),vec3(.789,.332,.194),pow(max(0,dot(p.sun,view.negate())),8));
   const reflected = sky.mul(pow(face.oneMinus(),4).mul(.36).add(.032)).mul(damp.mul(1.71).add(1));

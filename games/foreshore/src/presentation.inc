@@ -3,8 +3,8 @@
 // controller selected in the shell.
 #define CREAM C(0xfff2dfff)
 #define AQUA C(0x79e1edff)
-static const char *className[CLASSES] = {"Open",   "Pro",  "Cruise",       "Slalom",
-                                         "Squall", "Pack", "Kestrel Pass", "Slide Jam"};
+static const char *className[CLASSES] = {"Open", "Pro",          "Cruise",    "Slalom",  "Squall",
+                                         "Pack", "Kestrel Pass", "Slide Jam", "Knockout"};
 static int covered(const Race *r) {
   return r->mode == HIGH_PASS ? (int)passMetres(r->s) : (int)r->s - (r->mode == PACK ? PACK_START : 0);
 }
@@ -93,15 +93,20 @@ static void entrance(void) {
            92, 173, 31, 4.5f, CREAM);
   textLeft(heavy, "FORESHORE", 80, 286, 137, -5, CW_WHITE);
   textLeft(sans,
-           chosen == HIGH_PASS ? "Kestrel Pass to Gull Point"
-           : chosen == PACK    ? "Rolling start to the harbour"
-                               : "Gull Point to the harbour",
+           chosen == HIGH_PASS  ? "Kestrel Pass to Gull Point"
+           : chosen == PACK     ? "Rolling start to the harbour"
+           : chosen == KNOCKOUT ? "Five boards to the lighthouse"
+                                : "Gull Point to the harbour",
            94, 398, 39, 0, CREAM);
-  const char *rules[] = {
-      "Catch the blue rider. Finish first.",     "Beat the expert without steering help.",
-      "Ride the coast without traffic.",         "16 gates. Each miss adds 2.5 seconds.",
-      "Race in the rain. Avoid standing water.", "Start fifth. Draft through the pack and win.",
-      "Beat Blue. Stay low in the crosswind.",   "Slide on orange. Let go on blue."};
+  const char *rules[] = {"Catch the blue rider. Finish first.",
+                         "Beat the expert without steering help.",
+                         "Ride the coast without traffic.",
+                         "16 gates. Each miss adds 2.5 seconds.",
+                         "Race in the rain. Avoid standing water.",
+                         "Start fifth. Draft through the pack and win.",
+                         "Beat Blue. Stay low in the crosswind.",
+                         "Slide on orange. Let go on blue.",
+                         "Last at each line drops out. Win the final duel."};
   action("{left}    {right}", 91, 548, 37);
   textLeft(heavy, className[chosen], 266, 566, 48, 1, CW_WHITE);
   textLeft(sans, rules[chosen], 96, 632, 32, 0, CREAM);
@@ -137,15 +142,21 @@ static void entrance(void) {
            36);
   if (chosen == HIGH_PASS)
     textLeft(heavy, "102 m drop    /    Closed road", 846, 855, 32, .5f, AQUA);
-  if (chosen == OPEN || chosen == PACK)
-    action(chosen == OPEN ? "{back}    Pack race" : "{back}    Open", chosen == OPEN ? 1538 : 844, 831, 36);
+  if (chosen == OPEN)
+    action("{back}   Pack + Knockout", 1492, 831, 34);
+  if (chosen == PACK || chosen == KNOCKOUT) {
+    action("{back}    Open", 844, 831, 36);
+    slash(1093, 810, 521, 86, INK);
+    action(chosen == PACK ? "{ghost}    Knockout    /    1.12 km" : "{ghost}    Pack race    /    560 m",
+           1133, 831, 36);
+  }
   if (chosen == SLALOM && ghost.ready)
     action(ghost.enabled ? "{ghost}    Ghost on" : "{ghost}    Ghost off", 844, 832, 35);
   else if (chosen == SLALOM && book->time)
     textLeft(sans, "Match your best to save a ghost.", 844, 853, 30, 0, CREAM);
   action("{left} {right}  Carve", 93, 962, 33);
   action("{tuck}  Tuck", 389, 962, 33);
-  if (chosen == SLIDE_JAM) {
+  if (chosen == SLIDE_JAM || chosen == KNOCKOUT) {
     action("{slide}  Hand down", 568, 962, 33);
     action("{air_brake} + {slide}  Stand up", 874, 962, 33);
     action("{feather}  Pressure", 1256, 962, 33);
@@ -167,6 +178,7 @@ static void pressure(float value, float x, float y, float w, cw_color colour) {
     slash(x, y, w * value, 8, colour);
 }
 #include "jam_ui.inc"
+#include "cut_ui.inc"
 static void speedo(void) {
   char text[86];
   cornerShade(0, 541, g.mode == SLALOM && ghost.ready ? 336 : 301);
@@ -204,15 +216,18 @@ static void speedo(void) {
       pressure(1 - g.scrub, 147, 217, 144, g.scrub > .34f ? ORANGE : AQUA);
     }
   }
-  if (g.mode == PACK) {
-    snprintf(text, sizeof text, "%s   /   5", placeName[g.pack.rank]);
+  if (inPack(&g)) {
+    snprintf(text, sizeof text, "%s   /   %d", placeName[g.pack.rank], PACK_RIVALS + 1 - g.ko.cut);
     textLeft(heavy, text, 50, 229, 40, 1, g.pack.rank == 1 ? AQUA : CW_WHITE);
   }
   cornerShade(1920, -528, 229);
   float remaining = finish - travelled;
   snprintf(text, sizeof text, "%d m", high ? (int)fmaxf(1, floorf(remaining + .5f)) : (int)ceilf(remaining));
-  label(heavy, text, 1735, 66, 49, -1, CW_WHITE);
-  if (!solo(&g)) {
+  if (g.mode != KNOCKOUT)
+    label(heavy, text, 1735, 66, 49, -1, CW_WHITE);
+  if (g.mode == KNOCKOUT)
+    nextCut(&g);
+  else if (!solo(&g)) {
     const char *position = g.s >= g.rival ? "Lead" : "Chase";
     float gap = fabsf(travelled - rival);
     if (high && gap < .005f)
@@ -235,11 +250,15 @@ static void speedo(void) {
   float x = 695, y = 51 - 96 * lift, w = 530;
   slash(x, y, w, 9, C(0x080e1dc7));
   pressure(current, x, y, w, ORANGE);
-  if (g.mode == PACK) {
-    static const unsigned ink[PACK_RIVALS] = {0x5cedffff, 0xffda31ff, 0xe990ffff, 0x5cff97ff};
+  if (inPack(&g)) {
+    if (g.mode == KNOCKOUT)
+      for (int i = 0; i < CUTS - 1; i++)
+        slash(x + w * beams[i] / distance - 2, y - 7, 5, 23, i < g.ko.safe ? AQUA : CREAM);
     for (int i = 0; i < PACK_RIVALS; i++) {
-      float progress = (g.pack.member[i].s - PACK_START) / distance;
-      slash(x + w * progress - 3, y - 11 + 8 * i, 7, 7, C(ink[i]));
+      if (g.ko.retired & (1 << i))
+        continue;
+      float progress = (g.pack.member[i].s - from) / distance;
+      slash(x + w * progress - 3, y - 11 + 8 * i, 7, 7, C(silks[i]));
     }
   } else if (!solo(&g))
     slash(x + w * fmaxf(0, (rival - match.start) / distance) - 4, y - 6, 11, 23, AQUA);
@@ -308,6 +327,7 @@ static void advisory(const Race *run) {
 }
 static void points(void) {
   char text[100];
+  boardsNearby();
   if (lensNotice) {
     slash(1693, 925, 173, 54, INK);
     label(heavy, visorView ? "Visor" : lensName[camera], 1785, 953, 26, 1, CREAM);
@@ -350,6 +370,10 @@ static void points(void) {
   }
 }
 static void result(void) {
+  if (g.mode == KNOCKOUT && (g.phase == WON || g.phase == BEATEN) && g.ko.cut) {
+    cutReport();
+    return;
+  }
   if (g.mode == SLIDE_JAM) {
     jamResult();
     return;
@@ -382,14 +406,18 @@ static void result(void) {
     float gap = g.phase == WON || g.phase == BEATEN ? g.passMargin : passMetres(g.s) - passMetres(g.rival);
     snprintf(text, sizeof text, "%d pts      %d clean exits      %.2f m %s Blue", g.points, g.exits,
              fabsf(gap), gap >= 0 ? "ahead of" : "behind");
-  } else if (g.mode == PACK)
-    snprintf(text, sizeof text, "%s of 5      %d pts      %d clean exits", placeName[g.pack.rank], g.points,
-             g.exits);
+  } else if (inPack(&g))
+    snprintf(text, sizeof text, "%s of %d      %d pts      %d clean exits", placeName[g.pack.rank],
+             PACK_RIVALS + 1 - g.ko.cut, g.points, g.exits);
   else
     snprintf(text, sizeof text, "%d pts      %d clean exits      %d close passes", g.points, g.exits,
              g.passes);
   textLeft(sans, text, 93, 544, 33, 0, CREAM);
-  if (bestTime(g.mode) > 0) {
+  if (g.mode == KNOCKOUT && bestTime(g.mode)) {
+    snprintf(text, sizeof text, "Best   %.2f s      /      Wins   %d", bestTime(g.mode) / 60.f,
+             upperMark(KO_WINS));
+    textLeft(heavy, text, 91, 637, 33, 1, AQUA);
+  } else if (bestTime(g.mode) > 0) {
     snprintf(text, sizeof text, "Best   %.2f s     /     %d pts", bestTime(g.mode) / 60.f,
              g.mode == HIGH_PASS ? book->passScore
              : g.mode == PACK    ? book->packScore
@@ -434,9 +462,9 @@ static void reviewOverlay(void) {
                       : "{drill}   Take over",
          1671, replay.guide ? 105 : 56, 33);
   fade(0, 840, 1920, 240, C(0x080c1900), C(0x080c19f8), true);
-  if (r->mode == PACK)
-    snprintf(text, sizeof text, "%d km/h    /    %d m    /    %s", (int)(r->speed * 3.6f + .5f),
-             (int)r->s - PACK_START, placeName[r->pack.rank]);
+  if (inPack(r))
+    snprintf(text, sizeof text, "%d km/h    /    %d m    /    %s", (int)(r->speed * 3.6f + .5f), covered(r),
+             placeName[r->pack.rank]);
   else
     snprintf(text, sizeof text, "%d km/h    /    %d m", (int)(r->speed * 3.6f + .5f), covered(r));
   textLeft(heavy, text, 62, 916, 31, 1, CREAM);

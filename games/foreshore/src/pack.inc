@@ -10,20 +10,21 @@ static const Approach approach[PACK_RIVALS] = {
     {6.05f, -1.95f, 24.7f, .00246f, -1.1f, 1.30f, .47f, 9.86f},
     {3.18f, .37f, 23.5f, .00255f, .26f, 1.85f, .77f, 8.98f}};
 static void launchPack(Race *r) {
-  r->s = r->rolling = PACK_START;
+  bool knockout = r->mode == KNOCKOUT;
+  r->s = r->rolling = knockout ? 0 : PACK_START;
   r->x = .43f;
   r->tuck = 1;
-  r->speed = r->peak = 24.82f;
+  r->speed = r->peak = knockout ? 21.8f : 24.82f;
   r->pack.rank = PACK_RIVALS + 1;
   r->pack.lead = 0;
   for (int i = 0; i < PACK_RIVALS; i++) {
     const Approach *a = &approach[i];
     PackRider *m = r->pack.member + i;
-    m->s = m->pose.rolling = PACK_START + a->start;
+    m->s = m->pose.rolling = r->s + a->start;
     m->x = m->pose.line = m->pose.wake = m->target = a->x;
     m->pose.hand = 1;
     m->pose.tuck = 1;
-    m->speed = a->speed;
+    m->speed = a->speed - (knockout ? 3.1f : 0);
   }
   PackRider *m = r->pack.member;
   r->rival = m->s;
@@ -42,7 +43,8 @@ static void packDraft(Race *r, bool tuck, bool slide) {
   float tug = 0;
   if (tuck && !slide)
     for (int i = 0; i < PACK_RIVALS; i++)
-      tug = fmaxf(tug, wakeBehind(r->pack.member + i, r->s, r->x));
+      if (!(r->ko.retired & (1 << i)))
+        tug = fmaxf(tug, wakeBehind(r->pack.member + i, r->s, r->x));
   r->tow += (tug - r->tow) * (tug > r->tow ? .064f : .093f);
   if (tug > .47f) {
     if (++r->drafting == 39 && !r->credited) {
@@ -92,7 +94,7 @@ static float opening(const PackRider *a, int i, float line) {
 }
 // A glance and a balancing elbow lead the actual change of line.
 // Oncoming traffic is absent in this closed-road event.
-static void planMember(const PackRider *a, int i, PackRider *b) {
+static void planMember(const PackRider *a, int i, PackRider *b, const Knockout *ko) {
   const Approach *p = approach + i;
   float speed = a[i].speed;
   float corner = curve(b->s + speed * p->read);
@@ -106,6 +108,18 @@ static void planMember(const PackRider *a, int i, PackRider *b) {
     line -= .94f * tanhf(64 * next);
   if (i == 3)
     line -= 1.48f * easeIn((b->s - 598) / 53) * easeIn((779 - b->s) / 71);
+  if (ko) {
+    // Each pair of bends favours a different side on the longer
+    // road. The lead board takes a wide approach to the first left.
+    float outside = easeIn((515 - b->s) / 103);
+    float entry = easeIn((b->s - 71) / 87) * easeIn((254 - b->s) / 43);
+    line += outside * ((i == 1 ? -.71f : i == 3 ? .56f : .12f) + (i == 0 ? -1.1f : 0) * tanhf(82 * next));
+    line += entry * (i == 2 ? 1.48f : i == 3 ? -1.82f : .27f);
+    if (ko->turnOff[i]) {
+      b->easeOff = fminf(1, b->easeOff + .021f);
+      line = blend(line, ko->turnOff[i] * 3.23f, easeIn(b->easeOff));
+    }
+  }
   float planned = opening(a, i, line);
   b->target += clamp((planned - b->target) * .12f, -.123f, .123f);
   b->pose.line += (b->target - b->pose.line) * .148f;
@@ -118,7 +132,8 @@ static void planMember(const PackRider *a, int i, PackRider *b) {
     if (i != j) {
       const PackRider *m = a + j;
       float gap = m->s - b->s;
-      tow = fmaxf(tow, wakeBehind(m, b->s, b->x));
+      if (!ko || !(ko->retired & (1 << j)))
+        tow = fmaxf(tow, wakeBehind(m, b->s, b->x));
       float dx = m->x - b->x;
       float side =
           easeIn((gap + 4.68f) / 3.31f) * easeIn((2.9f - gap) / 2.68f) * easeIn((3.85f - fabsf(dx)) / 1.87f);
@@ -142,6 +157,16 @@ static void planMember(const PackRider *a, int i, PackRider *b) {
   float brake = clamp((speed - limit) * 1.54f, 0, 6.13f);
   float gravity = 1.45f + 5 * (grade(b->s) - grade(b->s + 1));
   float drag = p->drag * speed * speed * (1 - .54f * b->tow);
+  if (ko) {
+    // Wind opens the leathers as an eliminated rider stands up.
+    // All active riders accelerate from the grade alone.
+    // Use the full tuck on the long home straight. The heavier
+    // jackets only slow the field in the exposed first section.
+    float downhill = easeIn((b->s - 840) / 89);
+    float jacket = (i == 3 ? .00011f : .000035f) * easeIn((357 - b->s) / 189);
+    drag += (jacket + .000025f - .000253f * downhill + .018f * easeIn(b->easeOff)) * speed * speed;
+    brake *= (1 - b->easeOff);
+  }
   b->pose.brake = brake;
   b->speed = clamp(b->speed + (gravity - drag - brake - closed) / 60, 7, 34);
   b->s += b->speed / 60;
@@ -227,12 +252,15 @@ static void posture(const PackRider *a, PackRider *b, int i) {
   float tuck = (.979f - .86f * easeIn((fabsf(load) - 2.6f) / 7.24f));
   p->lean += .118f * (carve - p->lean);
   p->slide += .136f * (slide - p->slide);
-  p->tuck += .1f * (fmaxf(tuck, .95f * fold) * (1 - slide) - p->tuck);
+  p->tuck += .1f * (fmaxf(tuck, .95f * fold) * (1 - slide) * (1 - m->easeOff) - p->tuck);
+  float pressure = .31f * p->tuck + .47f * p->slide + .17f * m->easeOff;
   float shift = road(m->s) - road(a[i].s);
   float travel = shift + m->x - a[i].x;
   float yaw = atanf(shift * 60 / m->speed) - atanf(travel * 60 / m->speed);
   p->yaw += .21f * (yaw - p->yaw);
   p->rolling += hypotf(m->speed / 60, travel) * (1 - .911f * p->slide);
+  float angle = truckLine(p->yaw, p->lean, p->hand * p->slide).angle;
+  boardLoad(&p->pump, &p->spring, pressure, a[i].s, a[i].x, m->s, m->x, angle);
 }
 static void racePack(Race *r, float from, float left) {
   PackRider a[PACK_RIVALS + 1], b[PACK_RIVALS + 1];
@@ -241,7 +269,7 @@ static void racePack(Race *r, float from, float left) {
   a[PACK_RIVALS] = (PackRider){.s = from, .x = left, .speed = r->speed, .pose = {.vx = r->vx, .wake = left}};
   b[PACK_RIVALS] = (PackRider){.s = r->s, .x = r->x, .speed = r->speed};
   for (int i = 0; i < PACK_RIVALS; i++)
-    planMember(a, i, b + i);
+    planMember(a, i, b + i, r->mode == KNOCKOUT ? &r->ko : NULL);
   passClearance(a, b);
   r->s = b[PACK_RIVALS].s;
   r->speed = b[PACK_RIVALS].speed;
@@ -251,9 +279,13 @@ static void racePack(Race *r, float from, float left) {
   }
   r->pack.rank = 1;
   int leader = 0;
+  while (leader + 1 < PACK_RIVALS && (r->ko.retired & (1 << leader)))
+    leader++;
   for (int i = 0; i < PACK_RIVALS; i++) {
     posture(a, b, i);
     r->pack.member[i] = b[i];
+    if (r->ko.retired & (1 << i))
+      continue;
     if (b[i].s > b[leader].s)
       leader = i;
     if (b[i].s > r->s)
@@ -269,4 +301,6 @@ static void racePack(Race *r, float from, float left) {
   r->rivalX = b[leader].x;
   r->rivalSpeed = b[leader].speed;
   r->blue = b[leader].pose;
+  if (r->mode == KNOCKOUT && fabsf(r->x) <= 4.018f)
+    cutField(r, a, b);
 }

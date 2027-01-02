@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 enum { TITLE, RIDING, WON, BEATEN, SHOULDER, TRAFFIC };
-enum { OPEN, PRO, CRUISE, SLALOM, SQUALL, PACK, HIGH_PASS, SLIDE_JAM, CLASSES };
+enum { OPEN, PRO, CRUISE, SLALOM, SQUALL, PACK, HIGH_PASS, SLIDE_JAM, KNOCKOUT, CLASSES };
 enum { FINISH = 1120, CARS = 7, PASS_START = -860, PASS_FINISH = 0 };
 enum { NONE, TOW, OVERTAKE, CLOSE, EXIT, SAVED, THROUGH, CENTRE, WIDE, SLIDE_BANKED, SLIDE_MISSED };
 enum { GATES = 16, MISSED_TICKS = 150, GOLD_TICKS = 43 * 60, SILVER_TICKS = 49 * 60, BRONZE_TICKS = 58 * 60 };
@@ -44,22 +44,31 @@ uint8_t jamKeys(uint8_t buttons, float trigger);
 // alongside it so a replay seek lands on the same body pose.
 typedef struct {
   float line, wake, vx, passing;
-  float lean, tuck, brake, slide, hand, rolling, yaw;
+  float lean, tuck, brake, slide, hand, rolling, yaw, pump, spring;
 } Rival;
 enum { PACK_RIVALS = 4, PACK_START = FINISH / 2 };
 typedef struct {
   Rival pose;
   float s, x, speed, look, glance, target, tow, reach;
+  float easeOff;
 } PackRider;
 typedef struct {
   PackRider member[PACK_RIVALS];
   int rank, passes, lead, mask;
   float released, pressure;
 } PackRace;
+// One rider comes off the pace at each timing beam. Their board
+// keeps rolling on the same road so it remains visible over a shoulder.
+enum { CUTS = PACK_RIVALS, LOCAL_RIDER = PACK_RIVALS };
+extern const int beams[CUTS];
+typedef struct {
+  int cut, retired, safe, crossing, place[CUTS], out[CUTS], split[CUTS], decision[CUTS];
+  float margin[CUTS], turnOff[PACK_RIVALS];
+} Knockout;
 // Forces are integrated at the controller tick. A replay seek, practice
 // restart and camera switch all see the same board and body position.
 typedef struct {
-  float yaw, rail, torso, pitch, pump, spring, stand, chase, down, crouch, wrist, standing;
+  float yaw, rail, torso, pitch, pump, spring, tap, stand, chase, down, crouch, wrist, standing;
 } Carve;
 typedef struct {
   Rival blue;
@@ -72,6 +81,7 @@ typedef struct {
   TimeTrial trial;
   Jam jam;
   PackRace pack;
+  Knockout ko;
   float airBrake, glance;
   bool lookBack;
   float scrub, passMargin;
@@ -85,7 +95,19 @@ void rideKeys(Race *race, float steer, uint8_t keys);
 static inline bool solo(const Race *r) {
   return r->mode == CRUISE || r->mode == SLALOM || r->mode == SLIDE_JAM;
 }
-static inline bool motorRoad(const Race *r) { return !solo(r) && r->mode != PACK && r->mode != HIGH_PASS; }
+static inline bool inPack(const Race *r) { return r->mode == PACK || r->mode == KNOCKOUT; }
+static inline bool motorRoad(const Race *r) { return !solo(r) && !inPack(r) && r->mode != HIGH_PASS; }
+bool cleanKnockout(const Race *r);
+typedef struct {
+  float angle, load, slide;
+} TruckLine;
+TruckLine truckLine(float yaw, float load, float plant);
+// Width and length are half extents in road metres.
+typedef struct {
+  float station, lane, width, length, skew, lift;
+} Repair;
+const Repair *repairAt(float s);
+float repairHeight(float s, float x);
 float road(float s);
 float grade(float s);
 float passMetres(float s);
@@ -176,7 +198,7 @@ typedef struct {
   Race run;
   int state, guide, mark, countdown, tries;
   bool passedLeft, halfStep;
-  int corner, settle;
+  int corner, cut, settle;
 } Drill;
 int recordGuide(Recording *tape, int guide);
 void startDrill(Drill *d, const Recording *tape, int guide, int mark, void (*trace)(const Race *));

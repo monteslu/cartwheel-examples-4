@@ -140,7 +140,8 @@ static void verge(int step) {
   if (hasStud(step))
     amberStud(step);
   if (!fenced(step) && step % 9 == 0)
-    marker(step);
+    // Leave the timing head at the Narrows clear of the road post.
+    marker(step == 522 ? 524 : step);
   if (step % 16 == 0) {
     float s = step;
     rod(at(s, -4.58f, -.12f), at(s, -4.58f, .88f), .052f, .045f, 0xbb9675, 6);

@@ -4,7 +4,9 @@
 
 [Watch the ten slides](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.65.0/foreshore-slide-jam-0.65.0.mp4) · [Slide Jam controls](#slide-jam)
 
-Press **South** to race the cliff road. For [Slide Jam](#slide-jam), pull the **Right trigger** on the title screen or press **left** then **up**. Choose **First slides** with **down** to learn a hand-down slide and a stand-up slide at half speed.
+Press **South** to race the cliff road. For [Knockout](#knockout), press **East**, **D-pad up**, then **South** from Open. Five boards start at Gull Point. Only two reach the race to the lighthouse.
+
+For [Slide Jam](#slide-jam), pull the **Right trigger** on the title screen or press **left** then **up**. Choose **First slides** with **down** to learn a hand-down slide and a stand-up slide at half speed.
 
 ![A paired slide above the ferry channel](art/paired-slide.jpg)
 
@@ -59,6 +61,7 @@ Use left or right on the title screen to pick a class. In Open, press **North** 
 | Open | Race 1.12 km along the cliff road with some steering help. |
 | Kestrel Pass | Descend 102 m through the pines and race Blue across the bridge to Gull Point. |
 | Pack | Start fifth on a closed road and work your way through the field over the last 560 m. |
+| Knockout | Stay ahead of the last board at each cut on the full 1.12 km course. |
 | Squall | Read the runoff in the headlights and beat Blue to the lighthouse in the rain. |
 | Pro | Take on a quicker rival with full control of your line through the bends. |
 | Slalom | Chase a medal through 16 timing gates on a closed road. |
@@ -68,16 +71,16 @@ Use left or right on the title screen to pick a class. In Open, press **North** 
 | Gamepad | Action |
 |---|---|
 | Left stick or D-pad left and right | Carve, or select a class on the title screen |
-| D-pad up | Start a sprint match from Open or Pro, toggle your Slalom ghost, or select Slide Jam from Cruise. |
+| D-pad up | Switch between Pack and Knockout, start a sprint match from Open or Pro, toggle your Slalom ghost, or select Slide Jam from Cruise. |
 | Right stick | Look around in Visor view. Let go to face forward again. |
-| D-pad down | Enter or leave Visor view during a run. Try corner drills from the title or First slides from Slide Jam. At the finish, practise the selected Jam turn or retry the last four seconds of a race. |
+| D-pad down | Enter or leave Visor view during a run. Try corner drills from the title or First slides from Slide Jam. At the finish, practise the selected Knockout pass or Jam turn, or retry the last four seconds of a race. |
 | South face button | Start, retry or hold to tuck |
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
 | North face button | Toggle Open and Squall on the title screen. During a run, leave Visor view or switch between Chase, Trucks and High. |
 | East face button | Switch between Open and Pack on the title screen. During a run, return to the title. |
 | Left shoulder | Switch between Kestrel Pass and Gull Point on the title screen. During a run, stand into the wind to slow down. |
 | Right shoulder | Open Coast Cup from the title. During a run, hold to look back up the road. |
-| Right trigger | Select Slide Jam on the title screen. During Jam, vary the pressure of your slide. |
+| Right trigger | Select Slide Jam on the title screen. During Knockout and Slide Jam, vary the pressure of your slide. |
 | Start | Pause |
 
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
@@ -149,6 +152,25 @@ Hold **Left shoulder** to rise out of your tuck and spread your arms. Try it in 
 Hold **Right shoulder** to check the line behind you, then release it to return to your chosen view. Steering stays relative to the board. The warning for an oncoming car still takes priority. In Slalom, you can look back at your saved line after passing it.
 
 ![Checking the four other riders with 50 metres left in a Pack race](art/look-back.jpg)
+
+## Knockout
+
+Press **East** from Open and **D-pad up** to switch the Pack race to Knockout. Press **South** to roll out. Keep it held to tuck and catch a draft. The road is closed to traffic.
+
+| Timing line | Distance from the start | Riders through |
+|---|---|---|
+| Headland | 267 m | Four |
+| Narrows | 521 m | Three |
+| Quay | 887 m | Two |
+| Lighthouse | 1,120 m | Winner |
+
+The number on each timing post tells you how many riders go through. Beat the board named in the top right. If you’re ahead, the gap tells you how much room you have. The small arrows show nearby boards, including the ones just behind you. As the last place goes, the rider who missed it opens their arms and coasts to the shoulder.
+
+Half pull the **Right trigger** for a stand-up slide or pull it all the way to get a glove down. You can also hold **Left shoulder** and **West** together to stand, or just **West** for the glove. Release early, slip into the wake and change lanes before the timing line. A short knock under the wheels marks the lip of a road repair.
+
+The timing posts compare the boards at the instant each one crosses, even when two arrive in the same frame. Win by less than a metre to earn a photo finish. A win records all four splits from your fastest race, plus your total wins and photo finishes. Watch for your time against that run after each cut.
+
+On the results screen, tap **left** or **right** to pick a line, then **down** to take over four seconds before it. Your opponents react to a new approach. At the end of a practice attempt, press **South** to repeat or **left** to start three seconds earlier. **East** returns to your original replay. Practice and eliminations leave your records untouched.
 
 ## Race from the back of the pack
 
@@ -274,6 +296,7 @@ scripts/build.sh foreshore
 tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-jam.mjs
+node tests/foreshore-knockout.mjs
 node tests/foreshore-play.mjs
 node tests/foreshore-pack.mjs
 node tests/foreshore-pass.mjs --review --crash
@@ -310,7 +333,7 @@ The Kestrel test checks a 37.13 s run with eight clean exits. With `--review`, i
 
 Use `--from-cart=/path/to/older/foreshore.wasc` with a Coast Cup build to carry a Pack record and a saved second round through an upgrade. Regenerate the line with `tests/foreshore-rules.sh pass > tests/foreshore-pass.inputs`. Run `node tests/foreshore-pass.mjs webgpu --film` to capture the entire run and the Rail replay over the gorge in `out/gate/foreshore/pass-webgpu.mp4`.
 
-The simulation test rides all eight classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
+The simulation test rides all nine classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
 The Cup checks cover all eight starting gaps, four routes, saving and resuming both checkpoints, a spent retry, elimination and the finish camera. Stepping back then forward must restore the identical frame, including wind and timing. Use `--comeback` to win after losing the first pursuit. Add `--from-cart=/path/to/previous/foreshore.wasc` to carry a Squall record into the new cart.
 
@@ -323,6 +346,8 @@ Use `--first-slides` to end the test after the handover from the second lesson. 
 The stance test wins Squall with two bursts of air braking, seeks back to the second one and releases the brake in practice. It checks that a slide overrides braking in Cruise. The extra runs check a five-rider finish, Slalom posture after reloading a saved line and a shoulder check during a two-board slide.
 
 Regenerate the steering and brake inputs with `tests/foreshore-rules.sh stance > tests/foreshore-stance.inputs`. Use `node tests/foreshore-stance.mjs webgpu --film` to record the uncut 6,425-point race in `out/gate/foreshore/stance-webgpu.mp4`. After the WebGPU Pack stance test, `scripts/foreshore-make-art.sh --controls` updates just the title and look-back still.
+
+The Knockout check rides a photo finish, steps through the replay in both directions, practises a successful cut and a loss, then verifies the records on reload. Supply `--from-cart=/path/to/v0.72.0/foreshore.wasc` to carry an existing Slalom ghost, splits and Slide Jam scores through the upgrade. Regenerate the controller trace with `tests/foreshore-rules.sh knockout > tests/foreshore-knockout.inputs`. Use `node tests/foreshore-knockout.mjs webgpu --film` for an uncut race in `out/gate/foreshore/knockout/knockout-webgpu.mp4`.
 
 The Pack test wins in 20.85 seconds, checks the riders and their shadows after stepping back through a replay, takes over the last bend, loses the lead on a second run and checks a retry from the shoulder. Pass `--from-cart=/path/to/older/foreshore.wasc` to verify an upgrade with a saved Squall win. Regenerate the controls with `tests/foreshore-rules.sh pack > tests/foreshore-pack.inputs`. Use `node tests/foreshore-pack.mjs webgpu --film` to record one continuous race and replay in `out/gate/foreshore/pack-webgpu.mp4`.
 
@@ -361,6 +386,10 @@ python3 scripts/foreshore-pose.py /path/to/cyclist.json games/foreshore/assets/s
 ```
 
 The pose baker fits the skater’s knees, shoes and sliding glove to the board and pavement. Each pose includes ambient occlusion and four sole contact points. The baker also writes `skate-joints.bin` with joint pivots and rigid transforms so the boots, helmet, knee guards and glove pucks hold their shape between poses. When the skater changes stance, the elbows and knees follow arcs set by the original bone lengths. The cuffs follow the forearms and shins while the soles turn on the grip tape. The visor reflects the sky and markings on the cambered road as the rider turns to look back. The laminate flexes between the mounting plates as the rider loads an edge. Both soles follow that changing profile. Each truck tilts independently to put both tyres on the road triangles beneath them. During a slide, the puck follows the face of the road while the sleeve bends with the arm.
+
+Each rider has a distinct helmet and tuck. Compare Blue’s low chin with Gold’s loose arm in the Rail replay. The rider folds the free arm in as another board draws alongside. The new glove mesh includes curled fingers and a separate slide puck.
+
+[Resurfacing](src/resurfacing.inc) locates 24 repairs along Kestrel Pass and Gull Point. Road height, fresh stone and tar seams all use the same surfaces. Each truck crossing a lip loads the knees and flexes the deck. The front truck also triggers a short sound and controller pulse.
 
 The water reflects a second view of the islands, lantern, boats and piers from below sea level. Watch the passenger ferry threading the channel from the Rail camera. Its wake follows the hull and its cabin lights break up on the ripples. Thirteen ridges and sea stacks shift against one another as you descend. Low cloud drifts between the distant peaks. Down at the waterline, waves break against the projecting rock shelves.
 

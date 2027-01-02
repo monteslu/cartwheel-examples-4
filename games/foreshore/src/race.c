@@ -16,6 +16,7 @@ static float easeIn(float t) {
   return t * t * (3 - 2 * t);
 }
 
+#include "resurfacing.inc"
 #include "pace.inc"
 
 // The weather follows the line on the road. The same centres and
@@ -57,7 +58,7 @@ void raceClass(Race *r, int mode) {
               .rivalX = .63f,
               .blue = {.line = .63f, .wake = .63f, .hand = 1, .rolling = 9},
               .side = 1};
-  if (mode == PACK)
+  if (inPack(r))
     launchPack(r);
   r->carve.crouch = r->tuck;
   if (mode == HIGH_PASS) {
@@ -272,6 +273,9 @@ static void steerRival(Race *r, float playerFrom, float otherFrom) {
   }
   blue->yaw += .213f * (headingChange - blue->yaw);
   blue->rolling += distance * (1 - .911f * blue->slide);
+  float angle = truckLine(blue->yaw, blue->lean, blue->hand * blue->slide).angle;
+  boardLoad(&blue->pump, &blue->spring, .31f * blue->tuck + .47f * blue->slide, previous, from, r->rival,
+            next, angle);
 }
 bool canRelease(const Race *r) {
   return r->drift >= 12 && r->drift <= 45 && r->s >= r->awardAt && r->entry > 14;
@@ -299,7 +303,7 @@ static void draft(Race *r, bool tuck, bool slide) {
     r->passed = true;
   }
 }
-static void powerslide(Race *r, bool slide, bool tuck) {
+static void powerslide(Race *r, bool slide, bool tuck, int pressure) {
   if (slide && !r->wasSliding) {
     r->entry = r->speed;
     r->side = fabsf(r->steer) > .214f ? (r->steer > 0 ? 1 : -1) : (curve(r->s + 5) > 0 ? 1 : -1);
@@ -316,7 +320,7 @@ static void powerslide(Race *r, bool slide, bool tuck) {
       // Recover part of the lost pace as the wheels hook up again.
       // The board cannot leave faster than the entry speed.
       float saved = fminf(2.96f, .82f * fmaxf(0, r->entry - r->speed));
-      if (r->mode == PACK)
+      if (inPack(r))
         r->pack.released += saved;
       else
         r->speed += saved;
@@ -327,13 +331,19 @@ static void powerslide(Race *r, bool slide, bool tuck) {
     r->drift = 0;
   }
   r->wasSliding = slide;
-  r->slide += (slide - r->slide) * .19f;
+  // A partial squeeze checks speed with both hands up. A committed
+  // slide loads the glove and lets the rider steer a much tighter arc.
+  float force = slide ? (pressure ? pressure / 15.f : 1) : 0;
+  if (r->mode == KNOCKOUT)
+    r->jam.pressure = force;
+  r->slide += (force - r->slide) * .19f;
   // Slide pressure can build before the hand reaches the asphalt.
   // On a fast reversal the torso has to come back through centre.
-  float hand = slide ? r->side : 0;
+  float hand = r->side * (.401f * easeIn(force / .49f) + .599f * easeIn((force - .56f) / .357f));
   r->plant += clamp(.194f * (hand - r->plant), -.091f, .091f);
 }
 
+#include "knockout.inc"
 #include "pack.inc"
 #include "jam.inc"
 // Separate the direction of travel, the pressure put through the
@@ -355,8 +365,8 @@ static void loadBoard(Race *r, float from, float previousX, float oldSpeed, floa
   c->pitch += .126f * (brake - c->pitch);
   float pressure =
       .51f * fabsf(force) + .38f * fabsf(inside - c->torso) + .21f * r->airBrake + .29f * r->slide;
-  c->spring += .061f * (pressure - c->pump) - .286f * c->spring;
-  c->pump = clamp(c->pump + c->spring, -.27f, 1);
+  c->tap = boardLoad(&c->pump, &c->spring, pressure, from, previousX, r->s, r->x,
+                     truckLine(c->yaw, c->rail, r->plant).angle);
   float feather = r->jam.pressure;
   float stand = easeIn((.821f - feather) / .248f) * easeIn(feather / .391f);
   c->stand += (stand - c->stand) * (stand > 0 ? .211f : .268f);
@@ -394,7 +404,7 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     r->notice--;
   if (r->combo > 0)
     r->combo--;
-  if (r->mode == PACK)
+  if (inPack(r))
     packDraft(r, tuck, slide);
   else if (!solo(r)) {
     opponent(r);
@@ -408,10 +418,10 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   if (jam)
     jamPressure(r, keys);
   else
-    powerslide(r, slide, tuck);
+    powerslide(r, slide, tuck, r->mode == KNOCKOUT ? keys >> 4 : 0);
   float v = r->speed;
   float gravity = 1.45f + 5 * (grade(r->s) - grade(r->s + 1));
-  float drag = v * v * (.0053f - .0034f * r->tuck) * (1 - (r->mode == PACK ? .779f : .61f) * r->tow);
+  float drag = v * v * (.0053f - .0034f * r->tuck) * (1 - (inPack(r) ? .779f : .61f) * r->tow);
   // The rider opens out above the slipstream. A brief check on a
   // straight trades speed for room without kicking the board sideways.
   drag += .00462f * v * v * r->airBrake * (1 - r->slide);
@@ -446,11 +456,13 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     slip = r->scrub;
     friction += 4.6f * slip;
   }
-  if (r->mode == PACK) {
+  if (inPack(r)) {
     float chatter = easeIn((fabsf(bend) - 8.11f) / 4.56f);
     float load = chatter * (1 - r->slide);
     r->pack.pressure += (.135f + .29f * r->slide) * (load - r->pack.pressure);
     friction += 9.45f * r->pack.pressure * (1 - r->slide);
+    if (r->mode == KNOCKOUT)
+      friction -= .731f * r->carve.stand * r->slide;
     if (r->drift > 0 && r->drift <= 45)
       friction -= 7.16f * easeIn((fabsf(bend) - 2.7f) / 3.44f) * r->slide;
     float restored = fminf(.143f, r->pack.released);
@@ -479,7 +491,7 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
     grip *= 1 - .61f * slip;
     damping -= .91f * slip;
   }
-  if (r->mode == PACK) {
+  if (inPack(r)) {
     grip *= 1 - .43f * r->pack.pressure;
     damping -= .826f * r->pack.pressure;
   }
@@ -495,7 +507,7 @@ void rideKeys(Race *r, float steer, uint8_t keys) {
   float from = r->s, previousX = r->x;
   r->x += r->vx / 60;
   r->s += r->speed * longitudinal / 60;
-  if (r->mode == PACK)
+  if (inPack(r))
     racePack(r, from, previousX);
   else if (!solo(r))
     steerRival(r, previousX, otherFrom);
@@ -644,7 +656,7 @@ static void demonstrate(Race *r, Recording *tape) {
     showJam(r, tape);
     return;
   }
-  if (r->mode == PACK) {
+  if (inPack(r)) {
     // Leave a pocket of space before changing sides. Delay the slide
     // until the wheels are loaded enough to carry speed out of it.
     float line = .68f * tanhf(57 * curve(r->s + 9));
@@ -737,6 +749,7 @@ void startDrill(Drill *d, const Recording *tape, int guide, int mark, void (*tra
     mark = 0;
   int tries = d->tries + 1;
   *d = (Drill){.corner = slideLesson(guide) ? (guide == GLOVE_TURN ? 1 : 2) : d->corner,
+               .cut = d->cut,
                .state = COUNTDOWN,
                .countdown = COUNT_IN,
                .guide = guide,
@@ -771,6 +784,9 @@ bool drillStep(Drill *d, const Recording *tape, float steer, uint8_t keys) {
     d->state = style && r->jam.split[k] ? COMPLETED : TRY_AGAIN;
     // Let a last steering correction die out. Carrying the exit line
     // into this card must not immediately restart it three seconds back.
+    d->settle = 16;
+  } else if (d->cut && r->mode == KNOCKOUT && (r->ko.safe >= d->cut || r->phase != RIDING)) {
+    d->state = r->ko.safe >= d->cut ? COMPLETED : TRY_AGAIN;
     d->settle = 16;
   } else if (r->phase != RIDING) {
     d->state = r->phase == WON ? COMPLETED : TRY_AGAIN;

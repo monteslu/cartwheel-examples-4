@@ -47,13 +47,17 @@ static void drillInput(void) {
     return;
   }
   if (drill.state == TRY_AGAIN || drill.state == COMPLETED) {
+    // A steering correction can still be held at the timing line.
+    // Keep that from seeking back while accepting an explicit retry.
+    bool retry = cw_action_just_pressed(0, buttons[2]);
     if (drill.settle) {
       drill.settle--;
-      return;
+      if (!drill.cut || !retry)
+        return;
     }
     if (drill.run.phase == WON && practiceFinish < 36000)
       practiceFinish++;
-    if (cw_action_just_pressed(0, buttons[2])) {
+    if (retry) {
       if (drill.guide == GLOVE_TURN && drill.state == COMPLETED)
         beginReview(STAND_TURN);
       else if (drill.guide == STAND_TURN && drill.state == COMPLETED) {

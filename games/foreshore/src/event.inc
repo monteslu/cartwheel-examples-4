@@ -204,14 +204,14 @@ static void buildEvent(void) {
   material(PLAIN);
 }
 static void eventView(const Race *r, float time) {
-  meet.rig->visible = cup.state && r->s > 573;
+  meet.rig->visible = (cup.state || r->mode == KNOCKOUT) && r->s > 573;
   if (!meet.rig->visible) {
     meet.readout = 0;
     return;
   }
   flyFlags(time, r->mode == SQUALL);
   int ticks = r->mode == SLALOM ? r->trial.clock : r->ticks;
-  if (cup.entry.round == CUP_FINAL)
+  if (cup.state && cup.entry.round == CUP_FINAL)
     ticks = !match.heat || !match.launch || ticks < match.launch ? 0 : ticks - match.launch;
   int cs = meet.readout = (ticks * 5 + 1) / 3;
   int digits[] = {cs / 6000 % 10, cs / 1000 % 6, cs / 100 % 10, cs / 10 % 10, cs % 10};

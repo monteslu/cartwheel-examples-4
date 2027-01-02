@@ -37,6 +37,26 @@ export function chalk({TSL,p},road,q,pixel,tread,beds,fines,rough,stone,wear) {
     const paint=mix(vec3(1.429,.179,.029),vec3(.021,.854,1.217),cool);
     colour.assign(mix(colour,paint.mul(grit),clamp(coverage,0,1)));
   });
+  // The three narrower timing tapes are only laid out for Knockout.
+  // Feed the stations from the race so a speed check always happens
+  // on the stripe. White edges and the orange safety triangles are
+  // abraded by the same stones as the existing road paint.
+  TSL.If(p.echo.w.lessThan(0),()=>{
+    const rel=q.y.sub(vec3(p.echo.xy,p.echo.w.negate())).toVar();
+    const d=TSL.select(abs(rel.x).lessThan(abs(rel.y)),rel.x,rel.y);
+    const mark=TSL.select(abs(rel.z).lessThan(abs(d)),rel.z,d).toVar();
+    const chip=rough.r.mul(.031).add(fines.w.mul(.027)).add(tread.x.mul(.017));
+    const bars=d=>smoothstep(area.negate(),area,d.add(chip)).oneMinus();
+    const stripe=bars(abs(mark).sub(.271));
+    const edge=bars(abs(abs(mark).sub(.441)).sub(.069));
+    const side=abs(q.x).sub(3.812);
+    const flags=bars(max(abs(mark.add(2.98)).add(side.mul(-1.282)).sub(1.74),mark.add(.58)));
+    const ink=mix(vec3(1.108,.174,.032),vec3(.893,.84,.788),stripe);
+    const sand=stone.mul(.751).add(.671).add(tread.y.mul(.184)).add(fines.z.mul(.146));
+    const flake=smoothstep(-.437,-.052,rough.r.add(fines.w.mul(.418)).add(beds.g.mul(.282)));
+    const fresh=max(stripe,max(edge,flags)).mul(bars(side)).mul(wear.mul(.742).oneMinus()).mul(flake.mul(.68).add(.206));
+    colour.assign(mix(colour,ink.mul(sand),clamp(fresh,0,1)));
+  });
   return colour;
   })();
 }

@@ -132,7 +132,24 @@ static void gear(Rig *r, int rider) {
   r->positions = t3_attribute_new(T3_FLOAT32, anchor, vertices, 3);
   t3_geometry_set_attribute(geom, T3_ATTR_POSITION, r->positions);
   t3_release(r->positions);
-  named(geom, "cut", anchor, vertices, 3);
+  // The first eighty samples follow the helmet's bottom lip. Build
+  // the decal frame from its four principal points, outside the
+  // animated loop. The visor and shell turn through it as one unit.
+  t3_attribute *pattern = t3_attribute_new(T3_FLOAT32, anchor, vertices, 3);
+  const Shell *lid = r->shell;
+  if (lid->end - lid->first < 81)
+    CW_FATAL("Missing Foreshore helmet rim");
+  const P *ring = anchor + lid->first;
+  P centre = mul(add(ring[0], ring[40]), .5f);
+  P across = unit(t3_vec3_sub(ring[20], ring[60]));
+  P up = unit(cross(t3_vec3_sub(ring[0], ring[40]), across));
+  P forward = cross(across, up);
+  for (unsigned i = lid->first; i < lid->end; i++) {
+    P d = t3_vec3_sub(anchor[i], centre);
+    ((P *)pattern->array)[i] = PT(dot(d, across), dot(d, up) - .137f, dot(d, forward));
+  }
+  t3_geometry_set_named_attribute(geom, "cut", pattern);
+  t3_release(pattern);
   named(geom, "dye", dye, vertices, 4);
   named(geom, "facet", dye, vertices, 4);
   r->normals = t3_geometry_get_named_attribute(geom, "facet");
@@ -153,6 +170,20 @@ static void skater(Rig *r) {
   gear(r, rider);
   board(r, kits[rider].wheels);
 }
+// Carry a high chin, a deep chin tuck or an open shoulder through a
+// run. Blue rides low, Gold sails one arm, Violet raises the outside
+// elbow, Mint drops the leading shoulder and lets the inside arm hang.
+typedef struct {
+  float pitch, twist, lean, chin, sight;
+  float lift[2], open[2];
+} Stance;
+static const Stance form[RIDERS] = {
+    {-.109f, .148f, .032f, .057f, .946f, {-.088f, .037f}, {-.061f, -.077f}},
+    {0, 0, 0, 0, 1, {0, 0}, {0, 0}},
+    {.157f, -.232f, -.119f, -.078f, .76f, {.517f, .026f}, {.73f, .073f}},
+    {.053f, .119f, .146f, -.065f, 1.19f, {-.119f, -.309f}, {.123f, .513f}},
+    {.214f, .231f, -.137f, -.115f, 1.128f, {.095f, .622f}, {.203f, .391f}},
+};
 // Blend the pivots with exactly the same weights as the skinned body.
 // Steering an elbow at the shoulder moves the whole glove. Moving the
 // knee around the hip-to-ankle line keeps the shoe planted on the deck.
@@ -161,7 +192,8 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
   P *pivot = pose->joint;
   P origin[6] = {{0}, pivot[0], pivot[1], pivot[2], pivot[5], pivot[6]};
   t3_quat turn[6], elbow[2];
-  int rider = (int)(r - rigs);
+  // Slalom reuses Blue's mesh for the translucent player recording.
+  int rider = r->paint->transparent ? 1 : (int)(r - rigs);
   // Different builds and ways of counterbalancing. Gold opens the
   // outside elbow on a slide. Green keeps it low, close to the chest.
   static const struct {
@@ -177,11 +209,24 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
   // the upper body out of its aerodynamic position as the board
   // rotates. The loaded glove always stays anchored on the road.
   tuck *= 1 - slide;
+  const Stance *f = form + rider;
+  float low = tuck * (1 - brake) * effort;
+  float bendAtWaist = low * (1 - .137f * crowd);
+  float turnIn = bendAtWaist * stance * (f->twist + .081f * look);
+  float angle = bendAtWaist * (f->pitch + .019f * sinf(phase * .293f));
+  float dip = bendAtWaist * (f->lean * stance + .07f * steer);
+  t3_quat shoulder = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 1, 0), turnIn),
+                                      t3_quat_multiply(t3_quat_from_axis_angle(PT(1, 0, 0), angle),
+                                                       t3_quat_from_axis_angle(PT(0, 0, 1), dip)));
+  P seat = mul(add(pivot[5], pivot[6]), .5f);
+  P spine = unit(t3_vec3_sub(mul(add(pivot[1], pivot[2]), .5f), seat));
   float shake = (.008f + .018f * crowd) * sinf(phase * .67f);
-  float yaw = (-.83f * look + shake) * (1 - .64f * slide) * effort;
+  float yaw = (-.83f * f->sight * look + shake) * (1 - .64f * slide) * effort - .659f * turnIn;
   yaw += (1.315f * stance - yaw) * glance * (1 - .77f * slide);
-  turn[1] = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 1, 0), yaw),
-                             t3_quat_from_axis_angle(PT(0, 0, 1), (.071f * look + .046f * steer) * effort));
+  turn[1] = t3_quat_multiply(
+      t3_quat_from_axis_angle(PT(0, 1, 0), yaw),
+      t3_quat_from_axis_angle(PT(0, 0, 1), (.071f * look + .046f * steer) * effort - .45f * dip));
+  turn[1] = t3_quat_multiply(turn[1], t3_quat_from_axis_angle(PT(1, 0, 0), f->chin * low));
   for (int j = 0; j < 2; j++) {
     float side = j ? -stance : stance;
     float balance = look - .31f * steer;
@@ -194,8 +239,12 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
     float sway = (.095f * balance + .047f * side * sinf(phase * 1.17f)) * (1 - .48f * tuck) * lower;
     sway += glance * stance * .213f * lower + brake * (.173f * side + .056f);
     sway += side * slide * lower * style[rider].sweep;
+    // Pull a trailing hand in when another board takes the lane.
+    float room = low * (1 - .845f * crowd);
+    sway += side * f->open[j] * room;
     turn[2 + j] = t3_quat_multiply(t3_quat_from_axis_angle(PT(0, 0, 1), roll),
                                    t3_quat_from_axis_angle(PT(0, 1, 0), sway));
+    turn[2 + j] = t3_quat_multiply(turn[2 + j], t3_quat_from_axis_angle(PT(1, 0, 0), room * f->lift[j]));
     P upper = t3_vec3_sub(pivot[3 + j], pivot[1 + j]);
     P forearm = t3_vec3_sub(pivot[9 + j], pivot[3 + j]);
     P hinge = cross(upper, forearm);
@@ -231,6 +280,17 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
       P spun = t3_vec3_apply_quat(normal, turn[part]);
       normal = add(normal, mul(t3_vec3_sub(spun, normal), w));
     }
+    // A bend at the waist carries the head and both arms together.
+    // Blend trunk vertices along the spine. Knees and boots remain in
+    // deck space. The turn relaxes before a glove supports the load.
+    if (bendAtWaist > 0 && part < 4) {
+      P delta = t3_vec3_sub(v[i], seat);
+      float weight = part ? 1 : ease(dot(delta, spine) / .38f);
+      P rotated = t3_vec3_apply_quat(delta, shoulder);
+      v[i] = add(v[i], mul(t3_vec3_sub(rotated, delta), weight));
+      P spun = t3_vec3_apply_quat(normal, shoulder);
+      normal = add(normal, mul(t3_vec3_sub(spun, normal), weight));
+    }
     // Keep both soles, the cuff and the loaded puck in world units.
     // Grow from the ankle up and keep the helmet rigid.
     float mask = ease((v[i].y - .224f) / .213f);
@@ -259,6 +319,10 @@ static void balance(Rig *r, Pose *pose, float stance, float look, float crowd, f
     pose->turn[knee] = pose->shin[arm] = turn[4 + arm];
   }
   for (int j = 0; j < PIVOTS; j++) {
+    if (j < 5 || j == PALM_L || j == PALM_R) {
+      pivot[j] = add(seat, t3_vec3_apply_quat(t3_vec3_sub(pivot[j], seat), shoulder));
+      pose->turn[j] = t3_quat_multiply(shoulder, pose->turn[j]);
+    }
     float mask = ease((pivot[j].y - .224f) / .213f) * effort;
     pivot[j].x *= 1 + mask * style[rider].breadth;
     pivot[j].y += mask * style[rider].height * (pivot[j].y - .224f);

@@ -371,6 +371,8 @@ static void sameRun(const Race *a, const Race *b) {
   assert(a->blue.line == b->blue.line && a->blue.wake == b->blue.wake && a->blue.brake == b->blue.brake);
   assert(a->blue.tuck == b->blue.tuck && a->blue.lean == b->blue.lean && a->blue.slide == b->blue.slide);
   assert(a->blue.rolling == b->blue.rolling && a->blue.hand == b->blue.hand);
+  assert(a->blue.pump == b->blue.pump && a->blue.spring == b->blue.spring);
+  assert(!memcmp(&a->ko, &b->ko, sizeof a->ko));
   assert(!memcmp(&a->pack, &b->pack, sizeof a->pack));
   assert(!memcmp(&a->jam, &b->jam, sizeof a->jam));
   assert(!memcmp(&a->carve, &b->carve, sizeof a->carve));
@@ -764,6 +766,7 @@ static int packStep(const Race *r, const Race *before) {
   }
   return close;
 }
+#include "foreshore-knockout.inc"
 static void packRuns(bool print) {
   int wins = 0, losses = 0, close = 0, turns = 0;
   for (int i = 0; i < 26; i++) {
@@ -1395,6 +1398,7 @@ int main(int argc, char **argv) {
   cupTests(argc > 1 && !strcmp(argv[1], "cup"));
   shoulderControls(argc > 1 && !strcmp(argv[1], "stance"));
   packRuns(argc > 1 && !strcmp(argv[1], "pack"));
+  knockoutRuns(argc > 1 && !strcmp(argv[1], "knockout"));
   squallHandling();
   shieldChecks();
   sprints(argc > 1 && !strcmp(argv[1], "sprints"));

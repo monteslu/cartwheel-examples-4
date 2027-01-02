@@ -265,7 +265,7 @@ static void roadShadows(const Race *run) {
   P blue = truckShadows(&rigs[0], true, NULL);
   P local = truckShadows(&rigs[1], false, NULL);
   cw_surface_set(seal, "fsseal", "palms", (float[]){local.x, local.z, blue.x, blue.z}, 4);
-  if (run->mode != PACK)
+  if (!inPack(run))
     return;
   for (int i = 0; i < PAD_W; i++)
     memset(packFilm->pixels + 4 * (i * PACK_W + MARK_W), 0, 4 * PAD_W);
