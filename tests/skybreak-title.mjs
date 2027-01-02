@@ -91,12 +91,14 @@ async function padCheck() {
   await tap('down');
   await frame('ridge', 3);
   await tap('down');
-  await frame('preferences', 4);
+  await frame('cross', 4);
+  await tap('down');
+  await frame('preferences', 5);
   await tap('south');
   await frame('settings', null, 5);
   await tap('east');
-  await frame('return', 4);
-  for (let i = 0; i < 4; i++) await tap('up');
+  await frame('return', 5);
+  for (let i = 0; i < 5; i++) await tap('up');
   await tap('start');
   await play(7);
   const s = await frame('ready', null, 3);

@@ -9,7 +9,7 @@ static cw_sound sounds[FOLEY_COUNT];
 static cw_sound rolling, airNoise, ratchet, fans, scrub, straw, rapidsSound;
 static cw_voice trail, headwind, freewheel, spectators, stones, grass, waterfall;
 static float rushGain, hubGain, soilGain, sodGain;
-static cw_voice redTyres, redWheel;
+static cw_voice rivalTyres[OPPONENTS], rivalHub[OPPONENTS];
 static int cheering, shoutTicks, callDelay;
 static cw_voice mountainside;
 static cw_voice loopAtRest(cw_sound source) {
@@ -109,15 +109,19 @@ static void startBeds(void) {
   trail = loopAtRest(rolling);
   headwind = loopAtRest(airNoise);
   freewheel = loopAtRest(ratchet);
-  redTyres = loopAtRest(scrub);
-  redWheel = loopAtRest(ratchet);
+  for (int i = 0; i < OPPONENTS; ++i) {
+    rivalTyres[i] = loopAtRest(scrub);
+    rivalHub[i] = loopAtRest(ratchet);
+  }
 }
 static void stopBeds(void) {
   cw_voice_set_volume(trail, 0);
   cw_voice_set_volume(headwind, 0);
   cw_voice_set_volume(freewheel, 0);
-  cw_voice_set_volume(redTyres, 0);
-  cw_voice_set_volume(redWheel, 0);
+  for (int i = 0; i < OPPONENTS; ++i) {
+    cw_voice_set_volume(rivalTyres[i], 0);
+    cw_voice_set_volume(rivalHub[i], 0);
+  }
   if (shoutTicks)
     cw_voice_stop(mountainside, .117f);
   shoutTicks = callDelay = 0;
@@ -129,33 +133,39 @@ static void stopBeds(void) {
   rushGain = hubGain = soilGain = sodGain = 0;
   cheering = 0;
 }
-// Red can be on either side or just out of sight in the helmet.
-// The hub spins through a jump while the tyre hiss falls away.
-static void redSound(float gain) {
-  if (!g.river.active) {
-    cw_voice_set_volume(redTyres,0);
-    cw_voice_set_volume(redWheel,0);
+// Each freehub stays with its bike through a pass, even if a different
+// rider is now nearest. The hub spins over a jump while tyre hiss fades.
+static void rivalSound(int i, float gain) {
+  cw_voice tyre = rivalTyres[i], hub = rivalHub[i];
+  if (!g.river.active || (i && !g.four.active)) {
+    cw_voice_set_volume(tyre, 0);
+    cw_voice_set_volume(hub, 0);
     return;
   }
-  float offset = g.duel.line - g.x;
-  float ahead = -g.river.margin;
-  float height = g.guide.height - g.bike.height;
-  float d2 = offset*offset + ahead*ahead + height*height;
-  float pan = .88f * offset / sqrtf(.38f + offset*offset + .18f * ahead*ahead);
-  float speed = fminf(1, g.guide.speed / 29);
+  const Challenger *c = &g.four.rider[i];
+  const Wheels *bike = g.four.active ? &c->bike : &g.guide;
+  float offset = (g.four.active ? c->line : g.duel.line) - g.x;
+  float ahead = g.four.active ? gapAlong(g.s, c->s) : -g.river.margin;
+  float height = bike->height - g.bike.height;
+  float d2 = offset * offset + ahead * ahead + height * height;
+  float pan = .88f * offset / sqrtf(.38f + offset * offset + .18f * ahead * ahead);
+  float speed = fminf(1, bike->speed / 29);
   float near = gain * speed / (1 + .143f * d2);
-  float air = turnProgress(g.guide.height * 6);
-  float closing = (g.bike.speed-g.guide.speed) * ahead / sqrtf(.85f+d2);
+  float air = turnProgress(bike->height * 6);
+  float closing = (g.bike.speed - bike->speed) * ahead / sqrtf(.85f + d2);
   float pitch = (.68f + .83f * speed) * (1 + .003f * closing);
-  cw_voice_set_pan(redTyres,pan);
-  cw_voice_set_pitch(redTyres,.79f * pitch);
-  cw_voice_set_volume(redTyres,.48f * near * (1-air));
-  cw_voice_set_pan(redWheel,pan);
-  cw_voice_set_pitch(redWheel,1.16f * pitch);
-  cw_voice_set_volume(redWheel,near * (.125f+.24f*air));
+  const float teeth[] = {1.16f, 1.37f, .93f};
+  const float tread[] = {.79f, .72f, .86f};
+  cw_voice_set_pan(tyre, pan);
+  cw_voice_set_pitch(tyre, tread[i] * pitch);
+  cw_voice_set_volume(tyre, .48f * near * (1 - air));
+  cw_voice_set_pan(hub, pan);
+  cw_voice_set_pitch(hub, teeth[i] * pitch);
+  cw_voice_set_volume(hub, near * (.125f + .24f * air));
 }
 static void mountainSound(float speed, float gain, bool coast) {
-  redSound(gain);
+  for (int i = 0; i < OPPONENTS; ++i)
+    rivalSound(i, g.four.active ? .69f * gain : gain);
   // Trail can come to rest on a gradient. The ridge wind continues
   // after the tread and pawls stop, even under a held brake.
   float rollingGain = turnProgress(speed / 3.8f);
@@ -325,7 +335,10 @@ static void finishCrowd(void) {
   else if (g.river.active)
     end = raceLine(&g);
   float remaining = (end - g.s) / fmaxf(g.trail ? .1f : 8.f, g.speed);
-  if (g.river.active)
+  if (g.four.active) {
+    const Challenger *leader = &g.four.rider[g.four.leader];
+    remaining = fminf(remaining, (end - leader->s) / fmaxf(.1f, leader->speed));
+  } else if (g.river.active)
     remaining = fminf(remaining, (end - g.rival) / fmaxf(.1f, g.rivalSpeed));
   if (g.trail && g.speed < .1f && (!g.river.active || g.rivalSpeed < .1f))
     return;
@@ -467,7 +480,7 @@ static void crossWater(float reach, float pitch, bool haptic) {
       cw_input_rumble(0, .13f * strength, .26f * strength, i ? 45 : 81);
   }
 }
-static void rideSound(float height, float oldBank, float oldGap, bool brake) {
+static void rideSound(float height, float oldBank, float oldGap, float oldS, bool brake) {
   if (g.phase != RACING) {
     if (g.phase == FALL) {
       cw_input_rumble(0, .53f, .21f, 142);
@@ -586,7 +599,19 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(HUB, .4f, .83f + .09f * abs(g.pass), side);
     cw_input_rumble(0, side < 0 ? .22f : .09f, side > 0 ? .22f : .09f, 78);
   }
-  if (g.river.active && ((oldGap < 0 && g.s >= g.rival) || (oldGap >= 0 && g.s < g.rival))) {
+  if (g.four.active) {
+    // Compare like with like. Switching the camera's nearest bike
+    // from ahead to behind is not itself an overtake.
+    for (int i = 0; i < OPPONENTS; ++i) {
+      const Challenger *c = &g.four.rider[i];
+      if ((oldS < c->prior) == (g.s < c->s))
+        continue;
+      float side = c->line < g.x ? -.77f : .77f;
+      float close = 1 - .19f * fminf(4.f, fabsf(c->line - g.x));
+      hitSound(WHOOSH, .38f * close, oldS < c->prior ? .87f : 1.18f, side);
+      cw_input_rumble(0, (side < 0 ? .18f : .04f) * close, (side > 0 ? .18f : .04f) * close, 63);
+    }
+  } else if (g.river.active && ((oldGap < 0 && g.s >= g.rival) || (oldGap >= 0 && g.s < g.rival))) {
     float side = g.duel.line < g.x ? -.77f : .77f;
     hitSound(WHOOSH, .32f, oldGap < 0 ? .87f : 1.18f, side);
     cw_input_rumble(0, side < 0 ? .16f : .04f, side > 0 ? .16f : .04f, 63);

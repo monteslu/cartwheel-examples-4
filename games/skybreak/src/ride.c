@@ -261,16 +261,26 @@ void reset(Ride *r, int route, bool racing) {
 // approach if the rider is still in trouble or too close to the next jump.
 void saveCheckpoint(Ride *saved, const Ride *r) {
   float beyond = r->s - 45 * (r->marker - 1);
-  if (r->phase != RACING || saved->marker == r->marker || beyond < 10 || beyond > 20 || r->height ||
-      r->frontLift || r->bankHeight > .1f || fabsf(r->x) > .8f || fabsf(r->slide) > 2 ||
-      fabsf(r->x + .3f * r->slide) > edge(r->route, r->s) - .45f)
+  if (r->phase != RACING || saved->marker == r->marker || r->height || r->frontLift ||
+      r->bankHeight > .1f || fabsf(r->slide) > 2)
+    return;
+  float ahead = r->x + .3f * r->slide;
+  if (r->four.active) {
+    // Riders are often several metres off the centre of the meadow
+    // when passing. Leave room on both sides for the first correction.
+    if (beyond < 7 || beyond > 31 || r->bike.speed < 5 || r->duel.blocked ||
+        fabsf(ahead) > raceRim(r->s, ahead < 0 ? -1 : 1) - 1.78f)
+      return;
+  } else if (beyond < 10 || beyond > 20 || fabsf(r->x) > .8f ||
+             fabsf(ahead) > edge(r->route, r->s) - .45f)
     return;
   // A bend can throw a centred bike straight over the edge. Test
   // the actual line before offering it as a place to resume.
   Ride coast = *r;
   for (int i = 0; i < 24; i++) {
     advance(&coast, 0, true, false, false);
-    if (coast.phase != RACING || coast.bankHeight > .24f)
+    if (coast.phase != RACING || coast.bankHeight > .24f ||
+        (r->four.active && coast.x + dropRim(&coast, coast.s) < 1.31f))
       return;
   }
   *saved = *r;

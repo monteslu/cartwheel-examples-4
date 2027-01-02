@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.72.0
+
+**Skybreak** adds Four Cross. Start fourth behind Red, Teal and
+Amber. Choose Sun Bowl for the summit jump or Open Ridge for
+a 755-metre sprint above the city.
+
+Each rider picks a line, takes shelter behind the others and
+pumps landings. Listen for a freehub beside your shoulder before
+you swing out to pass. Watch all four positions over the final
+32 metres. In a close finish, press Camera to see the two timing
+chips against the line.
+
+Both hills keep records for Assisted and Direct steering. After
+a fall you can practise the approach from a checkpoint with all
+four riders back where they were.
+
+[Watch both races](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.72.0/skybreak-four-cross-0.72.0.mp4)
+
 ## 0.71.0
 
 **Skybreak** refits both bikes for descending. The saddle drops

@@ -24,6 +24,17 @@ typedef struct {
   float speed, horizontal, vertical, height, pitch, takeoff;
   int airTicks, span;
 } Wheels;
+// All three starting lanes use the same wheel, pump and flight model.
+typedef struct {
+  Wheels bike;
+  float s, rate, line, speed, prior, bank, crank, tuck;
+  int pump, time;
+} Challenger;
+typedef struct {
+  Challenger rider[OPPONENTS];
+  int active, leader, wheel, nearest, gains, change, timer, place;
+  float gap;
+} FourCross;
 enum { CHASE_LIMIT = 20 * 60, HOLD_LEAD = 2 * 60, CHASE_NOTICE = 190, GOLD_CHASE = 10 * 60 };
 typedef struct {
   int time, ahead, blocked, notice, won, elapsed, refused, attempts, wins, passing;
@@ -159,6 +170,7 @@ typedef struct {
   CliffGap gap;
   BigAir jump;
   RiverRun river;
+  FourCross four;
   SpeedTrap trap;
   int paint, eagleTick;
   float fastest, longestJump, takeoffRun, lastJump, contactSpeed;
@@ -264,12 +276,14 @@ void startRain(Ride *r);
 void startRidge(Ride *r);
 void startBowl(Ride *r);
 void startEnduro(Ride *r);
+void startFourCross(Ride *r, bool upper);
 void startPursuit(Ride *r, int carryCm);
 float ridgeMeadow(float s);
 float ridgeLimit(float s, int side);
 float ridgeRise(float s, float x);
 float ridgeApex(float s);
 float raceRim(float s, int side);
+float gapAlong(float a, float b);
 float raceRise(float s, float x);
 // Distance from the surveyed centreline to the exposed edge. The HUD,
 // recovery system and collision test all need the active cross section.

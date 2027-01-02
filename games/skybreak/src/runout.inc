@@ -41,12 +41,13 @@ static float finishZoom(void) {
   }
   return finishShot == 1 ? 1.51f : finishShot == 2 ? 1.83f : 1.72f;
 }
-// A long lens rotating in the plane of the beam. The optical axis
-// stays perpendicular to the direction of travel, even on a descent.
-// Roll the sensor to keep the course horizontal throughout the sweep.
+static cw_vec2 photoChip[2];
+// Roll the sensor to keep the timing beam vertical throughout the sweep.
+// Four Cross measures both bikes at the same station across the entire
+// meadow. Its plane is vertical, even if one bike is higher on the bank.
 static P photoCamera(float *facing, float *pitch, float *bank) {
   float line = raceLine(&g);
-  float heading = bearing(line), slope = incline(line);
+  float heading = bearing(line), slope = g.four.active ? 0 : incline(line);
   P normal = uphillNormal(line, slope);
   // At the ford and the ridge a high wall rises immediately beside
   // the pole. Mount the lens over the open valley at those two gates.
@@ -61,7 +62,22 @@ static P photoCamera(float *facing, float *pitch, float *bank) {
   P red = add(ground(g.rival, g.duel.line), PT(0, g.guide.height, 0));
   P midpoint = mul(add(player->position, red), .5f);
   P target = add(midpoint, mul(normal, .824f));
-  return add(target, mul(ray, -25));
+  if (!g.four.active)
+    return add(target, mul(ray, -25));
+  // Both timing chips are measured at their bike's station, independent
+  // of fork travel and any pitch or yaw of the front wheel in the air.
+  P beam = centerline(line);
+  target = add(target, mul(tangent, dot(difference(beam, target), tangent)));
+  P lens = add(target, mul(ray, -25));
+  float pixels = 540 * finishZoom() / tanf(eye->fov * .00872664626f);
+  P up = cross(tangent, ray);
+  for (int i = 0; i < 2; ++i) {
+    P base = i ? red : add(ground(g.s, g.x), PT(0, g.height, 0));
+    P aim = difference(add(base, PT(0, .58f, 0)), lens);
+    float k = pixels / dot(aim, ray);
+    photoChip[i] = V(960 + dot(aim, tangent) * k, 540 - dot(aim, up) * k);
+  }
+  return lens;
 }
 static P finishCamera(float s, float angle, float *facing, float *pitch) {
   // Rotate in the slope plane, so the wheels stay in frame even on

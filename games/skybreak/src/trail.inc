@@ -168,6 +168,7 @@ static float separation(const Ride *r);
 #include "riverrun.inc"
 #include "speedtrap.inc"
 static float pumpLanding(float normalSpeed) { return fminf(.89f, normalSpeed * .19f); }
+#include "fourcross.inc"
 static void guideTrail(Ride *r, float travel) {
   int k = r->route;
   float s = r->rival;
@@ -502,7 +503,9 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   pumpBerm(r, rise, uphill * steer, air || brake || jump || r->rear || lock > .08f);
   float rough = ease(fminf(fabsf(r->x), fabsf(r->x - fork)), .42f, 1.4f);
   float drive = trailDrive(r, slope, pedal && !r->rear, brake, rough);
-  if (r->duel.time || r->river.active)
+  if (r->four.active)
+    drive = slipstream(r, drive, brake);
+  else if (r->duel.time || r->river.active)
     drive = pursue(r, drive, brake);
   // Load the rear tyre against the concave side of the lip. On a
   // fast approach the fork is already unloading as the rider rises.
@@ -621,7 +624,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   settleRider(r, slope, impact);
   r->marker = 1 + (int)(r->s / 45);
   float red = r->rival;
-  if (!r->trap.id)
+  if (!r->trap.id && !r->four.active)
     guideTrail(r, 60 * distance);
   float clearance = dropRim(r, r->s) + uphill * r->x;
   if ((clearance < 0 && !w->airTicks) || (meadow && clearance < -1.25f))
@@ -640,10 +643,13 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   runEdge(r, distance, uphill * steer, clearance,
           air || w->airTicks || brake || jump || r->rear || r->washout || lock > .08f);
   r->fastest = fmaxf(r->fastest, w->speed);
-  chaseLine(r);
+  if (r->four.active)
+    runFourCross(r, s);
+  else
+    chaseLine(r);
   if (r->river.rain)
     soakKit(r);
-  if (r->river.active)
+  if (r->river.active && !r->four.active)
     finishRiver(r, s, red);
   sweepTrail(r, moves);
 }

@@ -2,6 +2,12 @@
 
 ![Above the city on Crownline](art/launch.jpg)
 
+Choose **Four Cross** on the title screen. You start fourth on a
+rolling descent. Follow Red, Teal or Amber through the first bend
+and use the slipstream to pull alongside before the jump.
+
+[Watch both races](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.72.0/skybreak-four-cross-0.72.0.mp4) · [Four Cross controls](#four-cross)
+
 Choose **Open Ridge**, then press **Select** for **Enduro**.
 Race Red down all 3.75 km of Crownline in one go. The summit
 meadow gives way to a cliff traverse, two headwalls and a final
@@ -1554,6 +1560,36 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## Four Cross
+
+On the title screen choose **Four Cross**. Start at **Sun Bowl** for
+the big jump or switch to **Open Ridge** for the long downhill sprint.
+Everyone gets a rolling start. You have 482 or 755 metres to get past
+all three bikes.
+
+* **On the grid**, press Up, Down or Jump to switch hills. Press
+  Brake for Direct or Assisted steering and Left or Right to change
+  the light. Camera cycles through Helmet, Shoulder and Chase.
+* **In the pack**, stay one or two bike lengths behind a rider. The
+  bar below your position takes on their colour as you pick up speed
+  in their slipstream. Listen for tyres and freehubs on either side.
+  Sounds carry across the gap even when a rider is out of view.
+* **To pass**, steer out while you still have space to accelerate.
+  Leave a little room for the bars as you draw level. Climb the high
+  bank to go round a pair riding side by side, then cut back down.
+* **At the flags**, watch all four markers over the last 32 metres.
+  The clock stops when your bike crosses. Riders still on the hill
+  show the distance they had left at that instant. In a close finish,
+  press Camera to see the timing line and the two transponders.
+  Rotate with Left or Right and zoom with Up or Down.
+* **At the results**, Pedal rides again and Jump takes you back to
+  the grid. Hold Display for a replay. After a fall, Jump resumes
+  from the last safe checkpoint when one is available.
+
+Each hill and steering mode keeps its own best placing, win count and
+fastest winning time. A checkpoint restart is practice. It preserves
+the positions and speed of all four bikes and leaves the records alone.
+
 ## Enduro
 
 Choose **Open Ridge** on the title screen. On either meadow grid,
@@ -1896,6 +1932,20 @@ original resolutions. CMake runs `scripts/skybreak-panels.mjs` to
 fold them into rows for devices with a 4096-pixel texture limit.
 Each build of those maps compares all four channels to the originals,
 including the overlap sampled by the filter at a seam.
+
+Reproduce the Four Cross races using the same WASI math library as the
+game. The full tests ride the course, inspect the finish and reopen a
+private save to verify each steering mode and hill. `--lose` brakes
+before the flags. `--fall` checks a practice restart with all three
+opponents. Stills and movies stay in `out/skybreak-four-cross/`.
+
+```sh
+tests/skybreak-rules.sh --four-cross | cmp tests/skybreak-four-cross.inputs -
+node tests/skybreak-four-cross.mjs gl --tour --full
+node tests/skybreak-four-cross.mjs webgpu --lower --late --shoulder --direct --full
+node tests/skybreak-four-cross.mjs gl --lose --full
+node tests/skybreak-four-cross.mjs webgpu --lower --direct --fall
+```
 
 The Enduro test rides all four sectors, checks both riders at every
 timing line and reopens the save. Record the controls with the WASI

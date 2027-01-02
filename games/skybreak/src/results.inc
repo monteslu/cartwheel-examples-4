@@ -23,6 +23,7 @@ static void resultHeader(const char *outcome, cw_color ink) {
   static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT", "TRAIL"};
   label(heavy,
         g.trap.id        ? "SPEED TRAP"
+        : g.four.active  ? "FOUR CROSS"
         : g.river.open   ? duelNames[duelID(&g)]
         : g.river.active ? (g.river.rain   ? "AFTER RAIN"
                             : g.river.wire ? "HIGH WIRE"
@@ -34,6 +35,10 @@ static void resultHeader(const char *outcome, cw_color ink) {
   char subtitle[72];
   if (g.trap.id)
     snprintf(subtitle, sizeof subtitle, "%s    /    %s", speedTraps[g.trap.id - 1].name,
+             g.direct ? "Direct" : "Assisted");
+  else if (g.four.active)
+    snprintf(subtitle, sizeof subtitle, "%s    /    %d m    /    %s",
+             g.river.open == UPPER_RIDGE ? "Sun Bowl" : "Open Ridge", (int)roundf(duelLength()),
              g.direct ? "Direct" : "Assisted");
   else if (g.river.open && pursuit.leg)
     snprintf(subtitle, sizeof subtitle, "Pursuit    /    %d of 2    /    %s", pursuit.leg,

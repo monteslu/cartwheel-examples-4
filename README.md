@@ -18,6 +18,12 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Above the city on Crownline](games/skybreak/art/launch.jpg)
 
+Choose **Four Cross** on the title screen. You start fourth on a
+rolling descent. Follow Red, Teal or Amber through the first bend
+and use the slipstream to pull alongside before the jump.
+
+[Watch both races](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.72.0/skybreak-four-cross-0.72.0.mp4) · [Four Cross controls](games/skybreak/README.md#four-cross)
+
 Choose **Open Ridge**, then press **Select** for **Enduro**.
 Race Red down all 3.75 km of Crownline in one go. The summit
 meadow gives way to a cliff traverse, two headwalls and a final

@@ -205,12 +205,15 @@ static void pedal(Rig *rig, float phase, float distance) {
 static inline P difference(P a, P b) { return PT(a.x - b.x, a.y - b.y, a.z - b.z); }
 static void relight(Rig *rig, float phase, float s, bool visible, float inversion, float table) {
   P origin = rig->body->position;
+  int index = (int)(rig - rigs);
+  const Challenger *other = g.four.active && index != 1 ? &g.four.rider[index ? index - 1 : 0] : NULL;
+  const Wheels *w = other ? &other->bike : &g.guide;
   rig->shadow->base.visible = rig->ambient->base.visible = false;
   if (fabsf(s - g.s) > 100)
     return;
   float transmission = cloudCover(origin);
   if (visible && rig->body->visible && fabsf(s - g.s) < 28 && (rig != &rigs[1] || bareRock())) {
-    float air = rig == &rigs[1] ? g.height : uncut ? g.guide.height : fmaxf(0, 1 - fabsf(rivalAir(route, s)));
+    float air = rig == &rigs[1] ? g.height : uncut ? w->height : fmaxf(0, 1 - fabsf(rivalAir(route, s)));
     tyreShadow(rig->ambient, &rig->tyreLift, origin, s, air, rig != &rigs[1] ? 0 : g.frontLift,
                rig != &rigs[1] ? 0 : g.slide + 7.625f * g.drift);
   }
@@ -221,7 +224,7 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
   else {
     float air = uncut ? 4 : rivalAir(route, s);
     float load = fmaxf(0, rig->front->position.y - .372f);
-    brace += 7.6f * load + .78f * (uncut ? turnProgress(g.guide.height * .86f) : fmaxf(0, 1 - air * air));
+    brace += 7.6f * load + .78f * (uncut ? turnProgress(w->height * .86f) : fmaxf(0, 1 - air * air));
   }
   brace = fmaxf(0, fminf(1, brace));
   bool cast = visible && fabsf(s - g.s) < 28 && transmission > .15f;
@@ -244,7 +247,7 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
     // Counter the bike with the torso. The helmet stays turned
     // towards the landing while the back wheel crosses the trail.
     turn += 8.6f * table;
-    float counter = inBowl(&g, g.rival) && g.guide.takeoff > 40 && g.guide.takeoff < 46
+    float counter = inBowl(&g, s) && w->takeoff > 40 && w->takeoff < 46
                         ? 5.17f : 3.38f;
     roll -= counter * table;
   }
@@ -264,22 +267,24 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
         speed * g.tuck * (1 - turnProgress(g.brakePull * 1.7f)) * (1 - turnProgress(g.frontLift / .16f));
     brace += (1 - brace) * turnProgress(racing / .26f);
     fold = .81f * turnProgress((racing - .26f) / .74f) * (1 - .31f * fabsf(g.lean));
-  } else if (rig == &rigs[0] && (g.river.open || g.river.rain)) {
-    float speed = turnProgress((g.guide.speed - 9.4f) / 16.8f);
-    float drag = g.river.open ? ridgeTuck(&g, s) : rainTuck(s);
-    float air = turnProgress(g.guide.height / 1.27f);
+  } else if ((rig == &rigs[0] || other) && (g.river.open || g.river.rain)) {
+    float speed = turnProgress((w->speed - 9.4f) / 16.8f);
+    float bank = other ? other->bank : g.duel.bank;
+    float rate = other ? other->rate : g.duel.rate;
+    float drag = other ? other->tuck : g.river.open ? ridgeTuck(&g, s) : rainTuck(s);
+    float air = turnProgress(w->height / 1.27f);
     // Spot the line before the frame banks. Open the shoulders as
     // the outside leg bears the load, then tuck behind the visor.
-    float carve = turnProgress(fabsf(g.duel.bank) / .25f) * (1 - air);
+    float carve = turnProgress(fabsf(bank) / .25f) * (1 - air);
     float fork = turnProgress((rig->front->position.y - .389f) / .055f);
     float racing = speed * drag * (1 - .34f * carve) * (1 - .61f * air);
-    roll += g.duel.bank * (1 - air);
-    turn += .46f * tanhf(g.duel.rate / 2.2f) * (1 - air);
+    roll += bank * (1 - air);
+    turn += .46f * tanhf(rate / 2.2f) * (1 - air);
     brace += (1 - brace) * turnProgress(racing / .26f);
     fold = .81f * turnProgress((racing - .26f) / .74f) * (1 - .79f * air);
     // Extend the elbows over the lip. Catch the rear wheel with
     // the hips on the way down, then let the fork take the load.
-    float fall = turnProgress(-g.guide.vertical / 7);
+    float fall = turnProgress(-w->vertical / 7);
     tuck = (.14f + .32f * fall) * air + .12f * fork * (1 - air);
   }
   if (inversion > 0) {

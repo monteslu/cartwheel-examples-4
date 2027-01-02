@@ -275,7 +275,35 @@ static int duelRecord(const RecordBook *book, int direct, int id) {
     return book->flips[CATHEDRAL][RAIN_FIRST + !!direct];
   return id == HIGH_WIRE ? book->flips[NARROWS][RIVER_FIRST + 2 + !!direct] : riverRecord(book, direct);
 }
+// The Icefall ghost occupies words 1..48. Store three independent
+// words per Four Cross start after it without extending the save.
+enum { CROSS_FIRST = 49, CROSS_WORDS = 3 };
+_Static_assert(CROSS_FIRST > 2160 / 45 && CROSS_FIRST + CROSS_WORDS * 4 <= FLIP_STAMPS,
+               "Four Cross must not overwrite the Icefall replay or the slide record");
+static int crossSlot(const Ride *r) {
+  return CROSS_FIRST + CROSS_WORDS * (2 * (r->river.open == LOWER_RIDGE) + !!r->direct);
+}
+static int crossBest(const RecordBook *book, const Ride *r) {
+  return book->flips[ICEFALL][crossSlot(r)];
+}
+static bool storeCross(RecordBook *book, const Ride *r) {
+  if (!r->four.active || r->practice || (r->phase != FIRST && r->phase != SECOND) || r->river.time <= 0)
+    return false;
+  uint16_t *row = book->flips[ICEFALL] + crossSlot(r);
+  if (row[1] == 0 || r->four.place < row[1])
+    row[1] = r->four.place;
+  if (r->phase != FIRST)
+    return false;
+  if (row[2] < UINT16_MAX)
+    row[2]++;
+  if (r->river.time > UINT16_MAX || (row[0] && row[0] <= r->river.time))
+    return false;
+  row[0] = (uint16_t)r->river.time;
+  return true;
+}
 static bool storeRiver(RecordBook *book, const Ride *bike) {
+  if (bike->four.active)
+    return storeCross(book, bike);
   if (!bike->river.active || bike->river.pursuit || bike->phase != FIRST || bike->practice || bike->river.time <= 0)
     return false;
   if (wholeRidge(bike)) {

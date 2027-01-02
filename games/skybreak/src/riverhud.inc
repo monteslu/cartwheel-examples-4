@@ -109,7 +109,12 @@ static void riverTime(char *text, size_t size, int ms) {
   else
     snprintf(text, size, "%.3f s", ms * .001);
 }
+#include "crosshud.inc"
 static void riverIntro(void) {
+  if (g.four.active) {
+    fourGrid();
+    return;
+  }
   skyBand(0, 948, 0, 1080, C(0x03131ff2), C(0x03131f00));
   wordmark(90, 93);
   const char *location = wholeRidge(&g) ? "CROWNLINE    /    FULL DESCENT"
@@ -227,6 +232,10 @@ static void enduroHud(void) {
   }
 }
 static void riverHud(void) {
+  if (g.four.active) {
+    fourHud();
+    return;
+  }
   float lead = g.river.margin;
   cw_color ink = lead >= 0 ? AQUA : APRICOT;
   char gap[36];
@@ -320,6 +329,10 @@ static void riverHud(void) {
 // In the final seconds compare the two timing marks. Drop the trick
 // prompts once a new trick could only land beyond the finish.
 static void riverSplit(void) {
+  if (g.four.active) {
+    fourSplit();
+    return;
+  }
   float distance = wheelDistance(raceLine(&g));
   box(1685, 208, 370, 92, INK);
   for (int i = 0; i < 2; ++i) {
@@ -350,8 +363,27 @@ static void photoResult(void) {
   raceMargin(margin, sizeof margin);
   shadeEdge(0, 212, C(0x04111cee), C(0x04111c00));
   shadeEdge(865, 1080, C(0x04111c00), C(0x04111cf6));
+  if (g.four.active) {
+    // Look down the timing plane. A coloured cross marks each bike's
+    // transponder. Rotating the camera keeps both marks on the bikes.
+    box(960, 535, 5, 790, C(0x08131775));
+    box(960, 535, 1.5f, 790, C(0xf9fdffaf));
+    box(960, 140, 22, 3, CW_WHITE);
+    box(960, 930, 22, 3, CW_WHITE);
+    for (int i = 0; i < 2; ++i) {
+      cw_vec2 at = photoChip[i];
+      if (at.y < 125 || at.y > 939)
+        continue;
+      cw_color chip = i ? crossColor(g.four.leader) : AQUA;
+      box(at.x, at.y, 34, 8, INK);
+      box(at.x, at.y, 8, 34, INK);
+      box(at.x, at.y, 28, 3, chip);
+      box(at.x, at.y, 3, 28, chip);
+    }
+  }
   railTitle(heavy, "PHOTO FINISH", 76, 82, 44, 1.25f, CW_WHITE);
-  snprintf(text, sizeof text, "%s     /     %s", won ? "YOU WIN" : "RED WINS", margin);
+  const char *verdict = won ? "YOU WIN" : g.four.active ? crossRank[g.four.place - 1] : "RED WINS";
+  snprintf(text, sizeof text, "%s     /     %s", verdict, margin);
   label(heavy, text, 960, 82, 45, .8f, won ? AQUA : APRICOT);
   riverTime(text, sizeof text, g.river.time);
   label(heavy, text, 1715, 82, 44, .83f, CW_WHITE);
@@ -427,6 +459,10 @@ static void enduroResult(void) {
   railTitle(heavy, text, 1503, 760, 25, .35f, newBest ? AQUA : APRICOT);
 }
 static void riverResult(void) {
+  if (g.four.active) {
+    fourResult();
+    return;
+  }
   if (pursuit.leg) {
     pursuitResult();
     return;

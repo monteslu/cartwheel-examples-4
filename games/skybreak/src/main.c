@@ -666,6 +666,17 @@ static void duelGrid(int id) {
   raceShell = shellRank(records, directSelected);
   podiumTime = finishHidden = finishShot = 0;
 }
+static void crossGrid(bool upper) {
+  selectRoute(CROWNLINE);
+  startFourCross(&g, upper);
+  g.phase = SELECT;
+  g.direct = directSelected;
+  g.jersey = jerseyRank(records, g.route, g.direct);
+  g.paint = fittedPaint();
+  riverBest = crossBest(records, &g);
+  raceShell = shellRank(records, directSelected);
+  podiumTime = finishHidden = finishShot = 0;
+}
 static void trapGrid(int id) {
   selectRoute(CROWNLINE);
   startTrap(&g, id);
@@ -694,6 +705,10 @@ static void chooseDescent(int item, void *u) {
   showcase = 0;
   cw_shell_start(1);
   enteringEvent = true;
+  if (item == 3) {
+    crossGrid(true);
+    return;
+  }
   if (item == 2) {
     duelGrid(OPEN_RIDGE);
     return;
@@ -865,7 +880,7 @@ static void fixed(void *u, double dt) {
       selectRoute(CROWNLINE);
       return;
     }
-    if (g.river.open && !pursuit.leg && cw_action_just_pressed(0, enduroTrigger)) {
+    if (g.river.open && !g.four.active && !pursuit.leg && cw_action_just_pressed(0, enduroTrigger)) {
       duelGrid(wholeRidge(&g) ? OPEN_RIDGE : ENDURO);
       hitSound(PAWL, .55f, wholeRidge(&g) ? 1.52f : .91f, 0);
       return;
@@ -882,6 +897,8 @@ static void fixed(void *u, double dt) {
         directSelected ^= 1;
       if (g.trap.id)
         trapGrid(1 + (g.trap.id - 1 + step + TRAPS) % TRAPS);
+      else if (g.four.active)
+        crossGrid((g.river.open == UPPER_RIDGE) != !!step);
       else if (g.river.open) {
         int id = duelID(&g);
         if (pursuit.leg == 1)
@@ -894,7 +911,9 @@ static void fixed(void *u, double dt) {
       if (showdown.round)
         openShowdown(&showdown, duelID(&g), g.direct);
     }
-    if (g.river.open && tap[7] && pursuit.leg <= 1) {
+    if (g.four.active && tap[7])
+      hideDisplay = !hideDisplay;
+    else if (g.river.open && tap[7] && pursuit.leg <= 1) {
       if (pursuit.leg) {
         int entry = pursuit.entry;
         pursuit = (Pursuit){0};
@@ -1042,6 +1061,8 @@ static void fixed(void *u, double dt) {
         duelGrid(pursuit.leg == 2 ? OPEN_RIDGE : SUN_BOWL);
         hitSound(PAWL, .56f, 1.18f, 0);
       }
+    } else if (g.four.active && atLine() && tap[4]) {
+      crossGrid(g.river.open == UPPER_RIDGE);
     } else if (g.river.open && atLine() && tap[4]) {
       duelGrid(duelID(&g));
     } else if (g.river.active && !showdown.round && atLine() && tap[4]) {
@@ -1058,6 +1079,8 @@ static void fixed(void *u, double dt) {
       bool river = g.river.active;
       if (g.trap.id)
         startTrap(&g, g.trap.id);
+      else if (g.four.active)
+        startFourCross(&g, g.river.open == UPPER_RIDGE);
       else if (river && wholeRidge(&g))
         startEnduro(&g);
       else if (river && g.river.open == UPPER_RIDGE)
@@ -1176,7 +1199,7 @@ static void fixed(void *u, double dt) {
         hitSound(TYRES, g.overBalance ? .62f : .32f, 1.18f, .06f);
       cw_input_rumble(0, g.overBalance ? .43f : .22f, .13f, 72);
     }
-    rideSound(height, oldBank, oldGap, held[3]);
+    rideSound(height, oldBank, oldGap, oldS, held[3]);
     respondToTrick(height);
     // One pulse on entering the exposed strip. Check the live run
     // only, so seeking a replay cannot fire the controller.
@@ -1231,10 +1254,11 @@ static void fixed(void *u, double dt) {
     } else if (g.river.active) {
       if (atLine()) {
         newBest = storeRiver(records, &g);
-        riverBest = duelRecord(records, g.direct, duelID(&g));
+        riverBest = g.four.active ? crossBest(records, &g) : duelRecord(records, g.direct, duelID(&g));
         bool posted = scoreShowdown(&showdown, records, &g);
         bool final = scorePursuit(&pursuit, records, &g);
-        if (newBest || (posted && showdown.upgrade) || (final && pursuit.upgrade))
+        if (newBest || (posted && showdown.upgrade) || (final && pursuit.upgrade) ||
+            (g.four.active && !g.practice))
           cw_shell_save_commit();
         bool won = g.phase == FIRST;
         hitSound(PAWL, .63f, won ? 1.81f : .81f, 0);
@@ -1360,6 +1384,14 @@ static void init(void *u) {
   cw_debug_i32("game.raceShell", &raceShell);
   cw_debug_i32("game.river", &g.river.active);
   cw_debug_i32("game.openRidge", &g.river.open);
+  cw_debug_i32("game.fourCross", &g.four.active);
+  cw_debug_i32("game.crossPlace", &g.four.place);
+  cw_debug_i32("game.crossWheel", &g.four.wheel);
+  cw_debug_i32("game.crossPasses", &g.four.gains);
+  cw_debug_i32("game.crossFirst", &g.four.leader);
+  cw_debug_f32("game.crossRed", &g.four.rider[0].line);
+  cw_debug_f32("game.crossTeal", &g.four.rider[1].line);
+  cw_debug_f32("game.crossAmber", &g.four.rider[2].line);
   cw_debug_i32("game.enduroSector", &g.river.sector);
   cw_debug_i32("game.enduroFirst", &g.river.split[0]);
   cw_debug_i32("game.enduroRed", &g.river.redSplit[0]);

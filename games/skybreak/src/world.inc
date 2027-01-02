@@ -1500,14 +1500,16 @@ static void opponent(int j) {
   Rig *rig = &rigs[j];
   t3_object *racer = rig->body;
   int id = j ? j - 1 : 0;
-  float s = g.s, t = j ? g.pack[id].s : g.rival;
-  racer->visible = showRival() && (!j || g.cup) && fabsf(t - s) < 100 && (!g.cup || t < length(route) + 21);
+  const Challenger *other = g.four.active ? &g.four.rider[id] : NULL;
+  const Wheels *w = other ? &other->bike : &g.guide;
+  float s = g.s, t = station(id);
+  racer->visible = showRival() && id < racers() && fabsf(t - s) < 100 && (!g.cup || t < length(route) + 21);
   if (!racer->visible) {
     rig->shadow->base.visible = rig->ambient->base.visible = false;
     return;
   }
-  float line = j ? g.pack[id].x : rivalLine(t, s);
-  float phase = j ? g.pack[id].crank : g.rivalCrank;
+  float line = lateralLine(id);
+  float phase = other ? other->crank : j ? g.pack[id].crank : g.rivalCrank;
   P a = ground(t, line);
   // Load the front suspension, extend through takeoff, then absorb
   // the landing. Use one phase for the fork, legs, spin and dust.
@@ -1522,9 +1524,9 @@ static void opponent(int j) {
     // Push into the ramp before the lip. The fork rebounds in the
     // air, takes the first few frames of the landing, then extends.
     float push = turnProgress(1 - fabsf(t - 41.23f) / 1.26f);
-    float settle = (18 - g.river.redPump) / 18.f;
+    float settle = (18 - (other ? other->pump : g.river.redPump)) / 18.f;
     float load = turnProgress(settle * 4) * turnProgress((1 - settle) * 1.47f);
-    fork += .081f * push - .025f * turnProgress(g.guide.height / .73f) + .113f * load;
+    fork += .081f * push - .025f * turnProgress(w->height / .73f) + .113f * load;
   }
   float slopeR = incline(t), diveR = atanf(fork / 1.232f);
   int jumpGate = (int)((t + 22.5f) / 45);
@@ -1546,7 +1548,7 @@ static void opponent(int j) {
     rise = upside ? 2.82f : spinJump ? 2.42f : 1.87f;
   float lift = arc * rise;
   if (uncut)
-    a.y += g.guide.height;
+    a.y += w->height;
   a = add(a, mul(uphillNormal(t, slopeR), lift - .433f * sinf(diveR)));
   t3_object_set_position(rig->front, 0, .372f + fork, -.799f);
   // Roll the bike sideways at the apex, then unwind before contact.
@@ -1585,7 +1587,6 @@ static void opponent(int j) {
   if (uncut) {
     // Unweight the fork, then swing the rear wheel out on the side
     // away from the edge. Recover the line before the front touches.
-    const Wheels *w = &g.guide;
     float age = w->span ? (float)w->airTicks / w->span : 0;
     float liftOff = turnProgress(w->airTicks / 13.f);
     float approach = turnProgress((w->span - w->airTicks) / 22.f);
@@ -1621,11 +1622,23 @@ static void opponent(int j) {
       roll = -(.22f + .88f * table) * arc;
       pitchR += arc * (.22f * table - .13f * turn);
     }
-    rivalBank *= turnProgress(g.guide.speed / 9) * (1 - .6f * arc);
+    if (other) {
+      // Teal scrubs the lip the other way. Amber stays lower and
+      // straightens early. Leave room beside a neighbouring rider.
+      float space = fabsf(gapAlong(s, t));
+      for (int k = 0; k < OPPONENTS; ++k)
+        if (k != id)
+          space = fminf(space, fabsf(gapAlong(t, g.four.rider[k].s)));
+      float style = (id == 1 ? -.75f : id == 2 ? .49f : 1) *
+                    (.22f + .78f * turnProgress((space - 1.6f) / 2.34f));
+      rotation *= style;
+      roll *= style;
+    }
+    rivalBank *= turnProgress(w->speed / 9) * (1 - .6f * arc);
     if (g.duel.attempts) {
-      float yaw = atan2f(g.duel.rate, fmaxf(6, g.guide.speed));
+      float yaw = atan2f(other ? other->rate : g.duel.rate, fmaxf(6, w->speed));
       rotation -= yaw * (1 - arc) / 6.2831853f;
-      rivalBank += g.duel.bank * (1 - arc);
+      rivalBank += (other ? other->bank : g.duel.bank) * (1 - arc);
     }
   }
   pose(racer, pitchR, -bearing(t), rotation, rivalBank + roll);
@@ -1822,7 +1835,7 @@ static void view(void) {
     memset(seep, 0, sizeof seep);
     memset(contact, 0, sizeof contact);
   }
-  if (g.cup && riderCount < FIELD) {
+  if (racers() > 1 && riderCount < FIELD) {
     // The incoming meadow and the bike builder both stage vertices in
     // xyz/rgb. Restart the unfinished strip after adding the extra bikes.
     cancelStrip();
@@ -2151,6 +2164,10 @@ static void view(void) {
     pitch = atan2f(-ray.y, hypotf(ray.x, ray.z));
     bank = 0;
   }
+  // The left rider would sit beneath the race instructions. Look
+  // slightly towards the valley until the rolling start takes over.
+  if (g.four.active && settle && !resultView && !observing && !falling)
+    facing -= (cameraMode == HELMET ? .304f : .11f) * settle;
   // The binoculars hide the grips, leaving room to move the near
   // plane out. Keep extra precision on GL as well as WebGPU.
   float nearClip = observing ? .713f : .117f;

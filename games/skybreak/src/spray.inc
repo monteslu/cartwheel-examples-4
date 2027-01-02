@@ -15,16 +15,20 @@ static float rivalLine(float t, float s) { return riderLine(&g, t, s); }
 // Retain the line actually taken while passing, including the swerve around
 // the player. Quarter-metre samples also cover strips streamed in much later.
 static float wheelLine[OPPONENTS][MAX_STATIONS * 4];
-static int racers(void) { return g.cup ? OPPONENTS : 1; }
-static float station(int i) { return i ? g.pack[i].s : g.rival; }
-static float lateralLine(int i) { return i ? g.pack[i].x : rivalLine(g.rival, g.s); }
+static int racers(void) { return g.cup || g.four.active ? OPPONENTS : 1; }
+static float station(int i) {
+  return g.four.active ? g.four.rider[i].s : i ? g.pack[i].s : g.rival;
+}
+static float lateralLine(int i) {
+  return g.four.active ? g.four.rider[i].line : i ? g.pack[i].x : rivalLine(g.rival, g.s);
+}
 static int model(int i) { return i ? i + 1 : 0; }
 static void seedTracks(void) {
   memset(track, 0, sizeof track);
   for (int i = 0; i < racers(); i++) {
     float x = lateralLine(i), s = station(i);
     track[model(i)][g.tick % TRAIL_TICKS] = (ContactSample){.s = s, .x = x};
-    if (!g.tick && g.cup) {
+    if (!g.tick && racers() > 1) {
       for (int j = 0; j <= 4 * s; ++j)
         wheelLine[i][j] = x;
     }
@@ -54,7 +58,8 @@ static void recordTrail(bool braking, bool landed) {
     float line = lateralLine(rider), now = station(rider);
     for (int i = (int)(4 * last.s) + 1; i <= 4 * now && i < MAX_STATIONS * 4; i++)
       wheelLine[rider][i] = last.x + (line - last.x) * (.25f * i - last.s) / (now - last.s);
-    float flight = g.trail ? (g.guide.airTicks ? 0 : 4) : rivalAir(g.route, now);
+    const Wheels *w = g.four.active ? &g.four.rider[rider].bike : &g.guide;
+    float flight = g.trail ? (w->airTicks ? 0 : 4) : rivalAir(g.route, now);
     float impact = fmaxf(0, 1 - 3 * fabsf(flight - 1));
     float amount = fabsf(flight) < 1 || now <= last.s ? 0 : .56f + 1.58f * impact;
     track[id][j] = (ContactSample){.s = now, .x = line, .force = amount};
@@ -144,7 +149,7 @@ static void scatter(P right, P up) {
       int tick = g.tick + g.fallTicks - age;
       t3_mesh *m = dust[i][age];
       m->base.visible = false;
-      if ((!i && (g.freeride || g.sprint)) || (i > 1 && !g.cup) || tick <= 0 || tick > g.tick ||
+      if ((!i && (g.freeride || g.sprint)) || (i > 1 && racers() == 1) || tick <= 0 || tick > g.tick ||
           (i == 1 && cameraMode == HELMET))
         continue;
       ContactSample a = track[i][tick % TRAIL_TICKS];

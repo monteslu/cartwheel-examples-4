@@ -82,8 +82,8 @@ if (process.argv.includes('--finish')) {
     const chest = landmark(front, 570, 420, 117, 67);
     // The peak shades the number in the late light. Read strokes in
     // both digits against the gaps in the ink, even in full shadow.
-    const strokes = [[604,435], [626,448], [606,455], [613,470], [656,434], [668,449], [654,469]];
-    const gaps = [[646,446], [619,461], [619,420], [632,481], [681,452]];
+    const strokes = [[603,429], [625,438], [601,451], [619,463], [652,426], [660,449], [651,464]];
+    const gaps = [[644,446], [619,453], [619,418], [638,470], [678,452]];
     function printed(frame) {
       const light = ([x, y]) => landmark(frame, x, y, 7, 5).light;
       return Math.min(...strokes.map(light)) - Math.max(...gaps.map(light)) > 61;
@@ -91,13 +91,13 @@ if (process.argv.includes('--finish')) {
     assert.ok(chest.contrast > 38 && printed(front), 'Missing front number');
     const broken = { ...front, rgb: new Uint8Array(front.rgb) };
     for (let y = 449; y < 454; ++y) {
-      const at = (y*front.w+668)*3;
+      const at = (y*front.w+660)*3;
       broken.rgb.fill(26, at, at+7*3);
     }
     assert.equal(printed(broken), false);
     const lens = landmark(front, 536, 268, 91, 19);
     assert.ok(lens.light > 77 && lens.contrast > 11, 'Missing lens reflections');
-    for (const [x, y] of [[320, 535], [680, 580]]) {
+    for (const [x, y] of [[340, 558], [705, 597]]) {
       // The orange tabs on the index fingers wrap over the levers.
       let count = 0;
       for (let j = y; j < y + 60; ++j) for (let i = x; i < x + 82; ++i) {
