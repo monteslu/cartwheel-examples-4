@@ -1,14 +1,14 @@
 // Tufts over the first folds beyond the bank. Sample the actual steep
 // triangles, including the crease on the far side of the opening jump.
 // The meadow and its footpaths come from the same course coordinates.
-static t3_mesh *rough[PATCHES];
+static t3_mesh *rough[PATCHES], *brush[PATCHES];
 static void outfield(int id, int slot) {
   if (route != CROWNLINE)
     return;
   seed = 0x8c91974bu ^ (unsigned)id * 0xf9817bu;
   material(PLAIN);
   P north = PT(0, 1, 0);
-  for (int i = 0; i < 8860 && n < MAXV - 16430; ++i) {
+  for (int i = 0; i < 8860 && n <= MAXV - 7 * 3; ++i) {
     // A second, looser scattering carries the long blades up the far
     // shoulder. Overlap the strips and taper each independently.
     bool slope = i >= 6350;
@@ -61,6 +61,7 @@ static void outfield(int id, int slot) {
       leaf(apex, lit(sun, .72f + .73f * rnd()), h);
     }
   }
+  storeMeadow(&rough[slot], MAXV);
   undergrowth(id, true);
-  storeMeadow(&rough[slot]);
+  storeMeadow(&brush[slot], BRUSH_VERTS);
 }

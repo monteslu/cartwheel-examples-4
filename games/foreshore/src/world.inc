@@ -25,7 +25,7 @@ static t3_renderer *render;
 static t3_camera *eye;
 static t3_scene *world;
 static t3_object *parent, *sky, *cars[CARS];
-enum { VISTA, GRASS, ROAD, PINE, ROCK, FLORA, PLAIN, AUTO, GLAZING, BOARD, MARINE, ZINC, MAXV = 60000 };
+enum { VISTA, GRASS, ROAD, ROCK, FLORA, PLAIN, AUTO, GLAZING, BOARD, MARINE, ZINC, GROVE, MAXV = 60000 };
 static cw_res surface[PLAIN];
 static float opacity = 1;
 static int n, tex, coating;
@@ -50,10 +50,11 @@ static t3_object *flush(void) {
     return NULL;
   t3_geometry *geo = t3_geometry_new();
   bool automotive = tex == AUTO || tex == GLAZING;
-  bool paint = tex == ZINC || tex == MARINE || tex == FLORA || automotive || tex == BOARD || tex == ROAD ||
-               tex == VISTA || tex == GRASS;
+  bool paint = tex == ZINC || tex == MARINE || tex == FLORA || tex == GROVE || automotive || tex == BOARD ||
+               tex == ROAD || tex == VISTA || tex == GRASS;
   t3_material *mat = paint ? t3_retain(tex == ZINC      ? steel
                                        : tex == MARINE  ? portPaint
+                                       : tex == GROVE   ? grove
                                        : tex == FLORA   ? foliage
                                        : tex == BOARD   ? deckPaint
                                        : tex == GLAZING ? carWindow
@@ -75,7 +76,7 @@ static t3_object *flush(void) {
     trafficGeometry(geo);
   else if (tex != VISTA) {
     a = t3_attribute_new(T3_FLOAT32, rgb, n, 3);
-    if (tex == GRASS || tex == FLORA) {
+    if (tex == GRASS || tex == FLORA || tex == GROVE) {
       t3_geometry_set_named_attribute(geo, tex == GRASS ? "bank" : "larch", a);
       t3_release(a);
       a = t3_attribute_new(T3_FLOAT32, uv, n, 2);
@@ -103,8 +104,6 @@ static t3_object *flush(void) {
     t3_release(a);
     t3_material_set_map(mat, cw_res_texture(surface[tex]));
   }
-  if (tex == PINE)
-    mat->alpha_test = .38f;
   if (opacity < 1) {
     mat->transparent = true;
     mat->opacity = opacity;
@@ -166,24 +165,6 @@ static void rod(P a, P b, float base, float top, unsigned col, int sides) {
     q = m;
   }
 }
-static void pine(P base, float size) {
-  int tree = (int)(3 * rnd());
-  float l = tree / 3.f + .003f, r = l + .327f;
-  float angle = rnd() * .8f - .4f;
-  float spread = size * (.17f + .10f * rnd());
-  float light = .77f + .54f * rnd();
-  for (int j = 0; j < 2; j++, angle += 1.57f) {
-    P v = PT(cosf(angle) * spread, 0, sinf(angle) * spread);
-    P a = add(base, v), b = add(base, mul(v, -1)), h = PT(size * (rnd() - .5f) * .1f, size, 0);
-    Tint c = lit(t3_color_hex(0xffc48f), light), d = lit(t3_color_hex(0xb7ceaf), light * .56f);
-    vertex(a, d, l, .998f);
-    vertex(b, d, r, .998f);
-    vertex(add(a, h), c, l, .002f);
-    vertex(add(a, h), c, l, .002f);
-    vertex(add(b, h), c, r, .002f);
-    vertex(b, d, r, .998f);
-  }
-}
 #include "skater.inc"
 static void facets(t3_geometry *geo, const char *paintKey, const char *faceKey) {
   static t3_vec4 paint[MAXV];
@@ -229,6 +210,7 @@ static void groundStrip(float s, float x, float b) {
 }
 enum { FIRST = -40, SECTION = 40, COUNT = (FINISH + 90 - FIRST + SECTION - 1) / SECTION };
 static t3_object *sections[COUNT];
+static t3_object *pavement[COUNT];
 static t3_object *gantry[SPRINTS];
 #include "headland.inc"
 #include "barrier.inc"
@@ -243,6 +225,7 @@ static void course(void) {
     for (int i = m; i < m + SECTION; i++)
       for (int j = -5; j < 5; j++)
         groundStrip(i, j * .86f, (j + 1) * .86f);
+    pavement[part] = flush();
     crag(m, -1);
     crag(m, 1);
     material(PLAIN);
@@ -274,6 +257,8 @@ static void block(float x, float y, float z, float w, float h, float d, unsigned
 }
 #include "coachwork.inc"
 #include "harbour.inc"
+#include "squall.inc"
+#include "spray.inc"
 static t3_quat boardFrame(float s, float x, float angle) {
   P up = unit(slope(s, x)), tangent = unit(t3_vec3_sub(at(s - 1, x, 0), at(s + 1, x, 0)));
   P side = unit(cross(up, tangent));
@@ -331,7 +316,7 @@ static void view(const Race *run, int title) {
   if (!render) {
     render = cw_render3d_window_renderer(w, h);
     eye = t3_perspective_camera_new(59, 1920.f / 1080, .06f, 8500);
-    const char *names[] = {"coast.png", "meadow.png", "road.png", "pine.png", "gneiss.png", "flora.png"};
+    const char *names[] = {"coast.png", "meadow.png", "road.png", "gneiss.png", "flora.png"};
     kit = cw_res_load("skate.bin", CW_RES_BINARY);
     for (int i = 0; i < PLAIN; i++) {
       cw_res_texture_set_srgb(names[i], true);
@@ -355,6 +340,7 @@ static void view(const Race *run, int title) {
     course();
     buildHarbour();
     buildGrit();
+    makeSpray();
     for (int i = 0; i < 2; i++)
       skater(&rigs[i]);
     for (int i = 0; i < CARS; i++)
@@ -375,6 +361,10 @@ static void view(const Race *run, int title) {
     if (saluteTicks && (grit.count || marksPresent()))
       wipeMarks();
   }
+  bool rain = run->mode == SQUALL;
+  setWeather(rain, time);
+  shower.count = 0;
+  shower.mesh->base.visible = false;
   drawGrit();
   timing(run);
   float nearest = 1.e5f;
@@ -384,6 +374,8 @@ static void view(const Race *run, int title) {
     place(cars[i], t, lane(i), 0);
     cars[i]->visible = !solo(run) && t > run->s - 24 && t < run->s + 310;
     rollCar(i, t);
+    if (cars[i]->visible)
+      runWipers(i, time, rain);
     if (cars[i]->visible && fabsf(t - run->s) < nearest) {
       nearest = fabsf(t - run->s);
       leadCar = i;
@@ -598,6 +590,14 @@ static void view(const Race *run, int title) {
   groundWheels(leadCar, cars[leadCar]->visible);
   reflectSea(PT(x, y, z), yaw + pan);
   reflectTraffic(run, leadCar);
+  if (rain) {
+    P forward = unit(PT(sinf(yaw + pan), -pitch, -cosf(yaw + pan)));
+    wetMirror(run, PT(x, y, z), forward);
+    // The tape keeps the winning speed, but the water must follow
+    // the decelerating wheels during the runout.
+    float motion = winner ? 1.571f * .201f * expf(-.201f * saluteTicks / 60.f) : 1;
+    drawSpray(run, leadCar, PT(x, y, z), forward, time, rail, motion);
+  }
   cw_render3d_window_target(render);
   float speed = run->phase == RIDING && title < 0 ? run->speed : 0;
   if (replay.active)
@@ -611,6 +611,8 @@ static void view(const Race *run, int title) {
 static void shutdownGame(void *u) {
   (void)u;
   if (world) {
+    clearSpray();
+    clearWeather();
     clearHarbour();
     for (int i = 0; i < 2; i++) {
       cw_surface_remove(rigs[i].paint, "fsleathers");

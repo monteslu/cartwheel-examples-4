@@ -20,7 +20,7 @@ static Ride g, checkpoint;
 static int waitingToRide, mode, newStreak, trailBest, directSelected, trailFastest;
 static int copySelected, copyBest, copyBonus;
 static int bestBalance, newManual, bestEdge, newEdge, bestGap, newGap;
-static int bestSlide, newSkid, bestSweep;
+static int bestSlide, newSkid, bestSweep, bestTransfer, newTransfer;
 enum { HELMET, SHOULDER, CHASE, VIEWS };
 static int cameraMode, hideDisplay, airLens, helmetFlips;
 static float headVertical;
@@ -287,10 +287,14 @@ static void draw(void *u, double dt) {
                    (g.driftTicks >= 5 || (g.skidTime && !g.landing && !g.washout && !g.setDown));
     if (g.flip && g.spot != 1)
       flipTiming(1685, 215, 340);
+    else if (g.transfer.flight || g.transfer.roll)
+      transferHud();
     else if (sliding)
       slideHud();
     else if (g.rear || (!g.bike.airTicks && (g.washout || g.setDown)))
       manualHud();
+    else if (g.transfer.notice && !g.bike.airTicks && !g.berm.load)
+      transferHud();
     else if (ridingEdge() && !g.berm.load)
       edgeHud();
     else if (ridingBerm())
@@ -340,7 +344,7 @@ static void draw(void *u, double dt) {
     }
     if (g.linked && !g.bike.airTicks) {
       // Keep the streak clear of the landing distance.
-      int y = sliding                                                 ? 312
+      int y = sliding || g.transfer.notice || g.transfer.roll         ? 312
               : g.rear                                                ? 335
               : g.setDown && g.manualEntry != MANUAL                  ? 312
               : (g.landing || g.setDown || g.washout || ridingBerm()) ? 284
@@ -757,7 +761,7 @@ static void fixed(void *u, double dt) {
       g.copycat = g.flow && copySelected;
       if (g.copycat)
         g.rival = 8.47f;
-      newBest = newStreak = newManual = newEdge = newGap = 0;
+      newBest = newStreak = newManual = newEdge = newGap = newTransfer = 0;
       oldBest = g.sprint ? records->sprints[g.route][g.sprint - 1] : best[recordIndex(g.route, RACE_MODE)];
       currentLine = (Recording){0};
       readLap(&personal, records, g.route);
@@ -897,13 +901,17 @@ static void fixed(void *u, double dt) {
       }
       if (g.gap.notice == CLIFF_REPORT)
         awardNotch();
+      if (g.transfer.notice == TRANSFER_REPORT) {
+        newTransfer = storeTransfer(records, &g);
+        bestTransfer = transferRecord(records, &g);
+      }
       if (g.rim.notice == EDGE_REPORT) {
         newEdge = storeEdge(records, &g);
         bestEdge = edgeRecord(records, &g);
       }
       if (newBest || newStreak || jersey || sweep || (newGap && g.gap.notice == CLIFF_REPORT) ||
-          (newEdge && g.rim.notice == EDGE_REPORT) || (newManual && g.setDown == MANUAL_NOTICE) ||
-          (newSkid && g.driftBoost == SLIDE_REPORT))
+          (newTransfer && g.transfer.notice == TRANSFER_REPORT) || (newEdge && g.rim.notice == EDGE_REPORT) ||
+          (newManual && g.setDown == MANUAL_NOTICE) || (newSkid && g.driftBoost == SLIDE_REPORT))
         cw_shell_save_commit();
     } else if (storeCopy(records, &g)) {
       newBest = 1;
@@ -1134,6 +1142,13 @@ static void init(void *u) {
   cw_debug_f32("game.gapAir", &g.gap.metres);
   cw_debug_f32("game.gapOutside", &g.gap.width);
   cw_debug_f32("game.gapLast", &g.gap.last);
+  cw_debug_i32("game.bestTransfer", &bestTransfer);
+  cw_debug_i32("game.newTransfer", &newTransfer);
+  cw_debug_i32("game.crossing", &g.transfer.flight);
+  cw_debug_i32("game.turnBack", &g.transfer.roll);
+  cw_debug_i32("game.transfers", &g.transfer.runs);
+  cw_debug_f32("game.transferWidth", &g.transfer.across);
+  cw_debug_f32("game.transferGain", &g.transfer.gain);
   cw_debug_i32("game.bestEdge", &bestEdge);
   cw_debug_i32("game.edgeReady", &g.rim.ready);
   cw_debug_i32("game.edgeRuns", &g.rim.runs);

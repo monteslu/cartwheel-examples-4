@@ -22,6 +22,33 @@ static float easeIn(float t) {
 
 #include "pace.inc"
 
+// The weather follows the line on the road. The same centres and
+// widths drive the sheen in fsseal. Tyres push water out of two narrow
+// tracks on each side. A sheltered stretch can still hold a deep pool
+// where the crossfall channels a sheet of water down from the bank.
+float runoff(float s, float x) {
+  float pocket = .448f + .213f * sinf(.081f * s + 1.63f * sinf(.053f * s) + .32f * x) +
+                 .181f * sinf(.239f * s - .72f * x + .837f * sinf(.119f * s + x)) +
+                 .127f * sinf(.493f * s + 1.73f * x);
+  float drift = .362f * tanhf(curve(s + 4) * 68);
+  float shoulder = easeIn((fabsf(x) - 1.47f) * .413f);
+  float line = fabsf(fabsf(x - drift) - 2.014f);
+  float swept = 1 - easeIn((fabsf(line - .798f) - .059f) / .37f);
+  return clamp(.117f + easeIn((pocket - .17f) / .62f) * (.641f + .187f * shoulder) + .148f * shoulder -
+                   .217f * swept,
+               .028f, 1);
+}
+
+static float skateSlip(float bend, float water, float slide) {
+  return easeIn((fabsf(bend) - 9.48f + 2.51f * water) / 3.75f) * (1 - slide);
+}
+static float gripFraction(float water, float slip) { return .909f - .348f * water - .25f * slip; }
+float wetGrip(const Race *r) {
+  float water = runoff(r->s, r->x), bend = curve(r->s) * r->speed * r->speed;
+  float slip = skateSlip(bend, water, r->slide);
+  return fminf(1, gripFraction(water, slip) + 2.6f * r->slide / (12.6f + 7.9f * r->slide));
+}
+
 void raceClass(Race *r, int mode) {
   *r = (Race){.phase = RIDING,
               .mode = mode,
@@ -106,6 +133,14 @@ static void opponent(Race *r) {
   float speed = r->rivalSpeed;
   float bend = curve(r->rival + speed * .524f);
   float target = .46f + 1.14f * tanhf(bend * 58);
+  bool rain = r->mode == SQUALL;
+  float water = rain ? runoff(r->rival, r->rivalX) : 0;
+  if (rain) {
+    // Favour the drier side of an apex, then yield to approaching
+    // headlights. The same line may be unsafe if the car is early.
+    float scan = r->rival + speed * .639f;
+    target += .67f * (runoff(scan, target - .61f) - runoff(scan, target + .61f));
+  }
   for (int i = 0; i < CARS; i++) {
     float distance = traffic(i, r->ticks) - r->rival;
     float t = easeIn((61 - distance) / 43) * easeIn((distance + 29) / 19);
@@ -116,9 +151,13 @@ static void opponent(Race *r) {
   r->blue.line = target;
   r->blue.wake += clamp((target - r->blue.wake) * .065f, -.068f, .068f);
   float limit = sqrtf((r->mode == PRO ? 11.48f : 9.87f) / fmaxf(.0001f, fabsf(bend)));
+  if (rain)
+    limit *= .975f - .059f * water;
   float brake = clamp((speed - limit) * 1.54f, 0, 7);
   float gravity = 1.45f + 5 * (grade(r->rival) - grade(r->rival + 1));
   float drag = speed * speed * (r->mode == PRO ? .00189f : .00253f);
+  if (rain)
+    drag = speed * speed * (.00219f + .00113f * water * water);
   r->blue.brake = brake;
   r->rivalSpeed = clamp(speed + (gravity - drag - brake) / 60, 9, 34);
   r->rival += r->rivalSpeed / 60;
@@ -299,13 +338,28 @@ void ride(Race *r, float steer, bool tuck, bool slide) {
     r->brushed = 0;
   }
   float friction = 8 * r->slide + 5.58f * edge;
+  float bend = curve(r->s) * v * v;
+  bool rain = r->mode == SQUALL;
+  float water = rain ? runoff(r->s, r->x) : 0;
+  float slip = 0;
+  if (rain) {
+    slip = skateSlip(bend, water, r->slide);
+    friction += v * v * (.000157f + .00113f * water * water) - 1.58f * water * r->slide + 6.48f * slip;
+  }
   r->speed = clamp(v + (gravity - drag - friction) / 60, 7, 34);
   if (r->peak < r->speed)
     r->peak = r->speed;
-  float bend = curve(r->s) * v * v;
   float assist = r->mode == PRO ? 0 : r->mode == CRUISE ? .67f : r->mode == SLALOM ? .48f : .255f;
   float grip = 12.6f + 7.9f * r->slide;
-  r->vx += (r->steer * grip - bend * (1 - assist) - r->vx * (2.87f + .62f * edge)) / 60;
+  float damping = 2.87f + .62f * edge;
+  if (rain) {
+    // In standing water the board keeps carrying sideways. A loaded
+    // glove and a committed slide pull it back into the turn.
+    grip *= gripFraction(water, slip);
+    grip += 2.6f * r->slide;
+    damping -= .193f + .895f * water * (1 - r->slide);
+  }
+  r->vx += (r->steer * grip - bend * (1 - assist) - r->vx * damping) / 60;
   float from = r->s, previousX = r->x;
   r->x += r->vx / 60;
   r->s += r->speed / 60;
@@ -442,7 +496,8 @@ static void demonstrate(Race *r, Recording *tape) {
   float bend = curve(r->s + r->speed * .114f) * r->speed * r->speed;
   float correction = (r->mode == PRO ? 1 : .745f) * bend + 6 * (aim - r->x) - 2.29f * r->vx;
   float steer = clamp(correction / 10, -1, 1);
-  bool brake = fabsf(bend) > (r->mode == PRO ? 13 : 6.8f) && r->speed > 21 && r->s >= r->awardAt;
+  float threshold = r->mode == PRO ? 13 : r->mode == SQUALL ? 8.24f : 6.8f;
+  bool brake = fabsf(bend) > threshold && r->speed > 21 && r->s >= r->awardAt;
   if (r->drift > 23)
     brake = false;
   else if (r->drift > 0)

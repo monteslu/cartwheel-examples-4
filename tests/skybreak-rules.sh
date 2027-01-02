@@ -7,6 +7,8 @@ trap 'rm -rf "$dir"' EXIT
 if (( $# == 0 )); then
   "${CC:-cc}" -std=c11 -O2 -Wall -Wextra tests/skybreak-parcels.c -lm -o "$dir/parcels"
   "$dir/parcels"
+  "${CC:-cc}" -std=c11 -O2 -Wall -Wextra tests/skybreak-flowers.c -lm -o "$dir/flowers"
+  "$dir/flowers"
   node scripts/skybreak-courts.mjs --check
 fi
 "$dir/rules" "$@"

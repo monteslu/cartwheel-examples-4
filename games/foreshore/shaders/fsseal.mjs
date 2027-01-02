@@ -1,10 +1,13 @@
 import { sunlight, lighting } from './fsshadow.mjs';
 import { image, random, air } from './fsair.mjs';
 import { lamps, lowBeams } from './fslamps.mjs';
+import { wetSeal } from './fsrunoff.mjs';
 export const name = 'fsseal';
 export const params = {
   aggregate:image, grain:random, ...lighting, frontTyres:'vec4', rearTyres:'vec4', racer:'vec4', rival:'vec4', echo:'vec4', frontPair:'vec4',backPair:'vec4',palm:'vec2',blueFront:'vec4',blueRear:'vec4',
   tracks:{...random,mipmaps:false}, bluePalm:'vec2', ...lamps,
+  puddleEye:'vec4', puddleF:'vec3', puddleR:'vec3', puddleU:'vec3',
+  puddle:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false},
 };
 
 // Asphalt, repairs and the paint on top are one layer, so the lettering
@@ -190,5 +193,8 @@ export function surface(ctx) {
   const ghost = q.sub(p.echo.xy).div(vec2(.413,.619));
   const halo = smoothstep(.04,1,length(ghost)).oneMinus().mul(p.echo.z);
   const tide = vec3(.009,.172,.278).mul(halo);
-  return air(ctx,cloth.add(throwLight).mul(occlusion.mul(.973).oneMinus()).add(tide));
+  const wet = wetSeal(ctx,q,bend,face,albedo,stone,stencil,tread,throwLight,
+    pow(max(0,dot(p.sun,view.negate())),8),light);
+  const finish = mix(cloth.add(throwLight),wet,p.squall.x);
+  return air(ctx,finish.mul(occlusion.mul(.973).oneMinus()).add(tide));
 }

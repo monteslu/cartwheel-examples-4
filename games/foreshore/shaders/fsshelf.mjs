@@ -1,7 +1,7 @@
 import { image, random } from './fsair.mjs';
 
 export const name = 'fsshelf';
-export const params = { sun:'vec3', grain:random, stone:image };
+export const params = { sun:'vec3', grain:random, stone:image, squall:'vec2' };
 
 // Above the waterline, exposed seams and low scrub run along the
 // geological strike. There is more salt haze near the foot of the escarpment.
@@ -45,5 +45,7 @@ export function surface({ TSL,p,caster }) {
   const haze=smoothstep(279,3631,reach).mul(.723).add(.099);
   const band=above.mul(smoothstep(261,2721,reach)).mul(.19);
   const tint=mix(lit,marine,clamp(haze.add(band),0,.913));
-  return { output:vec4(tint,1) };
+  const rain=mix(vec3(.113,.162,.213),vec3(.291,.293,.303),toward);
+  const storm=mix(lit.mul(vec3(.32,.53,.79)),rain,clamp(haze.mul(1.3).add(band).add(.137),0,.99));
+  return { output:vec4(mix(tint,storm,p.squall.x),1) };
 }

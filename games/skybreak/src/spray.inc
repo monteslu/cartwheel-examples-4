@@ -5,6 +5,7 @@ typedef struct {
   float s, x, force, drift, smear;
 } ContactSample;
 static ContactSample track[FIELD][TRAIL_TICKS];
+static Petals clipped[FIELD][TRAIL_TICKS];
 static t3_mesh *dust[FIELD][TRAIL_TICKS], *chips;
 static float rivalLine(float t, float s) { return riderLine(&g, t, s); }
 // Retain the line actually taken while passing, including the swerve around
@@ -133,8 +134,13 @@ static void scatter(P right, P up) {
           t3_quat_multiply(eye->base.quaternion, t3_quat_from_axis_angle(PT(0, 0, 1), rnd() * 6.28f + time)));
       t3_object_set_scale((t3_object *)m, size, size * (.55f + rnd() * .42f), size);
       int countHere = 2 + (int)(rnd() * fminf(FRAGMENTS - 1, 1.f + 3.94f * churn + .94f * a.force));
+      Petals cut = clipped[i][g.tick - tick];
+      int petals = cut.kind ? (int)fminf(4, 1.85f + cut.force * 1.7f) : 0;
+      if (petals > countHere)
+        countHere = petals;
       for (int k = 0; k < countHere; k++) {
-        bool leaf = rnd() < .77f * grass;
+        bool petal = k < petals;
+        bool leaf = rnd() < .77f * grass || petal;
         float strength = (.72f + .51f * a.force);
         float upSpeed = (.61f + .87f * churn + 1.85f * rnd()) * strength;
         float sideSpeed = a.drift + (rnd() - .5f) * (2.1f + 2.56f * a.force);
@@ -147,21 +153,35 @@ static void scatter(P right, P up) {
         unsigned straw = rnd() < .68f ? 0x86a738 : 0xd2b85c;
         // Consume all random values before culling. Each fragment
         // keeps its own colour, spin and path for its entire flight.
-        float travel = leaf ? (1 - expf(-3.4f * time)) / 3.4f : time;
-        float gravity = leaf ? (time - travel) * 9.81f / 3.4f : 4.905f * time * time;
+        float drag = petal ? 6.8f : 3.4f;
+        float travel = leaf ? (1 - expf(-drag * time)) / drag : time;
+        float gravity = leaf ? (time - travel) * 9.81f / drag : 4.905f * time * time;
+        if (petal) {
+          upSpeed += 1.17f;
+          sideSpeed += .82f * sinf(spin * .53f);
+          radius = .012f * (.87f + .25f * curl) * turnProgress(1.95f * fade - .48f);
+        }
         // Over the drop there is no continuation of the trail plane.
         // Keep following loose stones as they arc below the lip.
         bool over = room + bankSide(route) * sideSpeed * travel < 0;
-        if (!over && gravity * normal.y > .03f + travel * upSpeed)
+        float lift = petal ? .43f * cut.height : 0;
+        if (!over && gravity * normal.y > .03f + lift + travel * upSpeed)
           continue;
         P downhill = add(along(angle, cosf(slope)), PT(0, -sinf(slope), 0));
         P launch = add(lateral(angle, sideSpeed), add(mul(normal, upSpeed), mul(downhill, trailSpeed)));
         P p = add(start, mul(launch, travel));
-        p.y -= gravity;
+        p.y += lift - gravity;
         P dx = mul(add(mul(right, cosf(spin)), mul(up, sinf(spin))), radius * (leaf ? 1.55f : 1));
-        P dy = mul(add(mul(up, cosf(spin)), mul(right, -sinf(spin))),
-                   radius * (leaf ? .21f : .88f) * (.31f + .69f * fabsf(curl)));
+        P dy = mul(add(mul(up, cosf(spin)), mul(right, -sinf(spin))), radius *
+                                                                          (petal  ? .78f
+                                                                           : leaf ? .21f
+                                                                                  : .88f) *
+                                                                          (.31f + .69f * fabsf(curl)));
         unsigned hue = route == ICEFALL ? 0xd7e6f3 : leaf ? straw : mineral;
+        if (petal) {
+          hue = cut.kind == DAISY ? 0xfffaed : cut.kind == BUTTERCUP ? 0xffcc26 : 0x878aff;
+          shade = .79f + .41f * shade;
+        }
         Tint tint = lit(daylight(t3_color_hex(hue), normal, light), shade);
         v[count] = add(p, dx);
         c[count++] = tint;

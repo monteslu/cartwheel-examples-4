@@ -294,7 +294,10 @@ static void nauticalHaze(t3_object *group, float range) {
       t3_material *leaf = ((t3_mesh *)group->children[i])->materials[0];
       if (leaf != paint) {
         leaf->transparent = paint->transparent;
-        leaf->opacity = alpha;
+        if (leaf == grove)
+          cw_surface_set_float(grove, "fsfrond", "haze", alpha);
+        else
+          leaf->opacity = alpha;
       }
     }
 }

@@ -205,16 +205,6 @@ static void roof(const Car *car, bool glass) {
     last = -1.84f;
     if (glass)
       continue;
-    coating = TYRE;
-    // Twin blades rest along the lower edges of the laminated screen.
-    P start = roofPoint(car, side, car->nose + .585f, .068f);
-    P endTip = roofPoint(car, side, car->nose + .508f, .786f);
-    start.y += .022f;
-    endTip.y += .025f;
-    P centre = add(mul(start, .467f), mul(endTip, .533f));
-    P base = roofPoint(car, side, car->nose + .682f, .721f);
-    rod(start, endTip, .009f, .008f, 0x101115, 5);
-    rod(base, add(centre, PT(0, .004f, .011f)), .013f, .008f, 0x141419, 6);
     coating = CHROME;
     rod(PT(side * .844f, .888f, -1.211f), PT(side * .844f, .888f, .989f), .012f, .012f, 0x818385, 7);
     doorMirror(car, side);
@@ -233,6 +223,47 @@ static void roof(const Car *car, bool glass) {
 
 #include "headlights.inc"
 
+// Opposed wiper arms follow the pitch of the windshield. Two pieces
+// per rubber blade let the tip stay on the curved glass as it rises.
+static t3_object *blade[CARS][2][3];
+static void mountBlades(int car) {
+  coating = TYRE;
+  for (int side = 0; side < 2; side++)
+    for (int piece = 0; piece < 3; piece++) {
+      rod(PT(0, 0, 0), PT(0, 1, 0), piece == 2 ? .013f : .009f, .008f, piece == 2 ? 0x141419 : 0x101115, 6);
+      blade[car][side][piece] = flush();
+    }
+}
+static void linkWiper(t3_object *part, P a, P b) {
+  P v = t3_vec3_sub(b, a);
+  float length = sqrtf(dot(v, v));
+  P u = mul(v, 1 / length);
+  t3_object_set_position(part, a.x, a.y, a.z);
+  t3_object_set_quaternion(part, t3_quat_normalize((t3_quat){u.z, 0, -u.x, 1 + u.y}));
+  t3_object_set_scale(part, 1, length, 1);
+}
+static void runWipers(int i, float t, bool rain) {
+  const Car *car = &fleet[i];
+  float sweep =
+      rain ? ease((.934f - cosf(t * (5.61f + .521f * car->style) + 1.913f * i + .227f)) * .517f) : 0;
+  float u = sinf(1.187f * sweep), v = 1 - cosf(1.187f * sweep);
+  float x = .068f + .698f * v + .077f * u;
+  float z = car->nose + .585f - .432f * u - .024f * v;
+  float a = .786f + .031f * u, b = car->nose + .508f + .113f * v;
+  for (int k = 0; k < 2; k++) {
+    int side = k * 2 - 1;
+    P p = roofPoint(car, side, z, x), end = roofPoint(car, side, b, a);
+    P centre = roofPoint(car, side, .467f * z + .533f * b, .467f * x + .533f * a);
+    P base = roofPoint(car, side, car->nose + .682f, .721f);
+    P offset = PT(0, .011f, .009f);
+    p = add(p, offset);
+    centre = add(centre, offset);
+    end = add(end, offset);
+    linkWiper(blade[i][k][0], p, centre);
+    linkWiper(blade[i][k][1], centre, end);
+    linkWiper(blade[i][k][2], base, add(centre, PT(0, .007f, .006f)));
+  }
+}
 #include "suspension.inc"
 
 // Render a wide, upward-looking view through the centre of the nearest

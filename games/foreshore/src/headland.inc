@@ -312,7 +312,7 @@ static void crag(int first, int side) {
     rock(footing(s, d), size, d + .72f);
   }
   forest(first, side);
-  material(PINE);
+  material(FLORA);
   for (int i = 0; i < (side < 0 ? 37 : 19); i++) {
     float t = SECTION * rnd(), d = 11.92f + 31 * rnd() * rnd();
     if (side > 0)
@@ -325,7 +325,7 @@ static void crag(int first, int side) {
     float size = (4.6f + 11.7f * rnd()) * (.876f + .36f * growth);
     if (side > 0)
       size *= .71f;
-    pine(add(p, PT(0, -.172f * size, 0)), size);
+    ridgeFir(p, size, d < 27);
   }
   if (side > 0)
     return;
@@ -342,7 +342,7 @@ static void crag(int first, int side) {
     if (stand < -.36f || rnd() < .814f * wind || groundNormal(t, d).y < .29f)
       continue;
     float size = (3.2f + 8.7f * rnd()) * (1 - .464f * wind) * (.97f + .19f * stand);
-    pine(add(p, PT(0, -size * .136f, 0)), size);
+    ridgeFir(p, size, false);
   }
   seed = previous;
 }

@@ -201,6 +201,25 @@ static bool storeSlide(RecordBook *book, const Ride *r) {
   book->flips[r->route][slideSlot(r)] = decimetres;
   return true;
 }
+// Narrows ends at gate 40. Its ghost only writes words 1..40. Use
+// centimetres so timing the same jump a frame later can set a new best.
+enum { TRANSFER_FIRST = 41 };
+_Static_assert(TRANSFER_FIRST + 2 * ROUTES <= FLIP_STAMPS, "Keep the slide slot clear");
+static int transferSlot(const Ride *r) { return TRANSFER_FIRST + 2 * r->route + !!r->direct; }
+static int transferRecord(const RecordBook *book, const Ride *r) {
+  return book->flips[NARROWS][transferSlot(r)];
+}
+static bool storeTransfer(RecordBook *book, const Ride *r) {
+  const Transfer *t = &r->transfer;
+  if (!r->trail || r->practice || r->jump.id || r->phase != RACING || t->notice != TRANSFER_REPORT ||
+      !t->runs || !(t->last >= TRANSFER_MIN))
+    return false;
+  int width = (int)fminf(65535, roundf(t->last * 100));
+  if (width <= transferRecord(book, r))
+    return false;
+  book->flips[NARROWS][transferSlot(r)] = width;
+  return true;
+}
 // Each Crownline word has two Diamond flags at the bottom. Keep the
 // longest edge run per route and steering setting in the upper 14 bits.
 // Older carts OR in a flag and leave those bits alone.

@@ -90,7 +90,14 @@ static void bermHud(void) {
     return;
   }
   box(1685, 201, 370, 74, INK);
-  if (g.berm.ready)
+  if (canTransfer(&g)) {
+    prompt(bankSide(g.route) > 0 ? "{left} + {jump}   Transfer" : "{right} + {jump}   Transfer", 1685, 180,
+           28);
+    if (g.berm.ready) {
+      box(1685, 263, 370, 50, INK);
+      prompt("Release {down} to pump", 1685, 248, 25);
+    }
+  } else if (g.berm.ready)
     prompt("Release  {down}  now", 1685, 180, 30);
   else if (g.berm.load >= BERM_PRESS && g.berm.peak >= .227f)
     label(heavy, "ROLL BACK IN", 1685, 195, 29, .6f, APRICOT);
@@ -102,6 +109,49 @@ static void bermHud(void) {
     box(1520 + 165 * fill, 225, 330 * fill, 6, g.berm.ready ? AQUA : APRICOT);
 }
 
+// The strip looks forward with the player. The amber end is the
+// exposed edge and the blue interval marks the possible landing zone.
+static void transferHud(void) {
+  const Transfer *t = &g.transfer;
+  char text[48];
+  int side = bankSide(g.route);
+  box(1685, 217, 370, 106, INK);
+  if (t->notice) {
+    if (t->last) {
+      snprintf(text, sizeof text, "%s  %.2f m", newTransfer ? "NEW BEST" : "TRANSFER", t->last);
+      label(heavy, text, 1685, 193, 29, .24f, AQUA);
+      snprintf(text, sizeof text, "+%.1f km/h", 3.6f * t->gain);
+      label(heavy, text, 1685, 236, 28, .3f, CW_WHITE);
+    } else {
+      label(heavy, "TRANSFER MISSED", 1685, 193, 28, .3f, APRICOT);
+      label(sans, t->across < TRANSFER_MIN ? "Jump farther across" : "Turn uphill on landing", 1685, 236, 25,
+            .2f, CW_WHITE);
+    }
+    return;
+  }
+  bool turn = t->roll || g.bike.span - g.bike.airTicks <= 19;
+  if (turn)
+    prompt(side > 0 ? "Turn uphill  {right}" : "Turn uphill  {left}", 1685, 177, 28);
+  else
+    label(heavy, "LAND IN BLUE", 1685, 190, 27, .6f, AQUA);
+  float rim = trailEdge(g.route, g.s);
+  float width = fmaxf(.01f, t->from + rim);
+  float target = fmaxf(TRANSFER_MIN, t->from + .32f);
+  float fraction = fminf(1, fmaxf(0, t->across / width));
+  float here = 1685 + side * (155 - 310 * fraction);
+  box(1685, 226, 310, 8, C(0x48627aff));
+  if (target < width) {
+    float w = 310 * (1 - target / width);
+    box(1685 - side * (155 - .5f * w), 226, w, 8, AQUA);
+  }
+  box(1685 - side * 155, 226, 7, 21, APRICOT);
+  box(here, 226, 6, 22, CW_WHITE);
+  if (t->roll)
+    snprintf(text, sizeof text, "%.2f m   /   HOLD THE TURN", t->across);
+  else
+    snprintf(text, sizeof text, "%.2f m   /   %.2f m TO DROP", t->across, fmaxf(0, width - t->across));
+  label(heavy, text, 1685, 250, 19, .22f, CW_WHITE);
+}
 // Show the amount of dirt left between the contact patch and the
 // drop. The direction to turn back depends on the side of the mountain.
 static bool ridingEdge(void) {

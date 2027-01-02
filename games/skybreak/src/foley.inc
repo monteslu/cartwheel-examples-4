@@ -371,6 +371,15 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(WHOOSH, .19f + .13f * g.rim.gain, .89f + .11f * g.rim.gain, pan);
     cw_input_rumble(0, .21f + .13f * g.rim.gain, .18f, 114);
   }
+  if (g.trail && g.transfer.flight && g.bike.airTicks == 1) {
+    hitSound(FORK, .37f, 1.14f, .6f * bankSide(g.route));
+    cw_input_rumble(0, .16f, .32f, 66);
+  }
+  if (g.trail && g.transfer.notice == TRANSFER_REPORT) {
+    hitSound(HUB, .44f, 1.11f + .08f * g.transfer.last, pan);
+    hitSound(GRIT, .31f, .9f, -.63f * bankSide(g.route));
+    cw_input_rumble(0, .24f + .12f * g.transfer.gain, .11f, 119);
+  }
   if (g.trail && g.berm.notice == BERM_REPORT) {
     hitSound(FORK, .22f + .061f * g.berm.gain, .89f, pan);
     hitSound(PAWL, .13f + .064f * g.berm.gain, 1.34f, -pan);

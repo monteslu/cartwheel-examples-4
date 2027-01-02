@@ -1,4 +1,4 @@
-import { air, image, random } from './fsair.mjs';
+import { air, image, random, canopy } from './fsair.mjs';
 import { sunlight, lighting } from './fsshadow.mjs';
 
 export const name = 'fstraffic';
@@ -19,7 +19,7 @@ function reflected(ctx, ray) {
   const coast=texture(p.panorama,vec2(u,v)).rgb;
   const skyTint=vec3(.212,.296,.417).mul(smoothstep(-.31,.717,ray.y)).add(vec3(.061,.046,.051));
   const sky=mix(skyTint,coast,smoothstep(-.21,.56,ray.x).mul(.693));
-  const offscreen=mix(vec3(.039,.035,.045),sky,smoothstep(-.13,.04,ray.y));
+  const offscreen=canopy(ctx,ray,mix(vec3(.039,.035,.045),sky,smoothstep(-.13,.04,ray.y)));
   const toBody=positionWorld.sub(p.probeEye.xyz).toVar();
   const look=normalize(ray.mul(16).add(toBody)).toVar();
   const ahead=dot(normalize(vec3(0,.563,1)),look);
@@ -61,7 +61,17 @@ export function surface(ctx) {
   const cosine=clamp(dot(N,eye),.001,1).toVar();
   const fresnel=pow(cosine.oneMinus(),4.12);
   const ray=N.mul(cosine.mul(2)).sub(eye);
-  const mirror=reflected(ctx,ray).toVar();
+  // Water clings to the door mirrors, roof and unswept corners of
+  // the windscreen. Offset the actual reflection through each bead.
+  const waterline=vec2(fleck.x.add(fleck.z.mul(.391)),
+    fleck.y.sub(fleck.z.mul(.73)).add(p.squall.y.mul(.026)));
+  const spots=texture(p.grain,waterline.mul(.371)).toVar();
+  const border=smoothstep(.514,.76,abs(fleck.x));
+  const wiped=glass.mul(smoothstep(.232,.562,fleck.z)).mul(border.oneMinus());
+  const beads=smoothstep(.717,.931,spots.x).mul(wiped.mul(.79).oneMinus())
+    .mul(p.squall.x).mul(gloss);
+  const rayWet=ray.add(spots.yzw.sub(.5).mul(beads).mul(.518));
+  const mirror=reflected(ctx,rayWet).toVar();
   const base=gloss.mul(.091).add(rim.mul(.63)).add(glass.mul(.86));
   const coat=clamp(base.add(fresnel.mul(gloss).mul(.86)),0,1);
   const vertical=smoothstep(.18,.92,fleck.y);
@@ -70,9 +80,10 @@ export function surface(ctx) {
   const h=max(0,dot(N,normalize(p.sun.add(eye))));
   const lobe=pow(h,gloss.mul(260).add(13));
   const flash=beam.mul(lobe).mul(gloss.mul(2.88).add(.067));
-  const lamps=dye.rgb.mul(glow.mul(3.65));
+  const lamps=dye.rgb.mul(glow.mul(p.squall.x.mul(5.39).add(3.65)));
   const shade=lining.mul(.174).add(rubber.mul(.247)).oneMinus();
-  const metal=clear.mul(shade).add(flash).add(lamps);
+  const shine=vec3(.141,.197,.284).mul(beads).mul(sky.mul(.682).add(.318));
+  const metal=clear.mul(shade).add(flash).add(lamps).add(shine);
   const final=air(ctx,metal).output;
   const pane=clamp(fresnel.mul(.653).add(.188).add(variation.mul(.012)),.167,.79);
   return {output:vec4(final.rgb,mix(1,pane,glass))};

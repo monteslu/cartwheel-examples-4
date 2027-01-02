@@ -4,6 +4,28 @@ static t3_mesh *meadow[PATCHES];
 #include "alpine.inc"
 #include "undergrowth.inc"
 #include "outfield.inc"
+// The longest leaf in a fan folds and rolls around its midrib. Hold
+// back one extra joint per fan only in the taller patches. No change
+// to the ground sample or the distribution of the other blades.
+static void foldedGrass(P foot, P tip, P width, P normal, Tint root, Tint sun, float height, float age) {
+  P mid = add(foot, mul(t3_vec3_sub(tip, foot), .55f));
+  mid = add(mid, mul(normal, (.11f + .14f * age) * height));
+  P transverse = cross(normal, width);
+  mid = add(mid, mul(transverse, 5.8f * (age - .4f)));
+  P rib = add(mul(width, .81f - .34f * age), mul(transverse, .38f + .55f * age));
+  P left = add(mid, rib), right = t3_vec3_sub(mid, rib);
+  Tint front = lit(sun, .72f + .15f * age), back = lit(sun, .44f + .18f * age);
+  float bendAt = .39f * height;
+  vertex(add(foot, width), root, 0, 0);
+  vertex(t3_vec3_sub(foot, width), root, 0, 0);
+  leaf(left, front, bendAt);
+  leaf(left, front, bendAt);
+  vertex(t3_vec3_sub(foot, width), root, 0, 0);
+  leaf(right, back, bendAt);
+  leaf(right, back, bendAt);
+  leaf(left, front, bendAt);
+  leaf(tip, sun, height);
+}
 static void growBank(int id, int slot) {
   if (bareRock())
     return;
@@ -72,14 +94,22 @@ static void growBank(int id, int slot) {
             P half = mul(widthDir, (.0045f + .009f * rnd()) * (1 + .15f * j));
             if (route == CROWNLINE)
               half = mul(half, .46f + .31f * rnd());
-            vertex(add(foot, half), root, 0, 0);
-            vertex(t3_vec3_sub(foot, half), root, 0, 0);
-            leaf(tip, lit(sun, .65f + .75f * rnd()), height);
+            float age = rnd();
+            Tint blade = lit(sun, .65f + .75f * age);
+            if (!k && height > .115f && n + 3 * fan + 6 <= MAXV) {
+              // Airflow pulls the end of the leaf below the arch.
+              tip = add(tip, mul(normal, -.073f * height * age));
+              foldedGrass(foot, tip, mul(half, 1.21f), normal, root, blade, height, age);
+            } else {
+              vertex(add(foot, half), root, 0, 0);
+              vertex(t3_vec3_sub(foot, half), root, 0, 0);
+              leaf(tip, blade, height);
+            }
           }
         }
       }
     }
   wildflowers(id);
-  storeMeadow(&meadow[slot]);
+  storeMeadow(&meadow[slot], MAXV);
   outfield(id, slot);
 }

@@ -1,7 +1,7 @@
 export const name = 'fsshadow';
 export const params = { sun: 'vec3', lightAt: 'vec3' };
 export const lighting = {
-  ...params, crossU: 'vec3', crossV: 'vec3',
+  ...params, crossU: 'vec3', crossV: 'vec3', squall: 'vec2',
   depths: { texture: true, wrap:'clamp', filter:'linear', mipmaps:false },
 };
 
@@ -57,5 +57,5 @@ export function sunlight({ TSL, p }, bias, penumbra = false, reach = 96, height 
       .add(shade(.31,-.47).amount).add(shade(-.31,.47).amount).mul(.25);
   }
   const fade = smoothstep(.383,.498,max(abs(x),abs(y))).oneMinus();
-  return blocked.mul(fade).oneMinus();
+  return blocked.mul(fade).oneMinus().mul(p.squall.x.mul(.811).oneMinus());
 }

@@ -3,7 +3,7 @@
 // controller selected in the shell.
 #define CREAM C(0xfff2dfff)
 #define AQUA C(0x79e1edff)
-static const char *className[CLASSES] = {"Open", "Pro", "Cruise", "Slalom"};
+static const char *className[CLASSES] = {"Open", "Pro", "Cruise", "Slalom", "Squall"};
 static const char *lensName[3] = {"Chase", "Trucks", "High"};
 static void fade(float x, float y, float w, float h, cw_color a, cw_color b, bool vertical) {
   cw_vertex2d v[] = {{V(x, y), {0}, a},
@@ -72,7 +72,8 @@ static void entrance(void) {
   textLeft(heavy, "FORESHORE", 80, 286, 137, -5, CW_WHITE);
   textLeft(sans, "Gull Point to the harbour", 94, 398, 39, 0, CREAM);
   const char *rules[] = {"Catch the blue rider. Finish first.", "Beat the expert without steering help.",
-                         "Ride the coast without traffic.", "16 gates. Each miss adds 2.5 seconds."};
+                         "Ride the coast without traffic.", "16 gates. Each miss adds 2.5 seconds.",
+                         "Race in the rain. Avoid standing water."};
   action("{left}    {right}", 91, 548, 37);
   textLeft(heavy, className[chosen], 266, 566, 48, 1, CW_WHITE);
   textLeft(sans, rules[chosen], 96, 632, 32, 0, CREAM);
@@ -91,6 +92,9 @@ static void entrance(void) {
   action("{drill}    Corner drills", 467, 831, 36);
   if (chosen == OPEN || chosen == PRO)
     action("{ghost}    Sprint match", 844, 831, 36);
+  if (chosen == OPEN || chosen == SQUALL)
+    action(chosen == OPEN ? "{camera}    Squall" : "{camera}    Dry road", chosen == OPEN ? 1249 : 844, 831,
+           36);
   if (chosen == SLALOM && ghost.ready)
     action(ghost.enabled ? "{ghost}    Ghost on" : "{ghost}    Ghost off", 844, 832, 35);
   else if (chosen == SLALOM && book->time)
@@ -98,7 +102,7 @@ static void entrance(void) {
   action("{left} {right}  Carve", 93, 962, 33);
   action("{tuck}  Hold to tuck", 448, 962, 33);
   action("{slide}  Slide", 826, 962, 33);
-  action("{camera}  Camera", 1148, 962, 33);
+  action("{camera}  Race view", 1148, 962, 33);
   textLeft(heavy, "GULL POINT", 1595, 983, 28, 3, CREAM);
 }
 
@@ -123,6 +127,11 @@ static void speedo(void) {
   float current = (g.s - match.start) / distance;
   snprintf(text, sizeof text, "%05.2f s", t / 60.f);
   textLeft(heavy, text, 50, 178, 29, .5f, CREAM);
+  if (g.mode == SQUALL) {
+    textLeft(heavy, "GRIP", 50, 220, 25, 1.5f, CREAM);
+    float grip = wetGrip(&g);
+    pressure(grip, 147, 217, 144, grip < .532f ? ORANGE : AQUA);
+  }
   cornerShade(1920, -528, 229);
   snprintf(text, sizeof text, "%d m", (int)ceilf(finish - g.s));
   label(heavy, text, 1735, 66, 49, -1, CW_WHITE);
@@ -232,9 +241,9 @@ static void result(void) {
   textLeft(heavy, text, 90, 467, 42, 0, CW_WHITE);
   snprintf(text, sizeof text, "%d pts      %d clean exits      %d close passes", g.points, g.exits, g.passes);
   textLeft(sans, text, 93, 544, 33, 0, CREAM);
-  if (book->best[g.mode] > 0) {
-    snprintf(text, sizeof text, "Best   %.2f s     /     %d pts", book->best[g.mode] / 60.f,
-             book->score[g.mode]);
+  if (bestTime(g.mode) > 0) {
+    snprintf(text, sizeof text, "Best   %.2f s     /     %d pts", bestTime(g.mode) / 60.f,
+             g.mode == SQUALL ? book->rainScore : book->score[g.mode]);
     textLeft(heavy, text, 91, 637, 33, 1, AQUA);
   }
   action("{tuck}   Retry       {slide}   Replay       {back}   Title", 91, 783, 37);

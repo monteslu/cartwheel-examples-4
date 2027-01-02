@@ -86,11 +86,13 @@ static void makeRidge(int i) {
   }
 }
 static void outerIslands(void) {
-  static const cw_surface_param params[] = {
-      {"sun", CW_SURFACE_VEC3}, {"grain", CW_SURFACE_TEXTURE}, {"stone", CW_SURFACE_TEXTURE}};
+  static const cw_surface_param params[] = {{"sun", CW_SURFACE_VEC3},
+                                            {"grain", CW_SURFACE_TEXTURE},
+                                            {"stone", CW_SURFACE_TEXTURE},
+                                            {"squall", CW_SURFACE_VEC2}};
   material(MARINE);
   parent = outerRocks = mount((t3_object *)world, 0, 0, 0);
-  portPaint = layer("fsshelf", params, 3);
+  portPaint = layer("fsshelf", params, 4);
   direction("fsshelf", "sun", sun);
   cw_surface_set_texture(portPaint, "fsshelf", "grain", grain);
   cw_surface_set_texture(portPaint, "fsshelf", "stone", cw_res_texture(surface[ROCK]));

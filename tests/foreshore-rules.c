@@ -89,7 +89,7 @@ static void boxIn(void) {
 static Race run(int mode, bool tuck, bool record) {
   Race r;
   raceClass(&r, mode);
-  float target = mode == PRO ? 1.1f : 1.4f;
+  float target = mode == PRO || mode == SQUALL ? 1.1f : 1.4f;
   int streak = 0;
   int near = 0, taken = 0, lost = 0, left = 0, right = 0;
   bool wake = false, hook = false, cross = false;
@@ -644,7 +644,58 @@ static void sprints(bool print) {
       assert(schedule[s][j] == 2);
   assert(close && traffic && shoulder);
 }
+static void squallHandling(void) {
+  // Enter the first long left at equal speed and steering load. The
+  // wheel path is almost dry here, the outside lane is holding water.
+  Race inside;
+  raceClass(&inside, SQUALL);
+  inside.s = 69;
+  inside.rival = 81;
+  inside.speed = 25;
+  inside.x = .748f;
+  inside.steer = -1;
+  inside.tuck = 1;
+  Race pool = inside;
+  pool.x = 2.89f;
+  Race slide = pool;
+  slide.slide = 1;
+  assert(runoff(inside.s, inside.x) < .05f && runoff(pool.s, pool.x) > .78f);
+  assert(wetGrip(&inside) > .8f && wetGrip(&pool) < .47f && wetGrip(&slide) > .72f);
+  ride(&inside, -1, true, false);
+  ride(&pool, -1, true, false);
+  ride(&slide, -1, true, true);
+  assert(inside.speed > pool.speed + .05f);
+  assert(pool.vx > 0 && inside.vx < 0 && slide.vx < inside.vx);
+
+  // Starting in a tuck and leaving the stick centred loses the
+  // contest. Analogue approaches can win it without being perfect.
+  int wins = 0, lost = 0;
+  for (int i = -1; i < 24; i++) {
+    Race r;
+    raceClass(&r, SQUALL);
+    while (r.phase == RIDING && r.ticks < 4100) {
+      bool brake;
+      float target = .47f + .087f * i;
+      float axis = raceAim(&r, target, .084f * sinf(.079f * r.ticks), true, &brake);
+      for (int k = 0; k < 6 && r.phase == RIDING; k++) {
+        Race before = r;
+        ride(&r, i < 0 ? 0 : axis, true, i >= 0 && brake);
+        assert(wetGrip(&r) > .3f && wetGrip(&r) <= 1);
+        pursuitTick(&r, &before);
+      }
+    }
+    if (i < 0)
+      assert(r.phase != WON);
+    else {
+      wins += r.phase == WON;
+      lost += r.phase == BEATEN;
+    }
+  }
+  assert(wins > 3 && lost > 1);
+  fprintf(stderr, "Squall: %d analogue wins, %d outpaced, %d crashes\n", wins, lost, 24 - wins - lost);
+}
 int main(int argc, char **argv) {
+  squallHandling();
   sprints(argc > 1 && !strcmp(argv[1], "sprints"));
   boxIn();
   cornerDrills();
@@ -722,4 +773,6 @@ int main(int argc, char **argv) {
   assert(race.ticks == repeat.ticks && race.points == repeat.points);
   run(PRO, true, false);
   run(OPEN, false, false);
+  run(SQUALL, true, argc > 1 && !strcmp(argv[1], "squall"));
+  run(SQUALL, false, false);
 }

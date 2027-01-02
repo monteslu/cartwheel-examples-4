@@ -19,9 +19,12 @@ static float clearEdge(Sightline view, P a, P b, float level) {
   // On the narrow benches the tall verge can cover the bike from
   // the cranks down. Let the ray clear that grass beyond the rut.
   float rise = .174f;
-  if (route != CROWNLINE && !bareRock()) {
+  if (!bareRock()) {
     float distance2 = t * t * (view.ray.x * view.ray.x + view.ray.z * view.ray.z);
-    rise += .295f * turnProgress(distance2 / 2.25f);
+    // Bracken grows to knee height on Crownline. Leave more headroom
+    // at the camera end of the arm so stems can't sweep across the lens.
+    float verge = route == CROWNLINE ? .58f : .295f;
+    rise += verge * turnProgress(distance2 / 2.25f);
   }
   return fmaxf(level, view.from.y + (local.y + u * edge.y + rise) / t);
 }

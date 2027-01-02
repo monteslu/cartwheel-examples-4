@@ -287,7 +287,12 @@ static void routePanel(void) {
                         : "BREAKAWAY",
               98, 737, 30, 1, rank == 2 ? C(0xffcb55ff) : CW_WHITE);
     railTitle(heavy, text, 473, 737, 29, 1, AQUA);
-    keyLine("{up}   Race the red jersey", 98, 782, 28, CW_WHITE);
+    if (bestTransfer) {
+      keyLine("{up}   Breakaway", 98, 782, 26, CW_WHITE);
+      snprintf(text, sizeof text, "TRANSFER  %.2f m", .01f * bestTransfer);
+      railTitle(heavy, text, 346, 795, 22, .2f, AQUA);
+    } else
+      keyLine("{up}   Race the red jersey", 98, 782, 28, CW_WHITE);
     if (bestEdge) {
       snprintf(text, sizeof text, "EDGE  %.1f m", .1f * bestEdge);
       railTitle(heavy, text, 98, 842, 22, .2f, AQUA);
@@ -370,6 +375,7 @@ static void ridingGuide(void) {
       descent[1] = "Lean into bends. Orange marks the drop.";
     left[3] = "{jump}   Tap to hop. Hold for a manual.";
     left[4] = "{down}  or  {tuck}   Tuck. Release off the bank.";
+    descent[0] = "Tuck on bank. Turn out + {jump} to cross.";
     descent[5] = "{brake} + {jump}   Zoom in when stopped";
     descent[2] = "{up}   Start Breakaway on dirt";
     descent[3] = "{brake} + {left|right}   Slide on dirt. Whip in air.";

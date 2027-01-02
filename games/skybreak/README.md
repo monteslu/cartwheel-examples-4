@@ -1,5 +1,7 @@
 # Skybreak
 
+[Cross the bank](#bank-transfers) · [Watch a 24-second descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/skybreak-bank-transfer-0.56.0.mp4) · [Riding](#riding) · [Build and test](#build-and-test)
+
 ![Second turn above the city at Lower Bowl](art/volt-skyline.jpg)
 
 [Watch two doubles and a triple, 22.6 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/skybreak-preview-volt.mp4)
@@ -650,6 +652,28 @@ Come back down the bank with enough speed to whip over the crest.
 Hold Brake and turn in the air. Straighten up before you touch down.
 
 ![Whipping over the crest](art/berm-air.jpg)
+
+#### Bank transfers
+
+![Crossing the rut on Crownline](art/transfer.jpg)
+
+1. Pick **Crownline → Trail**. Pedal up the right bank at the start of
+   the descent. Hold Down or the right trigger to load the bike.
+2. When **Transfer** appears, steer left. Tap Jump as you start to roll
+   back down the slope. Keep holding the tuck through takeoff.
+3. Aim for the blue part of the bar. The orange end marks the cliff.
+   Cross at least 2.25 m sideways and land on the far side of the rut.
+4. Steer back uphill as the wheels meet the ground. Hold the turn
+   until you feel the kick. Braking, jumping again or leaving the
+   steering to the assist costs you the bonus.
+
+A little more speed across the slope gives you a wider jump. Try a
+whip in the air and straighten the bike before you touch down. Each
+mountain keeps your widest clean transfer in centimetres. Assisted
+and Direct steering have separate records. Practice leaves them intact.
+The bank is on the left on Narrows and Icefall.
+
+[Watch two transfers, a whip and a double over the fork](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/skybreak-bank-transfer-0.56.0.mp4)
 
 #### Linked slides
 
@@ -1524,6 +1548,16 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+The bank transfer check follows a jump across Crownline, scrubs back
+to the same airborne pose, then reloads the record. Add `--tour` to
+continue to the fork. Add `--video` to record the ride under
+`out/skybreak-transfer/`.
+
+```sh
+node tests/skybreak-transfer.mjs webgpu --shoulder
+node tests/skybreak-transfer.mjs gl --chase --tour --midday --video
+```
 
 The Volt checks exercise both steering settings and the save file through
 romdev. Add `--rollback` to the last command with the v0.53.0 cart in

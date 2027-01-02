@@ -1,4 +1,4 @@
-import { image, random, air } from './fsair.mjs';
+import { image, random, air, canopy } from './fsair.mjs';
 import { sunlight, lighting } from './fsshadow.mjs';
 import { lamps, lowBeams } from './fslamps.mjs';
 
@@ -54,7 +54,7 @@ export function surface(ctx) {
   const ray = n.mul(dot(n,eye).mul(2)).sub(eye);
   const u = clamp(atan(ray.x,ray.z.negate()).mul(.298).add(.54),.001,.999);
   const v = clamp(atan(ray.y,max(.0001,length(ray.xz))).mul(-.529).add(.575),.001,.998);
-  const reflected = texture(p.panorama,vec2(u,v)).rgb;
+  const reflected = canopy(ctx,ray,texture(p.panorama,vec2(u,v)).rgb);
   const shadow = sunlight(ctx,.021);
   const sun = vec3(2.34,1.16,.541).mul(shadow);
   const sky = mix(vec3(.193,.176,.159),vec3(.603,.721,.918),n.y.mul(.5).add(.5));

@@ -11,6 +11,7 @@
 #include "cartwheel/ui.h"
 #include "race.h"
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #define C cw_hex
@@ -45,7 +46,9 @@ typedef struct {
   int best[3], score[3], wins[3];
   int time, high, runs, split[GATES];
   RunLine line;
+  int rainBest, rainScore, rainWins;
 } Records;
+_Static_assert(offsetof(Records, rainBest) == 5728, "Keep the pre-Squall save layout intact");
 _Static_assert(sizeof(Records) <= CW_SHELL_GAME_SAVE_MAX, "Foreshore saved line exceeds the save slot");
 static RunLine attempt;
 static struct {
@@ -82,7 +85,9 @@ static void paceGhost(void) {
   float target = ghost.shown ? fminf(1, ghost.opacity * 3.6f) : 0;
   ghost.view += .092f * (target - ghost.view);
 }
-static int bestTime(int mode) { return mode == SLALOM ? book->time : book->best[mode]; }
+static int bestTime(int mode) {
+  return mode == SLALOM ? book->time : mode == SQUALL ? book->rainBest : book->best[mode];
+}
 static void saveResult(void) {
   oldBest = bestTime(g.mode);
   if (g.mode == SLALOM) {
@@ -97,6 +102,12 @@ static void saveResult(void) {
     if (g.points > book->high)
       book->high = g.points;
     book->runs++;
+  } else if (g.mode == SQUALL) {
+    if (!oldBest || g.ticks < oldBest)
+      book->rainBest = g.ticks;
+    if (g.points > book->rainScore)
+      book->rainScore = g.points;
+    book->rainWins++;
   } else {
     int k = g.mode;
     if (!oldBest || g.ticks < oldBest)
@@ -236,6 +247,11 @@ static void readControls(void) {
   bool drillPressed = cw_action_just_pressed(0, buttons[7]);
   bool upPressed = cw_action_just_pressed(0, buttons[6]);
   if (g.phase == TITLE) {
+    if (cw_action_just_pressed(0, buttons[5]) && (chosen == OPEN || chosen == SQUALL)) {
+      chosen = chosen == OPEN ? SQUALL : OPEN;
+      resetDemo();
+      cw_input_rumble(0, .074f, .142f, 51);
+    }
     if (upPressed && (chosen == OPEN || chosen == PRO)) {
       startRun();
       startHeat(nextCard);
@@ -248,7 +264,8 @@ static void readControls(void) {
     int dir = (raw > .564f) - (raw < -.564f);
     if (!menuAxis && dir) {
       // Leave the shortcuts to Pro (right) and Cruise (left) intact.
-      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO}, {PRO, SLALOM, OPEN, CRUISE}};
+      static const int turn[2][CLASSES] = {{CRUISE, OPEN, SLALOM, PRO, CRUISE},
+                                           {PRO, SLALOM, OPEN, CRUISE, PRO}};
       chosen = turn[dir > 0][chosen];
       menuAxis = dir;
       resetDemo();
@@ -370,6 +387,8 @@ static void readControls(void) {
     cw_input_rumble(0, .134f, .081f, 52);
   else if (g.slide > .71f && g.ticks % 9 == 0 && (g.drift < 8 || g.drift > 19))
     cw_input_rumble(0, .055f, .14f, 43);
+  else if (g.mode == SQUALL && g.ticks % 8 == 0 && runoff(g.s, g.x) > .57f)
+    cw_input_rumble(0, .129f * runoff(g.s, g.x), .229f * runoff(g.s, g.x), 61);
   else if (!solo(&g) && (g.rival < g.s) != (previousGap < 0) && fabsf(g.rivalX - g.x) < 1.44f)
     cw_input_rumble(0, .074f, .16f, 46);
 }
@@ -478,6 +497,10 @@ static void init(void *u) {
   cw_debug_f32("game.lowView", &lensWeight[1]);
   cw_debug_f32("game.highView", &lensWeight[2]);
   cw_debug_i32("game.wins", &book->wins[0]);
+  cw_debug_i32("game.rainBest", &book->rainBest);
+  cw_debug_i32("game.rainScore", &book->rainScore);
+  cw_debug_i32("game.rainWins", &book->rainWins);
+  cw_debug_i32("game.droplets", &shower.count);
   cw_debug_i32("game.ticks", &g.ticks);
   cw_debug_i32("game.camera", &camera);
   cw_debug_i32("game.mode", &chosen);

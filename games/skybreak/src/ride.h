@@ -48,6 +48,12 @@ typedef struct {
   int load, ready, exit, cooldown, notice, pumps;
   float peak, gain;
 } Berm;
+enum { TRANSFER_CATCH = 24, TRANSFER_REPORT = 98, TRANSFER_MISS = 44 };
+#define TRANSFER_MIN 2.25f
+typedef struct {
+  int flight, roll, turned, runs, notice;
+  float from, across, last, gain;
+} Transfer;
 enum { EDGE_LENGTH = 3, EDGE_REPORT = 81 };
 #define EDGE_WIDTH .91f
 typedef struct {
@@ -82,6 +88,7 @@ typedef struct {
   Duel duel;
   Sweep sweep;
   Berm berm;
+  Transfer transfer;
   EdgeRun rim;
   CliffGap gap;
   BigAir jump;
@@ -122,6 +129,7 @@ float lipDistance(const Ride *r);
 float ticksToLip(const Ride *r);
 bool hopWindow(const Ride *r);
 bool pumpWindow(const Ride *r);
+bool canTransfer(const Ride *r);
 int recordIndex(int route, int mode);
 int length(int route);
 float crownAxis(float s);

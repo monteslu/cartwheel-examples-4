@@ -3,7 +3,6 @@ scenes/main.cwscene
 coast.png
 meadow.png
 gneiss.png
-pine.png
 flora.png
 skate.bin
 road.png

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.56.0
+
+**Skybreak** adds bank transfers on all seven Trail routes. Hold Down
+as you ride up a bank. Turn toward the drop and tap Jump. Land across
+the rut and steer uphill to earn a burst of speed. The widest clean
+transfer is saved separately for each mountain and steering setting.
+
+The tyres press down flower stems and throw petals. Taller grass folds
+in the wind, the leaves catch the light as they turn and the trick camera
+now clears the bracken on Crownline.
+
+**Foreshore** adds Squall. Press North in Open to bring in the rain.
+Watch the grip gauge as you cross standing water. The road reflects
+the riders and headlights, passing wheels throw spray and the wet race
+has its own records. Rewind, replay and practice keep the weather.
+
 ## 0.55.0
 
 **Skybreak** adds doubles and triples. Hold Up after takeoff and tap

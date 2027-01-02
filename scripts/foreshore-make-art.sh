@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the WebGPU practice, Open, pursuit, sprint, Slalom, ghost, review and drill tests first.
+# Run the WebGPU practice, Open, Squall, pursuit, sprint, Slalom, ghost, review and drill tests first.
 # Stills keep the original framing. The cover and icon crop a coast frame from Open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,6 +14,8 @@ capture tuck
 capture slide
 capture close pass
 capture hatch
+capture wet1008 squall
+capture wetPair840 rain-slide
 capture window lesson
 capture inside drill
 capture escape recovery

@@ -1,12 +1,3 @@
-// Each tuft carries its own count of arching ribbons and narrow
-// single-triangle leaves. Roots stay seated while the wheels press
-// down the outer half of a blade and any panicle attached to it.
-typedef struct {
-  int first;
-  float s, x, h;
-  P normal, down, last;
-  uint8_t spikelets, longLeaves, shoots;
-} GrassStem;
 enum { TUFTS = 2540 };
 static GrassStem stems[PATCHES + 1][TUFTS];
 static int stemCount[PATCHES + 1];
@@ -32,7 +23,8 @@ static void traceWidth(int rider) {
 // Recover the tyre position as the bike crossed this particular stem.
 // History comes from the fixed simulation so dropped draw frames cannot
 // punch holes through a sweep of flattened grass.
-static float tyreLoad(int rider, float at, float x) {
+static float tyreLoad(int rider, const GrassStem *stem) {
+  float at = stem->s, x = stem->x;
   if (x < swept[rider].lo || x > swept[rider].hi)
     return 0;
   float now = rider == 1 ? g.s : station(rider ? rider - 1 : 0);
@@ -45,6 +37,8 @@ static float tyreLoad(int rider, float at, float x) {
     if (prev.s <= at) {
       float t = (at - prev.s) / fmaxf(.001f, wheel.s - prev.s);
       wheel.x = prev.x + t * (wheel.x - prev.x);
+      if (stem->blossom && prev.s < at && wheel.force)
+        clipFlower(&clipped[rider][age], stem, fabsf(x - wheel.x), wheel.force);
       break;
     }
     age++;
@@ -56,6 +50,7 @@ static float tyreLoad(int rider, float at, float x) {
   return contact * turnProgress((now + .33f - at) / .38f) * turnProgress(1 - age / (float)TRAIL_TICKS);
 }
 static void flattenGrass(void) {
+  memset(clipped, 0, sizeof clipped);
   traceWidth(1);
   if (!g.freeride)
     for (int i = 0; i < racers(); i++)
@@ -76,35 +71,17 @@ static void flattenGrass(void) {
     P *v = a->array;
     for (int i = 0; i < stemCount[slot]; i++) {
       GrassStem *b = &stems[slot][i];
-      float pressed = tyreLoad(1, b->s, b->x);
+      float pressed = tyreLoad(1, b);
       if (!g.freeride)
         for (int j = 0; j < racers(); j++)
-          pressed = fmaxf(pressed, tyreLoad(model(j), b->s, b->x));
-      if (!pressed && !dot(b->last, b->last))
+          pressed = fmaxf(pressed, tyreLoad(model(j), b));
+      if (!pressed && !b->pressure)
         continue;
       if (pressed)
         flexed[slot] = true;
-      P shift = mul(add(mul(b->down, .78f), mul(b->normal, -.86f)), pressed * b->h);
-      P delta = t3_vec3_sub(shift, b->last);
       if (b->first < first)
         first = b->first;
-      int end = 3 * b->shoots;
-      past = b->first + 9 * b->longLeaves + end + b->spikelets;
-      b->last = shift;
-      P mid = mul(delta, .42f);
-      P *p = v + b->first;
-      for (int j = 0; j < b->longLeaves; j++, p += 9) {
-        p[2] = add(p[2], mid);
-        p[3] = p[2];
-        p[7] = p[2];
-        p[5] = add(p[5], mid);
-        p[6] = p[5];
-        p[8] = add(p[8], delta);
-      }
-      for (int j = 2; j < end; j += 3)
-        p[j] = add(p[j], delta);
-      for (int j = end; j < end + b->spikelets; ++j)
-        p[j] = add(p[j], delta);
+      past = bendTuft(b, v, pressed);
     }
     if (past > first) {
       t3_attribute_add_update_range(a, first, past - first);

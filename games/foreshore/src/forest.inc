@@ -116,6 +116,67 @@ static void fir(P foot, float height, bool pine) {
   bough(lower, top, PT(0, 0, 1), .031f * height, 1, light, warmth);
 }
 
+// Trees uphill of the cut and across the inlet need a real silhouette
+// even when both sides are visible in a single shot. Each crown grows
+// from its own bent trunk. Coastal spruce keep long lee-side limbs,
+// while an exposed or damaged leader can leave a sparse forked crown.
+static void ridgeFir(P root, float size, bool close) {
+  float kind = rnd(), bearing = rnd() * 6.283185f;
+  float spread = (.149f + .122f * rnd()) * size;
+  float light = .669f + .48f * rnd();
+  float tint = .806f + .572f * rnd();
+  float peak = .79f + .162f * rnd();
+  unsigned previous = seed;
+  if (size <= .54f)
+    return;
+  float tall = size * peak;
+  bool pine = kind > .674f;
+  float bare = (pine ? .291f : .097f) + .214f * rnd();
+  float wind = .293f + .707f * terrain(.047f * root.x, .051f * root.z);
+  float angle = .228f + 1.85f * wind;
+  P lean = mul(PT(cosf(angle), 0, sinf(angle)), tall * (.037f + .081f * rnd()) * wind);
+  P fork = PT(spread * (rnd() - .5f) * .539f, tall * .521f, spread * (rnd() - .5f) * .617f);
+  P middle = add(root, add(fork, mul(lean, .413f)));
+  P crown = add(add(root, lean), PT(0, tall, 0));
+  float radius = size * (.014f + .014f * rnd());
+  P stump = add(root, PT(0, -.178f * size, 0));
+  if (close) {
+    bole(stump, middle, radius, radius * .613f, 6, light * .724f);
+    bole(middle, crown, radius * .613f, .003f, 4, light * .813f);
+  } else
+    bole(stump, crown, radius, .002f, 3, light * .674f);
+  bool split = kind > .513f && kind < .645f;
+  int count = close ? 20 + (int)(12 * rnd()) : 9 + (int)(7 * rnd());
+  if (size < 4.281f)
+    count -= 3;
+  for (int i = 0; i < count; i++) {
+    float k = (i + .711f * rnd()) / count;
+    float f = bare + (1 - bare) * k;
+    P from = add(root, add(mul(lean, f), PT(0, tall * f, 0)));
+    if (close)
+      from = add(from, mul(PT(fork.x, 0, fork.z), 1 - fabsf(2 * f - 1)));
+    bearing += 2.39996f + .534f * (rnd() - .5f);
+    P reach = PT(cosf(bearing), 0, sinf(bearing));
+    P along = PT(-reach.z, 0, reach.x);
+    float wide = (.24f + .924f * powf(1 - k, pine ? .375f : .716f)) * spread * (.68f + .548f * rnd());
+    wide *= 1 + .336f * wind * cosf(bearing - angle);
+    float rise = (pine ? .27f : -.113f) + .736f * k + .419f * (rnd() - .5f);
+    if (split && k > .678f)
+      rise += .56f;
+    P end = add(from, mul(add(reach, PT(0, rise, 0)), wide));
+    P blade = unit(add(PT(0, 1, 0), mul(along, (rnd() - .5f) * 1.542f)));
+    float shade = light * (.679f + .237f * k + .131f * dot(reach, sun)) * (.71f + .483f * rnd());
+    int type = pine ? 6 + (int)(2 * rnd()) : 3 + (int)(3 * rnd());
+    float breadth = spread * (.893f + .527f * rnd()) * (1 - .46f * k);
+    bough(from, end, blade, breadth, type, shade, tint);
+    if (close || (i % 4 == 1 && size > 6)) {
+      P crosscut = unit(add(along, PT(0, (rnd() - .5f) * .97f, 0)));
+      bough(from, end, crosscut, wide * 1.03f, (int)(3 * rnd()), shade * .839f, tint);
+    }
+  }
+  seed = previous;
+}
+
 static void tussock(float t, float d, float h, int species, float light, float warmth) {
   P root = footing(t, d);
   float bearing = rnd() * 6.283185f;

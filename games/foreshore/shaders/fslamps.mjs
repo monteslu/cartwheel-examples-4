@@ -29,5 +29,5 @@ export function lowBeams({ TSL, p }, normal, eye, colour, polish) {
     const diffuse = colour.mul(max(0, dot(L, normal)));
     return source.mul(diffuse.add(shine));
   };
-  return beam(-1).add(beam(1)).mul(range);
+  return beam(-1).add(beam(1)).mul(range).mul(p.squall.x.mul(1.39).add(1));
 }

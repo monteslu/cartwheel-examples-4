@@ -36,11 +36,12 @@ Clear the pass and press **South** for the sprint to the lighthouse. A short nud
 
 ## Choose your run
 
-Use left or right on the title screen to pick a class. The demonstration changes with your selection. Each class keeps its own best time and best score.
+Use left or right on the title screen to pick a class. Press **North** in Open to try Squall. The demonstration changes with your selection. Each class keeps its own best time and best score.
 
 | Class | What to expect |
 |---|---|
 | Open | Race 1.12 km along the cliff road with some steering help. |
+| Squall | Read the runoff in the headlights and beat Blue to the lighthouse in the rain. |
 | Pro | Take on a quicker rival with full control of your line through the bends. |
 | Slalom | Chase a medal through 16 timing gates on a closed road. |
 | Cruise | Explore without cars or a rival. The shoulders slow you down and let you ride back onto the road. |
@@ -52,13 +53,27 @@ Use left or right on the title screen to pick a class. The demonstration changes
 | D-pad down | Try the corner drills from the title or practise the last four seconds from a result |
 | South face button | Start, retry or hold to tuck |
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
-| North face button | Switch between Chase, Trucks and High |
+| North face button | Toggle Open and Squall on the title screen. During a run, switch between Chase, Trucks and High. |
 | East face button | Return to the title |
 | Start | Pause |
 
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
+
+## Find grip in Squall
+
+Select **Open** on the title screen. Press **North** to bring in the rain and **South** to race. The first long left is a good place to try two different lines. Aim for the dark wheel tracks near the centre of the road. Let the board drift out toward the silver strip on the right and you'll feel the trucks carry sideways for longer.
+
+![Approaching the blue hatchback on the wet road](art/squall.jpg)
+
+The **Grip** bar under the speedometer follows the water beneath your wheels and the force of the turn. When it drops into orange, set a slide with **West**. The glove helps pull you through the corner. A hard turn in a tuck can scrub off more speed than a well-timed slide. Watch the other rider's spray when choosing where to pass.
+
+[Watch a full Squall race with the grip gauge, spray and reflections](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.56.0/foreshore-squall-0.56.0.mp4)
+
+![Two riders at the edge of the channel in the rain](art/rain-slide.jpg)
+
+After a crash, try the last four seconds again with **D-pad down**. The rain, traffic and wet handling follow you into practice and replay. Your fastest wet win and highest winning score stay separate from your dry results and Slalom ghost. To ride in clear weather again, press **East** to return to the title, then **North**.
 
 ## Race a sprint match
 
@@ -158,6 +173,7 @@ scripts/build.sh foreshore
 tests/foreshore-rules.sh
 node tests/foreshore-coach.mjs
 node tests/foreshore-play.mjs
+node tests/foreshore-squall.mjs
 node tests/foreshore-pursuit.mjs
 node tests/foreshore-sprints.mjs
 node tests/foreshore-slalom.mjs
@@ -173,6 +189,8 @@ node tests/cart-version.mjs foreshore
 The simulation test rides all four classes and checks victory, defeat, traffic, shoulder limits, restart, the slide timing window and the unattended title run. To regenerate the steering trace after a physics change, use `tests/foreshore-rules.sh replay > tests/foreshore.inputs`.
 
 The pursuit test trades the lead five times in Open and checks the two riders’ spacing, glove and tyre contact, skid marks and stereo sound. It compares the rival’s line, slide and wheel travel in the live race and the replay. Then it reverses a slide in Cruise. Pass `--gallery` to capture more views of the three tight corners.
+
+The Squall test wins in 45.55 seconds, compares the same paused replay frame after a backward step, takes over the last four seconds, reloads the record and checks recovery after a crash. Pass `--from-cart=/path/to/older/foreshore.wasc` to set an Open time and a Slalom ghost on an older cart before upgrading. Use `tests/foreshore-rules.sh squall > tests/foreshore-squall.inputs` to regenerate the controls and `node tests/foreshore-squall.mjs webgpu --film` to record the entire race to `out/gate/foreshore/squall-webgpu.mp4`.
 
 The sprint test runs a three-heat match, reviews the 22 cm decision, tries the same set again, loses in two heats and switches to a Pro sprint. Regenerate the six-tick input windows with `tests/foreshore-rules.sh sprints > tests/foreshore-sprints.inputs`. Use `node tests/foreshore-sprints.mjs webgpu --film` for an uncut match and its finish replay in `out/gate/foreshore/sprint-match-webgpu.mp4`.
 
@@ -208,8 +226,10 @@ The pose baker fits the skater’s knees, shoes and sliding glove to the board a
 
 The water reflects a second view of the islands, lantern, boats and piers from below sea level. Watch the passenger ferry threading the channel from the Rail camera. Its wake follows the hull and its cabin lights break up on the ripples. Ten separate ridges and sea stacks change position against one another as the road descends. The buildings and moorings share a shadow map across the inlet. The nearer shadow map follows both riders and the galvanized barriers through the bends.
 
-[foreshore-flora.mjs](../../scripts/foreshore-flora.mjs) draws the conifer sprays, grass, ferns and sea thrift. Run `node scripts/foreshore-flora.mjs` with ImageMagick installed to rebuild the foliage texture. The roadside trees grow from the actual bank triangles. Sunlight passes between the needles and casts dappled shadows on the road.
+[foreshore-flora.mjs](../../scripts/foreshore-flora.mjs) draws the conifer sprays, grass, ferns and sea thrift. Run `node scripts/foreshore-flora.mjs` with ImageMagick installed to rebuild the foliage texture. The roadside trees grow from the actual bank triangles. Farther uphill and across the cove, the slope and wind shape each crown. Sunlight passes between the needles and casts dappled shadows on the road.
 
-The scene shares Skybreak’s distant pines, meadow, gneiss and [Lato Black Italic](assets/fonts/LICENSE). The sunset panorama was generated with OpenAI image generation. [foreshore-road.py](../../scripts/foreshore-road.py) builds the aggregate texture and rolling sound with NumPy and Pillow. Run it in the assets directory. The game synthesizes wind, wheel slip, surf, engines, impacts and pass sounds at startup.
+Squall reflects the scene from a virtual camera below the bank. Water and road texture break up the reflections of the riders, cars and guardrail. Rain tracks through the world in the wind, and each wheel throws spray from its own contact patch. The wet road and the steering model use the same runoff profile.
+
+The scene shares Skybreak’s meadow, gneiss and [Lato Black Italic](assets/fonts/LICENSE). The sunset panorama was generated with OpenAI image generation. [foreshore-road.py](../../scripts/foreshore-road.py) builds the aggregate texture and rolling sound with NumPy and Pillow. Run it in the assets directory. The game synthesizes wind, rain, tyre spray, wheel slip, surf, engines, impacts and pass sounds at startup.
 
 ![Rolling through the finish above the lighthouse](art/finish.jpg)

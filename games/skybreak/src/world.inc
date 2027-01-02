@@ -759,6 +759,7 @@ static float wheelYaw(void) { return g.trail ? atanf(g.slide / fmaxf(9.f, g.bike
 static float wheelLean(void) {
   return g.trail ? .45f * g.bankRoll - .215f * g.lean : .62f * g.bankRoll - .25f * g.lean;
 }
+#include "stems.inc"
 #include "spray.inc"
 #include "shadows.inc"
 #include "cyclist.inc"
@@ -792,6 +793,7 @@ static bool showRival(void) {
 static t3_mesh *detail[PATCHES];
 static int patchId[PATCHES];
 #include "wind.inc"
+#include "flowers.inc"
 // A new three-metre strip usually takes 7-11 frames to reach the
 // visible belt. Spread its preparation across those frames. Geometry,
 // soil, film and stems enter the scene together. Slot PATCHES holds
@@ -920,13 +922,37 @@ static void plant(int id, int batch) {
     // most curved ribbons through its windward margin first.
     int ribbons = route == CROWNLINE ? 2 + (int)(rnd() * 3) : 2;
     int shoots = route == CROWNLINE ? 4 + (int)(rnd() * 3) : 4;
-    stems[slot][stemCount[slot]++] =
-        (GrassStem){n, s, x, h, normal, mul(forward, -1), {0}, 0, ribbons, shoots};
-    bool awn = h > .122f && dry > .29f && tuftValue(id, i) > .87f - .13f * dry;
+    GrassStem *stem = &stems[slot][stemCount[slot]++];
+    *stem = (GrassStem){.first = n,
+                        .s = s,
+                        .x = x,
+                        .h = h,
+                        .normal = normal,
+                        .down = mul(forward, -1),
+                        .longLeaves = ribbons,
+                        .shoots = shoots};
+    // The plants in the wheel margin share one stem with a pressure
+    // sample, so tyres flatten the entire head. The separate bank
+    // mesh handles the tall spikes beyond the riding line.
+    enum Blossom bloom = NONE_OPEN;
+    if (route != NARROWS && n <= MAXV - BLOOM_BUDGET && normal.y > .56f) {
+      float clearance = fabsf(x) - border;
+      if (route == CROWNLINE && x < 0) {
+        float split = wornLine(s);
+        if (split < -.26f)
+          clearance = fminf(clearance, fabsf(x - split) - branchWidth(s) - .05f);
+      }
+      bloom = flowerAt(s, x, clearance, dry, clump, tuftValue(id + 18391, i + 17));
+    }
+    bool awn = !bloom && h > .122f && dry > .29f && tuftValue(id, i) > .87f - .13f * dry;
     for (int j = 0; j < ribbons + shoots; j++) {
       float l = h * (.54f + .85f * rnd()), dx = rnd() - .5f;
       if (awn && !j)
         l = h * (1.52f + .5f * dry);
+      if (bloom && !j) {
+        l = fminf(.34f, .088f + l * 1.04f);
+        dx *= .42f;
+      }
       P p = add(base, add(mul(foot.across, dx * .13f), mul(forward, .09f * (rnd() - .5f))));
       P tip = add(
           p, add(mul(normal, l), add(mul(foot.across, l * (dx + sweep)), mul(forward, l * (rnd() - .5f)))));
@@ -943,7 +969,7 @@ static void plant(int id, int batch) {
         w = mul(w, (j < ribbons ? .65f : .42f) + age * .182f);
         w = add(w, mul(cross(w, normal), .65f * (rnd() - .5f)));
       }
-      if (awn && !j)
+      if ((awn || bloom) && !j)
         w = mul(w, .44f);
       P thin = mul(w, .64f - .108f * curl);
       if (curl > 0) {
@@ -975,10 +1001,15 @@ static void plant(int id, int batch) {
       leaf(add(mid, thin), nearSide, l * .42f);
       leaf(tip, sun, l);
     }
+    if (bloom || awn)
+      stem->stalk = dot(normal, t3_vec3_sub(xyz[stem->first + 8], base));
+    if (bloom) {
+      stem->blossom = bloom;
+      corolla(stem, bloom, normal, forward, transmission);
+    }
     if (awn) {
       // A breaking panicle catches the low sun. Keep the stem and
       // spikelets in one wind sample so they stay joined as it bends.
-      GrassStem *stem = &stems[slot][stemCount[slot] - 1];
       unsigned saved = seed;
       P start = xyz[stem->first + 8];
       float flex = bend[stem->first + 8];
@@ -996,7 +1027,7 @@ static void plant(int id, int batch) {
       leaf(add(start, mul(u, .0013f)), lit(husk, .38f), flex);
       leaf(t3_vec3_sub(start, mul(u, .0013f)), lit(husk, .6f), flex);
       leaf(tip, husk, flex);
-      stem->spikelets = (uint8_t)(3 + 3 * count);
+      stem->headVertices = (uint8_t)(3 + 3 * count);
       for (int k = 0; k < count; k++) {
         float f = (k + .62f * rnd()) / count;
         float angle = yaw + 2.4f * k + .39f * (rnd() - .5f);
@@ -1178,7 +1209,7 @@ static void patch(int id) {
   flexed[slot] = false;
   stemCount[slot] = stemCount[PATCHES];
   memcpy(stems[slot], stems[PATCHES], stemCount[slot] * sizeof(GrassStem));
-  storeMeadow(&detail[slot]);
+  storeMeadow(&detail[slot], MAXV);
   finishStrip(id, slot);
   seepStrip(id, slot);
   tyrePrint(id, slot);
@@ -1608,6 +1639,7 @@ static void view(void) {
     memset(detail, 0, sizeof detail);
     memset(meadow, 0, sizeof meadow);
     memset(rough, 0, sizeof rough);
+    memset(brush, 0, sizeof brush);
     memset(hay, 0, sizeof hay);
     cw_surface_set(sward, "sbsward", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
     memset(seep, 0, sizeof seep);

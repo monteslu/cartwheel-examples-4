@@ -17,7 +17,8 @@
 // CONTROL that must fail: a copy of the first cart with its manifest set to
 // another version.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -68,39 +69,37 @@ function checkDir(d, names, want) {
 const [problems, lines, versions] = checkDir(dir, games, expect);
 lines.forEach((l) => console.log(l));
 problems.forEach(fail);
-// CONTROL: a copy of the first cart whose manifest says another version must be caught
+// Both controls can use the same copy if the manifest change happens last.
+// A cart can be hundreds of MiB. Isolate concurrent checks and always clean up.
 const first = versions.find(([, v]) => v !== null);
 if (first) {
-  const ctl = join(ROOT, 'out', 'cart-version-control');
-  rmSync(ctl, { recursive: true, force: true });
-  mkdirSync(ctl, { recursive: true });
-  copyFileSync(join(dir, first[0]), join(ctl, first[0]));
-  const m = JSON.parse(spawnSync('unzip', ['-p', join(ctl, first[0]), 'manifest.json'], { encoding: 'utf8' }).stdout);
-  m.version = `${expect}-control`;
-  writeFileSync(join(ctl, 'manifest.json'), JSON.stringify(m, null, 2));
-  const z = spawnSync('zip', ['-q', first[0], 'manifest.json'], { cwd: ctl, encoding: 'utf8' });
-  const r = spawnSync('unzip', ['-p', join(ctl, first[0]), 'manifest.json'], { encoding: 'utf8' });
-  const got = r.status === 0 ? JSON.parse(r.stdout).version : null;
-  if (z.status !== 0) fail(`CONTROL: could not rewrite the copy's manifest (${z.stderr})`);
-  else if (got === expect) fail(`CONTROL: ${first[0]} with its manifest set to ${m.version} passed`);
-  else console.log(`ok   CONTROL: ${first[0]} with its manifest set to ${got} is caught`);
-}
+  const scratch = mkdtempSync(join(tmpdir(), 'cart-version-'));
+  try {
+    copyFileSync(join(dir, first[0]), join(scratch, first[0]), constants.COPYFILE_FICLONE);
+    // SELF-TEST: ignore save and temporary files, catch an unversioned package.
+    writeFileSync(join(scratch, `${first[0]}.sav`), 'save data');
+    writeFileSync(join(scratch, `${first[0]}.tmp`), 'partial');
+    const [p1] = checkDir(scratch, [], first[1]);
+    if (p1.length) fail(`SELF-TEST: a cart with a .wasc.sav and a .tmp beside it failed: ${p1.join('; ')}`);
+    else console.log('ok   SELF-TEST: a .wasc.sav and a .tmp beside the carts are ignored');
+    writeFileSync(join(scratch, 'game-0.0.0-linux-x64.tar.gz'), '');
+    const [p2] = checkDir(scratch, [], first[1]);
+    if (p2.length !== 1) fail(`SELF-TEST: a package without the version gave ${p2.length} problems, not 1`);
+    else console.log('ok   SELF-TEST: a package whose name lacks the version is caught');
 
-// SELF-TEST: leftovers beside the carts are ignored; a package without the version is not
-if (first) {
-  const st = join(ROOT, 'out', 'cart-version-selftest');
-  rmSync(st, { recursive: true, force: true });
-  mkdirSync(st, { recursive: true });
-  copyFileSync(join(dir, first[0]), join(st, first[0]));
-  writeFileSync(join(st, `${first[0]}.sav`), 'save data');
-  writeFileSync(join(st, `${first[0]}.tmp`), 'partial');
-  const [p1] = checkDir(st, [], first[1]);
-  if (p1.length) fail(`SELF-TEST: a cart with a .wasc.sav and a .tmp beside it failed: ${p1.join('; ')}`);
-  else console.log('ok   SELF-TEST: a .wasc.sav and a .tmp beside the carts are ignored');
-  writeFileSync(join(st, 'game-0.0.0-linux-x64.tar.gz'), '');
-  const [p2] = checkDir(st, [], first[1]);
-  if (p2.length !== 1) fail(`SELF-TEST: a package without the version gave ${p2.length} problems, not 1`);
-  else console.log('ok   SELF-TEST: a package whose name lacks the version is caught');
+    // CONTROL: a copy of the first cart with another version must fail.
+    const m = JSON.parse(spawnSync('unzip', ['-p', join(scratch, first[0]), 'manifest.json'], { encoding: 'utf8' }).stdout);
+    m.version = `${expect}-control`;
+    writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(m, null, 2));
+    const z = spawnSync('zip', ['-q', first[0], 'manifest.json'], { cwd: scratch, encoding: 'utf8' });
+    const r = spawnSync('unzip', ['-p', join(scratch, first[0]), 'manifest.json'], { encoding: 'utf8' });
+    const got = r.status === 0 ? JSON.parse(r.stdout).version : null;
+    if (z.status !== 0) fail(`CONTROL: could not rewrite the copy's manifest (${z.stderr})`);
+    else if (got === expect) fail(`CONTROL: ${first[0]} with its manifest set to ${m.version} passed`);
+    else console.log(`ok   CONTROL: ${first[0]} with its manifest set to ${got} is caught`);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 console.log(failed ? `${failed} failed` : `cart version: every cart is ${expect}`);

@@ -1,6 +1,6 @@
 import { image, random } from './fsair.mjs';
 export const name = 'fscoast';
-export const params = { panorama:image, grain:random, sun:'vec3', seconds:'float',
+export const params = { panorama:image, grain:random, sun:'vec3', seconds:'float', squall:'vec2',
   reflection:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false}, horizon:'vec2', packet:'vec2' };
 
 // The sea is a horizontal plane 138 m below the summit. Intersect it
@@ -31,7 +31,7 @@ export function surface({ TSL, p, caster }) {
   // Wind streaks cross the unseen part of the sky. Project them onto a
   // cloud deck, compacting the distant bands into the marine inversion.
   const weather = ray.xz.div(max(.087,ray.y.add(.087))).toVar();
-  const wind = vec2(t.mul(.00361),t.mul(-.00136));
+  const wind = vec2(t.mul(.00361),t.mul(-.00136)).mul(p.squall.x.mul(4.6).add(1));
   const stretch = vec2(weather.x.sub(weather.y.mul(.41)),weather.y.add(weather.x.mul(.31)));
   const bank = field(stretch.mul(vec2(.71,1.44)).add(wind));
   const rift = field(stretch.mul(vec2(2.31,4.23)).add(wind.mul(3.5)).add(bank.zw.mul(.912)));
@@ -46,7 +46,26 @@ export function surface({ TSL, p, caster }) {
   const litEdge = vec3(.334,.143,.071).mul(density).mul(edge).mul(bank.b.mul(1.131).add(.91));
   const beyond = scud.add(litEdge);
   const corona = light.mul(pow(halo,343)).mul(.23).add(light.mul(pow(halo,2670)).mul(.48));
-  const sky = beyond.mul(vec3(1,.972,.942)).add(corona);
+  const orange = beyond.mul(vec3(1,.972,.942)).add(corona);
+  // A break in the storm lights the water beyond the headlands.
+  // Distant rain curves away under the deck and softens the shore.
+  const rag = bank.g.mul(.917).add(rift.a.mul(.488)).add(veil.r.mul(.149)).add(whorl.g.mul(.097));
+  const squallLine = smoothstep(.013,.199,ray.y.add(rag.mul(.104)).sub(golden.mul(.034)));
+  const upper = mix(vec3(.034,.056,.103),vec3(.187,.231,.277),
+    clamp(bronze.mul(.723).add(.419).add(edge.mul(.093)),0,1));
+  const glimmer = smoothstep(.174,.932,halo).mul(halo).mul(golden);
+  const sill = mix(vec3(.129,.212,.301),vec3(.757,.523,.343),glimmer);
+  const rainFront = field(vec2(ray.x.mul(12.3).sub(ray.z.mul(11.8)).add(t.mul(.092)),
+    ray.z.mul(6.6).add(ray.x.mul(9.7)).sub(t.mul(.03))).add(veil.yz.mul(.183)));
+  const streak = field(vec2(ray.x.mul(54.9).sub(ray.z.mul(68)),ray.x.mul(31.72)
+    .add(ray.z.mul(87.62))).add(t.mul(.397)).add(rainFront.yz.mul(2.1)));
+  const squallShade = rainFront.y.mul(.331).add(streak.g.mul(.079)).add(whorl.z.mul(.027));
+  const distant = mix(vec3(.107,.154,.197),vec3(.288,.276,.254),golden).mul(squallShade.add(1));
+  const fringe = vec3(.151,.173,.203).mul(edge.mul(.53).add(rag.mul(.461)).add(.106));
+  const edgeLight = sill.add(fringe).add(vec3(1,.708,.414).mul(pow(halo,212)).mul(.616));
+  const scowl = mix(distant,mix(edgeLight,upper,squallLine),
+    smoothstep(-.003,.076,ray.y.add(squallShade.mul(.122))));
+  const sky = mix(orange,scowl,p.squall.x);
   const range = min(8400, cameraPosition.y.add(138).div(max(.002,ray.y.negate())));
   const q = cameraPosition.xz.add(ray.xz.mul(range)).toVar();
   const drift = vec2(t.mul(.81),t.mul(-.37));
@@ -120,7 +139,13 @@ export function surface({ TSL, p, caster }) {
     .mul(smoothstep(-5,14,jet)).mul(smoothstep(0,173,jet).oneMinus());
   const froth=clamp(arms.mul(.817).add(foam),0,1).mul(clamp(flicker.mul(1.23).add(.681),.179,.97));
   const breaking=mix(vec3(.403,.391,.463),vec3(.693,.43,.29),golden);
-  const water=mix(body,breaking,froth);
+  const silverlight=mix(lagoon.mul(.776),vec3(.119,.16,.198),rim);
+  const rough=sliver.mul(.601).add(roll.mul(.534)).add(.816);
+  const open=silverlight.mul(rough).add(vec3(.601,.629,.65).mul(broad).mul(1.124))
+    .add(vec3(.396,.324,.251).mul(sheen).mul(shortWave.add(.233)));
+  const comb=smoothstep(.34,.724,crest).mul(cap).mul(.687);
+  const gale=mix(open,vec3(.371,.49,.531),clamp(comb.add(froth),0,1));
+  const water=mix(mix(body,breaking,froth),gale,p.squall.x);
 
 
   // A camera at the mirrored eye projects the actual town, breakwater
@@ -144,6 +169,8 @@ export function surface({ TSL, p, caster }) {
   const mist = mix(vec3(.241,.164,.214),vec3(.569,.229,.139),golden);
   // At grazing angles the capped water intersection becomes a curtain
   // of vertical streaks. All detail merges into the air before the cap.
-  const ocean = mix(harbour,mist,smoothstep(840,7430,range));
+  const dry = mix(harbour,mist,smoothstep(840,7430,range));
+  const capHaze = smoothstep(588,7190,range).mul(.842).add(smoothstep(371,1913,range).mul(.158));
+  const ocean=mix(dry,mix(harbour,distant,capHaze),p.squall.x);
   return { output: vec4(mix(ocean,sky,smoothstep(-.006,0,ray.y)),1) };
 }

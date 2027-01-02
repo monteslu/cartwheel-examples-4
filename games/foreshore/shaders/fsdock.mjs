@@ -67,6 +67,8 @@ export function surface(ctx) {
   const out=point.x.greaterThan(502);
   const reach=length(point.xz.sub(cameraPosition.xz));
   const coast=mix(hull.add(lamp),vec3(.153,.139,.193),smoothstep(430,2710,reach).mul(.596).add(.184));
-  const fleet=select(out,coast,harbour.rgb);
+  const squall=mix(hull.mul(vec3(.63,.86,1.17)).add(lamp.mul(1.412)),vec3(.119,.171,.216),
+    smoothstep(215,2307,reach).mul(.716).add(.168));
+  const fleet=select(out,mix(coast,squall,p.squall.x),harbour.rgb);
   return {output:vec4(fleet,p.haze)};
 }

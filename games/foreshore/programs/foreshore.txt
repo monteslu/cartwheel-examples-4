@@ -31,6 +31,7 @@ lambert+ds+l0000+xfsboard
 lambert+trans+ds+l0000+xfsboard
 # extend: ../shaders/fsfrond.mjs
 lambert+ds+l0000+xfsfrond
+lambert+trans+ds+l0000+xfsfrond
 # extend: ../shaders/fsdapple.mjs
 lambert+ds+l0000+xfsdapple
 # extend: ../shaders/fsshelf.mjs
@@ -40,3 +41,5 @@ lambert+ds+l0000+xfszinc
 # extend: ../shaders/fsdock.mjs
 lambert+ds+l0000+xfsdock
 lambert+trans+ds+l0000+xfsdock
+# extend: ../shaders/fsdrizzle.mjs
+lambert+trans+ds+l0000+xfsdrizzle

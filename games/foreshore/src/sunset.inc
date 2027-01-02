@@ -1,7 +1,7 @@
 // The panorama's sun is 34 degrees east of north and five degrees
 // above the horizon. Keep the shadow, rim light and sea aligned with it.
 #include "cartwheel/surface.h"
-static t3_material *foliage, *dapple, *steel;
+static t3_material *foliage, *grove, *dapple, *steel;
 static t3_material *sea, *seal, *silhouette, *terrainPaint, *carPaint, *carWindow;
 static t3_render_target *surround, *reflection;
 static t3_camera *mirrorEye;
@@ -42,8 +42,8 @@ static void beam(const char *name, t3_material *material) {
   {"bulb", CW_SURFACE_VEC4}, {"forward", CW_SURFACE_VEC3}, { "lateral", CW_SURFACE_VEC3 }
 #define BEAM_PARAMS                                                                                          \
   {"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}, {"crossU", CW_SURFACE_VEC3},                       \
-      {"crossV", CW_SURFACE_VEC3}, {                                                                         \
-    "depths", CW_SURFACE_TEXTURE                                                                             \
+      {"crossV", CW_SURFACE_VEC3}, {"depths", CW_SURFACE_TEXTURE}, {                                         \
+    "squall", CW_SURFACE_VEC2                                                                                \
   }
 static void sunset(void) {
   sun = unit(PT(.555f, .08f, -.83f));
@@ -69,7 +69,7 @@ static void sunset(void) {
   static const cw_surface_param skyParams[] = {
       {"panorama", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},      {"sun", CW_SURFACE_VEC3},
       {"seconds", CW_SURFACE_FLOAT},    {"reflection", CW_SURFACE_TEXTURE}, {"horizon", CW_SURFACE_VEC2},
-      {"packet", CW_SURFACE_VEC2}};
+      {"packet", CW_SURFACE_VEC2},      {"squall", CW_SURFACE_VEC2}};
   t3_render_target_options wave = t3_render_target_options_default();
   wave.type = T3_HALF_FLOAT_TYPE;
   reflection = t3_render_target_new(1024, 512, &wave);
@@ -96,11 +96,17 @@ static void sunset(void) {
                                                 {"blueRear", CW_SURFACE_VEC4},
                                                 {"tracks", CW_SURFACE_TEXTURE},
                                                 {"echo", CW_SURFACE_VEC4},
-                                                {"bluePalm", CW_SURFACE_VEC2}};
+                                                {"bluePalm", CW_SURFACE_VEC2},
+                                                {"puddleEye", CW_SURFACE_VEC4},
+                                                {"puddleR", CW_SURFACE_VEC3},
+                                                {"puddleU", CW_SURFACE_VEC3},
+                                                {"puddleF", CW_SURFACE_VEC3},
+                                                {"puddle", CW_SURFACE_TEXTURE}};
   seal = layer("fsseal", roadParams, sizeof roadParams / sizeof *roadParams);
   cw_res_texture(surface[ROAD])->anisotropy = 12;
   cw_surface_set_texture(seal, "fsseal", "aggregate", cw_res_texture(surface[ROAD]));
   cw_surface_set_texture(seal, "fsseal", "grain", grain);
+  cw_surface_set_texture(seal, "fsseal", "puddle", grain);
   tracks = newTracks();
   cw_surface_set_texture(seal, "fsseal", "tracks", tracks);
   beam("fsseal", seal);
@@ -118,12 +124,21 @@ static void sunset(void) {
   cw_surface_set_texture(terrainPaint, "fsbank", "grain", grain);
   beam("fsbank", terrainPaint);
   static const cw_surface_param frondParams[] = {
-      {"atlas", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE}, BEAM_PARAMS};
+      {"atlas", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE}, BEAM_PARAMS, {"haze", CW_SURFACE_FLOAT}};
   foliage = layer("fsfrond", frondParams, sizeof frondParams / sizeof *frondParams);
   cw_res_texture(surface[FLORA])->anisotropy = 8;
-  cw_surface_set_texture(foliage, "fsfrond", "atlas", cw_res_texture(surface[FLORA]));
-  cw_surface_set_texture(foliage, "fsfrond", "grain", grain);
-  beam("fsfrond", foliage);
+  grove = t3_mesh_lambert_material_new(0xffffff);
+  grove->side = T3_DOUBLE_SIDE;
+  grove->fog = false;
+  if (!cw_surface_apply(grove, "fsfrond"))
+    CW_FATAL("Cannot apply harbour grove material");
+  for (int i = 0; i < 2; i++) {
+    t3_material *trees = i ? grove : foliage;
+    cw_surface_set_texture(trees, "fsfrond", "atlas", cw_res_texture(surface[FLORA]));
+    cw_surface_set_texture(trees, "fsfrond", "grain", grain);
+    cw_surface_set_float(trees, "fsfrond", "haze", 1);
+    beam("fsfrond", trees);
+  }
   static const cw_surface_param leafParams[] = {
       {"atlas", CW_SURFACE_TEXTURE}, {"sun", CW_SURFACE_VEC3}, {"lightAt", CW_SURFACE_VEC3}};
   dapple = layer("fsdapple", leafParams, 3);
@@ -205,6 +220,8 @@ static void clearSunset(void) {
   cw_surface_remove(sea, "fscoast");
   cw_surface_remove(silhouette, "fsshadow");
   cw_surface_remove(foliage, "fsfrond");
+  cw_surface_remove(grove, "fsfrond");
+  t3_release(grove);
   cw_surface_remove(dapple, "fsdapple");
   t3_release(foliage);
   t3_release(dapple);

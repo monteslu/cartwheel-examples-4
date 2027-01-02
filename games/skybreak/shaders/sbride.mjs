@@ -153,6 +153,16 @@ export function material(ctx, moving, shade) {
   const nap = grit.x.mul(.22).add(weave.z.mul(.48)).add(fleck.w.mul(.137)).mul(thread);
   const gritMask = smoothstep(.31, .49, grit.w.add(fleck.y.mul(.38)));
   const dust = vec3(.039, .029, .018).mul(gritMask).mul(fleck.z.add(.52)).mul(pigment.g.add(.17));
-  const coated = basePaint.mul(nap.add(1)).add(glancing).add(spec).add(dust);
+  // Short fabric fibres catch grazing light before it reaches the dye.
+  // Keep the glancing lobe separate from the shadow in the knit. On a
+  // backlit sleeve this picks up the sky and a thin warm line of sun.
+  const edge = smoothstep(.15, .91, TSL.abs(dot(bodyNormal, eye))).oneMinus();
+  const fibres = thread.mul(edge.mul(edge)).mul(pigment.g.mul(.38).add(.51))
+    .mul(weave.x.mul(.22).add(fleck.z.mul(.19)).add(1));
+  const fill = mix(vec3(.109,.132,.061),p.sky.mul(1.32),sky);
+  const spill = fill.mul(.198).add(p.beam.mul(direct)
+    .mul(smoothstep(-.24,.36,cosine)).mul(.146));
+  const coated = basePaint.mul(nap.add(1)).add(glancing).add(spec).add(dust)
+    .add(spill.mul(fibres));
   return { position: rig.position, output: vec4(mix(coated, lens, glass), 1) };
 }

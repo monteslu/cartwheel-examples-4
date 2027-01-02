@@ -2,7 +2,7 @@ import { image, random, air } from './fsair.mjs';
 import { sunlight, lighting } from './fsshadow.mjs';
 
 export const name = 'fsfrond';
-export const params = { atlas:image, grain:random, ...lighting };
+export const params = { atlas:image, grain:random, ...lighting, haze:'float' };
 
 export function surface(ctx) {
   const { TSL,p,caster } = ctx;
@@ -29,7 +29,7 @@ export function surface(ctx) {
     const surface = dye.mul(bounce.add(warmth)).mul(autumn);
     const color = air(ctx,surface).output.toVar();
     If(leaves.a.add(trunk).lessThan(.368),() => { Discard(); });
-    return color;
+    return TSL.vec4(color.rgb,p.haze);
   });
   return { output:finish() };
 }

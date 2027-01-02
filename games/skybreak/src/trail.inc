@@ -273,6 +273,7 @@ static float cornerLoad(const Ride *r, Gradient slope) {
 #include "manual.inc"
 #include "sweep.inc"
 #include "berm.inc"
+#include "transfer.inc"
 #include "edge.inc"
 // Use the time to actual wheel contact from rollTrail. A short ripple
 // under the tyres or the last few feet of a long fall cannot start a flip.
@@ -369,13 +370,20 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   slide -= uphill * 52 * fmaxf(0, offset - fminf(2.17f, edge(k, s) - .43f));
   float damp = air ? 1.9f : brake ? 5.53f : 4.15f;
   damp *= 1 - .51f * lock;
-  r->slide += ((air ? .22f : grip) * slide - damp * r->slide) / 60;
+  if (air && r->transfer.flight) {
+    // In flight a rider can trim the line, but can't steer on the bank
+    // or be pulled back to the rut by a tyre that's off the ground.
+    r->slide += (1.48f * steer - .71f * r->slide) / 60;
+  } else
+    r->slide += ((air ? .22f : grip) * slide - damp * r->slide) / 60;
   if (!air && !grip)
     r->slide = 0;
   r->x += r->slide / 60;
   float rise = bankRise(s, uphill * r->x);
   if (!air && bank > 0)
     w->speed = sqrtf(fmaxf(0, w->speed * w->speed - 19.62f * (rise - bankRise(s, offset))));
+  bool launch = jump && (r->crouch || r->berm.ready) && !brake && lock <= .08f && uphill * steer < .18f &&
+                canTransfer(r) && rise >= .2f && uphill * r->slide < .84f;
   pumpBerm(r, rise, uphill * steer, air || brake || jump || r->rear || lock > .08f);
   float rough = ease(fminf(fabsf(r->x), fabsf(r->x - fork)), .42f, 1.4f);
   float drive = trailDrive(r, slope, pedal && !r->rear, brake, rough);
@@ -387,6 +395,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   if (k == CROWNLINE)
     pop *= 1 + .43f * spurTurn(s, 42, 8) * (1 - .86f * ease(w->speed, 11, 15));
   float hop = jump && !air && !brake ? pop * slope.forward * ease(w->speed, .85f, 5.4f) : 0;
+  if (launch)
+    hop = transferOff(r, rise, face);
   if (!air) {
     r->takeoff = s;
     r->takeoffRun = courseRun(k, s);
@@ -404,7 +414,11 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   }
   bool cleanTouch = false;
   int entry = MANUAL;
+  // The flight solver measures from the centre line. Draw the bike
+  // relative to the bank under it until it has crossed the slope.
   r->height = w->height;
+  if (r->transfer.flight && w->airTicks)
+    r->height = fmaxf(.001f, w->height - bankRise(r->s, uphill * r->x));
   r->lift = 0;
   if (w->airTicks) {
     Gradient exit = trailSlope(k, r->s);
@@ -490,6 +504,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
   else if (r->s >= length(k))
     r->phase = FIRST;
   crossNotch(r, s, approachX, air, cleanTouch);
+  rideOut(r, uphill * steer, brake, cleanTouch);
   runEdge(r, distance, uphill * steer, clearance,
           air || w->airTicks || brake || jump || r->rear || r->washout || lock > .08f);
   r->fastest = fmaxf(r->fastest, w->speed);

@@ -2,11 +2,61 @@
 // exposed turf. Each plant follows the exact triangle under the root.
 // Flex comes from the local distance along the stem, keeping the spine
 // and the leaflets attached even as the gust crosses them.
+// A pinna has a raised spine, two folded sides and a tapering end.
+// The first and last spans are triangles. Two inner spans are quads.
+enum {
+  PINNA_STEPS = 4,
+  PINNA_VERTS = 2 * 3 * (2 * PINNA_STEPS - 2),
+  FROND_VERTS = 12 * (6 + 2 * PINNA_VERTS),
+  BRUSH_VERTS = 70000
+};
+_Static_assert(BRUSH_VERTS <= MAXV, "Upload understory from the shared vertex array");
+static void pinna(P root, P to, P axis, P up, float width, float length, float flex, Tint tone, float curl,
+                  float age) {
+  P prev = root, lips[2] = {root, root};
+  float last = flex;
+  Tint rib = lit(tone, .79f), rim[2] = {rib, rib};
+  float open = .75f + .37f * age;
+  for (int k = 1; k <= PINNA_STEPS; k++) {
+    float t = k / (float)PINNA_STEPS;
+    float arch = t * (1 - t);
+    float height = .55f * arch - .19f * t * t * (.29f + age);
+    P centre = add(root, add(mul(to, t * length), mul(up, height * length)));
+    centre = add(centre, mul(axis, 1.33f * arch * width * curl));
+    float bend = flex + .41f * t * length;
+    Tint vein = lit(tone, .87f + .52f * t);
+    for (int i = 0; i < 2; i++) {
+      int sign = 2 * i - 1;
+      // A different curl on each half keeps a long, bright edge on
+      // the side facing the sky and a cooler underside on the other.
+      float breadth = width * 4 * arch * (1.22f - .42f * t) * (1 + .2f * sign * curl);
+      P edge = add(centre, mul(add(mul(axis, sign * open), mul(up, -.34f + sign * curl * (.37f - .95f * t))),
+                               breadth));
+      edge = add(edge, mul(to, breadth * (.24f - .35f * age)));
+      Tint margin = lit(tone, (i ? .55f : .77f) + .26f * t + .14f * curl * sign);
+      if (k > 1) {
+        leaf(prev, rib, last);
+        leaf(lips[i], rim[i], last);
+        leaf(centre, vein, bend);
+      }
+      if (k < PINNA_STEPS) {
+        leaf(lips[i], rim[i], last);
+        leaf(edge, margin, bend);
+        leaf(centre, vein, bend);
+      }
+      lips[i] = edge;
+      rim[i] = margin;
+    }
+    prev = centre;
+    last = bend;
+    rib = vein;
+  }
+}
 static void fern(Footing at, float length, float beam, Tint tips) {
   int fronds = 4 + (int)(4 * rnd());
   float start = rnd() * 6.283185f;
   P up = unit(add(at.normal, PT(0, .71f, 0)));
-  for (int i = 0; i < fronds && n < MAXV - 372; i++) {
+  for (int i = 0; i < fronds && n <= BRUSH_VERTS - FROND_VERTS; i++) {
     float angle = start + i * 2.399963f + .61f * (rnd() - .5f);
     P out = add(mul(at.across, cosf(angle)), mul(at.uphill, sinf(angle)));
     P side = unit(cross(up, out));
@@ -39,18 +89,9 @@ static void fern(Footing at, float length, float beam, Tint tips) {
           float width = l * (.17f + .1f * rnd());
           P to =
               add(mul(side, (float)sign), add(mul(axis, .23f + t * .37f), mul(up, .22f + sign * twist * t)));
-          P tip = add(end, mul(to, l));
-          P mid = add(add(end, mul(to, l * .46f)), mul(up, .17f * l));
-          P along = mul(axis, width);
-          P left = add(mid, along), right = t3_vec3_sub(mid, along);
-          float knee = flex + .22f * l;
-          Tint litFace = lit(tone, .78f + .55f * rnd()), gold = lit(litFace, 1.27f);
-          leaf(end, tone, flex);
-          leaf(left, litFace, knee);
-          leaf(right, lit(litFace, .68f), knee);
-          leaf(right, lit(litFace, .68f), knee);
-          leaf(left, litFace, knee);
-          leaf(tip, gold, flex + .38f * l);
+          float age = rnd();
+          Tint face = lit(tone, .78f + .55f * age);
+          pinna(end, to, axis, up, width, l, flex, face, sign * twist + .27f * (age - .5f), age);
         }
       }
       prev = end;
@@ -74,7 +115,7 @@ static void dock(Footing at, float size, float beam, Tint tips) {
   P up = unit(add(at.normal, PT(0, .52f, 0)));
   P push = add(mul(at.across, lean), mul(at.uphill, .41f * (rnd() - .52f)));
   Tint hue = blendSun(tips, t3_color_hex(0x446e38), .36f + .57f * kind);
-  for (int j = 0; j < count && n < MAXV - DOCK_ROWS * 12; j++) {
+  for (int j = 0; j < count && n <= BRUSH_VERTS - DOCK_ROWS * 12; j++) {
     float t = (j + rnd()) / count;
     float yaw = start + 2.39f * j + (rnd() - .5f) * 1.53f;
     P axis = add(mul(at.across, cosf(yaw)), mul(at.uphill, sinf(yaw)));
@@ -157,8 +198,8 @@ static void undergrowth(int id, bool draw) {
     float size = shade ? .38f + .43f * rnd() : .17f + .28f * rnd();
     // Reserve the same worst case for the soil impression and the
     // leaf mesh so we never cast a shadow for a plant we cannot draw.
-    budget += shade ? 7 * 12 * 18 : DOCK_LEAVES * DOCK_ROWS * 12;
-    if (budget > 16384)
+    budget += shade ? 7 * FROND_VERTS : DOCK_LEAVES * DOCK_ROWS * 12;
+    if (budget > BRUSH_VERTS)
       break;
     float beam = cloudCover(at.base);
     if (!draw) {

@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 enum { TITLE, RIDING, WON, BEATEN, SHOULDER, TRAFFIC };
-enum { OPEN, PRO, CRUISE, SLALOM, CLASSES };
+enum { OPEN, PRO, CRUISE, SLALOM, SQUALL, CLASSES };
 enum { FINISH = 1120, CARS = 7 };
 enum { NONE, TOW, OVERTAKE, CLOSE, EXIT, SAVED, THROUGH, CENTRE, WIDE };
 enum { GATES = 16, MISSED_TICKS = 150, GOLD_TICKS = 43 * 60, SILVER_TICKS = 49 * 60, BRONZE_TICKS = 58 * 60 };
@@ -39,6 +39,8 @@ float road(float s);
 float grade(float s);
 float heading(float s);
 float curve(float s);
+float runoff(float s, float x);
+float wetGrip(const Race *r);
 float lane(int car);
 float traffic(int car, int tick);
 void start(Race *race);

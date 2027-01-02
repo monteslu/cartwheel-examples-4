@@ -1,4 +1,4 @@
-import { air, random, image } from './fsair.mjs';
+import { air, random, image, canopy } from './fsair.mjs';
 import { sunlight, lighting } from './fsshadow.mjs';
 import { lamps, lowBeams } from './fslamps.mjs';
 export const name = 'fsleathers';
@@ -146,8 +146,9 @@ export function surface(ctx) {
   const ray = normal.mul(dot(normal,eye).mul(2)).sub(eye);
   const u = clamp(atan(ray.x,ray.z.negate()).mul(.298).add(.54),.001,.999);
   const v = clamp(atan(ray.y,max(.0001,length(ray.xz))).mul(-.529).add(.575),.001,.998);
-  const mirror = texture(p.panorama,vec2(u,v)).rgb.mul(mix(vec3(.335,.537,.659),vec3(.932,.779,.653),up));
-  const leatherSheen = mirror.mul(soft.add(sheen).mul(ambient));
+  const mirror = canopy(ctx,ray,texture(p.panorama,vec2(u,v)).rgb.mul(mix(vec3(.335,.537,.659),vec3(.932,.779,.653),up)));
+  const rain = p.squall.x.mul(coat).mul(rim.mul(.268).add(.061)).mul(up.mul(.753).add(.247));
+  const leatherSheen = mirror.mul(soft.add(sheen).add(rain).mul(ambient));
   const coated = mix(body.add(leatherSheen),mirror,glass.mul(.837).add(shell.mul(.104)));
   const street = lowBeams(ctx,normal,eye,dye,gloss.mul(.718).add(.114));
   const out=air(ctx,coated.add(spec).add(flare.add(street).mul(ambient)));

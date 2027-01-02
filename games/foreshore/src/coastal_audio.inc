@@ -1,6 +1,6 @@
 // Road contact, the rush of the air, a passing engine and the growl
 // of a wheel moving sideways have separate speed and pan controls.
-enum { WHEELS, AIRFLOW, SLIP, MOTOR, PASSBY, SURF, KICK, HIT, SNAP, TIMER, SOURCES };
+enum { WHEELS, AIRFLOW, SLIP, MOTOR, PASSBY, SURF, KICK, HIT, SNAP, TIMER, RAIN_L, RAIN_R, WASH, SOURCES };
 static cw_voice sound[SOURCES];
 static cw_voice rivalWheels, rivalSlip;
 static float riderPan, riderGain;
@@ -8,12 +8,13 @@ static cw_sound sample[SOURCES];
 static float motorPitch;
 static cw_sound sampleFoley(int source) {
   enum { RATE = 24000, JOIN = 1200 };
-  bool loop = source < KICK;
+  bool loop = source < KICK || source >= RAIN_L;
   int n = loop ? RATE * 3 + source * 2311 : source == HIT ? 18132 : 6529;
   float *pcm = malloc(n * sizeof *pcm);
   if (!pcm)
     CW_FATAL("Cannot allocate Foreshore sound");
   float body = 0, bass = 0, air = 0, grit = 0, rush = 0, second = 0;
+  float tap = 0, angle = 0, note = 0, previous = 0;
   unsigned bits = 0x7612a18f ^ ((unsigned)source * 0x782fb59f);
   for (int i = 0; i < n + (loop ? JOIN : 0); i++) {
     bits ^= bits << 13;
@@ -69,6 +70,26 @@ static cw_sound sampleFoley(int source) {
       v = (.48f * (r - body) + .57f * sinf(phase * 782)) * expf(-64 * t) +
           .39f * sinf(phase * 247) * expf(-24 * t);
       break;
+    case RAIN_L:
+    case RAIN_R:
+      // Independently seeded sizzle on either side of the helmet.
+      // Let individual drops tick against the hard shell above it.
+      if (r > .9957f) {
+        tap = .085f + .226f * (r - .9957f) / .0043f;
+        note = .471f + fabsf(previous) * .814f;
+        angle = 0;
+      }
+      v = (air - body) * .412f + .116f * (r - air) + .637f * second;
+      v += tap * sinf(angle);
+      angle += note;
+      tap *= .962f;
+      previous = r;
+      break;
+    case WASH:
+      // The fine hiss follows the board across a pool. Broader
+      // bursts under it catch the water thrown up by passing tyres.
+      v = (1.37f * body + .206f * air + (r - air) * .157f) * (.678f + grit) + .618f * second;
+      break;
     }
     if (!loop)
       v *= ease((n - i) / 498.f);
@@ -88,7 +109,7 @@ static void setupAudio(void) {
   for (int k = 0; k < SOURCES; k++) {
     if (k != WHEELS)
       sample[k] = sampleFoley(k);
-    if (k < KICK) {
+    if (k < KICK || k >= RAIN_L) {
       sound[k] = cw_audio_play(sample[k], &(cw_play_desc){.loop = true, .volume = .001f});
       cw_voice_set_volume(sound[k], 0);
     }
@@ -164,6 +185,21 @@ static void foley(bool active) {
     }
   motorPitch += .124f * (pitch - motorPitch);
   float gain = ease((87 - fabsf(nearest)) / 71);
+  bool wet = active && (run->phase == TITLE ? chosen : run->mode) == SQUALL;
+  float ambience = wet ? riding ? .194f + .056f * wind : .136f : 0;
+  for (int k = RAIN_L; k <= RAIN_R; k++) {
+    cw_voice_set_pan(sound[k], k == RAIN_L ? -.69f : .69f);
+    cw_voice_set_volume(sound[k], ambience);
+    cw_voice_set_pitch(sound[k], rate * (k == RAIN_L ? .936f : 1.071f));
+  }
+  float spray = 0, surge = 0;
+  if (wet && riding) {
+    spray = runoff(run->s, run->x) * (.127f + .265f * wind + .161f * run->slide);
+    surge = .45f * ease((9 - fabsf(nearest)) / 8);
+  }
+  cw_voice_set_pan(sound[WASH], pan * surge / (.04f + surge + spray));
+  cw_voice_set_pitch(sound[WASH], rate * (.719f + .48f * wind));
+  cw_voice_set_volume(sound[WASH], spray + surge);
   cw_voice_set_pitch(sound[MOTOR], rate * (motorPitch));
   cw_voice_set_volume(sound[MOTOR], gain * (.076f + .257f * ease((32 - fabsf(nearest)) / 29)));
   cw_voice_set_pan(sound[MOTOR], pan);

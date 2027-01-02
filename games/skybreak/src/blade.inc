@@ -4,11 +4,11 @@ static t3_material *blades;
 static float bend[MAXV];
 static void makeBlades(void) {
   static const cw_surface_param params[] = {
-      {"sun", CW_SURFACE_VEC3},    {"wind", CW_SURFACE_FLOAT},   {"focus", CW_SURFACE_FLOAT},
-      {"axisU", CW_SURFACE_VEC3},  {"axisV", CW_SURFACE_VEC3},   {"player", CW_SURFACE_VEC4},
-      {"other", CW_SURFACE_VEC4},  {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE},
-      {"third", CW_SURFACE_VEC4},  {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},
-      {"gold", CW_SURFACE_TEXTURE}};
+      {"sun", CW_SURFACE_VEC3},     {"wind", CW_SURFACE_FLOAT},   {"focus", CW_SURFACE_FLOAT},
+      {"axisU", CW_SURFACE_VEC3},   {"axisV", CW_SURFACE_VEC3},   {"player", CW_SURFACE_VEC4},
+      {"other", CW_SURFACE_VEC4},   {"bike", CW_SURFACE_TEXTURE}, {"rival", CW_SURFACE_TEXTURE},
+      {"third", CW_SURFACE_VEC4},   {"fourth", CW_SURFACE_VEC4},  {"aqua", CW_SURFACE_TEXTURE},
+      {"gold", CW_SURFACE_TEXTURE}, {"toe", CW_SURFACE_VEC4},     {"heel", CW_SURFACE_VEC4}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbblade",
                                               .params = params,
                                               .param_count = sizeof params / sizeof params[0],
@@ -37,6 +37,15 @@ static void shadeMeadow(void) {
     cw_surface_set_float(parkMaterial, "sbcrown", "wind", seconds);
   cw_surface_set(blades, "sbblade", "axisU", (float[]){shadowX.x, shadowX.y, shadowX.z}, 3);
   cw_surface_set(blades, "sbblade", "axisV", (float[]){shadowY.x, shadowY.y, shadowY.z}, 3);
+  // The shadow map supplies a hard solar silhouette. The tyres and
+  // rider also occlude the sky even when a cloud covers the sun.
+  // Follow the sprung frame and front fork, including a manual.
+  P heel = add(player->position, t3_vec3_apply_quat(PT(0, 0, .433f), player->quaternion));
+  P toe = add(player->position, t3_vec3_apply_quat(PT(0, g.compression, -.799f), player->quaternion));
+  float pressure = g.fallTicks ? 0 : 1 - turnProgress(g.height / .54f);
+  float front = pressure * (1 - turnProgress(g.frontLift / .31f));
+  cw_surface_set(blades, "sbblade", "heel", (float[]){heel.x, heel.y, heel.z, pressure}, 4);
+  cw_surface_set(blades, "sbblade", "toe", (float[]){toe.x, toe.y, toe.z, front}, 4);
   const char *origins[FIELD] = {"other", "player", "third", "fourth"};
   for (int j = 0; j < FIELD; j++) {
     if (j >= riderCount) {
@@ -53,11 +62,13 @@ static void leaf(P a, Tint c, float flex) {
   vertex(a, c, 0, 0);
   bend[n - 1] = flex;
 }
-static void storeMeadow(t3_mesh **mesh) {
+static void storeMeadow(t3_mesh **mesh, int capacity) {
+  if (n > capacity)
+    CW_FATAL("Grass patch exceeds its vertex buffer");
   if (!*mesh) {
     t3_geometry *geo = t3_geometry_new();
-    t3_attribute *pos = t3_attribute_new(T3_FLOAT32, NULL, MAXV, 3);
-    t3_attribute *tint = t3_attribute_new(T3_FLOAT32, NULL, MAXV, 4);
+    t3_attribute *pos = t3_attribute_new(T3_FLOAT32, NULL, capacity, 3);
+    t3_attribute *tint = t3_attribute_new(T3_FLOAT32, NULL, capacity, 4);
     pos->usage = tint->usage = T3_DYNAMIC_DRAW;
     t3_geometry_set_attribute(geo, T3_ATTR_POSITION, pos);
     t3_geometry_set_named_attribute(geo, "plume", tint);

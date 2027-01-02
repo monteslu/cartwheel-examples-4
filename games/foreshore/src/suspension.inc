@@ -65,6 +65,7 @@ static void sedan(int i) {
   for (int sign = -1; sign <= 1; sign += 2)
     lamps(car, sign, .019f * car->style, true);
   material(AUTO);
+  mountBlades(i);
   for (int k = 0; k < 4; k++) {
     parent = wheel[i][k] = mount(cars[i], 0, 0, 0);
     tyre(k % 2 ? 1 : -1, 5 + car->style);
@@ -107,7 +108,7 @@ static void groundWheels(int i, bool active) {
     ahead = t3_vec3_transform_direction(PT(0, 0, 1), car);
     right = t3_vec3_transform_direction(PT(1, 0, 0), car);
   }
-  const char *receivers[] = {"fsseal", "fsleathers", "fsboard", "fszinc"};
+  const char *receivers[] = {"fsseal", "fsleathers", "fsboard", "fszinc", "fsdrizzle"};
   for (unsigned k = 0; k < sizeof receivers / sizeof *receivers; k++) {
     cw_surface_set_global(receivers[k], "bulb", (float[]){origin.x, origin.y, origin.z, width}, 4);
     direction(receivers[k], "forward", ahead);

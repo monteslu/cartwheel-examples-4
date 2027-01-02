@@ -61,7 +61,7 @@ static void cove(void) {
     memcpy(row, next, sizeof row);
   }
   // Windbreaks follow the protected slopes and thin out on the tip.
-  material(PINE);
+  material(GROVE);
   for (int i = 0; i < 2270; i++) {
     float x = -94 + 247 * rnd(), s = 1288 + 181 * rnd();
     float h = coveRidge(x, s);
@@ -70,11 +70,11 @@ static void cove(void) {
       continue;
     float crown = terrain(x * .128f + 1.5f, s * .104f);
     float size = 3.179f + 9.956f * rnd() + shelter * 3.542f + crown * 1.63f;
-    pine(quay(x, h - .243f * size, s), size);
+    ridgeFir(quay(x, h, s), size * .87f, false);
     for (int k = 0; k < 2; k++) {
       float dx = x + 5.17f * (rnd() - .5f), dz = s + 6.34f * (rnd() - .5f);
       float patch = 1.773f + 3.662f * rnd();
-      pine(quay(dx, coveRidge(dx, dz) - .318f * patch, dz), patch);
+      ridgeFir(quay(dx, coveRidge(dx, dz), dz), patch * .81f, false);
     }
   }
   material(MARINE);
