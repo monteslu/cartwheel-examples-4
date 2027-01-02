@@ -32,6 +32,12 @@ void startTrail(Ride *r) {
   r->rival = r->s + 5.2f / g.metres;
   r->rivalSpeed = r->speed;
 }
+static void followGround(Wheels *w, float *position, Gradient slope, float drive) {
+  float speed = w->speed;
+  w->speed = fmaxf(0, speed + (drive + 9.81f * slope.down) * (1.f / 60));
+  *position += .5f * (w->speed + speed) * (1.f / 60) / slope.metres;
+  w->pitch = 0;
+}
 // Integrate the flight in the vertical plane of the track. Acceleration
 // due to gravity is independent of the variable station spacing. Return
 // the closing speed normal to the hill when the tyres meet it.
@@ -50,10 +56,7 @@ static float stepTrail(Wheels *w, int k, float *position, Gradient slope, float 
       w->horizontal = fmaxf(.02f, v * slope.forward + hop * slope.down);
       w->vertical = -v * slope.down + hop * slope.forward;
     } else {
-      float acceleration = drive + 9.81f * slope.down;
-      w->speed = fmaxf(0, v + acceleration * dt);
-      *position += .5f * (w->speed + v) * dt / slope.metres;
-      w->pitch = 0;
+      followGround(w, position, slope, drive);
       return 0;
     }
   }
@@ -93,7 +96,10 @@ static float stepTrail(Wheels *w, int k, float *position, Gradient slope, float 
 // the flight once at takeoff. Pedals and brakes cannot change its range
 // after the wheels leave the ground. The bike can now follow the arc,
 // then align with the approaching ground before the fork compresses.
-static float rollTrail(Wheels *w, int k, float *s, Gradient slope, float drive, float hop) {
+static float rollTrail(Wheels *w, int k, float *s, Gradient slope, float drive,
+                       float hop, bool deepFork, float traverse) {
+  const Wheels before = *w;
+  float station = *s;
   float impact = stepTrail(w, k, s, slope, drive, hop);
   if (!w->airTicks) {
     w->span = 0;
@@ -102,12 +108,27 @@ static float rollTrail(Wheels *w, int k, float *s, Gradient slope, float drive, 
   if (w->airTicks == 1) {
     w->takeoff = *s;
     Wheels arc = *w;
-    float t = *s;
+    float t = *s, clearance = arc.height;
     while (arc.airTicks && arc.airTicks < 360) {
       stepTrail(&arc, k, &t, lineSlope(k, t, slope.line), 0, 0);
+      // When traversing the bank, rising ground can catch the
+      // wheels immediately even on a convex section of the rut.
+      if (deepFork && traverse && arc.airTicks == 2 &&
+          arc.height + ridgeRise(t, slope.line) < ridgeRise(t, slope.line + traverse / 60))
+        break;
+      clearance = fmaxf(clearance, arc.height);
       ++w->span;
     }
     ++w->span;
+    // On Sun Bowl the gradient changes under both tyres. Let the
+    // fork extend over a ripple, keeping steering and pedalling live.
+    // A deliberate hop always releases the bike from the bank.
+    if (deepFork && hop <= 0 && clearance < .086f) {
+      *s = station;
+      *w = before;
+      followGround(w, s, slope, drive);
+      return 0;
+    }
   }
   float align = ease(w->airTicks, 0, 10) * ease(w->span - w->airTicks, 0, 22);
   w->pitch *= align;
@@ -146,6 +167,7 @@ static float separation(const Ride *r);
 #include "breakaway.inc"
 #include "riverrun.inc"
 #include "speedtrap.inc"
+static float pumpLanding(float normalSpeed) { return fminf(.89f, normalSpeed * .19f); }
 static void guideTrail(Ride *r, float travel) {
   int k = r->route;
   float s = r->rival;
@@ -180,7 +202,8 @@ static void guideTrail(Ride *r, float travel) {
   // natural takeoff from the preceding shelf carry over the first lip.
   float hop = 0;
   if (k == CROWNLINE && r->guide.speed > 7.2f && s >= 42.5f && s - r->rivalSpeed / 60 < 42.5f)
-    hop = 4.4f * g.forward * (1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
+    hop = (r->river.open == UPPER_RIDGE ? 6.6f : 4.4f) * g.forward *
+          (1 - .65f * ease(r->guide.speed, 14.5f, 18.5f));
   if (k == CROWNLINE && !r->guide.airTicks && s > 526 && s < 556) {
     static const float lip[] = {526.12f, 534.74f, 554.84f};
     for (int i = 0; i < 3; ++i)
@@ -188,7 +211,16 @@ static void guideTrail(Ride *r, float travel) {
         hop = (i ? 3.84f : 3.27f) * g.forward * ease(r->guide.speed, 2.5f, 6.2f);
   }
   float drive = (r->duel.time || r->river.active) ? chasePace(r, g) : change - 9.81f * g.down;
-  rollTrail(&r->guide, k, &r->rival, g, drive, hop);
+  bool bowl = r->river.open == UPPER_RIDGE;
+  float impact = rollTrail(&r->guide, k, &r->rival, g, drive, hop, bowl, 0);
+  if (r->river.redPump)
+    --r->river.redPump;
+  // Red loads the landing below the first crest. The fork can
+  // return energy only when the bike is pointing down the hill.
+  if (bowl && impact > 0 && r->guide.takeoff > 40 && r->guide.takeoff < 46 && fabsf(r->duel.rate) < 2.6f) {
+    r->guide.speed += pumpLanding(impact);
+    r->river.redPump = 18;
+  }
   r->rivalSpeed = 60 * (r->rival - s);
   float pedal = 1 - ease(g.down, .024f, .43f);
   if ((r->river.rain || r->river.open) && (r->guide.speed > 12.4f || r->guide.airTicks)) {
@@ -465,7 +497,8 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     r->takeoffRun = courseRun(k, s);
   }
   int span = w->span;
-  float impact = rollTrail(w, k, &r->s, slope, drive, hop);
+  float impact = rollTrail(w, k, &r->s, slope, drive, hop, r->river.open == UPPER_RIDGE,
+                           r->slide);
   r->contactSpeed = impact;
   r->speed = (r->s - s) * 60;
   float distance = (r->s - s) * slope.metres;
@@ -532,7 +565,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       }
       entry = whipped ? (loaded ? WHIP_PUMP : WHIP) : loaded ? PUMP : MANUAL;
       if (loaded) {
-        w->speed += fminf(.89f, impact * .19f);
+        w->speed += pumpLanding(impact);
         r->pumped = 48;
         ++r->pumps;
       }

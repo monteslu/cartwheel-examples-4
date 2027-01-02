@@ -244,7 +244,9 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
     // Counter the bike with the torso. The helmet stays turned
     // towards the landing while the back wheel crosses the trail.
     turn += 8.6f * table;
-    roll -= 3.38f * table;
+    float counter = g.river.open == UPPER_RIDGE && g.guide.takeoff > 40 && g.guide.takeoff < 46
+                        ? 5.17f : 3.38f;
+    roll -= counter * table;
   }
 
   float tuck = rig == &rigs[1] ? turnProgress(g.frontLift / .83f) : 0;

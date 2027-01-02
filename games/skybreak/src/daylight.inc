@@ -170,6 +170,17 @@ static float sunBreak(float x, float z) {
   float mist = tuftField(.0197f * x + .53f * bank, .0142f * z - .45f * bank);
   float wisps = tuftField(.044f * z - .21f * mist, .048f * x - .13f * bank);
   float cover = turnProgress(1.04f + .93f * bank + .46f * mist + .21f * wisps);
+  // An opening between two banks of cumulus over the high saddle.
+  // Project the same scalloped edge onto either side of the divide.
+  float cell = turnProgress(2.2f - .012f * fabsf(x - 12) - .009f * fabsf(z + 19));
+  if (cell > 0) {
+    float fringe = tuftField(.026f * x + 7.1f, .038f * z - .24f * bank);
+    float drift = .59f * mist + .28f * wisps + .22f * fringe;
+    float west = (54 - x + .28f * z) / 12 + drift;
+    float north = (-z - 46 + .24f * (x - 39)) / 15 + drift;
+    float clear = turnProgress(fmaxf(west, north) + .45f);
+    cover += cell * (fmaxf(cover * .4f, clear) - cover);
+  }
   return .127f + .873f * cover;
 }
 static float cloudCover(P p) {

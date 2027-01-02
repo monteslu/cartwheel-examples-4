@@ -86,7 +86,8 @@ typedef struct {
   float station, offset;
 } BigAir;
 // Short head-to-head races on different sections of Crownline.
-enum { RIVER_RUN, HIGH_WIRE, AFTER_RAIN, OPEN_RIDGE, RACE_COURSES };
+enum { RIVER_RUN, HIGH_WIRE, AFTER_RAIN, OPEN_RIDGE, SUN_BOWL, RACE_COURSES };
+enum { ON_TRAIL, LOWER_RIDGE, UPPER_RIDGE };
 enum { DUELS = 3 }; // Showdown still scores the original three descents.
 enum { BURSTS = 14, BEAD_LIFE = 96 };
 typedef struct {
@@ -98,10 +99,11 @@ typedef struct {
 #define RAIN_FINISH 721.f
 #define WIRE_START 202.f
 #define WIRE_FINISH 381.f
+#define SUN_BOWL_FINISH 191.f
 #define RIDGE_START 902.f
 #define RIDGE_FINISH 1168.f
 typedef struct {
-  int active, time, passes, lead, wire, rain, open;
+  int active, time, passes, lead, wire, rain, open, redPump;
   float margin;
   float clay[2]; // Exposure on Red and player over the whole run.
   Splash spray[BURSTS];
@@ -169,12 +171,12 @@ typedef struct {
 } Ride;
 static inline int duelID(const Ride *r) {
   if (r->river.open)
-    return OPEN_RIDGE;
+    return r->river.open == UPPER_RIDGE ? SUN_BOWL : OPEN_RIDGE;
   return r->river.rain ? AFTER_RAIN : r->river.wire ? HIGH_WIRE : RIVER_RUN;
 }
 static inline float raceLine(const Ride *r) {
   if (r->river.open)
-    return RIDGE_FINISH;
+    return r->river.open == UPPER_RIDGE ? SUN_BOWL_FINISH : RIDGE_FINISH;
   return r->river.rain ? RAIN_FINISH : r->river.wire ? WIRE_FINISH : RIVER_FINISH;
 }
 int firstTakeoff(int route);
@@ -233,6 +235,7 @@ void startRiverRun(Ride *r);
 void startHighWire(Ride *r);
 void startRain(Ride *r);
 void startRidge(Ride *r);
+void startBowl(Ride *r);
 float ridgeMeadow(float s);
 float ridgeLimit(float s, int side);
 float ridgeRise(float s, float x);

@@ -18,6 +18,12 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ![Above the city on Crownline](games/skybreak/art/launch.jpg)
 
+Select **Open Ridge** and press **Up** or **Down** on the grid for
+**Sun Bowl**. Drop into the hollow, follow Red over the lip and look
+for the stream on the far side. Pump the landing to close the gap.
+
+[Watch the summit run](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.66.0/skybreak-sun-bowl-0.66.0.mp4) · [Sun Bowl controls](games/skybreak/README.md#sun-bowl)
+
 Select **Open Ridge** to race Red down the grass above the city.
 Dive across the inside of a bend to save metres. Ride up the bank
 on the right and cut back across the trail before the next drop.

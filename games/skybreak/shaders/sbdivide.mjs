@@ -119,15 +119,17 @@ export function surface({ TSL, p, base, caster }) {
   // Integrate the lower haze over the ray. A snowfield above the
   // inversion remains visible past a foothill lost in the valley air.
   const eye = cameraPosition.y.sub(p.mapBox.z);
-  const density = y => exp(max(0, y).mul(-0.000887));
+  const density = y => exp(max(0, y).mul(-0.00056));
   const bank = density(eye)
     .add(density(h))
     .add(density(eye.add(h).mul(0.5)).mul(4))
     .div(6);
-  const thickness = bank.mul(mix(0.000036, 0.000046, evening)).add(0.0000081);
+  // The dense layer continues over the foothills. Above it, clear
+  // high passes and snow peaks keep their local contrast for longer.
+  const thickness = bank.mul(mix(0.000093, 0.000098, evening)).add(0.000013);
   const transmission = exp(d.mul(thickness).negate());
-  const range = smoothstep(8200, 42300, d);
-  const blue = mix(vec3(0.057, 0.106, 0.187), vec3(0.147, 0.289, 0.519), range);
+  const range = smoothstep(9700, 39400, d);
+  const blue = mix(vec3(0.053, 0.096, 0.157), vec3(0.126, 0.248, 0.423), range);
   const forward = pow(cosine, 5).mul(0.272);
   const veil = mix(blue, blue.mul(vec3(1.073, 0.907, 0.839)), evening);
   const haze = veil.add(mix(vec3(0.73, 0.642, 0.48), vec3(1.43, 0.77, 0.402), evening).mul(forward));

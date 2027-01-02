@@ -2,7 +2,7 @@
 // Its youngest leaves rise from a common sheath, the older ones fan
 // out and lie down in the wake of the tyres. Keep the centreline bare.
 static t3_mesh *fescue[PATCHES];
-enum { FESCUE_POINTS = 110400 };
+enum { FESCUE_POINTS = 126900 };
 _Static_assert(FESCUE_POINTS <= MAXV, "Cut turf must fit the strip scratch buffer");
 static void shortGrass(int id, int slot) {
   if (route != CROWNLINE)
@@ -44,6 +44,18 @@ static void shortGrass(int id, int slot) {
     float dry = turnProgress(.28f - .69f * wind + .27f * cut - .23f * cushion);
     float h = (.033f + .055f * rnd()) * (.92f + .38f * cushion + .35f * cut) * (.37f + .63f * wear);
     P fall = add(mul(f.across, .75f * wind + .23f * cushion), mul(f.uphill, .31f * cut - .41f));
+    float blade = 1;
+    if (openSlope) {
+      // Long grass bends over shorter, greener shoots. The crosswind
+      // changes with exposure and sweeps across the side of the bank.
+      float shelter = tuftField(.173f * s - .27f * x, .31f * x + .064f * s + .21f * wind);
+      float soft = turnProgress(.68f + .6f * shelter + .23f * wind);
+      float inside = turnProgress((gap + .16f) / .43f);
+      h *= 1 + wear * inside * (.45f + .63f * soft);
+      blade += inside * (.49f + .29f * soft + .31f * cut);
+      fall = add(fall, mul(f.across, .43f * shelter - .17f * dry));
+      dry *= 1 - .37f * soft;
+    }
     Tint paint = blendSun((Tint){.117f, .202f, .027f}, (Tint){.296f, .273f, .047f}, dry);
     P tilt = unit(add(up, mul(fall, -.47f)));
     Tint young = leafLight(lit(paint, .66f + .47f * rnd() + .28f * cushion), tilt, exposed);
@@ -59,7 +71,7 @@ static void shortGrass(int id, int slot) {
       P lean = add(mul(fall, .72f), mul(axis, .21f + age * .89f));
       P tip = add(base, mul(add(mul(up, 1.08f - .67f * age * age), lean), length));
       P side = add(cross(axis, up), mul(axis, .89f * (rnd() - .5f)));
-      P width = mul(side, .0025f + .0034f * rnd());
+      P width = mul(side, blade * (.0025f + .0034f * rnd()));
       Tint fresh = lit(young, .71f + .48f * rnd() + .21f * (1 - age));
       vertex(add(base, width), sheath, 0, 0);
       vertex(t3_vec3_sub(base, width), lit(sheath, .83f), 0, 0);

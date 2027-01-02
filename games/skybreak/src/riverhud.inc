@@ -1,5 +1,4 @@
 static void raceMargin(char *text, size_t size);
-static const char *duelNames[RACE_COURSES] = {"RIVER RUN", "HIGH WIRE", "AFTER RAIN", "OPEN RIDGE"};
 static const char *shellNames[] = {"COPPER", "SILVER", "GOLD", "ECLIPSE"};
 static cw_color shellInk(int id) {
   static const unsigned tint[] = {0xff914fff, 0xd4e8ffff, 0xffd36cff, 0x69ffddff};
@@ -107,22 +106,28 @@ static void raceControls(void) {
 static void riverIntro(void) {
   skyBand(0, 948, 0, 1080, C(0x03131ff2), C(0x03131f00));
   wordmark(90, 93);
-  railTitle(heavy, g.river.open ? "CROWNLINE    /    LOWER MOUNTAIN" : "CROWNLINE    /    HEAD TO HEAD",
-            92, 270, 29, 2, APRICOT);
+  const char *location = g.river.open == UPPER_RIDGE ? "CROWNLINE    /    SUMMIT"
+                         : g.river.open    ? "CROWNLINE    /    LOWER MOUNTAIN"
+                                           : "CROWNLINE    /    HEAD TO HEAD";
+  railTitle(heavy, location, 92, 270, 29, 2, APRICOT);
   if (showdown.round)
     showdownGrid();
   static const char *crossing[] = {"from the summit to the far bank.", "along the exposed ridge.",
-                                   "down two wet headwalls.", "over two drops above the city."};
+                                   "down two wet headwalls.", "over two drops above the city.",
+                                   "over the crest of Crownline."};
   static const char *start[] = {"Beat the red jersey across the stream.",
                                 "Red starts 3 m behind you at speed.", "Follow Red through the spray.",
-                                "Cut inside Red to shorten each turn."};
+                                "Cut inside Red to shorten each turn.",
+                                "Chase Red out of the hollow."};
   static const char *first[] = {"Hold {down} to tuck in behind red.",
                                 "Hold {down} to tuck. Release in the air.",
                                 "Hold {down} to draft behind Red.",
-                                "Steer {left|right} across the grass."};
+                                "Steer {left|right} across the grass.",
+                                "Hold {down} to tuck. Release in the air."};
   static const char *second[] = {"Steer {left|right} to pass.", "Press {down} as you descend to pump.",
                                  "Steer {left|right} out of the wet rut to pass.",
-                                 "Hold {down} to tuck on the steep pitches."};
+                                 "Hold {down} to tuck on the steep pitches.",
+                                 "Tap {down} before landing to pump."};
   int id = duelID(&g);
   railTitle(heavy, duelNames[id], 84, 358, 113, -3, CW_WHITE);
   char text[96];
@@ -132,9 +137,12 @@ static void riverIntro(void) {
   keyLine(first[id], 94, 611, 32, AQUA);
   keyLine(second[id], 94, 666, 32, CW_WHITE);
   if (g.river.open) {
+    float top = elevation(CROWNLINE, id == OPEN_RIDGE ? RIDGE_START : 0);
     snprintf(text, sizeof text, "%d m    /    VERTICAL DROP",
-             (int)roundf(elevation(CROWNLINE, RIDGE_START) - elevation(CROWNLINE, RIDGE_FINISH)));
-    railTitle(heavy, text, 94, 813, 32, 1, APRICOT);
+             (int)roundf(top - elevation(CROWNLINE, raceLine(&g))));
+    railTitle(heavy, text, 94, 813, 31, 1, APRICOT);
+    keyLine(id == OPEN_RIDGE ? "{up|down}   Race Sun Bowl at the summit" : "{up|down}   Race Open Ridge below",
+            94, 862, 32, CW_WHITE);
   } else if (showdown.round <= 1) {
     snprintf(text, sizeof text, "{up|down}   %s  %d / %d       {jump}   %s",
              showdown.round ? "Opener" : "Race", id + 1, DUELS, duelNames[(id + 1) % DUELS]);
@@ -183,7 +191,7 @@ static void riverHud(void) {
   if (!cw_shell_prompts_shown())
     return;
   if (g.river.open) {
-    float look = fminf(RIDGE_FINISH, g.s + fminf(12, .61f * g.speed));
+    float look = fminf(raceLine(&g), g.s + fminf(12, .61f * g.speed));
     float cut = ridgeApex(look);
     float room = ridgeLimit(g.s, -1) + g.x;
     bool edge = room < 1.6f && g.slide < .4f;
@@ -191,7 +199,7 @@ static void riverHud(void) {
                       : fabsf(lead) < 2.65f && fabsf(g.duel.line - g.x) > .49f
                           ? (g.duel.line > g.x ? "RED ON RIGHT" : "RED ON LEFT")
                       : g.duel.blocked ? "MOVE OUT TO PASS"
-                      : g.bike.airTicks || look == RIDGE_FINISH ? NULL
+                      : g.bike.airTicks || look == raceLine(&g) ? NULL
                       : cut > 2.33f && g.x < 1 ? "CUT RIGHT"
                       : cut < -2.33f && g.x > -1 ? "CUT LEFT"
                       : g.draft > .52f ? "DRAFTING" : NULL;

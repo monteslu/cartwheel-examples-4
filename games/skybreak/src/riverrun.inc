@@ -29,23 +29,25 @@ void startHighWire(Ride *r) {
 // Open Ridge crosses two steep headwalls. Height and length of the
 // chosen line matter here. A rider can cut inside a bend, bank high
 // on entry and dive back out of it or tuck for the steepest drop.
-void startRidge(Ride *r) {
+static void startMeadow(Ride *r, bool upper) {
   reset(r, CROWNLINE, true);
-  r->s = RIDGE_START;
+  r->s = upper ? 0 : RIDGE_START;
   startTrail(r);
-  r->river = (RiverRun){.active = 1, .open = 1, .lead = -1};
+  r->river = (RiverRun){.active = 1, .open = upper ? UPPER_RIDGE : LOWER_RIDGE, .lead = -1};
   float scale = trailSlope(CROWNLINE, r->s).metres;
   r->marker = 1 + (int)(r->s / 45);
-  r->rival = r->s + 4.8f / scale;
-  r->fastest = r->bike.speed = 17.8f;
+  r->rival = r->s + (upper ? 6.5f : 4.8f) / scale;
+  r->fastest = r->bike.speed = upper ? 9.3f : 17.8f;
   r->speed = r->bike.speed / scale;
-  r->guide.speed = 17.8f;
+  r->guide.speed = r->bike.speed;
   float lead = separation(r);
   float line = guideTrack(r, r->rival);
   r->rivalSpeed = r->guide.speed / lineSlope(CROWNLINE, r->rival, line).metres;
   r->river.margin = -lead;
   r->duel = (Duel){.attempts = 1, .distance = lead, .gap = lead, .line = line};
 }
+void startRidge(Ride *r) { startMeadow(r, false); }
+void startBowl(Ride *r) { startMeadow(r, true); }
 static float ridgeDrive(const Ride *r, Gradient g, bool pedal, bool brake) {
   float v = r->bike.speed;
   float push = pedalDrive(v, g.down, pedal, brake);

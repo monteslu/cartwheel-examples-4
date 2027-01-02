@@ -5,12 +5,12 @@ typedef struct {
   float x, z, y, rim;
 } Divide;
 static const Divide promontory[] = {
-    {281, -476, -228, 29},    {276, -539, -194, 51},     {261, -588, -192, 57},     {235, -672, -201, 61},
-    {192, -793, -217, 57},    {135, -921, -243, 50},     {101, -1083, -258, 61},    {70, -1241, -277, 52},
-    {56, -1498, -317, 64},    {21, -1836, -432, 85},     {-154, -2246, -564, 81},   {-411, -2735, -489, 138},
-    {-720, -3538, -879, 172}, {-881, -4531, -1076, 126}, {-886, -5616, -815, 192},  {-568, -6774, -953, 235},
-    {44, -7847, -1314, 162},  {1110, -8650, -977, 214},  {2398, -9017, -737, 293},  {3770, -8840, -452, 144},
-    {5047, -8205, -865, 261}, {6236, -7282, -718, 185},  {7047, -6301, -1116, 214}, {7721, -5762, -1610, 148},
+    {281, -476, -228, 29},       {276, -539, -194, 51},       {261, -588, -192, 57},       {235, -672, -201, 61},
+    {192, -793, -217, 57},       {135, -921, -243, 65},       {101, -1083, -258, 79},      {70, -1241, -263, 89},
+    {82, -1498, -289, 96},       {46, -1836, -316, 103},      {-164, -2210, -358, 131},    {-581, -2660, -351, 154},
+    {-957, -3348, -368, 169},    {-1172, -4334, -409, 185},   {-1073, -5412, -422, 153},   {-671, -6491, -449, 238},
+    {4, -7446, -464, 218},       {1090, -8040, -442, 297},    {2388, -8331, -484, 345},    {3770, -8130, -532, 266},
+    {5047, -7705, -617, 213},    {6236, -7120, -753, 185},    {7047, -6301, -1116, 214},   {7721, -5762, -1610, 148},
 };
 enum {
   NORTH_DETAIL = 2,
@@ -62,7 +62,10 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float base = fmaxf(0, (abs(j) - NORTH_WALL) / (float)NORTH_FOOT);
   float fold = tuftField(.019f * at.x, .014f * at.z + .53f * side);
   float notch = tuftField(.047f * at.x + .72f * side, .057f * at.z + .49f * fold);
+  // A resistant limestone cap carries the pasture around the harbour.
+  // Keep the erosion of the talus below independent of that of the lip.
   float eroded = turnProgress((arc - 1280) / 2670);
+  float incision = .15f + .85f * turnProgress((arc - 13400) / 4300);
   float rib = (.22f * fold + .118f * notch) * (1 - .55f * eroded);
   float rim = (1 + rib) * at.rim;
   P p = add(PT(at.x, at.y, at.z), mul(right, side * rim * u));
@@ -94,7 +97,7 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   // the side of the uplift, away from the central path.
   float crown = turnProgress((fabsf(flankU) - 15) / 40);
   float uplift = turnProgress((arc - 1785) / 574) * (.28f + .72f * crown);
-  float stony = plateau * (.12f + .88f * uplift);
+  float stony = plateau * (.12f + .88f * uplift * incision);
   float exposed = turnProgress(.73f * step + .44f * scar + .38f * stratum + .31f * cap);
   p.y += (1.21f + 4 * stony) * (step + .42f * cap - .55f + .32f * stratum);
   p.y += plateau * 9 * chain + stony * (14 * summit * crags + 2.2f * bed - 3.9f * scar);
@@ -105,14 +108,14 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float spurLine = turnProgress(.47f + 1.14f * drainage + .69f * peak);
   float lipRise = 136 * drainage + 78 * peak + 34 * spur + 25 * hollow;
   float saddle = fmaxf(.06f, fminf(1, (at.y - TOWN_Y) / 450.f));
-  p.y += eroded * saddle * (lipRise + heart * (51 + 77 * spurLine) - 31);
+  p.y += eroded * incision * saddle * (lipRise + heart * (51 + 77 * spurLine) - 31);
   float alt = fmaxf(p.y - TOWN_Y, 1);
   float floor = fminf(alt * .46f, 73 + 24 * tuftField(arc * .0045f, side * .45f));
   float drop = v * v * (.314f + .686f * v) * (alt - floor);
   // A notch in the rim should die out into the rock below it. Measure
   // the eroded flanks from a smooth watershed, so variations in the
   // edge height don't propagate vertically down the whole face.
-  float watershedY = at.y + saddle * (136 * drainage + 78 * peak - 31);
+  float watershedY = at.y + incision * saddle * (136 * drainage + 78 * peak - 31);
   float blend = eroded * turnProgress(drop / 166);
   float depth = drop + blend * (watershedY - p.y);
   // The summit plan drives only the uppermost drainage. Measure
@@ -211,7 +214,13 @@ static Hillside headlandPoint(Divide at, P right, int j, float arc) {
   float runout = .67f * terrace + 84 * ravine + 106 * valley + 35 * swell + 21 * rill;
   runout -= tributary * (.74f + .6f * resistant) * (41 - 36 * talus);
   float slumped = .31f * reach + depth * skirt + runout * apron + base * (1.14f * extent + 71);
-  reach += eroded * (slumped - reach) - blend * rib * at.rim;
+  // The river has undercut the outer face. Only the eastern scree
+  // can fan out into the plain below the bend.
+  float fanOut = turnProgress((depth - 220) / 1250);
+  if (side < 0)
+    fanOut *= turnProgress((arc - 5150) / 3270);
+  float erosion = eroded * (incision + (1 - incision) * fanOut);
+  reach += erosion * (slumped - reach) - blend * rib * at.rim;
   p = add(p, mul(right, side * reach));
   p.y -= drop + base * (1.61f - .61f * base) * (floor + 5) - delta * (29 * debris + 14 * runoff);
   float pasture = turnProgress((1 - u) * 6.4f + .63f + .51f * bed - .17f * depth);

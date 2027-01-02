@@ -375,7 +375,7 @@ static float firstMetre(void) {
   if (g.sprint)
     return wheelDistance(sprintStart(g.route, g.sprint));
   if (g.river.active)
-    return wheelDistance(g.river.open ? RIDGE_START : g.river.rain ? RAIN_START : g.river.wire ? WIRE_START : 0);
+    return wheelDistance(g.river.open == LOWER_RIDGE ? RIDGE_START : g.river.rain ? RAIN_START : g.river.wire ? WIRE_START : 0);
   return wheelDistance(0);
 }
 static float duelLength(void) { return wheelDistance(raceLine(&g)) - firstMetre(); }
@@ -517,7 +517,17 @@ static float meadowLine(float s) {
 static float meadowWear(float s) {
   float wet = tuftField(.055f * s, 9.7f);
   float mark = tuftField(.187f * s, 5.91f + .57f * wet);
-  return turnProgress(.57f + .89f * wet + .43f * mark + .19f * tuftField(.71f * s, 2.04f));
+  float scuff = tuftField(.71f * s, 2.04f);
+  if (s < 260) {
+    // Sheep have worn through the moss in short, disconnected runs.
+    // Just past the lip both wheels clear the turf. The deepest cut
+    // is at the far end of the jump where the two lines meet again.
+    float cushion = tuftField(.37f * s + .4f * wet, 4.1f - .58f * mark);
+    float airborne = turnProgress((s - 42) / 6) * turnProgress((62 - s) / 9);
+    float load = .52f + .42f * wet + .26f * mark + .42f * cushion + .23f * scuff;
+    return turnProgress(load - .44f * airborne + .17f * (1 - turnProgress(s / 18)));
+  }
+  return turnProgress(.57f + .89f * wet + .43f * mark + .19f * scuff);
 }
 static float ravineDepth(float s) {
   if (!uncut || route != CROWNLINE)
@@ -1005,6 +1015,16 @@ static void plant(int id, int batch) {
       leanDown = .432f * tuft + .28f * shelter + .19f * lay;
       sweep = .36f * shelter + .36f * trail + .31f * clump + .23f * lay - .09f;
       h *= 1.02f + .212f * shelter + .167f * tuft;
+      if (meadow) {
+        // The strokes of long grass gather in the lee of a cushion.
+        // Keep their bent tips out of a recently worn wheel groove.
+        float lee = turnProgress(.38f + .54f * shelter + .5f * trail + .21f * tuft);
+        float verge = turnProgress((worn + .02f) / .49f);
+        h *= 1 + verge * (.35f + .57f * lee);
+        sweep += verge * (.39f * lee - .21f * shelter);
+        leanDown -= .26f * lee;
+        dry = turnProgress(dry + .18f * verge * (1 - lee));
+      }
       // Do not let a long face of the bank point every blade in
       // exactly the same direction. Stems grow up through the mat.
       normal = unit(add(normal, add(PT(0, .59f + .21f * tuft, 0), mul(foot.across, .19f * lay))));
@@ -1076,6 +1096,8 @@ static void plant(int id, int batch) {
       if (route == CROWNLINE) {
         float age = rnd();
         w = mul(w, (j < ribbons ? .65f : .42f) + age * .182f);
+        if (meadow)
+          w = mul(w, 1.31f + .28f * mat);
         float spread = fan + 1.51f * (rnd() - .5f);
         w = add(mul(w, cosf(spread)), mul(cross(w, normal), sinf(spread)));
       }
@@ -1492,6 +1514,15 @@ static void opponent(int j) {
   float preload = turnProgress(1 - fabsf(air + 1.27f) / .27f);
   float impact = turnProgress((air - 1) * 8) * turnProgress((1.58f - air) * 2.25f);
   float fork = .052f * preload + .09f * impact - .022f * arc;
+  bool summit = g.river.open == UPPER_RIDGE;
+  if (summit) {
+    // Push into the ramp before the lip. The fork rebounds in the
+    // air, takes the first few frames of the landing, then extends.
+    float push = turnProgress(1 - fabsf(t - 41.23f) / 1.26f);
+    float settle = (18 - g.river.redPump) / 18.f;
+    float load = turnProgress(settle * 4) * turnProgress((1 - settle) * 1.47f);
+    fork += .081f * push - .025f * turnProgress(g.guide.height / .73f) + .113f * load;
+  }
   float slopeR = incline(t), diveR = atanf(fork / 1.232f);
   int jumpGate = (int)((t + 22.5f) / 45);
   bool spinJump = route == CROWNLINE
@@ -1573,10 +1604,20 @@ static void opponent(int j) {
     // Hold a straight wheel over the Open Ridge line. The last
     // takeoff is a sprint, often with the bars almost touching.
     if (g.river.open)
-      flick *= 1 - turnProgress((t - RIDGE_FINISH + 21) / 12);
+      flick *= 1 - turnProgress((t - raceLine(&g) + 21) / 12);
     pitchR -= w->pitch + arc * (.17f - .29f * turnProgress((age - .47f) / .34f));
     rotation = (.087f + .126f * reach) * flick;
     roll = -(.32f + .31f * reach) * flick;
+    if (summit && w->takeoff > 40 && w->takeoff < 46) {
+      // Throw the rear wheel across the skyline first. Tip the
+      // handlebar down, then bring the tyres back under the hips
+      // well before the downslope comes up to meet the rider.
+      float turn = turnProgress((age - .025f) / .185f) * turnProgress((.84f - age) / .55f);
+      float table = turnProgress((age - .076f) / .192f) * turnProgress((.7f - age) / .43f);
+      rotation = (.064f + .132f * turn) * arc;
+      roll = -(.22f + .88f * table) * arc;
+      pitchR += arc * (.22f * table - .13f * turn);
+    }
     rivalBank *= turnProgress(g.guide.speed / 9) * (1 - .6f * arc);
     if (g.duel.attempts) {
       float yaw = atan2f(g.duel.rate, fmaxf(6, g.guide.speed));

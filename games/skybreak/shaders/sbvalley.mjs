@@ -67,8 +67,8 @@ export function cloudLight(TSL, point, field) {
 // Preserve warm highlights over a cool veil at the bottom of the ravine.
 export function aerial(TSL, color, distance, cosine) {
   const { smoothstep, vec3, mix, pow } = TSL;
-  const depth = smoothstep(120, 2570, distance).mul(.236)
-    .add(smoothstep(1660, 6080, distance).mul(.273)).add(smoothstep(5600, 11050, distance).mul(.265));
+  const depth = smoothstep(120, 2570, distance).mul(.207)
+    .add(smoothstep(1660, 6840, distance).mul(.304)).add(smoothstep(6200, 17200, distance).mul(.258));
   const scatter = vec3(.053, .096, .157).add(vec3(.085, .072, .047).mul(pow(cosine, 4)));
   return mix(color, scatter, depth);
 }
@@ -135,7 +135,10 @@ export function valleyAir(TSL, p, image, colour, range, cosine, site, height) {
     const blue = wash.add(vec3(.004,.017,.037).mul(pool));
     const gold = mix(vec3(.083,.088,.076),vec3(.169,.112,.051),evening);
     const inscatter = blue.add(gold.mul(lit).mul(phase.mul(1.86).add(.78)));
-    const depth = max(0,range).mul(optical).mul(pool.mul(.000147).add(.000258)).negate();
+    // Above the inversion the line of sight to another crest stays
+    // clear. Only its lower end can pass through the damp street air.
+    const extinction = mix(.000137, .000197, evening).add(pool.mul(.000042));
+    const depth = max(0,range).mul(optical).mul(extinction).negate();
     const transmit = exp(vec3(.872,1,1.197).mul(depth));
     return mix(inscatter,colour,transmit);
   });

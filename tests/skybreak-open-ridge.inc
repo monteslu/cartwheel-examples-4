@@ -1,11 +1,16 @@
 // One pad correction every 0.6 seconds. Aim inside the next turn
 // and catch the fork on each landing. These same inputs drive romdev.
-static Ride downhill(bool direct, bool steer, bool load, bool print) {
+static Ride downhill(bool upper, bool direct, bool steer, bool load, bool print) {
   Ride r;
-  startRidge(&r);
+  if (upper)
+    startBowl(&r);
+  else
+    startRidge(&r);
   r.direct = direct;
-  assert(r.river.active && r.river.open && duelID(&r) == OPEN_RIDGE);
-  assert(r.s == RIDGE_START && raceLine(&r) == RIDGE_FINISH);
+  float finish = raceLine(&r);
+  assert(r.river.active && r.river.open && duelID(&r) == (upper ? SUN_BOWL : OPEN_RIDGE));
+  assert(r.s == (upper ? 0 : RIDGE_START) && finish == (upper ? SUN_BOWL_FINISH : RIDGE_FINISH));
+  int lifts = 0, redPumps = 0;
   int axis = 0, before = 0;
   float left = 0, right = 0, peak = 0, height = 0;
   while (r.phase == RACING) {
@@ -28,11 +33,27 @@ static Ride downhill(bool direct, bool steer, bool load, bool print) {
     right = fmaxf(right, r.x);
     peak = fmaxf(peak, r.bike.speed);
     height = fmaxf(height, r.height);
-    assert(r.rival <= RIDGE_FINISH && r.s <= RIDGE_FINISH);
+    if (r.river.redPump == 18) {
+      assert(upper && r.guide.airTicks == 0 && r.rival > 58 && r.rival < 66);
+      ++redPumps;
+    }
+    if (r.bike.airTicks == 1)
+      ++lifts;
+    assert(r.rival <= finish && r.s <= finish);
     assert(r.x <= ridgeLimit(r.s, 1) + .01f && r.x >= -dropRim(&r, r.s));
     assert(r.duel.line < ridgeLimit(r.rival, 1) && r.duel.line > -ridgeLimit(r.rival, -1));
     if (fabsf(r.river.margin) < 1.6f)
       assert(fabsf(r.x - r.duel.line) > .77f);
+  }
+  if (upper) {
+    assert(peak > 33 && height > 9 && r.river.time > 21000 && r.river.time < 23000);
+    if (steer && load) {
+      assert(left < -3 && right > 3 && r.river.passes && r.s == finish);
+      assert(r.phase == FIRST && r.river.margin > 0 && r.river.margin < 3 && r.pumps == 3);
+      assert(redPumps == 1 && lifts == 3); // No one-frame releases while climbing across the camber.
+    } else
+      assert(r.phase == SECOND && r.river.margin < -2 && r.rival == finish);
+    return r;
   }
   assert(peak > 37 && height > 4 && r.river.time > 24000 && r.river.time < 28200);
   if (steer) {
@@ -77,9 +98,9 @@ static void checkOpenRidge(void) {
     for (int i = 0; i < 210 && r.phase == RACING; ++i)
       advance(&r, -1, true, false, false);
     assert(r.phase == FALL && r.x < -dropRim(&r, r.s));
-    Ride straight = downhill(direct, false, false, false);
-    Ride cut = downhill(direct, true, false, false);
-    Ride fast = downhill(direct, true, true, false);
+    Ride straight = downhill(false, direct, false, false, false);
+    Ride cut = downhill(false, direct, true, false, false);
+    Ride fast = downhill(false, direct, true, true, false);
     assert(fast.river.time < cut.river.time && fast.river.margin < 2.25f);
     assert(!storeRiver(&book, &straight));
     fast.practice = 1;
@@ -89,7 +110,16 @@ static void checkOpenRidge(void) {
     assert(duelRecord(&book, direct, OPEN_RIDGE) == fast.river.time);
     for (int i = 0; i < DUELS; ++i)
       assert(!duelRecord(&book, direct, i));
-    if (!direct)
+    Ride centre = downhill(true, direct, false, false, false);
+    Ride noPump = downhill(true, direct, true, false, false);
+    Ride high = downhill(true, direct, true, true, false);
+    assert(!storeRiver(&book, &centre) && !storeRiver(&book, &noPump));
+    assert(storeRiver(&book, &high) && !storeRiver(&book, &high));
+    assert(duelRecord(&book, direct, SUN_BOWL) == high.river.time);
+    assert(duelRecord(&book, direct, OPEN_RIDGE) == fast.river.time);
+    if (!direct) {
       assert(!duelRecord(&book, 1, OPEN_RIDGE));
+      assert(!duelRecord(&book, 1, SUN_BOWL));
+    }
   }
 }

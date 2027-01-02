@@ -217,9 +217,10 @@ static int choices(int mask, int output, int mode) {
 
 int main(int argc, char **argv) {
   checkOpening();
-  if (argc == 2 && !strcmp(argv[1], "--open-ridge")) {
-    downhill(false, true, true, true);
-    downhill(true, true, true, true);
+  if (argc == 2 && (!strcmp(argv[1], "--open-ridge") || !strcmp(argv[1], "--bowl"))) {
+    bool upper = !strcmp(argv[1], "--bowl");
+    downhill(upper, false, true, true, true);
+    downhill(upper, true, true, true, true);
     return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "--sweep")) {

@@ -2,6 +2,12 @@
 
 ![Above the city on Crownline](art/launch.jpg)
 
+Select **Open Ridge** and press **Up** or **Down** on the grid for
+**Sun Bowl**. Drop into the hollow, follow Red over the lip and look
+for the stream on the far side. Pump the landing to close the gap.
+
+[Watch the summit run](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.66.0/skybreak-sun-bowl-0.66.0.mp4) · [Sun Bowl controls](#sun-bowl)
+
 Select **Open Ridge** to race Red down the grass above the city.
 Dive across the inside of a bend to save metres. Ride up the bank
 on the right and cut back across the trail before the next drop.
@@ -1529,6 +1535,24 @@ shows the gap in centimetres. You can finish the run and see the reading.
 Assisted and Direct each keep a best for every drop. Practice runs leave
 them alone. Press **Pedal** for another try or **Jump** for the next drop.
 
+## Sun Bowl
+
+On the **Open Ridge** grid, press Up, Down or Jump to switch courses.
+Sun Bowl drops 151 metres over a 482-metre race.
+
+* Follow Red into the hollow. Stay low with Down held. The left edge
+  falls away sharply, so start the turn before you reach it.
+* Let go of Down as you leave the grass. Watch the landing bar, then
+  press Down again just before the tyres touch. A clean pump gives
+  you speed for the run to the stream.
+* Pick your passing side before the second drop. When Red has room
+  to pass you back, tuck all the way to the flags.
+
+Use Camera to cycle through the helmet, shoulder and chase views.
+Tap Display to hide the instruments. At the finish, Jump returns
+to the same grid and Pedal restarts the race. Sun Bowl and Open Ridge
+save separate best times for Assisted and Direct steering.
+
 ## Open Ridge
 
 Pick **Open Ridge** from the title. Race Red for 755 metres down the
@@ -1788,14 +1812,19 @@ including the overlap sampled by the filter at a seam.
 
 ```sh
 tests/skybreak-rules.sh --open-ridge | cmp tests/skybreak-open-ridge.inputs -
+tests/skybreak-rules.sh --bowl | cmp tests/skybreak-bowl.inputs -
+node tests/skybreak-open-ridge.mjs webgpu --bowl --full
+node tests/skybreak-open-ridge.mjs gl --bowl --direct --late --tour
+node tests/skybreak-open-ridge.mjs webgpu --bowl --direct --film
 node tests/skybreak-open-ridge.mjs webgpu --tour --full
 node tests/skybreak-open-ridge.mjs gl --direct --late --shoulder --full
 node tests/skybreak-open-ridge.mjs webgpu --film
 ```
 
-The full run uses a temporary save, reopens the cart, rides up the
-bank, lands a transfer and tests a fall and restart. The film is
-written under `out/skybreak-open-ridge/`.
+Both full runs use a temporary save, reopen the cart and check the
+bank, a fall and a restart. Open Ridge also tests a transfer. Sun Bowl
+checks that changing course or steering leaves the old record intact.
+Recordings go under `out/skybreak-open-ridge/`.
 
 
 For remote GPU pool runs, set `CW_GPU_FETCH_GATE=0` to fetch only

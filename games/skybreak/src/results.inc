@@ -1,3 +1,4 @@
+static const char *duelNames[RACE_COURSES] = {"RIVER RUN", "HIGH WIRE", "AFTER RAIN", "OPEN RIDGE", "SUN BOWL"};
 // The three finish cameras frame the rider on the left. Use the same
 // typography and control glyphs here as on the starting line.
 static void resultTitle(const char *text, float y, float size, cw_color paint) {
@@ -22,7 +23,7 @@ static void resultHeader(const char *outcome, cw_color ink) {
   static const char *events[] = {"RACE", "FREERIDE", "FLOW", "CUP", "SPRINT", "TRAIL"};
   label(heavy,
         g.trap.id        ? "SPEED TRAP"
-        : g.river.open   ? "OPEN RIDGE"
+        : g.river.open   ? duelNames[duelID(&g)]
         : g.river.active ? (g.river.rain   ? "AFTER RAIN"
                             : g.river.wire ? "HIGH WIRE"
                                            : "RIVER RUN")

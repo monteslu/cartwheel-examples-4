@@ -81,7 +81,7 @@ static void raceFlags(int wire, float station) {
   float angle = bearing(station);
   for (int i = 0; i < 2; i++) {
     int side = 2 * i - 1;
-    float x = side * (wire == OPEN_RIDGE ? shoulder(station, side) - .055f : edge(route, station) + .19f);
+    float x = side * (wire >= OPEN_RIDGE ? shoulder(station, side) - .055f : edge(route, station) + .19f);
     P foot = ground(station, x);
     P out = lateral(angle, side);
     P axis = unit(add(up, mul(out, .092f)));
@@ -145,6 +145,7 @@ static void riverFinish(void) {
   raceFlags(HIGH_WIRE, WIRE_FINISH);
   raceFlags(AFTER_RAIN, RAIN_FINISH);
   raceFlags(OPEN_RIDGE, RIDGE_FINISH);
+  raceFlags(SUN_BOWL, SUN_BOWL_FINISH);
   for (int i = 0; i < TRAPS; ++i)
     speedFlags(i);
 }

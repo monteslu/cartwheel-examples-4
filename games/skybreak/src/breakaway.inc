@@ -39,12 +39,18 @@ static float chasePace(const Ride *r, Gradient slope) {
   // can use the same slipstream, at the same range and lateral offset.
   if (r->river.active) {
     if (r->river.open) {
-      red.river.open = 1;
+      red.river.open = r->river.open;
       // Sit up before the blind first lip and across the flat
       // saddle. Commit to the last plunge all the way to the flags.
       float lip = ease(r->rival, 917, 937) * (1 - ease(r->rival, 976, 990));
       float saddle = ease(r->rival, 1026, 1044) * (1 - ease(r->rival, 1062, 1081));
       red.tuck = 1 - .18f * lip - .21f * saddle;
+      if (r->river.open == UPPER_RIDGE) {
+        // Sit tall to read the landing, then fold into the straight.
+        float sight = ease(r->rival, 60, 71) * (1 - ease(r->rival, 91, 106));
+        float bank = ease(r->rival, 106, 113) * (1 - ease(r->rival, 118, 134));
+        red.tuck = 1 - .08f * sight - .05f * bank;
+      }
       red.x = r->duel.line;
       red.slide = r->duel.rate;
     } else if (r->river.rain) {

@@ -1,8 +1,19 @@
 // Lower Crownline opens into alpine meadow twice, with exposed rock
 // pinching the grass at the saddle. The contact patch and the mesh
 // use these same boundaries. Only this event opens up the hillside.
-float ridgeMeadow(float s) { return ease(s, 862, 890) * (1 - ease(s, 1184, 1216)); }
+float ridgeMeadow(float s) {
+  if (s < 260)
+    return ease(s, -23, -8) * (1 - ease(s, 204, 239));
+  return ease(s, 862, 890) * (1 - ease(s, 1184, 1216));
+}
 float ridgeLimit(float s, int side) {
+  if (s < 260) {
+    if (side < 0)
+      return 6.35f + 1.64f * spurTurn(s, 29, 16) - 2.23f * spurTurn(s, 68, 22) -
+             1.76f * spurTurn(s, 157, 27) + .37f * cosf(.216f * s) + .25f * sinf(.357f * s);
+    return 6.5f + 1.05f * sinf(.144f * s - .49f) - 1.44f * spurTurn(s, 133, 11) +
+           .65f * sinf(.343f * s + .13f);
+  }
   if (side < 0)
     return 6.11f + 1.64f * spurTurn(s, 977, 58) - 2.19f * spurTurn(s, 1044, 19) +
            1.37f * spurTurn(s, 1108, 49) - 1.79f * spurTurn(s, 1143, 16) +

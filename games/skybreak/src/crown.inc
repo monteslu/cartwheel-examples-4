@@ -211,7 +211,12 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
   float apron = openSlope ? ridgeMeadow(s) : 0;
   if (side > 0 && apron > 0 && d < 29) {
     float skirt = fmaxf(0, d - 8);
-    float shoulder = 8 + 2.72f * tanhf(skirt / 2.72f);
+    // The sun catches the rim of the landing. Roll the high side
+    // into a bench past the tyre line, before the inland wall rises.
+    float landing = turnProgress((s - 35) / 16) * turnProgress((85 - s) / 15);
+    float cap = 2.72f - 2.22f * landing;
+    float shoulder = 8 + cap * tanhf(skirt / cap) - landing * turnProgress(skirt / 1.2f) *
+        fminf(.94f, fmaxf(0, 8 - ridgeLimit(s, 1)));
     float ridge = ridgeRise(s, shoulder) + turnProgress(skirt / 9) * (.98f * fold + .63f * small);
     lift += apron * (1 - turnProgress(skirt / 21)) * (ridge - lift);
   }

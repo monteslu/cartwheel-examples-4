@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.66.0
+
+**Skybreak** adds Sun Bowl. Choose Open Ridge and press Up or Down
+on the grid to race 482 metres over the summit of Crownline. Red
+throws the bike sideways above the city and pumps the landing
+below the crest. You can beat Red in either steering mode. Each
+course keeps its own times.
+
+Sunlight breaks across the first drop and catches the far side of
+the bowl. Look beyond the stream for the limestone rim curving
+round the harbour. Grass bends over the wheel line where the tyres
+leave the ground.
+[Watch the run](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.66.0/skybreak-sun-bowl-0.66.0.mp4).
+
 ## 0.65.0
 
 **Skybreak** adds Open Ridge. Race Red across 755 metres of grass,

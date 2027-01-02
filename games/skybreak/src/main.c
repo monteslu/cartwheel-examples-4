@@ -601,7 +601,9 @@ static void begin(int players, void *u) {
 static void duelGrid(int id) {
   selectRoute(CROWNLINE);
   if (id != RIVER_RUN) {
-    if (id == OPEN_RIDGE)
+    if (id == SUN_BOWL)
+      startBowl(&g);
+    else if (id == OPEN_RIDGE)
       startRidge(&g);
     else if (id == AFTER_RAIN)
       startRain(&g);
@@ -823,16 +825,17 @@ static void fixed(void *u, double dt) {
     // camera are still available on each of the three grids.
     if (showdown.round > 1)
       step = tap[3] = false;
-    if (g.river.open)
-      step = 0;
     if (tap[3] || step) {
       if (tap[3])
         directSelected ^= 1;
       if (g.trap.id)
         trapGrid(1 + (g.trap.id - 1 + step + TRAPS) % TRAPS);
-      else if (g.river.open)
-        duelGrid(OPEN_RIDGE);
-      else
+      else if (g.river.open) {
+        int id = duelID(&g);
+        if (step)
+          id = id == OPEN_RIDGE ? SUN_BOWL : OPEN_RIDGE;
+        duelGrid(id);
+      } else
         duelGrid((duelID(&g) + step + DUELS) % DUELS);
       if (showdown.round)
         openShowdown(&showdown, duelID(&g), g.direct);
@@ -971,7 +974,7 @@ static void fixed(void *u, double dt) {
         hitSound(PAWL, .56f, 1.18f, 0);
       }
     } else if (g.river.open && atLine() && tap[4]) {
-      duelGrid(OPEN_RIDGE);
+      duelGrid(duelID(&g));
     } else if (g.river.active && !showdown.round && atLine() && tap[4]) {
       duelGrid((duelID(&g) + 1) % DUELS);
     } else if (g.sprint && g.phase == FIRST && tap[4]) {
@@ -986,6 +989,8 @@ static void fixed(void *u, double dt) {
       bool river = g.river.active;
       if (g.trap.id)
         startTrap(&g, g.trap.id);
+      else if (river && g.river.open == UPPER_RIDGE)
+        startBowl(&g);
       else if (river && g.river.open)
         startRidge(&g);
       else if (river && g.river.rain)
