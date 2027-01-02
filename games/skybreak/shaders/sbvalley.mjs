@@ -117,11 +117,18 @@ export function valleyAir(TSL, p, image, colour, range, cosine, site, height) {
     // scattering. The blue skylight remains in the cliff shadow.
     const phase = pow(clamp(cosine,0,1),5);
     const evening = smoothstep(.344,.574,p.sun.y).oneMinus().toVar();
-    const blue = mix(vec3(.045,.089,.158),vec3(.049,.082,.154),evening);
-    const gold = mix(vec3(.106,.102,.082),vec3(.169,.112,.051),evening);
+    // The cold layer in the streets is much denser than the air
+    // between neighbouring crests. Beyond a kilometre it scatters
+    // skylight across shaded roofs and separates them from the rim.
+    const valley = smoothstep(220,1070,eye.sub(height)).mul(smoothstep(415,1690,range));
+    const day = evening.oneMinus();
+    const pool = valley.mul(day.mul(.77).add(.23)).toVar();
+    const wash = mix(vec3(.046,.101,.197),vec3(.049,.082,.154),evening);
+    const blue = wash.add(vec3(.004,.017,.037).mul(pool));
+    const gold = mix(vec3(.083,.088,.076),vec3(.169,.112,.051),evening);
     const inscatter = blue.add(gold.mul(lit).mul(phase.mul(1.86).add(.78)));
-    const depth = max(0,range).mul(optical).mul(-.000252);
-    const transmit = exp(vec3(.867,1,1.208).mul(depth));
+    const depth = max(0,range).mul(optical).mul(pool.mul(.000147).add(.000258)).negate();
+    const transmit = exp(vec3(.872,1,1.197).mul(depth));
     return mix(inscatter,colour,transmit);
   });
   return mix(aerial(TSL,colour,range,cosine),path(),weight);

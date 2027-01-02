@@ -191,7 +191,7 @@ static void moveRapids(void) {
   rapids->base.visible = g.s < springStation + 31;
   if (!rapids->base.visible)
     return;
-  cw_surface_set_float(rapids->materials[0], "sbrapid", "phase", (g.tick + g.fallTicks + titleTicks) / 60.f);
+  cw_surface_set_float(rapids->materials[0], "sbrapid", "phase", mountainSeconds());
   castRiders(rapids->materials[0], "sbrapid");
   int i = g.tick % TRAIL_TICKS;
   wakeAt("rear", track[1][i].wheel[0]);

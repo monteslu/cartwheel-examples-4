@@ -75,6 +75,7 @@ async function snap(label, expect = {}, capture = true) {
   }
   return s;
 }
+const pedal = { south: true };
 const tuck = { south: true, down: true };
 async function launch(cold = false) {
   cart = await openCart('skybreak', { gpu, seed: null, tag });
@@ -107,8 +108,22 @@ async function launch(cold = false) {
 try {
   copyFileSync(source, join(scratch, 'skybreak.wasc'), constants.COPYFILE_FICLONE);
   await launch();
-  await play(1, { south: true });
   const steps = [];
+  // Keep the pre-race weather and wind in a recording without
+  // advancing the competition clock or moving any control inputs.
+  const leadIn = want('grid') ? 96 : 0;
+  const before = leadIn && film ? leadIn + 1 : 0;
+  if (before) {
+    steps.push({ frames: leadIn, input: { ports: [{}] } });
+    steps.push({ frames: 1, input: { ports: [pedal] } });
+  } else {
+    if (leadIn) {
+      const { gridTicks } = await read();
+      await play(leadIn);
+      await snap('hold', { phase: 0, tick: 0, gridTicks: gridTicks + leadIn });
+    }
+    await play(1, pedal);
+  }
   let tick = 0;
   async function go(until, keys = tuck, label) {
     const n = until - tick;
@@ -212,7 +227,7 @@ try {
     if (film)
       await call(
         'frame',
-        { op: 'video', steps, frames: tick, path: join(dir, name + '-' + gpu + '.mp4') },
+        { op: 'video', steps, frames: tick + before, path: join(dir, name + '-' + gpu + '.mp4') },
         cart.session,
       );
     const result = await snap('result', {
@@ -305,7 +320,6 @@ try {
       assert.ok(direct.riverTime === direct.riverBest && direct.riverTime !== best);
     }
   } else if (wire) {
-    const pedal = { south: true };
     const loss = want('loss');
     const all = want('all');
     await go(65, tuck, 'shadow');
@@ -352,7 +366,7 @@ try {
     if (film)
       await call(
         'frame',
-        { op: 'video', steps, frames: tick, path: join(dir, name + '-' + gpu + '.mp4') },
+        { op: 'video', steps, frames: tick + before, path: join(dir, name + '-' + gpu + '.mp4') },
         cart.session,
       );
     const result = await snap('result', {
@@ -439,7 +453,7 @@ try {
     if (film)
       await call(
         'frame',
-        { op: 'video', steps, frames: tick, path: join(dir, name + '-' + gpu + '.mp4') },
+        { op: 'video', steps, frames: tick + before, path: join(dir, name + '-' + gpu + '.mp4') },
         cart.session,
       );
     const result = await snap('photo', { river: 1, phase: 2, riverPasses: 1, newBest: 1, trailBest: 0 });

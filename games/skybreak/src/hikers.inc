@@ -26,7 +26,7 @@ static void moveCrowd(float station) {
   int begin = MAXV, end = 0;
   P *v = crowdJoints->array, bike = centerline(station);
   const P yawAxis = PT(0, -1, 0);
-  float now = (float)(g.tick + g.fallTicks + titleTicks) / 60;
+  float now = mountainSeconds();
   for (int k = 0; k < hikerCount; k++) {
     Hiker *p = &hiker[k];
     float gap = station - p->s;

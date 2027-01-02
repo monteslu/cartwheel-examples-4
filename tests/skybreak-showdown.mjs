@@ -138,7 +138,24 @@ try {
     await snap('return', { showdown: 1, direct: 0, afterRain: 0, highWire: 0 }, false);
   }
   rolling = film;
+  const grid = !film && want('idle') ? await snap('hold', { phase: 0, tick: 0 }) : null;
   await play(70);
+  if (grid) {
+    const held = await snap('breath', {
+      gridTicks: grid.gridTicks + 70,
+      tick: 0,
+      phase: 0,
+      showdown: 1,
+      showdownTotal: 0,
+      riverTime: 0,
+    });
+    assert.equal(held.riverGap, grid.riverGap);
+    const frame = label => readPng(join(dir, name + '-' + label + '-' + gpu + '.png')).rgb;
+    const a = frame('hold'), b = frame('breath');
+    let motion = 0;
+    for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i+1] - b[i+1]) > 8) ++motion;
+    assert.ok(motion > 40000, 'The view from the starting grid is frozen');
+  }
   let go = await start();
   await go(245, tuck, 'draft');
   await go(379);

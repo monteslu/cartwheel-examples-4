@@ -28,6 +28,12 @@ static int cameraMode, hideDisplay, airLens, helmetFlips;
 static float headVertical;
 enum { ORBIT, TELEPHOTO, TRACKSIDE, SHOTS };
 static int titleTicks, demo, showcase = -1, replay, replayShot;
+// The grid can wait indefinitely. Keep its clock separate from the
+// simulation, then carry that offset through the ride and its replays.
+static int gridTicks;
+static float mountainSeconds(void) {
+  return (g.tick + g.fallTicks + titleTicks + gridTicks) / 60.f;
+}
 static float tracksideStation, tracksideFrame;
 static float orbitYaw, orbitRange;
 static int podiumTime, finishShot, finishHidden;
@@ -575,7 +581,7 @@ static void begin(int players, void *u) {
   (void)players;
   (void)u;
   reviewing = jumpFilm = replay = replayHeld = 0;
-  guide = titleTicks = demo = waitingToRide = 0;
+  guide = titleTicks = gridTicks = demo = waitingToRide = 0;
   stopBeds();
   showdown = (Showdown){0};
   raceShell = 0;
@@ -639,8 +645,10 @@ static void background(cw_shell_screen screen, cw_vec2 size, void *u) {
 }
 static void menu(cw_shell_screen s, void *u) {
   (void)u;
-  if (s == CW_SHELL_TITLE)
+  if (s == CW_SHELL_TITLE) {
+    gridTicks = 0;
     jumpFilm = replay = replayHeld = 0;
+  }
   if (s != CW_SHELL_TITLE) {
     stopBeds();
     return;
@@ -696,7 +704,13 @@ static void fixed(void *u, double dt) {
   bool active = cw_shell_update();
   if (!active && demo)
     return; // The attract ride sets its own audio envelope.
-  if (active && !reviewing && !replay && !waitingToRide && g.phase == RACING) {
+  if (active && !replay && g.phase == SELECT) {
+    if (shoutTicks || cheering)
+      stopBeds();
+    if (++gridTicks >= 24 * 60 * 60 * 60)
+      gridTicks = 0;
+    mountainSound(0, 0, true);
+  } else if (active && !reviewing && !replay && !waitingToRide && g.phase == RACING) {
     finishCrowd();
     mountainSound(roadSpeed(), 1, !cw_action_pressed(0, button[2]));
   } else if (active && g.phase == FALL && !reviewing && !replay)
@@ -883,7 +897,8 @@ static void fixed(void *u, double dt) {
     } else if (g.cup && (g.phase == FIRST || g.phase == SECOND) && tap[4]) {
       selectRoute(nextRound());
     } else if (tap[2]) {
-      stopBeds();
+      if (g.phase != SELECT)
+        stopBeds();
       podiumTime = finishHidden = finishShot = 0;
       checkpoint = (Ride){0};
       bool river = g.river.active;
@@ -1336,6 +1351,7 @@ static void init(void *u) {
   cw_debug_i32("game.replayHUD", &replayHUD);
   cw_debug_i32("game.reviewing", &reviewing);
   cw_debug_i32("game.waiting", &waitingToRide);
+  cw_debug_i32("game.gridTicks", &gridTicks);
   cw_debug_i32("game.practice", &g.practice);
   cw_debug_i32("game.demo", &demo);
   cw_debug_f32("game.brakePull", &g.brakePull);

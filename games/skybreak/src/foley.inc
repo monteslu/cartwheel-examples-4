@@ -203,11 +203,20 @@ static void mountainSound(float speed, float gain, bool coast) {
   // the crowd dying away and the player returning from a replay.
   bool finish = g.river.active && atLine() && !replay;
   float breeze = finish ? .093f + .018f * sinf(.037f * podiumTime) : 0;
+  // Keep the ridge audible on the starting grid. Use the same air
+  // voice and envelope as the ride, with the wheels still at rest.
+  bool grid = g.phase == SELECT && !replay;
+  float crosswind = 0;
+  if (grid) {
+    float t = mountainSeconds();
+    crosswind = .19f * sinf(.82f * t) - .13f * sinf(1.33f * t);
+    breeze = (.168f + .036f * sinf(1.53f * t) + .023f * sinf(.61f * t)) * close;
+  }
   rushGain += .121f * (gain * rush + breeze - rushGain);
   hubGain += .24f * (gain * hub * rollingGain - hubGain);
   cw_voice_set_pitch(headwind, finish ? .77f : .73f + .46f * wind + .19f * blast - .15f * g.draft);
   cw_voice_set_volume(headwind, rushGain);
-  cw_voice_set_pan(headwind, -.15f * g.lean + .14f * g.lookX);
+  cw_voice_set_pan(headwind, crosswind - .15f * g.lean + .14f * g.lookX);
   cw_voice_set_pitch(freewheel, .61f + .79f * wind + .41f * blast);
   cw_voice_set_volume(freewheel, hubGain);
   cw_voice_set_pan(freewheel, .15f * g.lean);

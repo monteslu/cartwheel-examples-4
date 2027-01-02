@@ -1,6 +1,35 @@
 // A headland bends around a city. The exposed shoulder narrows to
 // a ledge on the two dives, while the inside opens into high meadows.
 enum { TOWN_X = 730, TOWN_Z = -220, TOWN_Y = -1520, TOWN_SPAN = 3900 };
+// Four pieces of the outer ridge broke away at different heights.
+// The remnants are lower than the riding line. Their necks reach the
+// trail between the seven gaps, where the cliff is still undercut.
+static float outerMeadow(float s, float weather) {
+  float ledge = 0;
+  if (s > 304 && s < 371) {
+    float reach = turnProgress((s - 304) / 22) * turnProgress((371 - s) / 36);
+    float knoll = (s - 320 + 3 * weather) / 6;
+    ledge = reach * (42 + 23 / (1 + knoll * knoll) + 11 * weather);
+  } else if (s > 556 && s < 637) {
+    // Leave the upper half of the first headwall open to the city.
+    // A pair of long fluted spurs runs out below the landing.
+    float ridge = turnProgress((s - 556) / 42) * turnProgress((637 - s) / 20);
+    float saddle = (s - 604 - 2.1f * weather) / 7;
+    float tip = (s - 589) / 12;
+    ledge = ridge * (89 + 37 / (1 + tip * tip) - 29 / (1 + saddle * saddle) + 13 * weather);
+  } else if (s > 686 && s < 751) {
+    float fan = turnProgress((s - 686) / 22) * turnProgress((751 - s) / 39);
+    float shoulder = (s - 720 - 4 * weather) / 13;
+    ledge = fan * (36 + 33 / (1 + shoulder * shoulder) - 9 * weather);
+  } else if (s > 1016 && s < 1085) {
+    float ridge = turnProgress((s - 1016) / 43) * turnProgress((1085 - s) / 17);
+    ledge = ridge * (29 - 8 * weather);
+  }
+  if (!ledge)
+    return 0;
+  float lip = tuftField(.093f * s - .25f * weather, 37.1f);
+  return ledge * (1 + .073f * lip);
+}
 static float crownWidth(float s, int side) {
   float basin = turnProgress((s + 18) / 32) * turnProgress((52 - s) / 19);
   float high = turnProgress((s - 52) / 37) * turnProgress((221 - s) / 54);
@@ -27,6 +56,7 @@ static float crownWidth(float s, int side) {
     float bank = turnProgress((s - cut->start + 7) / 6) * turnProgress((cut->end + 7 - s) / 6);
     breakaway = fmaxf(breakaway, bank);
   }
+  bench += outerMeadow(s, spur);
   return bench + (lip - bench) * fmaxf(exposed, breakaway);
 }
 static float crownSod(float s, int side, float d) {
@@ -100,6 +130,24 @@ static P crownFace(P centre, float grade, float s, int side, float d) {
     // turn mustn't come up through the bike when the slope reverses.
     float highPoint = -.22f * crest - .075f * crest * crest;
     lift = fminf(lift, highPoint + .95f * fold);
+    if (rim > 10 && s > 304) {
+      // Ease away from the riding line before opening into gentler
+      // pastures. Below the headwall the divide runs at an angle to
+      // the trail, so the hanging valley levels out before the rider.
+      float blend = turnProgress((rim - 10) / 12);
+      float wide = turnProgress((crest - 7) / 25);
+      float chute = tuftField(s * .022f - .013f * crest, crest * .024f + .37f * fold);
+      float hollow = 1 - fminf(1, fabsf(.16f + chute - .15f * small) * 3.81f);
+      float spur = (s - 578 - .13f * crest + 3 * fold) / 14;
+      float crown = (crest - 71 + 9 * fold) / 32;
+      float bulge = 12 / (1 + spur * spur + crown * crown);
+      float cut = .93f * fold + wide * (6.17f * fold + 3.8f * chute + bulge -
+                                       3.13f * hollow * hollow + 1.49f * small);
+      float apron = -.218f * crest - 4.43f * turnProgress(crest / 17) + cut;
+      float runout = turnProgress((s - 540) / 26) * turnProgress((633 - s) / 42);
+      apron -= runout * (24 + 11 * fold) * turnProgress(crest / 63);
+      lift += blend * (apron - lift);
+    }
   }
   if (side > 0) {
     // Below the saddle the meadow spreads over an old landslip.

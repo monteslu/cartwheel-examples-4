@@ -26,19 +26,20 @@ function sample({ rgb, w, h }, [x0, y0, width, height]) {
       lap[y * width + x] = p - 0.25 * (luma(u - 3, v) + luma(u + 3, v) + luma(u, v - 3) + luma(u, v + 3));
     }
   // Reject strong copies of the same texture detail anywhere between
-  // 16 pixels and half the span on either axis. Remove the local mean
+  // 16 pixels and half the span on axes and diagonals. Remove the local mean
   // above so large areas of shade don't count as repeated features.
   let peak = 0;
-  for (const horizontal of [true, false]) {
-    const extent = horizontal ? width : height;
+  const directions = [[1, 0], [0, 1], [1, 1], [-1, 1]];
+  for (const [u, v] of directions) {
+    const extent = Math.min(u ? width : Infinity, v ? height : Infinity);
     for (let step = 16; step < extent / 2; step++) {
-      const offset = horizontal ? step : step * width;
+      const offset = step * (u + v * width);
       let a = 0,
         b = 0,
         c = 0;
-      for (let y = 0; y < (horizontal ? height : height - step); y += 3)
-        for (let x = 0; x < (horizontal ? width - step : width); x += 3) {
-          const i = y * width + x;
+      for (let y = 0; y < height - v * step; y += 3)
+        for (let x = 0; x < width - Math.abs(u) * step; x += 3) {
+          const i = y * width + x + (u < 0 ? step : 0);
           a += lap[i] ** 2;
           b += lap[i + offset] ** 2;
           c += lap[i] * lap[i + offset];
@@ -48,6 +49,32 @@ function sample({ rgb, w, h }, [x0, y0, width, height]) {
   }
   const n = width * height;
   return [mean / n, dx / n, dy / n, peak];
+}
+function station({ rgb, w }, cx) {
+  // Project across the tilted rim, where an orbiting rail must separate
+  // two patches of open sky. A cloud can cross the middle of the ring.
+  const channel = (u, v, c = 0) => {
+    const x = Math.round(cx + 0.91 * u + 0.41 * v);
+    const y = Math.round(159 + 0.91 * v - 0.41 * u);
+    return rgb[3 * (y * w + x) + c];
+  };
+  let near = 0, far = 0, glint = 0, sky = 0;
+  for (let u = -96; u <= 96; ++u) {
+    const radius = 28.3 * Math.sqrt(1 - (u / 123) ** 2);
+    for (const sign of [1, -1]) {
+      const v = sign * radius - 1.3;
+      let rim = 0;
+      for (let i = -2; i <= 2; ++i) rim = Math.max(rim, channel(u, v + i));
+      const contrast = rim - Math.max(channel(u, v - 10), channel(u, v + 10));
+      if (contrast > 10) {
+        if (sign > 0) near++;
+        else far++;
+      }
+      if (contrast > 39) glint++;
+    }
+    if (channel(u, 0, 2) - channel(u, 0) > 44) sky++;
+  }
+  return near >= 156 && far >= 95 && glint >= 58 && sky >= 155;
 }
 const views = [
   [757, 'spur', [306, 246, 308, 204]],
@@ -65,35 +92,32 @@ if (process.argv.includes('--grove')) {
     [3241, 'outer edge', [510, 426, 265, 239], 'grove'],
   );
   for (const gpu of ['gl', 'webgpu']) {
-    const { rgb, w } = readPng(directory + 'trail-helmet-up0-' + gpu + '.png');
-    // Measure contrast across the tilted station. The open centre
-    // stays blue. A thin sunlit edge should survive the wide lens.
-    let rail = 0,
-      glint = 0,
-      centre = 0,
-      n = 0;
-    for (let y = -59; y <= 61; y++)
-      for (let x = -114; x <= 117; x++) {
-        const u = 0.91 * x - 0.41 * y,
-          v = 0.91 * y + 0.41 * x;
-        if (Math.abs(u) > 126 || Math.abs(v) > 33) continue;
-        const red = rgb[3 * ((159 + y) * w + 1306 + x)];
-        rail += red > 92;
-        glint += red > 149;
-        if (Math.abs(u) < 44 && Math.abs(v) < 8) {
-          n++;
-          centre += red;
-        }
-      }
-    assert.ok(
-      rail > 830 && rail < 3700 && glint > 82 && centre / n < 86,
-      'Lost the ring or the sky through it on ' + gpu,
-    );
+    const frame = readPng(directory + 'trail-helmet-up0-' + gpu + '.png');
+    assert.ok(station(frame, 1306), 'Lost the ring or the sky through it on ' + gpu);
+    // Controls on either side include cloud edges and a patch of clear sky.
+    for (const x of [746, 998, 1638, 1767])
+      assert.ok(!station(frame, x), 'Mistook sky for the station on ' + gpu);
   }
 }
+// With --soil, check tests/skybreak-ridgewalk.mjs gl|webgpu --tread --midday.
+// A stopped rider looks at the same patch through the 1x, 3x and 7x lenses.
+if (process.argv.includes('--soil')) {
+  views.length = 0;
+  views.push(
+    ['fork', 'bank', [1385, 438, 389, 302], 'soil'],
+    ['rut', 'shoulder', [1275, 321, 432, 324], 'soil'],
+    ['earth', 'tread', [798, 396, 362, 323], 'soil'],
+    ['gravel', 'gravel', [882, 586, 409, 351], 'soil'],
+    ['edge', 'root mat', [349, 362, 418, 263], 'soil'],
+  );
+}
 for (const [tick, label, box, area = 'walls'] of views) {
-  const read = gpu =>
-    sample(readPng(directory + 'trail-' + area + '-helmet-' + tick + '-' + gpu + '.png'), box);
+  const read = gpu => {
+    const file = area === 'soil'
+      ? ROOT + '/out/skybreak-ridgewalk/' + tick + '-' + gpu + '.png'
+      : directory + 'trail-' + area + '-helmet-' + tick + '-' + gpu + '.png';
+    return sample(readPng(file), box);
+  };
   const gl = read('gl'),
     wgpu = read('webgpu');
   for (const [backend, m] of [
@@ -117,3 +141,17 @@ for (let y = 0; y < 160; y++)
   }
 const repeated = sample({ w: 160, h: 160, rgb: tile }, [8, 8, 128, 128]);
 assert.ok(repeated[3] > 0.999);
+// Copy random pixels along just one diagonal. Neither axis contains a tile.
+for (const sign of [-1, 1]) {
+  let state = 1985;
+  for (let y = 0; y < 160; y++)
+    for (let x = 0; x < 160; x++) {
+      const i = 3 * (y * 160 + x);
+      const prev = x - 31 * sign;
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const value = y >= 31 && prev >= 0 && prev < 160 ? tile[3 * ((y - 31) * 160 + prev)] : state >>> 24;
+      tile.fill(value, i, i + 3);
+    }
+  const diagonal = sample({ w: 160, h: 160, rgb: tile }, [8, 8, 128, 128]);
+  assert.ok(diagonal[3] > 0.999);
+}

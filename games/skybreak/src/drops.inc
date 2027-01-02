@@ -123,7 +123,7 @@ static void spokes(Spindrift *spray) {
   }
 }
 static void sprayMist(Spindrift *spray) {
-  float time = (g.tick + g.fallTicks + titleTicks) / 60.f;
+  float time = mountainSeconds();
   for (int i = 0; i < 2349; i++) {
     seed = 0xd99392efu ^ (i + 1) * 0xd7ed508bu;
     float u = rnd(), x, wind;

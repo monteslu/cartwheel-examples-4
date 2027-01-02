@@ -60,7 +60,7 @@ static void castRiders(t3_material *m, const char *name) {
   }
 }
 static void shadeMeadow(void) {
-  float seconds = (g.tick + g.fallTicks + titleTicks) / 60.f;
+  float seconds = mountainSeconds();
   if (route == CROWNLINE)
     cw_surface_set_float(citySky, "sbsky", "wind", seconds);
   cw_surface_set_float(condensation, "sbmist", "wind", seconds);

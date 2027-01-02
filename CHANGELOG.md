@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.63.0
+
+**Skybreak** gives Crownline four descending spurs. Look over the edge
+on After Rain to see trails winding down the hillside and the city
+beyond. The track cuts through rock, soil and grass with loose gravel
+on the dry line and torn turf along the margins. On the grid the wind
+moves through the trees and the rider settles onto the bars. The clock
+waits for the first pedal stroke.
+
+Choose Head to Head, press Up for After Rain and switch to daylight
+with Right. [Watch the descent](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.63.0/skybreak-headwall-0.63.0.mp4)
+from the bars and both chase cameras, including the finish in slow motion.
+
 ## 0.62.0
 
 **Skybreak** adds Showdown to Head to Head. Press Display on the

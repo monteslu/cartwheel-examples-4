@@ -15,7 +15,7 @@ Select **Head to Head** on the title screen and press **Up** for
 wet rut for a pass down the first headwall. There are 718 metres
 to the flags and another drop where Red can take the lead back.
 
-[Watch the 15 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/skybreak-after-rain-0.61.0.mp4) · [Race controls](#after-rain)
+[Ride the new ridge in daylight](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.63.0/skybreak-headwall-0.63.0.mp4) · [Watch the 15 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/skybreak-after-rain-0.61.0.mp4) · [Race controls](#after-rain)
 
 ![Lining up the next gate on Crownline](art/speed-trap.jpg)
 
@@ -1763,7 +1763,7 @@ all three openers and both steering settings. The video stays under
 
 ```sh
 node tests/skybreak-kit.mjs
-node tests/skybreak-showdown.mjs webgpu --full
+node tests/skybreak-showdown.mjs webgpu --full --idle
 bash scripts/skybreak-high-wire.sh
 node tests/skybreak-showdown.mjs gl --silver
 node tests/skybreak-showdown.mjs webgpu --gold
@@ -1778,9 +1778,9 @@ after the first win and checks that losing leaves the record intact.
 ```sh
 node tests/skybreak-river-run.mjs webgpu --rain --full
 node tests/skybreak-river-run.mjs gl --rain --midday --loss
-node tests/skybreak-river-run.mjs webgpu --rain --tour
+node tests/skybreak-river-run.mjs webgpu --rain --midday --grid --tour
 bash scripts/skybreak-after-rain.sh
-node tests/skybreak-river-run.mjs webgpu --rain --film
+node tests/skybreak-river-run.mjs webgpu --rain --midday --grid --film
 ```
 
 High Wire uses the River Run test with `--wire`. The full run checks
@@ -2201,6 +2201,9 @@ comparing rock relief, grass detail and texture repetition.
 node tests/skybreak-trail.mjs gl --walls --clean
 node tests/skybreak-trail.mjs webgpu --walls --clean
 node tests/skybreak-walls.mjs --grove
+node tests/skybreak-ridgewalk.mjs gl --tread --midday
+node tests/skybreak-ridgewalk.mjs webgpu --tread --midday
+node tests/skybreak-walls.mjs --soil
 node tests/skybreak-trail.mjs gl --plunge --clean
 node tests/skybreak-trail.mjs webgpu --plunge --clean
 node tests/skybreak-trail.mjs webgpu --plunge --video
@@ -2510,8 +2513,15 @@ The rider and bike use the [Cyclist](https://tevy.dev/models/cyclist) and
 [Mountain bicycle](https://tevy.dev/models/mountain-bicycle) models from tevy (CC0 1.0).
 [The rider tools](../../scripts/skybreak-rider/README.md) fit the cyclist to the bike
 and bake the pedal animation. The [helmet camera model](../../scripts/skybreak-rider/cockpit.py)
-has its own articulated hands and hardware. The valley views, jerseys and ground textures
-were generated with OpenAI image generation.
+has its own articulated hands and hardware. The valley views, jerseys and base terrain
+textures were generated with OpenAI image generation.
+The ground shaders also use four [CC0 scans from Poly Haven](https://polyhaven.com/license).
+[Rocky Trail 02](https://polyhaven.com/a/rocky_trail_02) is by Amal Kumar.
+[Grass Path 2](https://polyhaven.com/a/grass_path_2),
+[Red Dirt Mud 01](https://polyhaven.com/a/red_dirt_mud_01) and
+[Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) are by Rob Tuytel.
+[The soil script](../../scripts/skybreak-soil.sh) verifies the source maps and
+packs each scan's colour, occlusion and height into one mipmapped texture.
 The fir boughs and bark use the [Groundswell leaf atlas](../groundswell/assets-src/foliage.py),
 made from [Poly Haven's CC0 scans](../groundswell/assets-src/CREDITS.md).
 The dust uses the soft particle from Trash Kingdoms. The tire and wind loop was generated with Sound.

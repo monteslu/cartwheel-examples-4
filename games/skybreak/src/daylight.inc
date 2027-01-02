@@ -13,11 +13,11 @@ static const Daylight weather[ROUTES] = {
     {{-.57f, .81f, .13f}, {1.26f, 1.15f, .94f}, {.28f, .43f, .55f}},
     {{-.82f, .52f, -.24f}, {1.73f, .98f, .56f}, {.37f, .35f, .43f}},
     {{-.86f, .48f, -.17f}, {1.77f, .97f, .73f}, {.36f, .48f, .68f}},
-    {{CROWN_SUN_X, CROWN_SUN_Y, CROWN_SUN_Z}, {2.44f, 2.18f, 1.59f}, {.118f, .192f, .327f}},
+    {{CROWN_SUN_X, CROWN_SUN_Y, CROWN_SUN_Z}, {2.38f, 2.14f, 1.51f}, {.179f, .256f, .396f}},
 };
 static Daylight day;
 static const Daylight evening = {
-    {LOW_SUN_X, LOW_SUN_Y, LOW_SUN_Z}, {3.62f, 2.68f, 1.49f}, {.157f, .253f, .394f}};
+    {LOW_SUN_X, LOW_SUN_Y, LOW_SUN_Z}, {3.58f, 2.65f, 1.46f}, {.198f, .299f, .437f}};
 static int lateLight = 1;
 static bool builtForSunset;
 static cw_res sunlight;

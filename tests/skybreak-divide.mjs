@@ -36,6 +36,7 @@ async function sample(key, level = 0) {
   assert.equal(s.mode, 5);
   assert.equal(s.phase, 1);
   assert.equal(s.scope, level);
+  assert.ok(s.memoryPages > 0 && s.memoryPages < 16384, 'Exceeded 1 GiB cart memory');
   const file = root + (midday ? 'day-' : 'view-') + key + '-' + gpu + '.png';
   await cart.shot(file);
   if (level < 2) checkWorld(file);
@@ -47,6 +48,7 @@ async function sample(key, level = 0) {
     s.tilt.toFixed(4),
     s.pan.toFixed(4),
     s.velocity.toFixed(2),
+    s.memoryPages,
   );
   return s;
 }

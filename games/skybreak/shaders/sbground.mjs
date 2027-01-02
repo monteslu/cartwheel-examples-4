@@ -1,3 +1,4 @@
+import { deposit } from './sbsoil.mjs';
 import { valleyAir } from './sbvalley.mjs';
 import { covered } from './sbsample.mjs';
 import { crossHill } from './sbwind.mjs';
@@ -6,6 +7,7 @@ export const albedo = { texture: true, wrap: 'repeat', filter: 'linear', mipmaps
 export const params = {
   earth: albedo,
   sod: albedo,
+  alpine: albedo,
   field: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
   sun: 'vec3',
   grass: 'vec3',
@@ -16,7 +18,7 @@ export const params = {
 // Convert a displacement in metres into a gradient on the actual
 // triangle. The derivative footprint softens the relief at a distance.
 // Orient towards the lens on both backends regardless of screen origin.
-export function relief({ TSL, p, base }, albedo, height, specular, ledges = null, damp = null, coating = null) {
+export function relief({ TSL, p, base }, albedo, height, specular, ledges = null, damp = null, coating = null, closeSlope = null) {
   const { attribute, cameraPosition, positionWorld, dot, cross, normalize, length, dFdx, dFdy,
     vec4, mix, abs, smoothstep, clamp, max, pow, select } = TSL;
   const light = covered(TSL, attribute('sunfall', 'vec3'));
@@ -28,7 +30,9 @@ export function relief({ TSL, p, base }, albedo, height, specular, ledges = null
   const s = cross(dy, N), t = cross(N, dx);
   const det = dot(dx, s);
   const bound = max(abs(det), 0.0000001);
-  const gradient = s.mul(dFdx(height)).add(t.mul(dFdy(height))).mul(det.div(bound.mul(bound)));
+  const delta = TSL.vec2(dFdx(height),dFdy(height));
+  const slopes = closeSlope ? closeSlope(delta) : delta;
+  const gradient = s.mul(slopes.x).add(t.mul(slopes.y)).mul(det.div(bound.mul(bound)));
   // At a grazing angle a single pixel can cover metres of a cliff.
   // Attenuate subpixel relief before derivatives break into bright quads.
   const view = normalize(ray).toVar();
@@ -140,6 +144,11 @@ export function meadow({ TSL, p }) {
   const mat = triplanar(p.sod, point.mul(vec3(-.347, .397, .379))
     .add(zone.xzy).add(block.wzy.mul(.213)).add(sweep.yxz.mul(.52)));
   const sward = mix(bed, mat, smoothstep(-.52, .89, sweep.x.add(tuft.y.mul(.63)))).toVar();
+  // Fifteen metres of matted grass and broken rock per scan. Work in
+  // two planes and blend the samples on banks to avoid stretching turf.
+  const plain = deposit({TSL,p},p.alpine,pasture.mul(.067).add(zone.yz.mul(.12)));
+  const steep = deposit({TSL,p},p.alpine,cliff.mul(.067).add(zone.zx.mul(.13)));
+  const matting = mix(plain,steep,wall).toVar();
   const drying = smoothstep(-.49, .52, zone.z.add(sweep.x.mul(.69)).add(tuft.z.mul(.38)));
   // Mix across scales as the real blades get smaller than a pixel.
   // Each ribbon of fine fescue leans across its neighbours. Project
@@ -165,8 +174,8 @@ export function meadow({ TSL, p }) {
   const rough = smoothstep(-.31,.44, tuft.z.add(sweep.w).add(fleck.w.mul(.26)));
   const patch = smoothstep(-.37,.53, zone.z.add(sweep.w.mul(.87)).add(knot.y.mul(.47)));
   const ears = smoothstep(.26,.75, whisker.add(fleck.z.mul(.27))).mul(rough).mul(drying.mul(.68).add(.32));
-  const mass = TSL.clamp(zone.y.mul(.39).add(sweep.y.mul(.61)).add(tuft.x.mul(.57))
-    .add(fleck.y.mul(.64)).add(knot.z.mul(.39)).add(chips.z.mul(.19)).add(1.037),.36,1.87);
+  const mass = TSL.clamp(zone.y.mul(.43).add(sweep.y.mul(.47)).add(tuft.x.mul(.34))
+    .add(fleck.y.mul(.36)).add(knot.z.mul(.23)).add(chips.z.mul(.12)).add(1.007),.36,1.87);
   // Bank hollows stay cool. A few dry ridges of seed heads catch
   // direct light before the low carpet under them comes into the sun.
   const meadowHue = mix(vec3(.055,.101,.019),vec3(.092,.125,.018),patch);
@@ -174,7 +183,9 @@ export function meadow({ TSL, p }) {
   const meadow = smoothstep(.00085, .021, footprint);
   const relief = TSL.clamp(whisker.mul(.66).add(rake.z.mul(.47)).add(seed.y.mul(.34)).add(nap.x.mul(.32))
     .add(splash.mul(.18)).add(.98), .48, 1.68);
-  const base = mix(sward.mul(mass.mul(.32).add(.69)), broad, meadow);
+  const cushion = matting.rgb.mul(vec3(.447,.977,.624)).mul(mass.mul(.44).add(.56));
+  const base = mix(mix(sward.mul(mass.mul(.32).add(.69)),broad,meadow),
+    cushion,meadow.mul(.24).add(.49));
   const stems = base.mul(relief).toVar();
   const tint = mix(vec3(.53,.79,.78),vec3(1.25,1.119,.64), drying);
   const scatter = sunlit.mul(facing.mul(.67).add(.31)).mul(rough.mul(.31).add(.24).add(splash.mul(.51)));
@@ -216,6 +227,6 @@ export function meadow({ TSL, p }) {
   })().toVar();
   const living = mix(stems,fine.rgb.mul(mass.mul(.38).add(.61)),close.mul(.59));
   const grass = living.mul(tint).mul(p.grass).mul(sun).add(straw);
-  const turf = mix(stems.g.mul(.051),fine.a,close);
+  const turf = mix(stems.g.mul(.026).add(matting.a.sub(.537).mul(.088)),fine.a,close);
   return { raw, slope, block, chips, triplanar, noise, q, grass: grass.toVar(), stems, turf };
 }

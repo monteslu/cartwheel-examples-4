@@ -173,5 +173,5 @@ static void highGrass(void) {
   for (int i = -3; i < HAY_TILES - 3; i++)
     seedSward((int)(g.s / HAY_STEP) + i);
   cw_surface_set_float(sward, "sbsward", "station", g.s);
-  cw_surface_set_float(sward, "sbsward", "wind", (g.tick + g.fallTicks + titleTicks) / 60.f);
+  cw_surface_set_float(sward, "sbsward", "wind", mountainSeconds());
 }

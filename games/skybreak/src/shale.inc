@@ -8,9 +8,14 @@ static void shaleFace(P a, P b, P c, Tint mineral, float light, float foot, floa
   if (dot(axis, axis) < 1.e-15f)
     return;
   Tint color = daylight(mineral, unit(axis), light);
-  vertex(a, lit(color, foot), 0, 0);
-  vertex(b, lit(color, shoulder), 0, 0);
-  vertex(c, color, 0, 0);
+  // Mineral bands continue through the cut. Adjacent facets meet
+  // at the same vein and the lower contact edge stays in shade.
+  float veinA = tuftField(92 * a.x - 58 * a.z, 85 * a.y + 32 * a.z);
+  float veinB = tuftField(92 * b.x - 58 * b.z, 85 * b.y + 32 * b.z);
+  float veinC = tuftField(92 * c.x - 58 * c.z, 85 * c.y + 32 * c.z);
+  vertex(a, lit(color, foot * (1 + .272f * veinA)), 0, 0);
+  vertex(b, lit(color, shoulder * (1 + .272f * veinB)), 0, 0);
+  vertex(c, lit(color, 1 + .272f * veinC), 0, 0);
 }
 static void shale(Footing foot, float t, float x, float size, float light, Tint mineral, float pressed) {
   float strike = 6.283185f * rnd();
@@ -82,7 +87,7 @@ static void brokenStone(Footing foot, float t, float x, float s, float r, float 
     return;
   float quartz = tuftField(1.26f * s - .36f * x, 2.3f * x - s * .11f);
   float light = turnProgress(.398f + .28f * quartz + .79f * (rnd() - .5f));
-  Tint tone = blendSun((Tint){.071f, .045f, .031f}, (Tint){.277f, .213f, .152f}, light);
+  Tint tone = blendSun((Tint){.097f, .069f, .047f}, (Tint){.39f, .317f, .251f}, light);
   float dust = .17f + .16f * chips;
   Tint mica = blendSun(tone, (Tint){.155f, .158f, .151f}, dust);
   float size = (.007f + (.018f + .034f * r) * rnd() * rnd()) * (1 + .39f * chips) * (1 - .47f * pressed);

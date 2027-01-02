@@ -3,9 +3,11 @@
 // a switchback. All distances passed by the mesh are in metres.
 import { rainFinish } from './sbrainfilm.mjs';
 export const name = 'sbtread';
-import { meadow, relief } from './sbground.mjs';
+import { strata } from './sbsoil.mjs';
+import { meadow, relief, albedo as scan } from './sbground.mjs';
 import { params as landParams } from './sbground.mjs';
 export const params = {
+  gravel: scan, fringe: scan, scree: scan,
   ...landParams, contact: 'vec4', roll: 'vec4', runoff: 'vec3',
   ponds: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
   deck: { texture: true, wrap: 'repeat', filter: 'linear', mipmaps: true },
@@ -58,16 +60,32 @@ export function surface(ctx) {
   const gap = min(abs(edge.x),abs(edge.y)).toVar();
   const line = gap.add(sand.x.mul(.012)).toVar();
   const pinch = drift.x.mul(.043).add(wash.y.mul(.058)).add(.117);
-  const press = smoothstep(.017, pinch, line).oneMinus().toVar();
+  const drainage = noise(vec2(q.x.mul(.79),q.y.mul(.069)).add(drift.zw.mul(.14)));
+  // A long-lived rut collects grit in dry hollows. Water and traffic
+  // deepen the centre in exposed sections, leaving short interruptions.
+  const traffic = smoothstep(-.43,.37,drainage.x.add(drift.y.mul(.91))
+    .add(wash.y.mul(.49)).sub(land.w.mul(.16))).toVar();
+  const press = smoothstep(.017, pinch, line).oneMinus().mul(traffic.mul(.58).add(.42)).toVar();
   const lip = smoothstep(.013,.087,abs(line.sub(pinch))).oneMinus().toVar();
   const packed = smoothstep(.049,.231,line.add(scuffs.x.mul(.062))).oneMinus().toVar();
+  // Gravel banks up along the shoulder. In the softer cut, scattered
+  // loose stones give way to fine clay pressed down by the rear wheel.
+  // The path scan contains debris caught in grass, laid across the lip.
+  const cut = strata(ctx, p.gravel, vec2(q.x.mul(.471).sub(q.y.mul(.164)),
+    q.y.mul(.471).add(q.x.mul(.164))).add(broad.xy.mul(.039)));
+  const flake = strata(ctx, p.scree, vec2(q.x.mul(.551).add(q.y.mul(.399)),
+    q.y.mul(.551).sub(q.x.mul(.399))).add(drift.zw.mul(.093)));
+  const verge = strata(ctx, p.fringe, vec2(q.x.mul(.944).sub(q.y.mul(.271)),
+    q.y.mul(.944).add(q.x.mul(.271))).add(broad.wz.mul(.146)));
+  const face = cut.patch, fall = flake.patch, edgeMat = verge.patch;
+  const intrusion = edgeMat.a.sub(.411).mul(.45).add(edgeMat.g.sub(edgeMat.r).mul(.37));
   // Strands of moss break up the margin between clay and grass.
   const sod = smoothstep(1.42,3.87,land.w);
-  const boundary = land.z.add(broad.x.mul(.177)).add(folds.y.mul(.29))
+  const boundary = land.z.add(broad.x.mul(.213)).add(folds.y.mul(.32))
     .add(scuffs.z.mul(.17)).add(sand.x.mul(.103)).add(land.w.mul(.129)).sub(.031)
-    .add(stems.g.mul(.339)).sub(grit.r.mul(.29))
+    .add(intrusion).add(stems.g.mul(.339)).sub(grit.r.mul(.29))
     .add(sod.mul(scuffs.x.mul(.22).add(stems.r.mul(.24)).sub(.024)))
-    .sub(press.mul(.128)).sub(packed.mul(.027));
+    .add(drainage.z.mul(.107)).sub(press.mul(.102)).sub(packed.mul(.019));
   const veil = smoothstep(-.189,.068,boundary).toVar();
   const grass = smoothstep(-.055,.035,boundary).toVar();
   const wear = smoothstep(-.31,.072,land.z.add(scuffs.w.mul(.15))).toVar();
@@ -169,8 +187,25 @@ export function surface(ctx) {
   // clay. Retain its warmer undertone in the cooler sky-lit hollows.
   const exposure = smoothstep(.67,1.43,attribute('sunfall','vec3').r);
   const pigment = mix(vec3(1.15,1.065,.99),vec3(.965,1.018,1.057),exposure);
-  const clay = sandy.mul(spread.add(1.114)).mul(pigment)
-    .add(vec3(.105,.062,.033).mul(abrasion)).toVar();
+  const talus = smoothstep(-.11,.29,drift.z.add(broad.y.mul(.91)).add(wash.z.mul(.46))
+    .add(fall.a.sub(face.a).mul(1.17)).add(loose.mul(.44)).sub(packed.mul(.35))).toVar();
+  const margin = smoothstep(-.27,-.027,boundary.add(intrusion.mul(.39)))
+    .mul(press.oneMinus()).toVar();
+  const rubble = mix(face.rgb.mul(vec3(.95,.96,.91)),fall.rgb.mul(vec3(1.13,1.43,1.68)),talus);
+  const oxygen = mix(vec3(.87,.893,.924),vec3(1.16,1.14,1.04),
+    smoothstep(-.32,.41,drainage.w.add(folds.y.mul(.73)).add(face.a.sub(.51))));
+  const ground = mix(rubble,edgeMat.rgb.mul(vec3(.54,.66,.41)),margin).mul(oxygen)
+    .mul(mix(vec3(1),vec3(.72,.69,.63),silt))
+    .mul(furrow.mul(.48).add(lip.mul(.07)).sub(press.mul(.15)).add(.99));
+  // At inspection distance the pale chips break up into tiny facets.
+  // Reuse the scan at a finer scale, with an independent rotation.
+  const crystals = texture(p.gravel, vec2(q.x.mul(2.045).add(q.y.mul(1.317)),
+    q.y.mul(2.045).sub(q.x.mul(1.317))).add(folds.xw.mul(.311)).add(scuffs.xy.mul(.039)));
+  const inclusions = clamp(crystals.r.sub(.24).mul(1.24).add(crystals.a.sub(.462).mul(.69))
+    .add(grain.mul(.32)), -.48,.92).mul(macro.mul(.69));
+  const clay = mix(sandy,ground,packed.mul(-.17).add(.834)).mul(inclusions.add(1))
+    .mul(spread.mul(.58).add(.996)).mul(pigment)
+    .add(vec3(.074,.046,.022).mul(abrasion)).toVar();
   // Ambient occlusion belongs to the rut itself, even in a banked
   // turn or on a slope too steep for a floating transparent decal.
   const r = q.sub(p.contact.xy);
@@ -202,13 +237,37 @@ export function surface(ctx) {
   // Once the optical footprint is smaller than one grain, screen
   // derivatives of the sampled height would expose individual quads.
   // Switch the smallest scale to albedo and mineral glints instead.
-  const microRelief = mix(reliefClay, coarse.height.add(fines.height).mul(.72)
+  const stones = mix(face.a.sub(.449).mul(.041),fall.a.sub(.29).mul(.063),talus);
+  const heights = mix(stones,edgeMat.a.sub(.441).mul(.033),margin)
+    .mul(packed.mul(-.42).sub(press.mul(.23)).add(1));
+  const measured = heights.add(reliefClay.mul(.42)).add(lip.mul(.0032)).sub(press.mul(.007));
+  const microRelief = mix(measured, coarse.height.add(fines.height).mul(.72)
     .add(shale.height.mul(.49)).sub(press.mul(.012)).add(furrow.mul(.0068)),macro);
+  const closeSlope = delta => TSL.Fn(() => {
+    const gradient = delta.toVar();
+    const magnify = smoothstep(.0016, .0067, sampleSize).oneMinus().toVar();
+    const recess = press.mul(-.009).add(lip.mul(.003)).sub(silt.mul(.0021))
+      .add(folds.z.mul(.008)).add(coarse.height.mul(.59)).add(fines.height.mul(.52))
+      .add(furrow.mul(.0023)).sub(crack.mul(.0016)).add(scuffs.x.mul(.0027));
+    const grooves = vec2(TSL.dFdx(recess),TSL.dFdy(recess)).toVar();
+    // Blend the two slopes themselves through the moss. Taking a
+    // difference of unrelated heights across a millimetre of colour
+    // change would leave a black, block-shaped rim on every leaflet.
+    const lawn = turf.mul(.38);
+    const sodSlope = vec2(TSL.dFdx(lawn),TSL.dFdy(lawn)).toVar();
+    TSL.If(magnify.greaterThan(0), () => {
+      const edges = mix(cut.slope(.033,.00103),flake.slope(.043,.00187),talus);
+      const pebbles = mix(edges,verge.slope(.024,.00144),margin);
+      const soil = pebbles.mul(packed.mul(-.31).sub(press.mul(.19)).add(1)).add(grooves);
+      gradient.assign(mix(gradient,mix(soil,sodSlope,grass),magnify));
+    });
+    return gradient;
+  })().toVar();
   const specular = mix(silt.mul(press.mul(.065).add(.039)).add(.018)
     .add(smoothstep(.16,.54,crystal).mul(.12)), .033, grass);
   const basin = smoothstep(.095,.61,silt.add(press.mul(.27)).sub(lip.mul(.18)));
   const moisture = grass.oneMinus().mul(basin).mul(packed.mul(.57).add(.36));
   return relief(ctx, albedo, mix(microRelief, turf, grass),
     specular.add(flood.mul(.16)), null, max(moisture, flood),
-    rainFinish(ctx, q, grass, microRelief, wash, folds));
+    rainFinish(ctx, q, grass, microRelief, wash, folds), closeSlope);
 }

@@ -3,6 +3,10 @@ scenes/main.cwscene
 cockpit.bin
 meadow.png
 soil.png
+alpine.ktx2
+gravel.ktx2
+fringe.ktx2
+scree.ktx2
 vista.png
 fonts/Lato-BlackItalic.ttf
 firs.png

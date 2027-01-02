@@ -31,7 +31,7 @@ Select **Head to Head** on the title screen and press **Up** for
 wet rut for a pass down the first headwall. There are 718 metres
 to the flags and another drop where Red can take the lead back.
 
-[Watch the 15 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/skybreak-after-rain-0.61.0.mp4) · [Race controls](games/skybreak/README.md#after-rain)
+[Ride the new ridge in daylight](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.63.0/skybreak-headwall-0.63.0.mp4) · [Watch the 15 cm finish](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.61.0/skybreak-after-rain-0.61.0.mp4) · [Race controls](games/skybreak/README.md#after-rain)
 
 ![Lining up the next gate on Crownline](games/skybreak/art/speed-trap.jpg)
 

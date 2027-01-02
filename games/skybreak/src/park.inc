@@ -102,6 +102,24 @@ static void makePark(void) {
     static const Knot belvedere[] = {{1369, 78}, {1371, 96}, {1395, 108}, {1406, 93},
                                      {1410, 81}, {1428, 74}, {1449, 54},  {1460, 27}};
     static const Knot gardens[] = {{1262, 68}, {1260, 59}, {1270, 46}};
+    // Old footpaths on the isolated outcrops. Follow the contours,
+    // loop back from the viewpoints and let the upper ends disappear
+    // into the taller verge. The erosion mask cuts out the bare cliff.
+    static const Knot orchardWalk[] = {{313, -12}, {318, -17}, {327, -20}, {338, -18},
+                                       {345, -22}, {340, -28}, {329, -27}, {322, -34},
+                                       {324, -45}, {331, -43}, {337, -36}, {340, -28}};
+    static const Knot point[] = {{324, -45}, {323, -52}, {320, -54}, {318, -48}, {322, -34}};
+    static const Knot hanging[] = {{628, -12}, {621, -19}, {612, -17}, {606, -23}, {598, -27},
+                                   {595, -38}, {600, -45}, {598, -53}, {593, -56}, {592, -63},
+                                   {595, -71}, {592, -82}, {592, -95}, {589, -99}, {587, -84},
+                                   {589, -74}, {592, -63}};
+    static const Knot saddle[] = {{598, -53}, {607, -47}, {609, -55}, {607, -61},
+                                  {614, -68}, {618, -64}, {620, -49}, {615, -40},
+                                  {616, -31}, {612, -17}};
+    static const Knot headwall[] = {{606, -23}, {610, -33}, {606, -37}, {600, -45}};
+    static const Knot lower[] = {{704, -14}, {711, -18}, {716, -26}, {723, -21}, {729, -22},
+                                 {725, -34}, {724, -41}, {717, -49}, {712, -46}, {710, -38},
+                                 {715, -34}, {716, -26}};
 #define WALK(p, w) footpath(p, sizeof(p) / sizeof(p[0]), w, true)
     WALK(lookoutWalk, .88f);
     WALK(ridgeFork, .77f);
@@ -126,6 +144,12 @@ static void makePark(void) {
     WALK(clearing, .81f);
     WALK(belvedere, .68f);
     WALK(gardens, .61f);
+    WALK(orchardWalk, .73f);
+    WALK(point, .53f);
+    WALK(hanging, 1.16f);
+    WALK(saddle, .88f);
+    WALK(headwall, .57f);
+    WALK(lower, .91f);
 #undef WALK
     walkways->anisotropy = 8;
     parkMaterial = landMaterial("sbcrown", ROCK, soilNoise, walkways);

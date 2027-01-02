@@ -82,7 +82,7 @@ static void canopyPass(void) {
     canopies[i].caster->base.visible = plant->base.visible && plant->geometry->draw_count != 0;
   }
   float origin[] = {p.x, p.y, p.z, .5f / LEAF_RADIUS};
-  float seconds = (g.tick + g.fallTicks + titleTicks) / 60.f;
+  float seconds = mountainSeconds();
   cw_surface_set_float(canopyMaterial, "sbcanopy", "wind", seconds);
   cw_surface_set(canopyMaterial, "sbcanopy", "grove", origin, 4);
   cw_surface_set(canopyMaterial, "sbcanopy", "sun",

@@ -56,6 +56,10 @@ enum {
   RIVAL_KIT,
   TIDAL,
   AMBER,
+  ALPINE,
+  GRAVEL,
+  FRINGE,
+  SCREE,
   PLAIN,
   TRAIL,
   METRO,
@@ -274,7 +278,10 @@ static float wheelGrass(float s) {
   float spur = turnProgress((s - 46) / 7) * turnProgress((81 - s) / 14);
   float wet = tuftField(s * .038f + 6, -4.7f);
   float broken = tuftField(s * .207f, 9 + wet);
-  float sod = turnProgress(.35f + .92f * wet + .31f * broken);
+  // Exposed ridges alternate between thin grazed turf and loose
+  // aggregate. Let a strip of grass survive between two braking zones.
+  float basin = tuftField(.0173f * s, .37f * wet + 19.86f);
+  float sod = turnProgress(.466f + .88f * wet + .44f * broken + .47f * basin);
   return fmaxf(sod, (hollow + spur) * (.96f + .28f * broken));
 }
 static float width(float s) {
@@ -327,7 +334,7 @@ static float margin(float s, int side) {
     float bruise = tuftField(.54f * s + .31f * shift, side * 3.17f);
     float breakage = tuftField(2.71f * s + .38f * bruise, side * 1.89f);
     cut = .114f * bruise + .101f * breakage + .057f * tuftField(s * 1.64f, side * 7.32f + breakage * .34f);
-    tread = .463f + .17f * shift + .114f * tuftField(.241f * s, route + .84f * shift + 6.49f);
+    tread = .427f + .17f * shift + .137f * tuftField(.241f * s, route + .84f * shift + 6.49f);
   }
   float regrow = regrowth(s, side);
   tread *= 1 - .21f * regrow;
@@ -410,9 +417,12 @@ static void traceCourse(void) {
       float spur = turnProgress((s - 47) / 6) * turnProgress((81 - s) / 12);
       float shelf = turnProgress((s - 409) / 9) * turnProgress((467 - s) / 18);
       float patch = tuftField(s * .19f, 5.15f + .44f * grain);
-      float moss = fmaxf(hollow + spur + shelf, .66f * turnProgress(1.32f * wheelGrass(s) - .37f));
+      float channel = tuftField(.047f * s - .35f * patch, 16.81f);
+      float seam = turnProgress(.11f + .76f * channel + .293f * scuff);
+      float moss = fmaxf(hollow + spur + shelf,
+                         fmaxf(seam, .897f * turnProgress(1.42f * wheelGrass(s) - .42f)));
       float recovery =
-          fminf(1, moss * (.86f + .39f * patch + .19f * rain)) * (1 - .72f * fabsf(turn) - .22f * load);
+          fminf(1, moss * (.93f + .46f * patch + .22f * rain)) * (1 - .62f * fabsf(turn) - .27f * load);
       polished[i] = (Wear){fmaxf(.013f, line + skid), fmaxf(.013f, line - skid), load, recovery};
     }
   }
@@ -932,14 +942,24 @@ static void plant(int id, int batch) {
       h *= 1 - mat * (.66f - .29f * bank - .13f * clump);
       dry *= (1 - .67f * mat);
     }
+    float fan = 0, leanDown = 0;
     float sweep = .28f * sinf(s * 1.4f + x * 2) + .28f * clump + .39f * tuftField(x, s * .82f);
     float curl = 0;
     if (route == CROWNLINE) {
       float shelter = tuftField(.093f * s + .15f * clump, .45f * x - s * .031f);
       float trail = tuftField(.923f * s - x * .416f, .79f * x + .31f * clump);
       curl = turnProgress(.61f + .48f * trail - .32f * mat);
-      sweep = .426f * shelter + .52f * trail + .39f * clump - .14f;
-      h *= 1.087f + .164f * shelter;
+      // A tussock has its own axis. Neighbouring roots tend to the
+      // same lee while individual leaves fan out from the crown.
+      float tuft = tuftField(s * 3.34f - .91f * x, 4.96f * x + .86f * s);
+      float lay = tuftValue(i, id - 733);
+      fan = (1.52f * tuft + 1.17f * lay + .61f * shelter);
+      leanDown = .432f * tuft + .28f * shelter + .19f * lay;
+      sweep = .36f * shelter + .36f * trail + .31f * clump + .23f * lay - .09f;
+      h *= 1.02f + .212f * shelter + .167f * tuft;
+      // Do not let a long face of the bank point every blade in
+      // exactly the same direction. Stems grow up through the mat.
+      normal = unit(add(normal, add(PT(0, .59f + .21f * tuft, 0), mul(foot.across, .19f * lay))));
     }
     Tint top = t3_color_hex(route == NARROWS ? 0xffbb48
                             : rnd() < .09f   ? 0xf0d481
@@ -996,7 +1016,7 @@ static void plant(int id, int batch) {
       }
       P p = add(base, add(mul(foot.across, dx * .13f), mul(forward, .09f * (rnd() - .5f))));
       P tip = add(
-          p, add(mul(normal, l), add(mul(foot.across, l * (dx + sweep)), mul(forward, l * (rnd() - .5f)))));
+          p, add(mul(normal, l), add(mul(foot.across, l * (dx + sweep)), mul(forward, l * (rnd() - .5f + leanDown)))));
       P mid = add(mul(add(p, tip), .5f), mul(normal, (.19f + curl * .14f) * l));
       if (j < ribbons && curl > 0) {
         float lean = dx + sweep;
@@ -1008,7 +1028,8 @@ static void plant(int id, int batch) {
       if (route == CROWNLINE) {
         float age = rnd();
         w = mul(w, (j < ribbons ? .65f : .42f) + age * .182f);
-        w = add(w, mul(cross(w, normal), .65f * (rnd() - .5f)));
+        float spread = fan + 1.51f * (rnd() - .5f);
+        w = add(mul(w, cosf(spread)), mul(cross(w, normal), sinf(spread)));
       }
       if ((awn || bloom) && !j)
         w = mul(w, .44f);
@@ -1527,7 +1548,8 @@ static void opponent(int j) {
 static const char *const images[PLAIN] = {"vista.png", "meadow.png",  "soil.png",   "firs.png",   "puff.png",
                                           "dawn.png",  "ember.png",   "gneiss.png", "tide.png",   "mesa.png",
                                           "frost.png", "cyclist.png", "mtb.png",    "jersey.png", "rival.png",
-                                          "tidal.png", "amber.png"};
+                                          "tidal.png", "amber.png", "alpine.ktx2", "gravel.ktx2",
+                                          "fringe.ktx2", "scree.ktx2"};
 static bool panoramic(int i) { return i == VISTA || i == DAWN || i == EMBER || (i >= REEF && i <= FROST); }
 static const int skies[] = {DAWN, EMBER, VISTA, REEF, MESA, FROST};
 static void panorama(int course) {
@@ -1779,13 +1801,24 @@ static void view(void) {
   float angle = bearing(s);
   float facing = .35f * angle + .65f * bearing(s + 6) + .035f * g.lean;
   P eyePos = add(p, along(angle, .84f * sinf(pitch)));
+  // A small weight shift in the helmet and an arc around the bike
+  // from outside it. Blend both to the normal riding lens at launch.
+  float settle = gridTicks && !replay ? 1 - turnProgress(g.tick / 36.f) : 0;
+  float idle = mountainSeconds();
+  float sway = settle * (.69f * sinf(idle * .736f) + .31f * sinf(idle * .391f));
+  float breath = settle * sinf(idle * 1.711f);
   float bank = headBank(s) * (cameraMode == HELMET ? 1 : .42f);
   if (cameraMode == HELMET) {
     float hips = g.phase == RACING ? .058f * tanhf(.44f * g.slide) + .033f * g.lean : 0;
-    eyePos = add(eyePos, lateral(angle, -.94f * bank + hips));
+    eyePos = add(eyePos, lateral(angle, -.94f * bank + hips + .063f * sway));
+    facing += .025f * sway;
+    pitch += .009f * breath;
+    bank -= .011f * sway;
   }
   float x = eyePos.x, z = eyePos.z;
   float y = p.y + 1.62f + .43f * grade + g.height;
+  if (cameraMode == HELMET)
+    y += .023f * breath;
   pitch += .39f * g.compression - .36f * climb;
   y -= .43f * g.compression + .22f * g.tuck;
   bool observing = g.scope && g.phase == RACING && !replay && !resultView;
@@ -1852,6 +1885,9 @@ static void view(void) {
       bool close = cameraMode == SHOULDER;
       float back = close ? 2.74f : 4.45f, above = close ? 1.96f : 2.94f;
       float offset = (close ? -.84f * mountainSide() : 0) - .87f * g.bankRoll;
+      offset += (close ? .59f : 1.13f) * sway;
+      back += .29f * settle * sinf(idle * .653f);
+      above += .174f * settle * sinf(idle * .467f);
       // Ease out over the drop to show the front axle rising in profile.
       float reveal = turnProgress(g.frontLift / .84f);
       offset -= (close ? 1.68f : 2.1f) * reveal * mountainSide();
