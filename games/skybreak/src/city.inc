@@ -528,28 +528,28 @@ static void landmark(int index) {
   } else if (index == 3) {
     // A fluted bell tower on the north bank. Set the gold dome on
     // an open drum behind four corner turrets.
-    block(base, mul(x, 42), mul(z, 37), 141, limestone, 3.5f, 5);
-    base.y += 141;
-    block(base, mul(x, 32), mul(z, 28), 318, slate, 2.2f, 4);
+    block(base, mul(x, 42), mul(z, 37), 109, limestone, 3.5f, 5);
+    base.y += 109;
+    block(base, mul(x, 32), mul(z, 28), 202, slate, 2.2f, 4);
     for (int k = 0; k < 4; k++) {
       P corner = add(base, add(mul(x, k & 1 ? 31 : -31), mul(z, k & 2 ? 28 : -28)));
-      block(corner, mul(x, 6), mul(z, 7), 342, limestone, 5, 9);
-      corner.y += 342;
-      lantern(corner, mul(x, 9), mul(z, 9), 45, .14f, copper);
+      block(corner, mul(x, 6), mul(z, 7), 213, limestone, 5, 9);
+      corner.y += 213;
+      lantern(corner, mul(x, 9), mul(z, 9), 25, .24f, copper);
     }
-    base.y += 318;
-    lantern(base, mul(x, 37), mul(z, 34), 56, .77f, limestone);
-    base.y += 56;
+    base.y += 202;
+    lantern(base, mul(x, 37), mul(z, 34), 29, .77f, limestone);
+    base.y += 29;
     for (int k = 0; k < 12; k++) {
       P column = add(base, lateral(k * .52359878f, 23));
-      block(column, mul(x, 3.7f), mul(z, 3.7f), 54, limestone, 4, 12);
+      block(column, mul(x, 3.7f), mul(z, 3.7f), 36, limestone, 4, 12);
     }
-    base.y += 54;
-    lantern(base, mul(x, 29), mul(z, 29), 20, .91f, copper);
-    base.y += 20;
-    lantern(base, mul(x, 26.4f), mul(z, 26.4f), 31, .22f, copper);
-    base.y += 30;
-    lantern(base, mul(x, 5.9f), mul(z, 5.9f), 83, .04f, steel);
+    base.y += 36;
+    lantern(base, mul(x, 29), mul(z, 29), 12, .91f, slate);
+    base.y += 12;
+    lantern(base, mul(x, 26.4f), mul(z, 26.4f), 24, .22f, t3_color_hex(0x648079));
+    base.y += 23;
+    lantern(base, mul(x, 5.9f), mul(z, 5.9f), 29, .04f, steel);
   } else if (index == 4) {
     // The short tower steps down to an open roof terrace. The larger
     // shaft has a narrow plant room, cooling vents and an antenna.
@@ -624,45 +624,63 @@ static void landmark(int index) {
       estateTree(pot, 3.47f, angle[index], (Tint){.084f, .149f, .047f}, 7.41f + rnd() * 4.7f);
     }
   } else if (index == 0) {
-    // The river tower rises out of its own square at the foot of
-    // the bluff. A pair of lift shafts step away from the main
-    // tower below the crown. The galleries cast on the floors below.
+    // The riverfront rises in unequal steps from a 90 m podium.
+    // Two stair towers terminate on terraces under the main crown.
+    // Keep the office floors at human scale, including the setbacks.
+    Tint granite = t3_color_hex(0x72685e), glass = t3_color_hex(0x395364);
+    Tint trim = lit(limestone, .69f);
     for (int side = -1; side <= 1; side += 2) {
-      P toe = add(base, add(mul(x, side * 35), mul(z, -16 * side)));
-      float height = side > 0 ? 588 : 429;
-      block(toe, mul(x, 10), mul(z, 16), height, ink, 2.5f, 4);
+      P toe = add(base, add(mul(x, side * 34), mul(z, -17 * side)));
+      float height = side > 0 ? 409 : 249;
+      block(toe, mul(x, 11), mul(z, 21), height, granite, 3.45f, 4.25f);
       for (int j = -1; j <= 1; ++j) {
-        P foot = add(toe, add(mul(x, 9 * side), mul(z, 13 * j)));
-        casing(foot, mul(x, 2), mul(z, 1.95f), height + 6 - j * 5, limestone, steel);
+        P rib = add(toe, add(mul(x, 11 * side), mul(z, 17 * j)));
+        casing(rib, mul(x, 1.6f), mul(z, j ? 3 : 1.32f), height + 3, trim, steel);
       }
       toe.y += height;
-      drum(toe, mul(x, 10), mul(z, 13), 31, .81f, 8, steel, 3.9f, 5);
-      toe.y += 31;
-      lantern(toe, mul(x, 9), mul(z, 11), 46, .071f, copper);
+      casing(toe, mul(x, 12), mul(z, 22.5f), 1.8f, trim, slate);
+      toe.y += 1.8f;
+      block(toe, mul(x, 8), mul(z, 18), 26, glass, 2.7f, 4);
+      toe.y += 26;
+      casing(toe, mul(x, 8.4f), mul(z, 19), 3.7f, slate, steel);
+      toe.y += 3.7f;
+      block(add(toe, mul(z, -7)), mul(x, 5), mul(z, 8), 6, slate, 2, 4);
     }
-    const float section[][3] = {{39, 33, 126}, {34, 31, 207}, {32, 27, 223}, {27, 22, 108},
-                                {25, 18, 77},  {19, 16, 41},  {13, 12, 24}};
+    // A dark recessed plant floor separates the vertical piers at
+    // each setback. Terminate in an open steel colonnade over glass.
+    const float section[][3] = {{38, 35, 108}, {34, 31, 149}, {31, 29, 192},
+                                {27, 25, 87}, {22, 20, 57}, {16, 15, 30}};
     for (unsigned i = 0; i < sizeof section / sizeof *section; i++) {
-      float w = section[i][0], d = section[i][1], rise = section[i][2];
-      block(base, mul(x, w), mul(z, d), rise, lit(ink, 1.13f), 2.7f, 3.7f);
-      for (int side = -1; side <= 1; side += 2)
-        for (int k = -1; k <= 1; k++) {
-          P foot = add(base, add(mul(x, side * w), mul(z, k * d * .86f)));
-          casing(foot, mul(x, 2.55f), mul(z, k ? 3.5f : 2.1f), rise + 8, limestone, slate);
-          foot = add(base, add(mul(x, k * w * .95f), mul(z, side * d)));
-          casing(foot, mul(x, 2.55f), mul(z, 3.3f), rise + 13, k ? limestone : copper, steel);
+      float w = section[i][0], d = section[i][1], h = section[i][2];
+      block(base, mul(x, w), mul(z, d), h, i < 2 ? granite : glass, i < 2 ? 3.6f : 2.7f, 3.95f);
+      for (int side = -1; side <= 1; side += 2) {
+        for (int k = -2; k <= 2; k++) {
+          P foot = add(base, add(mul(x, side * w), mul(z, k * d * .445f)));
+          float r = k == 0 ? 1.5f : k % 2 ? .69f : 2.16f;
+          casing(foot, mul(x, r), mul(z, r), h + (k ? 2 : 6), trim, steel);
+          foot = add(base, add(mul(x, k * w * .436f), mul(z, side * d)));
+          casing(foot, mul(x, r), mul(z, 1.81f), h + 2, k ? trim : limestone, steel);
         }
-      base.y += rise;
-      casing(base, mul(x, w + 2), mul(z, d + 2), 3, lit(copper, .74f), steel);
-      base.y += 3;
+      }
+      base.y += h;
+      casing(base, mul(x, w + .85f), mul(z, d + .85f), 1.67f, steel, slate);
+      base.y += 1.67f;
+      block(base, mul(x, w - 1), mul(z, d - 1), 5, ink, 3.2f, 5);
+      base.y += 5;
     }
-    drum(base, mul(x, 16), mul(z, 15), 52, .91f, 12, limestone, 3.3f, 5.2f);
-    base.y += 52;
-    lantern(base, mul(x, 16), mul(z, 14), 42, .94f, copper);
-    base.y += 42;
-    lantern(base, mul(x, 15), mul(z, 13.2f), 51, .33f, copper);
-    base.y += 51;
-    lantern(base, mul(x, 5), mul(z, 5), 81, .014f, limestone);
+    drum(base, mul(x, 11), mul(z, 10), 39, .8f, 12, ink, 2.1f, 4.25f);
+    for (int j = 0; j < 10; ++j) {
+      P pier = add(base, lateral(angle[0] + .62831853f * j, 13));
+      casing(pier, mul(x, 1.1f), mul(z, 1.1f), 42, steel, trim);
+    }
+    base.y += 39;
+    lantern(base, mul(x, 15), mul(z, 15), 4, .93f, trim);
+    base.y += 4;
+    lantern(base, mul(x, 14), mul(z, 14), 23, .45f, lit(copper, .72f));
+    base.y += 23;
+    drum(base, mul(x, 5.8f), mul(z, 5.8f), 10, 1, 8, steel, 2.96f, 5);
+    base.y += 10;
+    lantern(base, mul(x, 3.67f), mul(z, 3.67f), 38, .074f, slate);
   } else if (index == 1) {
     // The three thin blue-glass wings end at different levels.
     for (int k = -1; k <= 1; k++) {

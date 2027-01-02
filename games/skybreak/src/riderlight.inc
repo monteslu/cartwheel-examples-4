@@ -20,7 +20,8 @@ static void registerKit(void) {
       {"finish", CW_SURFACE_VEC4},   {"colour", CW_SURFACE_TEXTURE}, {"depth", CW_SURFACE_TEXTURE},
       {"poses", CW_SURFACE_TEXTURE}, {"pedal", CW_SURFACE_VEC4},     {"neck", CW_SURFACE_VEC3},
       {"lean", CW_SURFACE_VEC4},     {"grain", CW_SURFACE_TEXTURE},  {"horizon", CW_SURFACE_TEXTURE},
-      {"jersey", CW_SURFACE_FLOAT},  {"lacquer", CW_SURFACE_FLOAT},  {"clay", CW_SURFACE_FLOAT}};
+      {"jersey", CW_SURFACE_FLOAT},  {"lacquer", CW_SURFACE_FLOAT},  {"clay", CW_SURFACE_FLOAT},
+      {"disc", CW_SURFACE_FLOAT}};
   const char *names[] = {"sbrider", "sbgear", "sbform", "sbsolid"};
   for (int i = 0; i < 4; ++i)
     if (!cw_surface_register(&(cw_surface_desc){.name = names[i],
@@ -99,7 +100,11 @@ static void shadeKit(Rig *rig, int part, bool tyre) {
   t3_material *mat = mesh->materials[0];
   const int8_t *normals = (const int8_t *)(m->poses + 6 * m->vertices);
   static float layer[MAXV];
-  float scale = (spokes ? .32f : part == 1 && rig != &rigs[1] ? .77f : 1) / 156.f;
+  // The dye maps carry the colour of the unlit cloth. Calibrate each
+  // swatch for its diffuse reflectance under the same mountain sun.
+  // Leave the baked folds and the painted numerals in that light too.
+  float fabric = rig == &rigs[1] ? .76f : rig == &rigs[0] ? .335f : .371f;
+  float scale = (spokes ? .32f : part == 1 ? fabric : part == 13 ? .66f : part == 2 ? .69f : .84f) / 156.f;
   for (int i = 0; i < count; ++i) {
     unsigned v = tyre ? treadSource[i] : (unsigned)i;
     const uint8_t *c = m->base + 3 * v;

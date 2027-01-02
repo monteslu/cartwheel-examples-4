@@ -1517,8 +1517,8 @@ static void ravine(int end) {
 }
 #include "eagle.inc"
 #include "air.inc"
-#include "exposure.inc"
 #include "sight.inc"
+#include "exposure.inc"
 #include "runout.inc"
 #include "fall.inc"
 static float redFlip;
@@ -1885,96 +1885,13 @@ static void view(void) {
   float s = g.s;
   P p = riderSurface(&g);
   bool falling = g.phase == FALL;
-  float look = route == VERTIGO && s < 120 ? 5 + 7 * turnProgress((s - 75) / 45)
-               : route == CROWNLINE        ? 5.5f + 3 * turnProgress((s - 39) / 13)
-               : route == CLOUDSPIRE       ? 5 + 4 * turnProgress((s - 43) / 5)
-                                           : 12;
-  float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
-  // In Trail, station speed is compressed on the long descents.
-  // Use metres per second on both axes for the approach to a berm.
-  float pace = fmaxf(5, g.trail ? g.bike.speed : g.speed);
-  float climb = atanf(fabsf(g.bankRoll) * g.slide * mountainSide() / pace);
-  float yawSlip = wheelYaw();
-  float bankLean = wheelLean();
-  float rise = g.trail ? fminf(g.height, .88f) : g.height;
-  float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * rise);
-  if (route == CROWNLINE) {
-    // Look up with the other rider over the first lip, then pick
-    // up the landing again as the trail rolls off the edge.
-    float lip = turnProgress((s - 32) / 8) * turnProgress((49 - s) / 8);
-    pitch -= .21f * lip;
-    pitch += .048f * (1 - turnProgress(s / 29));
-    // The head stays up as the front wheel leaves the crest.
-    // Take in the skyline over the river before picking up the runout.
-    float crest = turnProgress((s - 42) / 10) * turnProgress((71 - s) / 16);
-    pitch -= crest * (.173f + .061f * rise);
-    if (g.trail) {
-      // Look along the arc rather than pitching down with the grass
-      // under it. The eyes move to the landing as the guide unwinds.
-      float takeoff = turnProgress((s - 34) / 7) * turnProgress((53 - s) / 9);
-      float separation = fmaxf(3, run(g.rival) - run(s));
-      float delta = elevation(route, s) - elevation(route, g.rival) + g.height - g.guide.height;
-      float gaze = atan2f(delta + .35f, separation);
-      // Look down the runout once abreast. Never pull the viewpoint
-      // back towards the red jersey after a pass.
-      float chase = g.duel.attempts ? turnProgress((run(g.rival) - run(s) - .75f) / 3.05f) : 1;
-      takeoff *= chase;
-      pitch += .58f * takeoff * (gaze + .098f - pitch);
-      if (s > 94) {
-        // Pitch the head toward the guide as the lip comes into view.
-        // In flight the eye follows the bike, independent of the dip
-        // underneath it. Shift sight to the runout on descent.
-        float u = turnProgress((s - 94) / 10);
-        float loft = turnProgress(g.guide.height / 1.6f);
-        float horizon = atanf((grade + g.height / (run(s + look) - run(s))) * .85f) + .112f;
-        float early = 1 - turnProgress((g.bike.airTicks - 12) / 28.f);
-        float focus = g.trap.id ? 0 : chase * (.35f + loft * early * .27f);
-        float target = horizon + focus * fminf(.61f, fmaxf(-.61f, gaze + .083f - horizon));
-        pitch += u * (target - pitch);
-      }
-    }
-  }
-  if (route == VERTIGO) {
-    float reveal = turnProgress((s - 29) / 9) * turnProgress((53 - s) / 11);
-    pitch -= reveal * .085f;
-  }
-  if (route == CLOUDSPIRE) {
-    float lip = turnProgress((s - 30) / 7) * turnProgress((47 - s) / 7);
-    pitch -= lip * .14f;
-    // Let the head lag the fork over the first crest. Follow the broad
-    // slope through the transition, keeping the landing in sight.
-    if (s > 32 && s < 54) {
-      float weight = turnProgress((s - 32) / 8) * turnProgress((54 - s) / 9);
-      float broad =
-          (elevation(route, s - 4) - elevation(route, s + look + 2)) / (run(s + look + 2) - run(s - 4));
-      pitch += weight * (.56f * (atanf(.85f * broad) - atanf(.85f * grade)) - .061f);
-    }
-  }
-  float angle = bearing(s);
-  float facing = .35f * angle + .65f * bearing(s + 6) + .035f * g.lean;
-  P eyePos = add(p, along(angle, .84f * sinf(pitch)));
-  // A small weight shift in the helmet and an arc around the bike
-  // from outside it. Blend both to the normal riding lens at launch.
-  float settle = gridTicks && !replay ? 1 - turnProgress(g.tick / 36.f) : 0;
   float idle = mountainSeconds();
-  float sway = settle * (.69f * sinf(idle * .736f) + .31f * sinf(idle * .391f));
-  float breath = settle * sinf(idle * 1.711f);
-  float bank = headBank(s) * (cameraMode == HELMET ? 1 : .42f);
-  if (cameraMode == HELMET) {
-    float hips = g.phase == RACING ? .058f * tanhf(.44f * g.slide) + .033f * g.lean : 0;
-    hips += g.shoulders.across.shift;
-    eyePos = add(eyePos, lateral(angle, -.94f * bank + hips + .063f * sway));
-    eyePos = add(eyePos, along(angle, g.shoulders.forward.shift * cosf(pitch)));
-    facing += .025f * sway;
-    pitch += .009f * breath + .216f * g.tap.pitch;
-    bank -= .011f * sway;
-  }
-  float x = eyePos.x, z = eyePos.z;
-  float y = p.y + 1.62f + .43f * grade + g.height;
-  if (cameraMode == HELMET)
-    y += .023f * breath - g.shoulders.down.shift - g.shoulders.forward.shift * sinf(pitch);
-  pitch += .39f * g.compression - .36f * climb;
-  y -= .43f * g.compression + .22f * g.tuck;
+  RideView view = rideView(&g, p, idle);
+  float pitch = view.pitch, bank = view.bank, facing = view.facing;
+  float climb = view.climb, rise = view.rise, settle = view.settle, sway = view.sway;
+  float yawSlip = wheelYaw(), bankLean = wheelLean(), angle = bearing(s);
+  P eyePos = view.position;
+  float x = eyePos.x, y = eyePos.y, z = eyePos.z;
   bool observing = g.scope && g.phase == RACING && !replay && !resultView;
   player->visible = falling || (cameraMode != HELMET && !observing);
   // Keep casting the bike shadow in helmet view, even with the mesh hidden.
@@ -2376,7 +2293,7 @@ static void view(void) {
   t3_renderer_reset_bindings(render);
   cw_render3d_window_target(render);
   wetLens(helmetWheel->visible && !resultView, forward, right, up);
-  exposeTrail(forward, right, up, angle);
+  exposeTrail(forward, right, up, angle, idle);
   t3_renderer_render(render, resolve, screen);
 }
 static void shutdownGame(void *u) {

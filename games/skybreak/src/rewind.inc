@@ -7,6 +7,12 @@ typedef struct {
 } Moment;
 static Moment history[HISTORY];
 static int oldest, latest, reviewing, retryApproach, approachTick;
+static const Ride *previousRide(void) {
+  if (g.tick <= oldest || g.tick > latest + 1 || reviewing || demo)
+    return NULL;
+  const Ride *r = &history[(g.tick - 1) % HISTORY].bike;
+  return r->tick + 1 == g.tick && r->route == g.route && r->phase == RACING ? r : NULL;
+}
 static void startHistory(void) {
   oldest = g.tick;
   latest = g.tick - 1;

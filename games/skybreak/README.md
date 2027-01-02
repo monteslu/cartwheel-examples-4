@@ -2792,7 +2792,13 @@ Cartwheel Engine and three.c draw the ridge, gates, trees and rival in real time
 The 3D pass uses four samples per pixel and resolves in linear colour before the HUD is drawn.
 The camera estimates where each viewing ray meets the local slope. At speed it
 takes fifteen weighted samples along the projected path of the passing grass.
-The bars, gloves and front wheel stay in focus.
+The shutter follows the rotation of the helmet between simulation ticks.
+It reconstructs the previous view from the saved ride, so scrubbing back to
+the same tick in a replay gives the same camera motion. In flight on the
+summit the rider looks toward Red and the ground below the landing.
+The bars, gloves and fork stay in focus. For each wheel the shader samples
+a short arc around the axle at the current wheel speed. It tests the depth
+of the visible rim and spokes to keep the fork and the terrain clear.
 The effect fades toward the centre of the trail and beyond the downhill edge.
 Exposure follows the light on the next stretch of dirt. Highlights roll off
 gradually to keep the snow line visible from the shade of the hollow.

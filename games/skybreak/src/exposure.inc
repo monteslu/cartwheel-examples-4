@@ -19,6 +19,10 @@ static void setupExposure(void) {
                                             {"aperture", CW_SURFACE_FLOAT},
                                             {"visor", CW_SURFACE_TEXTURE},
                                             {"splash", CW_SURFACE_FLOAT},
+                                            {"spinRed", CW_SURFACE_MAT4},
+                                            {"spinLocal", CW_SURFACE_MAT4},
+                                            {"spinTeal", CW_SURFACE_MAT4},
+                                            {"spinAmber", CW_SURFACE_MAT4},
                                             {"wheel", CW_SURFACE_VEC3}};
   if (!cw_surface_register(&(cw_surface_desc){.name = "sbfilm", .params = params, .param_count = sizeof params / sizeof params[0]}))
     CW_FATAL("Cannot register Skybreak camera");
@@ -27,6 +31,10 @@ static void setupExposure(void) {
   rays->usage = T3_DYNAMIC_DRAW;
   t3_geometry_set_named_attribute(geo, "sensor", rays);
   t3_release(rays);
+  t3_attribute *pan = t3_attribute_new(T3_FLOAT32, NULL, (GRID_X + 1) * (GRID_Y + 1), 2);
+  pan->usage = T3_DYNAMIC_DRAW;
+  t3_geometry_set_named_attribute(geo, "pan", pan);
+  t3_release(pan);
   t3_material *m = t3_mesh_lambert_material_new(0xffffff);
   m->side = T3_DOUBLE_SIDE;
   m->depth_write = m->depth_test = m->fog = false;
@@ -48,7 +56,67 @@ static void setupExposure(void) {
   t3_release(m);
   t3_release(lens);
 }
-static void exposeTrail(P forward, P right, P up, float heading) {
+// Recover the helmet orientation one simulation tick earlier. The
+// screen follows the same instant after a skipped frame or a rewind.
+// Position comes from the wheel velocity below, independent of the
+// rider looking into a turn.
+static const Ride *previousRide(void);
+static bool shutterBasis(P *front, P *right, P *up, float idle) {
+  const Ride *r = previousRide();
+  if (!r || !g.river.open || g.tick < 38 || r->scope || r->flip || g.flip ||
+      g.lookX || g.lookY || r->lookX || r->lookY || r->river.open != g.river.open)
+    return false;
+  RideView last = rideView(r, riderSurface(r), idle);
+  P level = lateral(last.facing, 1);
+  *front = add(along(last.facing, cosf(last.pitch)), PT(0, -sinf(last.pitch), 0));
+  *right = add(mul(level, cosf(last.bank)), mul(cross(level, *front), sinf(last.bank)));
+  *up = cross(*right, *front);
+  return true;
+}
+// Record the two live hubs, common axle and angular travel per bike.
+// Coordinates are view metres, with positive distance in front. The
+// bounds include the perspective stretch at the edges of a wide lens.
+static void wheelShutters(t3_material *m, P forward, P right, P up, float tangent, float halfTime) {
+  static const char *const name[FIELD] = {"spinRed", "spinLocal", "spinTeal", "spinAmber"};
+  for (int r = 0; r < FIELD; ++r) {
+    float frame[16] = {0};
+    Rig *rig = &rigs[r];
+    if (halfTime && r < riderCount && rig->body->visible && !(r == 1 && helmetWheel->visible)) {
+      const float *mat = rig->body->matrix_world.e;
+      P axle = unit(PT(mat[0], mat[1], mat[2]));
+      frame[8] = dot(axle, right);
+      frame[9] = dot(axle, up);
+      frame[10] = dot(axle, forward);
+      int index = r ? r - 1 : 0;
+      const Wheels *tyre = r == 1 ? &g.bike : g.four.active ? &g.four.rider[index].bike : &g.guide;
+      float velocity = g.trail ? tyre->speed : g.speed * paceScale(route, g.s);
+      frame[11] = halfTime * velocity / .372f;
+      frame[12] = frame[13] = 1;
+      for (int i = 0; i < 2; i++) {
+        const float *at = (i ? rig->rear : rig->front)->matrix_world.e;
+        P d = difference(PT(at[12], at[13], at[14]), eye->base.position);
+        float z = dot(d, forward);
+        if (z <= .51f || z > 46)
+          continue;
+        float a = dot(d, right), b = dot(d, up);
+        frame[4 * i] = a;
+        frame[4 * i + 1] = b;
+        frame[4 * i + 2] = z;
+        frame[4 * i + 3] = 1;
+        float q = .5f / (z * tangent);
+        float u = .5f + q * a * (9.f / 16), v = .5f - q * b;
+        float radius = .425f * q * z / (z - .425f);
+        float du = radius * (1 + fabsf(a) / z) * (9.f / 16), dv = radius * (1 + fabsf(b) / z);
+        frame[12] = fminf(frame[12], u - du);
+        frame[13] = fminf(frame[13], v - dv);
+        frame[14] = fmaxf(frame[14], u + du);
+        frame[15] = fmaxf(frame[15], v + dv);
+      }
+    }
+    cw_surface_set(m, "sbfilm", name[r], frame, 16);
+  }
+}
+static void exposeTrail(P forward, P right, P up, float heading, float idle) {
   float speed = g.trail ? g.bike.speed : g.speed * paceScale(route, g.s);
   // The eye follows the rider. Keep the outer view responsive to
   // passing grass, particularly when the camera points into a bank.
@@ -85,6 +153,7 @@ static void exposeTrail(P forward, P right, P up, float heading) {
   // camera with it, including the full roll, zoom and replay lens.
   cw_surface_set(m, "sbfilm", "c2w", eye->base.matrix_world.e, 16);
   float tanY = tanf(69 * (3.14159265f / 360)) / eye->zoom;
+  wheelShutters(m, forward, right, up, tanY, halfTime);
   cw_surface_set(m, "sbfilm", "pixel", (float[]){1.f / film->width, 1.f / film->height}, 2);
   cw_surface_set(m, "sbfilm", "planes", (float[]){eye->near, eye->far, tanY, cw_gpu_reversed_depth()}, 4);
   cw_surface_set(m, "sbfilm", "sun", (float[]){day.direction.x, day.direction.y, day.direction.z}, 3);
@@ -113,6 +182,11 @@ static void exposeTrail(P forward, P right, P up, float heading) {
   t3_attribute *attr = t3_geometry_get_named_attribute(lens->geometry, "sensor");
   P *v = lens->geometry->attributes[T3_ATTR_POSITION]->array;
   t3_vec4 *coords = attr->array;
+  t3_attribute *pan = t3_geometry_get_named_attribute(lens->geometry, "pan");
+  float *arc = pan->array;
+  P prior, priorRight, priorUp;
+  bool turn = halfTime && cameraMode == HELMET && shutterBasis(&prior, &priorRight, &priorUp, idle);
+  pan->version++;
   attr->version++;
   for (int k = 0; k < (GRID_X + 1) * (GRID_Y + 1); k++) {
     float x = v[k].x, y = v[k].y;
@@ -124,6 +198,19 @@ static void exposeTrail(P forward, P right, P up, float heading) {
     float peripheral = .42f + .58f * turnProgress((fabsf(x) - .074f) / .63f);
     float amount = alongRay * peripheral / 1.05f;
     float dx = amount * (x * vz - vx), dy = amount * (y * vz - vy);
+    // Project a direction at infinity into the previous camera. The
+    // rotation component applies to both banks and distant peaks while
+    // the radial component still uses each pixel's actual distance.
+    float tx = 0, ty = 0;
+    if (turn) {
+      P ray = add(forward, add(mul(right, xw), mul(up, yh)));
+      float depth = fmaxf(.44f, dot(ray, prior));
+      float shutter = 30 * halfTime * (.72f + .28f * peripheral);
+      tx = shutter * (x - dot(ray, priorRight) / (depth * horizontal));
+      ty = shutter * (dot(ray, priorUp) / (depth * vertical) - y);
+    }
+    arc[2 * k] = tx;
+    arc[2 * k + 1] = ty;
     // Surface textures address the rendered film from its top left.
     coords[k] = (t3_vec4){.5f + .5f * x, .5f - .5f * y, .5f * dx, -.5f * dy};
   }

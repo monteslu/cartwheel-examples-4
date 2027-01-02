@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.80.0
+
+**Skybreak** lets you look past the front wheel at the crest of Sun
+Bowl. In Helmet view your gaze follows Red over the lip, then drops
+toward the landing as the bike comes down. At speed the spokes blur
+around each hub while the tyres, forks and brake cables stay distinct.
+
+Follow the river below the cliffs to see the stepped roofs and the bell
+tower on the quay. Daylight picks out different parts of a rider's
+jacket, guards and visor as they lean into the next bend.
+
 ## 0.79.0
 
 **Foreshore** adds Slingshot. Get into another rider's wake. Hold the

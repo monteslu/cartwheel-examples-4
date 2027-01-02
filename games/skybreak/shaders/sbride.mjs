@@ -111,7 +111,7 @@ export function material(ctx, moving, shade) {
   const eye = normalize(cameraPosition.sub(positionWorld));
   const cosine = dot(normal, p.sun);
   const sky = normal.y.mul(.46).add(.54);
-  const bounce = mix(vec3(.138, .146, .096), p.sky.mul(1.21), sky);
+  const bounce = mix(vec3(.089, .108, .052), p.sky.mul(1.07), sky);
   // The same depth map that projects the rider onto grass also shades
   // the frame below the rider and the legs behind the spinning cranks.
   const centre = vec2(dot(relative, p.crossU), dot(relative, p.crossV)).mul(.22).add(.5);
@@ -177,7 +177,7 @@ export function material(ctx, moving, shade) {
     const seal = smoothstep(2,3,p.lacquer);
     const lacquer = frameTint(TSL,p.lacquer,dot(normal,eye),normal.y);
     // Warm ivory above the crank, dark oxblood on the chainstays.
-    const ivory = mix(vec3(.25,.012,.021),vec3(1.12,1.04,.84),
+    const ivory = mix(vec3(.25,.012,.021),vec3(.86,.82,.67),
       smoothstep(.383,.423,bind.y.add(bind.z.mul(.18))));
     const paint = texel.r.mul(mix(mix(ceramic,ivory,rival),lacquer,seal));
     coverage = mix(albedo,paint,enamel.mul(max(seal,clamp(coating.negate(),0,1))));
@@ -217,7 +217,7 @@ export function material(ctx, moving, shade) {
     .mul(weave.x.mul(.22).add(fleck.z.mul(.19)).add(1));
   const fill = mix(vec3(.109,.132,.061),p.sky.mul(1.32),sky);
   const spill = fill.mul(.198).add(p.beam.mul(direct)
-    .mul(smoothstep(-.24,.36,cosine)).mul(.146));
+    .mul(smoothstep(-.24,.36,cosine)).mul(.092));
   const coated = basePaint.mul(nap.add(1)).add(glancing).add(spec).add(dust)
     .add(spill.mul(fibres));
   // Shoes and the frame catch most of the dirt. Keep the jersey
@@ -232,7 +232,7 @@ export function material(ctx, moving, shade) {
   if (!moving) {
     const radius = modelWorldMatrix.mul(vec4(0, bind.y, bind.z, 0)).xyz;
     const projected = clamp(dot(radius, eye).div(max(.08, TSL.length(radius))), 0, 1);
-    motion = mix(1, projected.mul(.073).add(.043), max(0, p.finish.w));
+    motion = mix(1, projected.mul(.073).add(.043), max(0, p.finish.w)).add(p.disc.mul(3));
   }
   return { position: rig.position, output: vec4(mix(wet, lens, glass), motion) };
 }

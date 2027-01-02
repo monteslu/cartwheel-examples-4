@@ -1,11 +1,158 @@
+// A rider looks over the lip, then down to the patch where both
+// wheels will meet the hill. Work in world space: on the outside
+// of a bend the landing can be several bike lengths off the tangent.
+// Following a fixed frame count keeps the motion identical on replay.
+static void helmetLine(const Ride *r, P eyePos, float *facing, float *pitch, float *bank) {
+  const Wheels *w = &r->bike;
+  if (!r->river.open || r->phase != RACING || r->scope || !w->airTicks || r->flip)
+    return;
+  float left = w->span - w->airTicks;
+  float lift = turnProgress(w->airTicks / 26.f);
+  float settle = turnProgress(left / 35);
+  float follow = lift * settle * turnProgress((w->span - 50) / 80.f);
+  if (follow <= 0)
+    return;
+  // Lift the gaze while the front wheel is still rising. Let the
+  // horizon enter under the rider's pedals, then spot the landing.
+  float age = (float)w->airTicks / w->span;
+  float spot = turnProgress((age - .30f) / .45f);
+  P landing = ground(w->touchdown, .66f * r->x + .34f * ridgeApex(w->touchdown));
+  landing.y += .6f;
+  P v = t3_vec3_sub(landing, eyePos);
+  P ahead = along(*facing, 1), right = lateral(*facing, 1);
+  float horizontal = fmaxf(3, dot(ahead,v));
+  float target = atan2f(-v.y, hypotf(horizontal, dot(right,v)));
+  float yaw = atan2f(dot(right, v), horizontal);
+  float rise = .066f * (1 - spot);
+  float dive = .46f * spot * (target - *pitch);
+  float pan = .24f * yaw * spot;
+  if (!r->four.active) {
+    // A guide on the neighbouring line pulls the eye with him.
+    // Stop tracking before drawing level. Don't look behind.
+    P leader = ground(r->rival, riderLine(r, r->rival, r->s));
+    leader.y += 1.03f + r->guide.height;
+    P ray = t3_vec3_sub(leader, eyePos);
+    float front = dot(ahead, ray), across = dot(right, ray);
+    float sight = turnProgress((front - 1.21f) / 3.5f) * turnProgress((25 - front) / 11);
+    float jersey = atan2f(-ray.y, hypotf(front, across));
+    pan += .62f * sight * atan2f(across, fmaxf(3, front));
+    dive += .57f * sight * (jersey - *pitch);
+  }
+  float turn = follow * .29f * tanhf(pan / .29f);
+  *pitch += follow * (.21f * tanhf(dive / .21f) - rise);
+  *facing += turn;
+  *bank -= .29f * turn;
+}
+
 // Bank into the approaching bend. Evaluate over several wheel lengths
 // so steering corrections do not jerk the horizon. Keep the head more
 // upright than the frame, particularly while the bike is airborne.
-static float headBank(float s) {
+static float headBank(const Ride *r, float s) {
   float sweep = bearing(s + 7) - bearing(s - 3);
-  float speed = turnProgress(((g.trail ? g.bike.speed : g.speed) - 5) / 12);
-  float tilt = -.185f * tanhf(1.33f * sweep) - .052f * g.lean;
-  return (.21f * g.bankRoll + tilt * speed) * (1 - .6f * fminf(g.height, 1));
+  float speed = turnProgress(((r->trail ? r->bike.speed : r->speed) - 5) / 12);
+  float tilt = -.185f * tanhf(1.33f * sweep) - .052f * r->lean;
+  return (.21f * r->bankRoll + tilt * speed) * (1 - .6f * fminf(r->height, 1));
+}
+
+// Reconstruct the view from the ride at a simulation tick. The
+// shutter can then see both ends of the exposure even if no frame
+// was drawn at the preceding tick.
+typedef struct {
+  P position;
+  float facing, pitch, bank, climb, rise, settle, sway;
+} RideView;
+static RideView rideView(const Ride *r, P p, float idle) {
+  float s = r->s;
+  float look = route == VERTIGO && s < 120 ? 5 + 7 * turnProgress((s - 75) / 45)
+               : route == CROWNLINE        ? 5.5f + 3 * turnProgress((s - 39) / 13)
+               : route == CLOUDSPIRE       ? 5 + 4 * turnProgress((s - 43) / 5)
+                                           : 12;
+  float grade = (elevation(route, s) - elevation(route, s + look)) / (run(s + look) - run(s));
+  // In Trail, station speed is compressed on the long descents.
+  // Use metres per second on both axes for the approach to a berm.
+  float pace = fmaxf(5, r->trail ? r->bike.speed : r->speed);
+  float climb = atanf(fabsf(r->bankRoll) * r->slide * mountainSide() / pace);
+  float rise = r->trail ? fminf(r->height, .88f) : r->height;
+  float pitch = fminf(1.505f, .115f + atanf(.85f * grade) + .058f * rise);
+  if (route == CROWNLINE) {
+    // Look up with the other rider over the first lip, then pick
+    // up the landing again as the trail rolls off the edge.
+    float lip = turnProgress((s - 32) / 8) * turnProgress((49 - s) / 8);
+    pitch -= .21f * lip;
+    pitch += .048f * (1 - turnProgress(s / 29));
+    // The head stays up as the front wheel leaves the crest.
+    // Take in the skyline over the river before picking up the runout.
+    float crest = turnProgress((s - 42) / 10) * turnProgress((71 - s) / 16);
+    pitch -= crest * (.173f + .061f * rise);
+    if (r->trail) {
+      // Look along the arc rather than pitching down with the grass
+      // under it. The eyes move to the landing as the guide unwinds.
+      float takeoff = turnProgress((s - 34) / 7) * turnProgress((53 - s) / 9);
+      float separation = fmaxf(3, run(r->rival) - run(s));
+      float delta = elevation(route, s) - elevation(route, r->rival) + r->height - r->guide.height;
+      float gaze = atan2f(delta + .35f, separation);
+      // Look down the runout once abreast. Never pull the viewpoint
+      // back towards the red jersey after a pass.
+      float chase = r->duel.attempts ? turnProgress((run(r->rival) - run(s) - .75f) / 3.05f) : 1;
+      takeoff *= chase;
+      pitch += .58f * takeoff * (gaze + .098f - pitch);
+      if (s > 94) {
+        // Pitch the head toward the guide as the lip comes into view.
+        // In flight the eye follows the bike, independent of the dip
+        // underneath it. Shift sight to the runout on descent.
+        float u = turnProgress((s - 94) / 10);
+        float loft = turnProgress(r->guide.height / 1.6f);
+        float horizon = atanf((grade + r->height / (run(s + look) - run(s))) * .85f) + .112f;
+        float early = 1 - turnProgress((r->bike.airTicks - 12) / 28.f);
+        float focus = r->trap.id ? 0 : chase * (.35f + loft * early * .27f);
+        float target = horizon + focus * fminf(.61f, fmaxf(-.61f, gaze + .083f - horizon));
+        pitch += u * (target - pitch);
+      }
+    }
+  }
+  if (route == VERTIGO) {
+    float reveal = turnProgress((s - 29) / 9) * turnProgress((53 - s) / 11);
+    pitch -= reveal * .085f;
+  }
+  if (route == CLOUDSPIRE) {
+    float lip = turnProgress((s - 30) / 7) * turnProgress((47 - s) / 7);
+    pitch -= lip * .14f;
+    // Let the head lag the fork over the first crest. Follow the broad
+    // slope through the transition, keeping the landing in sight.
+    if (s > 32 && s < 54) {
+      float weight = turnProgress((s - 32) / 8) * turnProgress((54 - s) / 9);
+      float broad =
+          (elevation(route, s - 4) - elevation(route, s + look + 2)) / (run(s + look + 2) - run(s - 4));
+      pitch += weight * (.56f * (atanf(.85f * broad) - atanf(.85f * grade)) - .061f);
+    }
+  }
+  float angle = bearing(s);
+  float facing = .35f * angle + .65f * bearing(s + 6) + .035f * r->lean;
+  P eyePos = add(p, along(angle, .84f * sinf(pitch)));
+  // A small weight shift in the helmet and an arc around the bike
+  // from outside it. Blend both to the normal riding lens at launch.
+  float settle = gridTicks && !replay ? 1 - turnProgress(r->tick / 36.f) : 0;
+  float sway = settle * (.69f * sinf(idle * .736f) + .31f * sinf(idle * .391f));
+  float breath = settle * sinf(idle * 1.711f);
+  float bank = headBank(r, s) * (cameraMode == HELMET ? 1 : .42f);
+  if (cameraMode == HELMET) {
+    float hips = r->phase == RACING ? .058f * tanhf(.44f * r->slide) + .033f * r->lean : 0;
+    hips += r->shoulders.across.shift;
+    eyePos = add(eyePos, lateral(angle, -.94f * bank + hips + .063f * sway));
+    eyePos = add(eyePos, along(angle, r->shoulders.forward.shift * cosf(pitch)));
+    facing += .025f * sway;
+    pitch += .009f * breath + .216f * r->tap.pitch;
+    bank -= .011f * sway;
+  }
+  float x = eyePos.x, z = eyePos.z;
+  float y = p.y + 1.62f + .43f * grade + r->height;
+  if (cameraMode == HELMET)
+    y += .023f * breath - r->shoulders.down.shift - r->shoulders.forward.shift * sinf(pitch);
+  pitch += .39f * r->compression - .36f * climb;
+  y -= .43f * r->compression + .22f * r->tuck;
+  if (cameraMode == HELMET)
+    helmetLine(r, PT(x, y, z), &facing, &pitch, &bank);
+  return (RideView){PT(x, y, z), facing, pitch, bank, climb, rise, settle, sway};
 }
 
 // On a drop the wheels can clear the first metre in a tenth of a

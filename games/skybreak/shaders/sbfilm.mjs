@@ -13,6 +13,7 @@ export const params = {
   visor: { texture: true, wrap: 'clamp', filter: 'linear', mipmaps: false },
   splash: 'float',
   wheel: 'vec3',
+  spinRed: 'mat4', spinLocal: 'mat4', spinTeal: 'mat4', spinAmber: 'mat4',
 };
 
 // Focus on a patch under the centre of the lens. Several rays favour
@@ -285,10 +286,88 @@ function shelter(TSL, p, uv, radiance) {
   })();
 }
 
+// A rotating rim follows a projected circle even when its rider
+// is almost stationary in the frame. Recover the point on the wheel
+// plane and sample the actual spokes, tread and gaps swept past it.
+function wheels(TSL, p, uv, center, moving) {
+  const { Fn, If, Loop, vec2, vec3, vec4, float, sin, cos, dot, cross, length, texture,
+    smoothstep, min, max, mix, abs } = TSL;
+  return Fn(() => {
+    const result = moving.toVar();
+    const gate = float(0).toVar();
+    const best = float(65).toVar();
+    const hub = vec3(0).toVar(), axis = vec4(0).toVar();
+    const proj = vec2(16/9,-1).mul(p.planes.z).toVar();
+    const ray = vec3(uv.mul(2).sub(1).mul(proj),1).toVar();
+    const visit = m => {
+      const box = m.element(3);
+      const spin = m.element(2);
+      const alignment = dot(spin.xyz,ray).toVar();
+      const inside = uv.x.greaterThan(box.x).and(uv.y.greaterThan(box.y))
+        .and(uv.x.lessThan(box.z)).and(uv.y.lessThan(box.w));
+      If(inside.and(abs(alignment).greaterThan(.064)).and(spin.w.greaterThan(.001)), () => {
+        for (const i of [0,1]) {
+          const point = m.element(i);
+          const z = dot(point.xyz,spin.xyz).div(alignment).toVar();
+          const radius = length(ray.mul(z).sub(point.xyz)).toVar();
+          If(point.w.greaterThan(0).and(z.lessThan(best)).and(radius.lessThan(.424)).and(radius.greaterThan(.059)), () => {
+            gate.assign(smoothstep(.064,.21,abs(alignment)).mul(smoothstep(.39,.424,radius).oneMinus()));
+            best.assign(z);
+            hub.assign(point.xyz);
+            axis.assign(spin);
+          });
+        }
+      });
+    };
+    visit(p.spinLocal);
+    visit(p.spinRed);
+    visit(p.spinTeal);
+    visit(p.spinAmber);
+    If(gate.greaterThan(.001), () => {
+      // A rider's foot, the fork or a passing bike can hide this
+      // part of the disc. The nearest surface wins on both depth modes.
+      const raw = texture(p.depth,uv).level(0).r.toVar();
+      const reverse = mix(raw.oneMinus(),raw,p.planes.w);
+      const d = p.planes.x.mul(p.planes.y).div(p.planes.x.add(reverse.mul(p.planes.y.sub(p.planes.x))));
+      const mask = smoothstep(1.001,1.215,center.a).toVar();
+      const visible = max(mask,smoothstep(-.037,.021,d.sub(best))).toVar();
+      const radius = ray.mul(best).sub(hub).toVar();
+      const tangent = cross(axis.xyz,radius).toVar();
+      const rate = length(tangent.xy.sub(ray.xy.mul(tangent.z))).mul(axis.w).mul(540).div(best.mul(p.planes.z)).toVar();
+      If(visible.greaterThan(.001).and(rate.greaterThan(.3)), () => {
+        const total = vec3(0).toVar(), gaps = vec3(0).toVar();
+        const metal = float(0).toVar(), clear = float(0).toVar();
+        const count = 52;
+        Loop(count, ({ i }) => {
+          const theta = float(i).add(.5).mul(2/count).sub(1).mul(axis.w);
+          const hit = hub.add(radius.mul(cos(theta))).add(tangent.mul(sin(theta))).toVar();
+          const at = hit.xy.div(hit.z.mul(proj)).mul(.5).add(.5);
+          const sample = texture(p.film,at).level(0).toVar();
+          const solid = smoothstep(1.001,2.19,sample.a);
+          const ground = smoothstep(.999,1.062,sample.a).oneMinus();
+          total.addAssign(sample.rgb.mul(solid));
+          metal.addAssign(solid);
+          gaps.addAssign(sample.rgb.mul(ground));
+          clear.addAssign(ground);
+        });
+        // Keep the road between the spokes fixed. Only infer the
+        // background where a spoke covered it in the source sample.
+        const behind = mix(moving,gaps.div(max(.01,clear)), mask.mul(smoothstep(1,5,clear)));
+        const rim = smoothstep(.288,.335,length(radius));
+        const coverage = mix(metal.div(count),mask,rim);
+        const weight = gate.mul(visible).mul(smoothstep(.3,2,rate)).mul(smoothstep(.03,.62,metal));
+        result.assign(mix(moving,mix(behind,total.div(max(.01,metal)),coverage),weight));
+      });
+    });
+    return result;
+  })();
+}
+
 export function surface({ TSL, p, base, caster }) {
   if (caster) return {};
   const { attribute, vec2, vec3, vec4, texture, mix, max, dot, smoothstep } = TSL;
   const ray = attribute('sensor', 'vec4');
+  const pan = attribute('pan', 'vec2');
   const uv = ray.xy;
   const sample = at => texture(p.film, at).rgb;
   // Camera-mounted gear stays sharp while the passing ground blurs.
@@ -307,7 +386,8 @@ export function surface({ TSL, p, base, caster }) {
     const rim = tyre(center.a).mul(p.wheel.z).toVar();
     const projection = TSL.clamp(center.a.sub(.043).div(.073), 0, 1);
     const rolling = p.wheel.xy.mul(projection);
-    const step = mix(ray.zw.mul(near).mul(active), rolling, rim).toVar();
+    const sweep = pan.mul(smoothstep(.129, .186, center.a)).mul(smoothstep(1,1.21,center.a).oneMinus());
+    const step = mix(ray.zw.mul(near).mul(active).add(sweep), rolling, rim).toVar();
     const pixels = step.mul(vec2(1920, 1080));
     const length2 = dot(pixels, pixels).toVar();
     If(length2.greaterThan(.15), () => {
@@ -331,7 +411,8 @@ export function surface({ TSL, p, base, caster }) {
     });
     return result;
   })();
-  const focused = longFocus(TSL, p.film, uv, center, p.aperture, motion).toVar();
+  const rotating = wheels(TSL, p, uv, center, motion).toVar();
+  const focused = longFocus(TSL, p.film, uv, center, p.aperture, rotating).toVar();
   const shaded = shelter(TSL, p, uv, focused).toVar();
   const exposed = cloudSea(TSL, p, p.depth, uv, shaded).mul(p.exposure).toVar();
   // Thin scatter around bright sky, the sunlit lip and specular glints.
@@ -345,16 +426,46 @@ export function surface({ TSL, p, base, caster }) {
     .add(scatter(3, 0))
     .add(scatter(0, 3))
     .add(scatter(-6, -6).add(scatter(-6, 6)).add(scatter(6, -6)).add(scatter(6, 6)).mul(0.48));
-  const light = wetGlass(TSL, p, uv, exposed.add(halo.mul(0.018))).toVar();
-  // Preserve the blue of open shade and the warmer direct sun.
-  const luma = dot(light, vec3(0.213, 0.715, 0.072));
-  const sun = smoothstep(0.019, 0.16, luma);
-  const grade = mix(vec3(0.88, 0.97, 1.12), vec3(1.055, 1.046, 1.018), sun);
-  const offset = uv.sub(0.5);
-  const falloff = dot(offset, offset).mul(0.24).oneMinus();
-  const film = light.mul(grade).mul(falloff).add(0.0011).toVar();
-  // A soft shoulder keeps bright sky detail even on leaving a shadow.
-  const over = max(film.sub(0.64), 0);
-  const color = film.sub(over).add(over.div(over.mul(2.78).add(1)));
+  // Light scattered inside the lens. Gather the low-frequency skirt
+  // from a wider disc than the crisp core. Limit the contribution
+  // of individual specular points to suppress fireflies.
+  const disc = TSL.Fn(() => {
+    const haze = vec3(0).toVar();
+    const spin = grainAt(TSL, TSL.floor(uv.div(p.pixel))).mul(6.283185);
+    TSL.Loop(32, ({ i }) => {
+      const f = TSL.float(i).add(.31).div(32);
+      const angle = f.mul(76.79882).add(spin);
+      const radius = f.mul(f).mul(44).add(2.25);
+      const d = vec2(TSL.cos(angle), TSL.sin(angle)).mul(radius).div(vec2(1920,1080));
+      const beam = texture(p.film,uv.add(d)).level(0).rgb.mul(p.exposure);
+      const l = dot(beam,vec3(.213,.715,.072));
+      const v = smoothstep(.47,1.49,l).mul(TSL.float(1).div(l.mul(.32).add(1)));
+      haze.addAssign(beam.mul(v));
+    });
+    return haze.mul(.052/32);
+  })();
+  const light = wetGlass(TSL, p, uv, exposed.add(halo.mul(.014)).add(disc)).toVar();
+  // In the lee of the ridge the lens sees blue skylight and green
+  // light returned by the turf. Preserve the warm cast of bare soil.
+  const luma = dot(light, vec3(.213,.715,.072)).toVar();
+  const sun = smoothstep(.016, .182, luma);
+  const grade = mix(vec3(.825, .978, 1.047), vec3(1.09, 1.084, 1.012), sun);
+  const offset = uv.sub(.5);
+  const falloff = dot(offset, offset).mul(.196).oneMinus();
+  const dense = max(0, light.mul(grade).mul(falloff)).toVar();
+  // Smooth toe, linear midtones, then compress the highlights through
+  // a common shoulder to retain colour and relief within white cloth.
+  const film = dense.mul(dense.add(.021)).div(dense.add(.026)).add(.00152).toVar();
+  const peak = max(film.r,max(film.g,film.b)).toVar();
+  const roll = x => {
+    const t = max(x.sub(.616),0);
+    return x.sub(t).add(t.div(t.mul(2.605).add(1)));
+  };
+  const compressed = film.mul(roll(peak).div(max(.0001,peak)));
+  // Pastel highlights still carry the colour of the incident sky.
+  // Retain their radiance while keeping red and amber jersey details.
+  const chroma = peak.sub(TSL.min(film.r, TSL.min(film.g,film.b))).div(max(.01,peak));
+  const mellow = mix(.07,.46,smoothstep(.24,.79,chroma));
+  const color = mix(roll(film),compressed,smoothstep(.56,1.14,peak).mul(mellow));
   return { output: vec4(color.mul(base.color.rgb).add(base.emissive), 1) };
 }

@@ -361,6 +361,8 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
             (float[]){day.beam.r * transmission, day.beam.g * transmission, day.beam.b * transmission}, 3);
       if (!shadow)
         cw_surface_set_float(mat, name, "clay", g.river.clay[rig == &rigs[1]]);
+      if (!shadow && !tyre && i >= 4 && i <= 7)
+        cw_surface_set_float(mat, name, "disc", g.phase == RACING && !g.scope && !replay);
       if (!shadow && (i == 2 || i == 3 || i == 13) && rig == &rigs[1])
         cw_surface_set_float(mat, name, "lacquer", i == 2 ? g.paint : g.river.active ? raceShell : 0);
       if (moving) {
