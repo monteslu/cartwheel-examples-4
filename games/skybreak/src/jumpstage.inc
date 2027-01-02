@@ -1,11 +1,14 @@
 // The course selector also serves as a viewfinder. The rider and the
 // red jersey stand at the actual start of the selected run-in.
 static int jumpChoice, jumpFilm, jumpFilmStart, jumpBest, jumpMedal, jumpNew;
+static int bestTurns, multiTotal, unlockedVolt;
 static void jumpStats(void) {
   int saved = jumpRecord(records, directSelected, jumpChoice);
   bestGap = notchRecord(records, directSelected, notchFor(jumpChoice));
   jumpBest = saved & HEIGHT_MASK;
   jumpMedal = saved >> 14;
+  bestTurns = jumpMedal == 4 ? 1 + extraRecord(records, directSelected, jumpChoice) : 0;
+  multiTotal = multiCount(records, directSelected);
 }
 static void prepareJump(int choice, bool start) {
   jumpChoice = (choice + TAKEOFFS) % TAKEOFFS;
@@ -56,7 +59,12 @@ static void jumpPicker(const bool *tap) {
 // Keep the height and the medal from the finished run in liveBike.
 // Moving the replay playhead through a touchdown cannot score it again.
 static void screenJump(void) {
+  bool charged = hasVolt();
   jumpNew = storeJump(records, &g);
+  unlockedVolt = !charged && hasVolt();
+  if (unlockedVolt)
+    for (int k = 0; k < ROUTES; k++)
+      chosenPaint[k][g.direct] = 0;
   awardNotch();
   if (jumpNew || newGap)
     cw_shell_save_commit();
@@ -139,18 +147,32 @@ static void jumpMenu(void) {
   snprintf(title, sizeof title, "%.2f m", spot->target * .01f);
   railTitle(heavy, "TARGET", x, 501, 25, 1, APRICOT);
   railTitle(heavy, title, x, 554, 47, -1, CW_WHITE);
-  railTitle(heavy, jumpMedal ? awardName[jumpMedal] : "BEST", x + 332, 501, 25, 1, jumpColour(jumpMedal));
+  const char *record = bestTurns == 3   ? "TRIPLE DIAMOND"
+                       : bestTurns == 2 ? "DOUBLE DIAMOND"
+                       : jumpMedal      ? awardName[jumpMedal]
+                                        : "BEST";
+  railTitle(heavy, record, x + 332, 501, 25, 1, jumpColour(jumpMedal));
   if (jumpBest)
     snprintf(title, sizeof title, "%.2f m", jumpBest * .01f);
   else
     snprintf(title, sizeof title, "—");
   railTitle(heavy, title, x + 332, 554, 47, -1, CW_WHITE);
   cw_r2d_line(V(x, 616), V(1824, 616), 1.6f, C(0x7eaabb88));
-  keyLine("Pedal to the lip. Tap {jump} in green.", x, 660, 28, CW_WHITE);
-  keyLine("Clear the height for silver.", x, 704, 28, CW_WHITE);
-  keyLine("Pump with {down} to land gold.", x, 748, 28, CW_WHITE);
-  keyLine("Add a flip for diamond. Hold {up} in air.", x, 794, 27, AQUA);
-  keyLine(directSelected ? "{brake}   Direct steering" : "{brake}   Assisted steering", x, 867, 28, AQUA);
+  keyLine("Pedal to the lip. Tap {jump} in green.", x, 651, 28, CW_WHITE);
+  keyLine("Clear the height for silver.", x, 693, 28, CW_WHITE);
+  keyLine("Pump with {down} to land gold.", x, 735, 28, CW_WHITE);
+  keyLine("Add a flip for diamond. Hold {up} in air.", x, 777, 27, AQUA);
+  keyLine("Tap {jump} again during the pull to tuck.", x, 819, 27, AQUA);
+  keyLine(directSelected ? "{brake}   Direct steering" : "{brake}   Assisted steering", x, 879, 28, AQUA);
+  box(877, 958, 508, 94, INK);
+  snprintf(title, sizeof title,
+           multiTotal >= VOLT_GOAL ? "VOLT UNLOCKED    /    %d JUMPS" : "VOLT FRAME    /    %d OF 3 JUMPS",
+           multiTotal);
+  railTitle(heavy, title, 650, 937, 27, .5f, C(0xd9ff6aff));
+  railTitle(sans,
+            multiTotal >= VOLT_GOAL ? "Change frames in the Trail guide."
+                                    : "Double or triple and earn Diamond.",
+            650, 977, 24, 0, CW_WHITE);
   box(x + 131, 966, 262, 86, ORANGE);
   keyLine("{pedal}   Ride", x + 49, 966, 37, C(0x06121cff));
   keyLine("{back}   Routes", x + 348, 966, 30, CW_WHITE);
@@ -175,19 +197,33 @@ static void jumpMenu(void) {
 }
 // The pulse and the centre of the rotation share one clock. Once the
 // rider spots the landing, leave the rest of the display clear for the pump.
+static const char *flipName(void) {
+  if (g.turns == 3)
+    return "TRIPLE";
+  if (g.turns == 2)
+    return "DOUBLE";
+  return g.offAxis ? "OFF AXIS" : "FLIP";
+}
 static void flipTiming(int x, int y, int width) {
   int gate = releaseWindow(&g);
   box(x, y, width + 30, 102, INK);
   if (g.spot)
     label(heavy,
-          g.spot == 1    ? (g.offAxis ? "OFF AXIS" : "BACKFLIP")
+          g.spot == 1    ? flipName()
           : g.spot == -1 ? "EARLY"
                          : "LATE",
           x, y - 12, 29, 1, g.spot == 1 ? AQUA : APRICOT);
+  else if (tuckAvailable(&g))
+    prompt(g.turns == 1 ? "Hold {up}   {jump} Double" : "Hold {up}   {jump} Triple", x, y - 29, 28);
   else
-    prompt(gate == 1 ? "Release  {up}" : "Hold  {up}  to flip", x, y - 29, 31);
+    prompt(gate == 1      ? "Release  {up}"
+           : g.turns == 3 ? "Triple   Hold {up}"
+           : g.turns == 2 ? "Double   Hold {up}"
+                          : "Hold  {up}  to flip",
+           x, y - 29, 31);
   box(x, y + 27, width, 7, C(0x48566bff));
-  box(x + width * .15f, y + 27, width * .5f, 8, AQUA);
+  float left = (float)openFlip(&g) / g.flip, right = (float)closeFlip(&g) / g.flip;
+  box(x + width * ((left + right) * .5f - .5f), y + 27, width * (right - left), 8, AQUA);
   float u = (g.tick - g.flipStart) / (float)g.flip;
   box(x + width * (u - .5f), y + 27, 7, 21, CW_WHITE);
 }
@@ -253,7 +289,8 @@ static void jumpHud(void) {
   label(heavy, title, x, 79, 30, 0, CW_WHITE);
   if (g.jump.landing) {
     if (g.jump.rank) {
-      snprintf(title, sizeof title, "%s     %.2f m", awardName[g.jump.rank], .01f * g.jump.peak);
+      snprintf(title, sizeof title, "%s     %.2f m", g.jump.trick > 2 ? flipName() : awardName[g.jump.rank],
+               .01f * g.jump.peak);
       label(heavy, title, x, 154, 41, 0, jumpColour(g.jump.rank));
     } else
       label(heavy, "MISSED", x, 151, 38, 1, APRICOT);
@@ -329,6 +366,9 @@ static void jumpCard(void) {
            : j.missed      ? "Try the green marker"
            : j.rank == 1   ? "Beat the target"
            : j.rank == 2   ? "Pump for gold"
+           : unlockedVolt  ? "Volt unlocked"
+           : j.trick >= 5  ? "Triple + pump"
+           : j.trick >= 3  ? "Double + pump"
            : j.trick == 2  ? "Off axis + pump"
            : j.trick == 1  ? "Flip + pump"
            : j.whip        ? "Whip + pump"

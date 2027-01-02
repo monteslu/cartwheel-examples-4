@@ -81,7 +81,9 @@ static void rideGhost(void) {
   float brace = fminf(1, .72f * fmaxf(0, slope) + .35f * ghost.height);
   float turn = tanhf(1.45f * (bearing(s + 9) - bearingG));
   cw_surface_set(pacePaint[1], "sbghost", "pedal",
-                 (float[]){frame / 72.f, ((frame + 1) % PEDAL_SAMPLES) / 72.f, t - floorf(t), brace}, 4);
+                 (float[]){frame / (float)PEDAL_FRAMES, ((frame + 1) % PEDAL_SAMPLES) / (float)PEDAL_FRAMES,
+                           t - floorf(t), brace},
+                 4);
   cw_surface_set(pacePaint[1], "sbghost", "neck",
                  (float[]){0, 1.589f - .110f * brace, -.348f + .085f * brace}, 3);
   cw_surface_set(pacePaint[1], "sbghost", "lean",

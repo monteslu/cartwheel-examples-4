@@ -11,7 +11,8 @@ static cw_color silk(int rider) {
 // Zero fits the best finish. A rider can choose Copper (1) or an
 // unlocked finish in the guide until a better one is earned.
 static int chosenPaint[ROUTES][2];
-enum { SOLAR = 7 };
+enum { SOLAR = 7, VOLT = 8 };
+static bool hasVolt(void) { return multiCount(records, g.direct) >= VOLT_GOAL; }
 static bool hasSolar(void) { return g.route == CROWNLINE && gapCount(records, g.direct) == NOTCHES; }
 static int fittedPaint(void) {
   int best = sweepRecord(records, &g);
@@ -20,14 +21,24 @@ static int fittedPaint(void) {
     return 0;
   if (id >= 3 && id <= best)
     return id;
+  if (id == SOLAR && hasSolar())
+    return SOLAR;
+  if (hasVolt())
+    return VOLT;
   if (hasSolar())
     return SOLAR;
   return best >= 3 ? best : 0;
 }
 static void changeFrame(void) {
   int next = g.paint < 3 ? 3 : g.paint + 1;
-  if (next > bestSweep)
-    next = g.paint != SOLAR && hasSolar() ? SOLAR : 1;
+  if (next > bestSweep) {
+    if (g.paint < SOLAR && hasSolar())
+      next = SOLAR;
+    else if (g.paint < VOLT && hasVolt())
+      next = VOLT;
+    else
+      next = 1;
+  }
   chosenPaint[g.route][g.direct] = next;
   g.paint = fittedPaint();
 }

@@ -97,6 +97,8 @@ typedef struct {
   int pulling, manualTicks, manualSector, manuals, setDown, overBalance;
   int whips, whipNotice, sideways;
   int flip, flipStart, spot, flips, flipNotice, offAxis;
+  // Extra tucks start on a fresh jump press during an existing rotation.
+  int turns, second, third, extended;
   float flipStation;
   int outsideGates, outsideBoost, splitTick;
   int driftTicks, driftCatch, driftSector, drifts, driftBoost;
@@ -157,6 +159,10 @@ void reset(Ride *r, int route, bool racing);
 void pump(Ride *r);
 float flipTurn(int elapsed, int span);
 int releaseWindow(const Ride *r);
+int openFlip(const Ride *r);
+int closeFlip(const Ride *r);
+bool tuckAvailable(const Ride *r);
+float riderTurn(const Ride *r);
 void advance(Ride *r, float steer, bool pedal, bool brake, bool jump);
 void startCup(Ride *r);
 void startTrail(Ride *r);

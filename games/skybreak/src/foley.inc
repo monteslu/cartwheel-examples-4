@@ -320,7 +320,11 @@ static void rideSound(float height, float oldBank, float oldGap, bool brake) {
     hitSound(HUB, g.trail ? .13f : .24f, rate, pan);
   if (g.flip && g.tick == g.flipStart + 1)
     hitSound(WHOOSH, .48f, .89f, pan);
-  if (g.flip && g.tick - g.flipStart == (2 * g.flip + 4) / 5) {
+  if (g.flip && g.turns > 1 && g.tick - g.flipStart == (g.turns == 3 ? g.third : g.second) + 1) {
+    hitSound(WHOOSH, .48f, g.turns == 3 ? 1.5f : 1.24f, pan);
+    cw_input_rumble(0, .04f, .27f, 43);
+  }
+  if (g.flip && g.tick - g.flipStart == openFlip(&g)) {
     // A tactile cue marks the opening of the release window.
     cw_input_rumble(0, .09f, .42f, 56);
     hitSound(PAWL, .51f, 1.22f, pan);

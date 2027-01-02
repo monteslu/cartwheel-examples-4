@@ -1,6 +1,6 @@
 // All riders share bind data. Each gets a separate set of moving
 // joints, with the pedal, crank and leg samples driven by one phase.
-enum { PEDAL_SAMPLES = 24 };
+enum { PEDAL_SAMPLES = 24, PEDAL_FRAMES = 4 * PEDAL_SAMPLES };
 typedef struct {
   t3_mesh *mesh, *caster;
   const uint8_t *poses, *base, *head, *cloth;
@@ -42,7 +42,7 @@ static void partMesh(Rig *rig, const uint8_t **cursor, int map) {
   const uint32_t *header = (const uint32_t *)*cursor;
   unsigned vertices = header[0], indices = header[1], frames = header[2];
   if (!vertices || vertices > MAXV || !indices || indices % 3 || indices > 300000 ||
-      frames != (rig->count <= 2 || rig->count >= 14 ? 3u * PEDAL_SAMPLES : 1u) ||
+      frames != (rig->count <= 2 || rig->count >= 14 ? PEDAL_FRAMES : 1u) ||
       12 + indices * 4 + vertices * 8 + ((vertices * 3 + 3) & ~3u) + frames * ((vertices * 9 + 3) & ~3u) >
           remaining)
     CW_FATAL("Invalid Skybreak mesh size");
@@ -246,6 +246,7 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
     brace += (1 - brace) * .77f * drop;
     tuck = fmaxf(tuck, .19f * drop);
   }
+  float fold = 0;
   if (inversion > 0) {
     // Draw the heels and shoulders back on takeoff, tuck through
     // inversion, then extend the arms to absorb the landing.
@@ -253,18 +254,36 @@ static void relight(Rig *rig, float phase, float s, bool visible, float inversio
     float spin = sinf(3.141593f * t);
     brace += (1 - brace) * spin;
     tuck = fmaxf(tuck, .81f * turnProgress(t / .18f) * turnProgress((.53f - t) / .31f));
-    if (rig != &rigs[1] || g.spot == 1)
+    if (rig == &rigs[1] && g.trail && g.turns >= 2) {
+      // Move forward from the heel pull, then draw the bars up to the
+      // chest. The third tap closes the remaining gap. Unfold from
+      // the actual release frame, including on early releases.
+      int age = g.tick - g.flipStart;
+      float draw = turnProgress((age - g.second) / 9.f);
+      float extend = fminf(17, fmaxf(1, .59f * (g.flip - g.extended)));
+      float open = g.spot == 1 || g.spot == -1 ? turnProgress((age - g.extended) / extend) : 0;
+      float curl = .78f;
+      if (g.turns == 3)
+        curl += .22f * turnProgress((age - g.third) / 10.f);
+      tuck *= 1 - draw;
+      brace += (1 - brace) * draw;
+      fold = curl * turnProgress((age - g.second - 9) / 12.f) * (1 - open);
+      if (g.spot == 1)
+        brace *=
+            1 - .75f * turnProgress((age - g.extended - extend) / fmaxf(7, g.flip - g.extended - extend));
+    } else if (rig != &rigs[1] || g.spot == 1)
       brace *= 1 - .75f * turnProgress((t - .64f) / .32f);
   }
   float stance = brace + (2 - brace) * tuck;
   float low = fminf(1, stance), rear = fmaxf(0, stance - 1);
-  P neck = PT(.012f * sinf(phase), 1.589f - .110f * low - .148f * rear + .008f * cosf(2 * phase),
-              -.348f + .085f * low + .110f * rear);
-  brace = stance >= 1 ? rear : low;
+  P neck =
+      PT(.012f * sinf(phase), 1.589f - .110f * low - .148f * rear - .151f * fold + .008f * cosf(2 * phase),
+         -.348f + .085f * low + .110f * rear - .028f * fold);
+  brace = stance >= 1 ? rear - fold : low;
   float t = phase * (PEDAL_SAMPLES / 6.2831853f);
   int frame = (int)t % PEDAL_SAMPLES, start = stance >= 1 ? PEDAL_SAMPLES : 0;
-  float pedal[] = {(start + frame) / 72.f, (start + (frame + 1) % PEDAL_SAMPLES) / 72.f, t - floorf(t),
-                   brace};
+  float pedal[] = {(start + frame) / (float)PEDAL_FRAMES,
+                   (start + (frame + 1) % PEDAL_SAMPLES) / (float)PEDAL_FRAMES, t - floorf(t), brace};
   float lean[] = {cosf(-.43f * turn), sinf(-.43f * turn), cosf(-.46f * roll), sinf(-.46f * roll)};
   t3_object_update_matrix_world(rig->body, true);
   for (int i = 0; i <= rig->count; i++) {

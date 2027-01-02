@@ -286,6 +286,8 @@ bool trailFlipWindow(const Ride *r) {
 bool startTrailFlip(Ride *r, float steer) {
   if (!trailFlipWindow(r))
     return false;
+  r->turns = 1;
+  r->second = r->third = r->extended = 0;
   r->flipStart = r->tick;
   r->flipStation = r->s;
   r->flip = r->bike.span - r->bike.airTicks;
@@ -421,7 +423,7 @@ static void rideTrail(Ride *r, float steer, bool pedal, bool brake, bool jump) {
       if (flip) {
         r->flipNotice = 54;
         if (caught)
-          ++r->flips;
+          r->flips += r->turns;
         else {
           // A flat landing bottoms the suspension. The speed loss
           // replaces the boost, and the next clean jump starts a chain.

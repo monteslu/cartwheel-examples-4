@@ -1,5 +1,5 @@
 import { enamel as frameTint } from './sbenamel.mjs';
-// One atlas contains all three postures at every pedal angle. Each
+// One atlas contains all four postures at every pedal angle. Each
 // sample occupies three adjacent texels, with one byte per component.
 // The light and eye passes evaluate the same articulated mesh.
 export const frames = {
@@ -18,14 +18,17 @@ export const paint = {
 };
 
 export function pedalCycle({ TSL, p }, shade) {
-  const { attribute, texture, vec2, vec3, mix, max, smoothstep } = TSL;
+  const { attribute, texture, vec2, vec3, mix, max, smoothstep, abs, select } = TSL;
   const sample = attribute('sampleAt', 'vec3');
   const fetch = (i, offset) => texture(p.poses,
     vec2(sample.x.add(i / 3072), sample.y.add(offset))).level(0).xyz;
   function reframe(i) {
     const partial = (offset) => mix(fetch(i, p.pedal.x.add(offset)),
       fetch(i, p.pedal.y.add(offset)), p.pedal.z);
-    return mix(partial(0), partial(1 / 3), p.pedal.w);
+    // The braced stance has two exits. A positive blend moves the
+    // hips behind the saddle, a negative blend folds over the stem.
+    const step = select(p.pedal.w.lessThan(0), 0.5, 0.25);
+    return mix(partial(0), partial(step), abs(p.pedal.w));
   }
   const point = reframe(0).mul(6.528).add(reframe(1).mul(0.0255)).sub(3.2768);
   const head = sample.z;

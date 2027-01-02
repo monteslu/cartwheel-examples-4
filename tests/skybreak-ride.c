@@ -185,6 +185,7 @@ static int choices(int mask, int output, int mode) {
 #include "skybreak-edge.inc"
 #include "skybreak-notches.inc"
 #include "skybreak-bigair.inc"
+#include "skybreak-tucks.inc"
 
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "--sweep")) {
@@ -206,6 +207,7 @@ int main(int argc, char **argv) {
     checkEdge();
     checkNotches();
     checkBigAir();
+    checkTucks();
     flipLine(false);
   }
   if (argc > 1 && !strcmp(argv[1], "--direct")) {

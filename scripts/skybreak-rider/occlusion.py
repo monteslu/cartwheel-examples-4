@@ -48,7 +48,8 @@ def bake(source, output):
 
     # Keep the moving rider separate from the bike to avoid a permanent
     # leg shadow on the rotating chainset. Average six positions across
-    # all three stances to keep folded cloth and pad seams stable in motion.
+    # the three ground stances. The brief airborne fold uses the same
+    # resting albedo to avoid darkening the chest while riding upright.
     for moving, parts in enumerate(groups):
         frames = [0, 12, 24, 36, 48, 60] if moving else [0]
         light = []

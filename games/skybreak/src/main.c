@@ -327,7 +327,7 @@ static void draw(void *u, double dt) {
     } else if (g.landing) {
       box(1685, 195, 370, 62, INK);
       const char *name = g.flipNotice && g.spot < 0 ? (g.spot == -1 ? "EARLY" : "LATE")
-                         : g.flipNotice             ? (g.offAxis ? "OFF AXIS" : "FLIP")
+                         : g.flipNotice             ? flipName()
                          : g.sideways               ? "SKID"
                          : g.whipNotice             ? (g.pumped ? "WHIP + PUMP" : "WHIP")
                          : g.pumped                 ? "PUMP"
@@ -660,7 +660,7 @@ static void fixed(void *u, double dt) {
     } else if (tap[9] && g.trail && g.route == CROWNLINE) {
       helmetFlips ^= 1;
       hitSound(PAWL, .39f, helmetFlips ? 1.28f : .85f, 0);
-    } else if (tap[6] && g.trail && (bestSweep >= 3 || hasSolar())) {
+    } else if (tap[6] && g.trail && (bestSweep >= 3 || hasSolar() || hasVolt())) {
       changeFrame();
       hitSound(PAWL, .42f, .83f + g.paint * .094f, 0);
     }
@@ -1063,6 +1063,11 @@ static void init(void *u) {
   cw_debug_i32("game.spot", &g.spot);
   cw_debug_i32("game.flips", &g.flips);
   cw_debug_i32("game.offAxis", &g.offAxis);
+  cw_debug_i32("game.turns", &g.turns);
+  cw_debug_i32("game.second", &g.second);
+  cw_debug_i32("game.third", &g.third);
+  cw_debug_i32("game.bestTurns", &bestTurns);
+  cw_debug_i32("game.multiCount", &multiTotal);
   cw_debug_i32("game.jumpTrick", &liveBike.jump.trick);
   cw_debug_i32("game.flipStart", &g.flipStart);
   cw_debug_i32("game.flipNotice", &g.flipNotice);

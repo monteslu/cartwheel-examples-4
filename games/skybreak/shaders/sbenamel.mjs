@@ -14,5 +14,9 @@ export function enamel(TSL, earned, cosine, lift) {
   // near-grazing band is brightest along the top of the down tube.
   const fire = mix(vec3(1.21, 0.069, 0.009), vec3(1.55, 0.81, 0.039), smoothstep(0.24, 0.93, hue));
   const solar = mix(fire, vec3(1.68, 1.37, 0.65), smoothstep(0.73, 1, hue).mul(0.74));
-  return mix(pearl, solar, smoothstep(6, 7, earned));
+  // Fluorescent chartreuse faces with a thin cyan return around
+  // the curved edges of the bar, chainstays and the head tube.
+  const citrus = mix(vec3(0.012, 0.74, 0.89), vec3(0.33, 1.12, 0.025), smoothstep(0.09, 0.39, hue));
+  const volt = mix(citrus, vec3(1.24, 1.43, 0.05), smoothstep(0.46, 0.83, hue));
+  return mix(mix(pearl, solar, smoothstep(6, 7, earned)), volt, smoothstep(7, 8, earned));
 }

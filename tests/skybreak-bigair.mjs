@@ -43,7 +43,8 @@ const film = has('video'),
   clean = has('clean'),
   tour = has('switch');
 const crooked = has('cork');
-const invert = has('flip') || crooked;
+const turns = has('triple') ? 3 : has('double') ? 2 : 1;
+const invert = has('flip') || crooked || turns > 1;
 const releaseMistake = has('early') ? -1 : has('late') ? -2 : 0;
 assert.ok(!releaseMistake || invert);
 const camera = has('chase') ? 2 : has('shoulder') ? 1 : 0;
@@ -55,6 +56,7 @@ mkdirSync(dir, { recursive: true });
 const key =
   dir +
   (has('midday') ? 'noon-' : has('light') ? 'sun-' : '') +
+  (turns === 3 ? 'triple-' : turns === 2 ? 'double-' : '') +
   (crooked ? 'off-' : invert ? 'flip-' : '') +
   (releaseMistake === -1 ? 'early-' : releaseMistake ? 'late-' : '') +
   spot +
@@ -101,6 +103,9 @@ async function snap(name) {
     s.spot,
     s.offAxis,
     s.jumpTrick,
+    s.turns,
+    s.bestTurns,
+    s.multiCount,
   );
   if (!film) {
     const file = key + name + '-' + gpu + '.png';
@@ -310,7 +315,9 @@ async function run() {
   ];
   const roll = hop + 12,
     period = land - roll;
-  const release = roll + Math.round(period * (releaseMistake === -1 ? 0.21 : releaseMistake ? 0.94 : 0.55));
+  const release =
+    roll +
+    Math.round(period * (releaseMistake === -1 ? 0.21 : releaseMistake ? 0.94 : turns > 1 ? 0.735 : 0.55));
   if (invert)
     times.push(
       roll,
@@ -322,6 +329,15 @@ async function run() {
       release,
       release + 1,
     );
+  if (turns > 1) {
+    // The second edge comes 12 ticks into the pull. The third comes
+    // 15 ticks later. Always include the neutral frame between taps.
+    times.push(roll + 12, roll + 15);
+    if (turns === 3) times.push(roll + 27, roll + 30);
+    for (let j = 1; j < turns * 12; j++) times.push(roll + Math.round((period * j) / (turns * 12)));
+  }
+  let inversions = 0,
+    upright = true;
   const playTo = async (t, pad, name = t) => {
     if (film) script.push({ frames: t - now, input: { ports: [pad] } });
     else {
@@ -338,6 +354,8 @@ async function run() {
     }
     if (t > land - 16 && t <= land + 1) pad.down = true;
     if (tour && (t === hop - 53 || t === hop + 19)) pad.r = true;
+    if ((turns > 1 && t > roll + 12 && t <= roll + 15) || (turns === 3 && t > roll + 27 && t <= roll + 30))
+      pad.west = true;
     const s = await playTo(t, pad);
     now = t;
     if (film || t === end) continue;
@@ -350,14 +368,23 @@ async function run() {
       assert.equal(s.offAxis, crooked ? -1 : 0);
       assert.equal(s.flipStart, roll);
     }
-    if (ride && !crooked && !releaseMistake && t === roll + Math.round(period * 0.5)) {
+    if (turns > 1 && t === roll + 15) assert.deepEqual([s.turns, s.second], [2, 12]);
+    if (turns === 3 && t === roll + 30) assert.deepEqual([s.turns, s.third], [3, 27]);
+    if (turns > 1 && ride && t > roll && t < land) {
+      if (s.headVertical < -0.36 && upright) {
+        inversions++;
+        upright = false;
+      } else if (s.headVertical > 0.31) upright = true;
+    }
+    if (turns === 1 && ride && !crooked && !releaseMistake && t === roll + Math.round(period * 0.5)) {
       assert.ok(s.headVertical < -0.55, 'camera must be upside down');
       assert.equal(s.camera, 0);
     }
     if (invert && t === release + 1) assert.equal(s.spot, releaseMistake || 1);
     if (t === land) {
       assert.equal(s.flip, 0);
-      assert.equal(s.flips, Number(invert && !releaseMistake));
+      assert.equal(s.flips, invert && !releaseMistake ? turns : 0);
+      if (turns > 1 && ride) assert.equal(inversions, turns);
       if (releaseMistake) assert.equal(s.pumped, 0);
       else assert.ok(s.pumped > 0);
     }
@@ -389,7 +416,11 @@ async function run() {
   assert.equal(result.jumpResult, target);
   if (!releaseMistake) assert.ok(result.jumpBest >= peak - 4);
   assert.equal(result.jumpMedal, target);
-  if (invert) assert.equal(result.jumpTrick, releaseMistake || (crooked ? 2 : 1));
+  if (invert) assert.equal(result.jumpTrick, releaseMistake || turns * 2 - (crooked ? 0 : 1));
+  if (turns > 1) {
+    assert.equal(result.bestTurns, releaseMistake ? 0 : turns);
+    assert.equal(result.multiCount, releaseMistake ? 0 : 1);
+  }
   assert.equal(result.replayRun, 0);
   if (!film) {
     await tap('north');
@@ -405,6 +436,8 @@ async function run() {
     assert.equal(fresh.jumpId, spot + 1);
     assert.equal(fresh.jumpMedal, target);
     assert.equal(fresh.flip, 0);
+    assert.equal(fresh.bestTurns, result.bestTurns);
+    assert.equal(fresh.turns, 0);
     assert.equal(fresh.offAxis, 0);
     if (has('falls')) {
       await play(122, { south: true, left: true });

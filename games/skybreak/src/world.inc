@@ -1763,7 +1763,7 @@ static void view(void) {
       t3_object_set_position(player, seat.x, seat.y, seat.z);
     }
     if (g.flip)
-      somersault(player, flipTurn(g.tick - g.flipStart, g.flip), g.spot);
+      somersault(player, riderTurn(&g), g.spot);
     if (falling)
       loseGrip();
     else if (player->visible) {

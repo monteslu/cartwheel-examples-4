@@ -109,7 +109,7 @@ head_poses = []
 guard_poses = []
 
 
-def pose(t, brace, manual=0):
+def pose(t, brace, manual=0, curl=0):
     T = {}
 
     def put(name, loc, r):
@@ -120,15 +120,17 @@ def pose(t, brace, manual=0):
 
     # Drop behind the saddle on the rear wheel. The hands remain
     # constrained to the grips, and the neck compensates for pitch.
-    hips = A([0.012 * sin(t), 1.137 + 0.008 * cos(2 * t) - 0.073 * brace - 0.115 * manual,
-              -0.144 - 0.108 * brace - 0.145 * manual])
-    put("hips", hips, rx(0.38 + 0.15 * manual))
+    # Multiple flips use a separate fold. Keep the hips above the seat
+    # and bring the chest down between wide elbows, eyes on the exit.
+    hips = A([0.012 * sin(t), 1.137 + 0.008 * cos(2 * t) - 0.073 * brace - 0.115 * manual - 0.034 * curl,
+              -0.144 - 0.108 * brace - 0.145 * manual - 0.036 * curl])
+    put("hips", hips, rx(0.38 + 0.15 * manual + 0.18 * curl))
     for n, p, a in [
-        ("spine", "hips", 0.84 + 0.12 * brace),
-        ("spine1", "spine", 1.04 + 0.1 * brace),
-        ("chest", "spine1", 1.08 + 0.09 * brace),
-        ("neck", "chest", 0.73 + 0.23 * manual),
-        ("head", "neck", 0.17 - 0.14 * brace + 0.48 * manual),
+        ("spine", "hips", 0.84 + 0.12 * brace + 0.26 * curl),
+        ("spine1", "spine", 1.04 + 0.1 * brace + 0.28 * curl),
+        ("chest", "spine1", 1.08 + 0.09 * brace + 0.25 * curl),
+        ("neck", "chest", 0.73 + 0.23 * manual + 0.06 * curl),
+        ("head", "neck", 0.17 - 0.14 * brace + 0.48 * manual - 0.18 * curl),
     ]:
         put(n, at(p, n), rx(a))
     for sign, side in [(1, "_L"), (-1, "_R")]:
@@ -138,6 +140,10 @@ def pose(t, brace, manual=0):
             mid = bend(a, b, A(h), norm(j[k] - j[f]), norm(j[end] - j[k]))
             put(f, a, align(j[k] - j[f], mid - a))
             put(k, mid, align(j[end] - j[k], b - mid))
+            # Verify the animated endpoints, even with a high knee and
+            # the elbows drawn back at the centre of a triple.
+            assert norm(at(f, k) - mid) < 1e-6
+            assert norm(at(k, end) - b) < 1e-6
 
         f = "foot" + side
         # Pedal axle lies just behind the ball of the foot.
@@ -148,7 +154,7 @@ def pose(t, brace, manual=0):
             ["thigh", "calf", "foot"],
             at("hips", "thigh" + side),
             foot,
-            [sign * 0.21, 0, 1],
+            [sign * (0.21 + 0.16 * curl), 0, 1],
         )
         put(f, foot, rx(0.12 * sin(t) * sign))
         T["toe" + side] = T[f]
@@ -159,8 +165,13 @@ def pose(t, brace, manual=0):
             ["upperarm", "forearm", "hand"],
             at(shoulder, "upperarm" + side),
             wrist,
-            [sign * (0.92 + 0.16 * brace), -0.37 + 0.35 * brace, -0.48],
+            [sign * (0.92 + 0.16 * brace - 0.37 * curl),
+             -0.37 + 0.35 * brace - 0.35 * curl, -0.48 - 0.56 * curl],
         )
+        if curl:
+            # Leave space for the hard shells on both joints.
+            assert norm(at("forearm" + side, "forearm" + side)
+                        - at("calf" + side, "calf" + side)) > .171
         hand = "hand" + side
         put(
             hand,
@@ -240,7 +251,10 @@ def save(P, N, uv, idx, base):
         out.write(bytes(-out.tell() % 4))
 
 
-P, N = zip(*(pose(t * pi / 12, brace, manual) for brace, manual in [(0, 0), (1, 0), (1, 1)] for t in range(24)))
+# Each stance uses the same sample times and contact positions.
+P, N = zip(*(pose(t * pi / 12, *stance)
+             for stance in [(0, 0), (1, 0), (1, 1), (1, 0, 1)]
+             for t in range(24)))
 print(np.min(P, axis=(0, 1)), np.max(P, axis=(0, 1)))
 
 

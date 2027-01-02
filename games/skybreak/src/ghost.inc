@@ -55,11 +55,30 @@ static int jumpRecord(const RecordBook *book, bool direct, int spot) {
   unsigned bits = book->flips[CROWNLINE][BIG_AIR_FIRST + spot];
   return (old >> 14) == 3 && (bits & (1u << direct)) ? (old & HEIGHT_MASK) | (4 << 14) : old;
 }
+// The Cloudspire ghost ends at gate 24. Pack two two-bit counts per
+// jump into words 25..31. Keep both controls, all the heights and the
+// original Diamond bits independently readable by the earlier carts.
+enum { TUCK_WORD = 25, VOLT_GOAL = 3 };
+_Static_assert(TUCK_WORD + (TAKEOFFS + 3) / 4 <= BIG_AIR_FIRST, "Keep the height records");
+static int turnShift(bool direct, int spot) { return (spot % 4) * 4 + 2 * direct; }
+static int extraRecord(const RecordBook *book, bool direct, int spot) {
+  if ((jumpRecord(book, direct, spot) >> 14) != 4)
+    return 0;
+  unsigned row = book->flips[CLOUDSPIRE][TUCK_WORD + spot / 4];
+  int extra = (row >> turnShift(direct, spot)) & 3;
+  return extra <= 2 ? extra : 0;
+}
+static int multiCount(const RecordBook *book, bool direct) {
+  int count = 0;
+  for (int i = 0; i < TAKEOFFS; i++)
+    count += extraRecord(book, direct, i) > 0;
+  return count;
+}
 static bool storeJump(RecordBook *book, const Ride *r) {
   const BigAir *j = &r->jump;
   if (!j->id || j->id > TAKEOFFS || j->rank < 1 || j->rank > 4 ||
-      (j->rank == 4 && (!j->pump || j->trick < 1)) || j->rolled < ROLLOUT || r->phase != RACING ||
-      !r->trail || r->route != takeoffs[j->id - 1].route)
+      (j->rank == 4 && (!j->pump || j->trick < 1 || j->trick > 6)) || j->rolled < ROLLOUT ||
+      r->phase != RACING || !r->trail || r->route != takeoffs[j->id - 1].route)
     return false;
   int slot = j->id - 1;
   int previous = jumpRecord(book, r->direct, slot);
@@ -69,7 +88,12 @@ static bool storeJump(RecordBook *book, const Ride *r) {
   if (j->rank > rank)
     rank = j->rank;
   int combined = height | (rank << 14);
-  if (combined == previous)
+  int extra = j->rank == 4 ? (j->trick - 1) / 2 : 0;
+  if (extra > extraRecord(book, r->direct, slot)) {
+    uint16_t *row = &book->flips[CLOUDSPIRE][TUCK_WORD + slot / 4];
+    int shift = turnShift(r->direct, slot);
+    *row = (*row & ~(3u << shift)) | (extra << shift);
+  } else if (combined == previous)
     return false;
   if (rank == 4)
     book->flips[CROWNLINE][BIG_AIR_FIRST + slot] |= 1u << !!r->direct;

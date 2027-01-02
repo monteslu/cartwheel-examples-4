@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.55.0
+
+**Skybreak** adds doubles and triples. Hold Up after takeoff and tap
+Jump again to pull into another turn. Watch for the later release
+window. Try a double at The Plunge or a triple on the first jump at
+Saint Vertigo. Land a double or triple Diamond at three different
+jumps to unlock the Volt frame. The rider now folds over the bars
+and extends from your release, including in slow motion. Earlier
+saves keep their records.
+
+**Foreshore** adds sprint matches. Press Up on Open or Pro and win
+two heats. Each heat starts at speed on one of six stretches of the
+coast. Press West on the result screen to watch the finish at half
+speed, step through it or change the camera.
+
 ## 0.54.0
 
 **Skybreak** follows the last three cliff gaps above a more detailed

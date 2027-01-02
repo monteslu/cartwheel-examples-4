@@ -294,9 +294,52 @@ float flipTurn(int elapsed, int span) {
 }
 // Unfold after the rider can see the landing. Leave a short interval
 // for the suspension to extend before the tyres meet the ground.
+int openFlip(const Ride *r) {
+  int percent = r->turns == 3 ? 69 : r->turns == 2 ? 58 : 40;
+  return (r->flip * percent + 99) / 100;
+}
+int closeFlip(const Ride *r) {
+  int percent = r->turns == 3 ? 82 : r->turns == 2 ? 85 : 90;
+  return (r->flip * percent) / 100;
+}
 int releaseWindow(const Ride *r) {
   int age = r->tick - r->flipStart;
-  return 5 * age < 2 * r->flip ? -1 : 10 * age > 9 * r->flip ? -2 : 1;
+  return age < openFlip(r) ? -1 : age > closeFlip(r) ? -2 : 1;
+}
+// Commit to a faster spin before the first inversion. Leave enough
+// time to spot the landing. A long hold is always a single rotation.
+bool tuckAvailable(const Ride *r) {
+  if (!r->trail || r->phase != RACING || !r->flip || r->spot || !r->bike.airTicks || r->turns >= 3)
+    return false;
+  int age = r->tick - r->flipStart;
+  if (r->turns == 2)
+    return r->flip >= 157 && age >= r->second + 7 && age * 3 <= r->flip && r->flip - age >= 111;
+  return r->turns == 1 && r->flip >= 93 && age >= 0 && age * 4 <= r->flip && r->flip - age >= 76;
+}
+// Integral of a trapezoidal angular speed profile. Draw the frame
+// under the rider over the first fifth, then extend for landing.
+// The extra turn starts and finishes with zero angular velocity.
+static float extraTurn(int age, int start, int span) {
+  if (age <= start)
+    return 0;
+  if (age >= span)
+    return 1;
+  float t = (age - start) / (float)(span - start);
+  const float in = .20f, out = .28f, speed = 1.f / (1 - .5f * (in + out));
+  if (t < in)
+    return .5f * speed * t * t / in;
+  if (t > 1 - out)
+    return 1 - .5f * speed * (1 - t) * (1 - t) / out;
+  return speed * (t - .5f * in);
+}
+float riderTurn(const Ride *r) {
+  const int age = r->tick - r->flipStart;
+  float angle = flipTurn(age, r->flip);
+  if (r->flip && r->turns >= 2)
+    angle += extraTurn(age, r->second, r->flip);
+  if (r->flip && r->turns == 3)
+    angle += extraTurn(age, r->third, r->flip);
+  return angle;
 }
 static void score(Ride *r, int move, int value) {
   if (!r->freeride)
@@ -539,8 +582,19 @@ void advance(Ride *r, float steer, bool pedal, bool brake, bool jump) {
     return;
   // Judge the button edge against the frame showing the cue. Incrementing
   // first would reject a release on the last green frame one tick late.
-  if (r->flip && !r->spot && !r->pulling)
+  if (r->flip && !r->spot && !r->pulling) {
     r->spot = releaseWindow(r);
+    r->extended = r->tick - r->flipStart;
+  }
+  if (jump && r->pulling && tuckAvailable(r)) {
+    int age = r->tick - r->flipStart;
+    if (r->turns == 1)
+      r->second = age;
+    else
+      r->third = age;
+    ++r->turns;
+    jump = false;
+  }
   r->tick++;
   if (r->flip && !r->spot && releaseWindow(r) == -2)
     r->spot = -2;

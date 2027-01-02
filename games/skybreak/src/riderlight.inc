@@ -1,7 +1,12 @@
 // Pack the three pedal cycles once. Texel zero carries the high bytes,
 // texel one the low bytes and texel two the signed normal. A shared
-// texture fits both riders and their fitted pads at all 72 pedal samples.
-enum { POSE_WIDTH = 1024, POSE_ROWS = 32, POSE_STRIDE = POSE_WIDTH * 3, POSE_HEIGHT = 72 * POSE_ROWS };
+// texture fits both riders and their fitted pads at all 96 pedal samples.
+enum {
+  POSE_WIDTH = 1024,
+  POSE_ROWS = 32,
+  POSE_STRIDE = POSE_WIDTH * 3,
+  POSE_HEIGHT = PEDAL_FRAMES * POSE_ROWS
+};
 static t3_texture *poses, *enamel;
 static t3_camera *sunLens;
 static t3_mesh *tread;

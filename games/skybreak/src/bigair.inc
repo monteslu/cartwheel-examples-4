@@ -109,7 +109,7 @@ static void measureJump(Ride *r, float previous) {
   }
   jump->landing = r->tick;
   if (r->flipNotice == 54)
-    jump->trick = r->spot == 1 ? 1 + (r->offAxis != 0) : r->spot;
+    jump->trick = r->spot == 1 ? 2 * r->turns - 1 + (r->offAxis != 0) : r->spot;
   if (jump->peak < 18 || r->sideways || r->tick - jump->launch < TRICK_FLIGHT) {
     jump->missed = 1;
     return;

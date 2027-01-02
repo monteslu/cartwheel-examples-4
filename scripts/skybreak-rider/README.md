@@ -31,9 +31,13 @@ from the rest of the body before posing. Chest, back and sleeve seams split
 the texture coordinates while sharing identical motion. The front plate
 sits higher than the back number in a racing crouch. The hips, feet
 and grips constrain the skeleton. Two-link inverse kinematics positions
-the elbows and knees. The bake has three 24-sample crank revolutions for
-pedalling, bracing, and balancing a manual behind the saddle. Slope, lean,
-flight and fork compression blend between them at a shared crank angle.
+the elbows and knees. The bake has four 24-sample crank revolutions for
+pedalling, bracing, balancing a manual behind the saddle and folding
+low over the stem. On a second or third flip the elbows come back and
+the knees turn outward. The rider opens up from the recorded release
+tick. All four stances share a crank angle, including the transition
+into the last turn. The two ends of each forearm and calf are checked
+against the solved joint positions at all 96 samples.
 The pedals and wheels animate independently. Keep the order of the
 parts in sync with `games/skybreak/src/cyclist.inc`.
 The penultimate mesh is the full-face shell, visor, goggle strap and chin guard.
@@ -42,7 +46,7 @@ The first UV component marks the glass and the second its height on the lens.
 The material samples the course panorama along the reflected view ray.
 The last mesh holds the socks and fitted knee and elbow guards. The two cuffs
 follow the adjacent bones and the shell turns with the joint between them.
-The bake uses the same triangle order for every sample so the three stances can blend.
+The bake uses the same triangle order for every sample so the four stances can blend.
 
 Each part stores a shared RGB albedo after the UVs. Each pose contains signed
 16-bit positions and signed 8-bit normals, both with the Z axis flipped.

@@ -1,12 +1,13 @@
 // A colour stays with the bike for the whole run, replay included.
 // A new finish is fitted the next time the player takes that route.
 static const char *frameName(int n) {
-  return n == SOLAR ? "Solar"
-         : n == 6   ? "Aurora"
-         : n == 5   ? "Jade"
-         : n == 4   ? "Glacier"
-         : n == 3   ? "Silver"
-                    : "Copper";
+  return n == VOLT    ? "Volt"
+         : n == SOLAR ? "Solar"
+         : n == 6     ? "Aurora"
+         : n == 5     ? "Jade"
+         : n == 4     ? "Glacier"
+         : n == 3     ? "Silver"
+                      : "Copper";
 }
 static void sweepCard(void) {
   char text[64];
@@ -20,7 +21,7 @@ static void sweepCard(void) {
   railTitle(heavy, "CLEAN SWEEP", 98, 603, 30, 1, CW_WHITE);
   snprintf(text, sizeof text, "%d / %d", bestSweep, SWEEP_MOVES);
   railTitle(heavy, text, 473, 603, 29, 1, ink);
-  if (bestSweep >= 3 || hasSolar())
+  if (bestSweep >= 3 || hasSolar() || hasVolt())
     snprintf(text, sizeof text, "%s frame      %d of %d routes swept", frameName(g.paint), total, ROUTES);
   else
     snprintf(text, sizeof text, "Six moves in 30 s. Three earn silver.");

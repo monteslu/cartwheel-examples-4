@@ -17,6 +17,8 @@ static void somersault(t3_object *bike, float fraction, int spot) {
   float pitch = 6.2831853f * fraction;
   // Extending too soon arrests the tuck. Holding through the last
   // quarter drives the front down. Resolve at contact with the fork.
+  if (bike == player && g.trail && g.turns > 1)
+    fraction /= g.turns;
   if (spot == -1)
     pitch -= .396f * sinf(3.141593f * turnProgress((fraction - .38f) / .62f));
   if (spot == -2)

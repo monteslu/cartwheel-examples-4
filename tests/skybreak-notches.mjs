@@ -28,6 +28,8 @@ const film = has('video'),
   plain = has('clean'),
   noon = has('midday');
 assert.ok(lines.some(x => x[0] === spot) && !(film && survey));
+const twice = has('double');
+if (twice) assert.ok(!survey && [18, 22, 25, 26].includes(spot));
 const dir = ROOT + '/out/skybreak-notches/';
 mkdirSync(dir, { recursive: true });
 const cart = await openCart('skybreak', { gpu, seed: 42, tag: 'skybreak-notches' });
@@ -48,7 +50,15 @@ async function read() {
 }
 async function run(i) {
   const [idx, hop, apex, land, before, left, right, best] = lines[i];
-  const name = dir + (noon ? 'day-' : 'late-') + idx + '-' + lens + '-' + (plain ? 'clean-' : '');
+  const name =
+    dir +
+    (twice ? 'double-' : '') +
+    (noon ? 'day-' : 'late-') +
+    idx +
+    '-' +
+    lens +
+    '-' +
+    (plain ? 'clean-' : '');
   const snap = async label => {
     if (film) return;
     const file = name + label + '-' + gpu + '.png';
@@ -63,7 +73,7 @@ async function run(i) {
   if (!survey) await snap('select');
   const end = land + 42;
   const roll = hop + 12,
-    release = roll + Math.round((land - roll) * 0.55);
+    release = roll + Math.round((land - roll) * (twice ? 0.735 : 0.55));
   const inverted = Math.round((roll + land) * 0.5);
   const frames = survey
     ? [hop - 5, hop + 18, inverted, apex, land - 4, land + 3]
@@ -95,6 +105,7 @@ async function run(i) {
   const times = new Set([
     ...frames,
     ...side,
+    ...(twice ? [roll + 12, roll + 15] : []),
     hop - before - 1,
     hop - 1,
     hop + 3,
@@ -119,6 +130,7 @@ async function run(i) {
     if (t >= hop + left && t < hop + left + right) pad.right = true;
     if (t >= hop && t < hop + 4) pad.west = true;
     if (t > roll && t <= release) pad.up = true;
+    if (twice && t > roll + 12 && t <= roll + 15) pad.west = true;
     if (t > land - 16 && t <= land + 1) pad.down = true;
     if (film) script.push({ frames: t - now, input: { ports: [pad] } });
     else {
@@ -172,6 +184,11 @@ async function run(i) {
   assert.equal(result.jumpResult, 4);
   assert.ok(Math.abs(result.bestGap - best) <= 1);
   assert.equal(result.newGap, 1);
+  if (twice) {
+    assert.equal(result.jumpTrick, 4);
+    assert.equal(result.bestTurns, 2);
+    assert.equal(result.multiCount, 1);
+  }
   if (film) return;
   assert.ok(widest > 0.3);
   if (locked) assert.ok(lowest < -0.24, 'camera did not invert');

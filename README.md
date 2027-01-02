@@ -16,6 +16,28 @@ Each [wasmcart](https://github.com/wasmcart/wasmcart) file runs on both WebGPU a
 
 ## Skybreak
 
+![Second turn above the city at Lower Bowl](games/skybreak/art/volt-skyline.jpg)
+
+[Watch two doubles and a triple, 22.6 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/skybreak-preview-volt.mp4)
+
+**Land a double.** Choose **Crownline → Trail**, then tap Jump
+and Brake in succession to open **Big Air**. Start on **The Plunge**.
+Pedal down the ridge. Tap Jump in the green zone and hold Up as
+you leave the ground. Tap Jump once more while the bike is rising.
+Keep holding Up until the click. Let go and tap Down just before
+the tyres hit the trail.
+
+| Takeoff at Lower Bowl | Catching the slope |
+| --- | --- |
+| ![Just clear of the lip](games/skybreak/art/volt-lip.jpg) | ![Spotting the trail at the end of the second rotation](games/skybreak/art/volt-exit.jpg) |
+
+**Try three turns at Saint Vertigo.** Pick the first jump on that
+mountain and switch to Shoulder. When you see the Triple prompt,
+tap Jump a third time. The rider folds low over the bars. The window
+to open up comes later and goes by faster.
+
+![Three turns above the alpine valley](games/skybreak/art/volt-triple.jpg)
+
 ![Over the rooftops at The Finish on Crownline](games/skybreak/art/terraces-finish.jpg)
 
 [Watch the last two jumps, 22 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.54.0/skybreak-preview-terraces.mp4)

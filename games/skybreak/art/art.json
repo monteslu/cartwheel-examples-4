@@ -5,11 +5,11 @@
   "logo": "logo.png",
   "title": "launch.jpg",
   "screenshots": [
-    { "path": "terraces-finish.jpg", "label": "Flip over the rooftops at The Finish" },
+    { "path": "volt-skyline.jpg", "label": "Turn twice over the city at Lower Bowl" },
     { "path": "helmet-saddle.jpg", "label": "Leave the cliff in Helmet view at Saddle" },
     { "path": "earth-eagle.jpg", "label": "Ride beside the eagle on the first drop" },
     { "path": "edge-brink.jpg", "label": "Tuck and carve back from the brink" },
-    { "path": "tide.jpg", "label": "Bank above the reef at Tidefall" },
+    { "path": "volt-triple.jpg", "label": "Tuck into a triple above Saint Vertigo" },
     { "path": "port-river.jpg", "label": "Look down at the bridges on Crownline" }
   ]
 }

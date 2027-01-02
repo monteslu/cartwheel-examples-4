@@ -1,5 +1,38 @@
 # Skybreak
 
+![Second turn above the city at Lower Bowl](art/volt-skyline.jpg)
+
+[Watch two doubles and a triple, 22.6 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.55.0/skybreak-preview-volt.mp4)
+
+**Land a double.** Choose **Crownline → Trail**, then tap Jump
+and Brake in succession to open **Big Air**. Start on **The Plunge**.
+Pedal down the ridge. Tap Jump in the green zone and hold Up as
+you leave the ground. Tap Jump once more while the bike is rising.
+Keep holding Up until the click. Let go and tap Down just before
+the tyres hit the trail.
+
+| Takeoff at Lower Bowl | Catching the slope |
+| --- | --- |
+| ![Just clear of the lip](art/volt-lip.jpg) | ![Spotting the trail at the end of the second rotation](art/volt-exit.jpg) |
+
+**Try three turns at Saint Vertigo.** Pick the first jump on that
+mountain and switch to Shoulder. When you see the Triple prompt,
+tap Jump a third time. The rider folds low over the bars. The window
+to open up comes later and goes by faster.
+
+![Three turns above the alpine valley](art/volt-triple.jpg)
+
+| The Plunge in Helmet view | Holding the tuck at Saint Vertigo |
+| --- | --- |
+| ![The outer rut above the city](art/volt-brink.jpg) | ![A tight off-axis rotation](art/volt-tuck.jpg) |
+
+**Earn the Volt frame.** Land a double or triple Diamond at three
+different jumps with the same steering setting. From then on you
+can ride the lime and cyan frame on any Trail course. Tap Camera
+in the riding guide to change finishes.
+
+![The Volt frame in flight on Sky Gate](art/volt-frame.jpg)
+
 ![Over the rooftops at The Finish on Crownline](art/terraces-finish.jpg)
 
 [Watch the last two jumps, 22 seconds at 1080p60 with sound](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.54.0/skybreak-preview-terraces.mp4)
@@ -546,6 +579,21 @@ fast enough to put you 21 metres up on Saint Vertigo.
   at the start for an off-axis rotation. The second click and a short
   pulse mark the time to let go of Up. Release while the pin is
   green and wait for the lower click to tap Down.
+
+* **Double and Triple Diamond** — on a long enough flight, keep
+  holding Up and tap Jump again early in the rotation. A third tap
+  is available on the biggest drops. Release Jump between taps.
+  Hold Left or Right as you begin to tilt the whole rotation.
+  Aim for the later green strip. Pump and ride out as usual.
+
+![Double Diamond at High Pasture and Volt unlocked](art/volt-record.jpg)
+
+The test runs land doubles on 24 of the 28 jumps and triples on
+seven with either steering setting. A shorter or slower takeoff
+can leave less room to turn. The guide only offers an extra turn
+when you still have time. Your highest jump and best trick are
+saved independently. A shorter triple can improve a double
+without losing your old height.
 
 ![Landing a Diamond in front of the river](art/diamond-catch.jpg)
 
@@ -1476,6 +1524,18 @@ costs speed and resets the chain. Use Back to return to route selection or Retry
 ![Ahead on the descent](art/descent.jpg)
 
 ## Build and test
+
+The Volt checks exercise both steering settings and the save file through
+romdev. Add `--rollback` to the last command with the v0.53.0 cart in
+`build/skybreak-053/skybreak.wasc` to write an older Gold between loads.
+
+```sh
+node tests/skybreak-bigair.mjs gl --spot=5 --triple --shoulder --cork
+node tests/skybreak-bigair.mjs webgpu --spot=26 --double --cork --shoulder --clean
+node tests/skybreak-notches.mjs gl --spot=18 --double --ride-along --midday --clean
+node tests/skybreak-volt.mjs webgpu
+```
+
 
 The last three cliff jumps are the end of a continuous descent of
 Crownline. The finale test rides the first 10,887 ticks on the same
