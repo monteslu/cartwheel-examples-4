@@ -28,6 +28,40 @@ static void sheet(P tack, P clew, P head, P wind, float draft, unsigned colour, 
     memcpy(row, next, sizeof row);
   }
 }
+// A broad reaching sail bellies out between two corners of the deck.
+// The centre seam leads the luff and the leech. Radial panels converge
+// at the masthead instead of tapering into a flat triangular flag.
+static void spinnaker(P p, P u, P beam, P y, P head) {
+  P previous[19], section[19];
+  static const unsigned cloth[] = {0x203f5b, 0x3e8396, 0xd5e1df, 0xfff0ca, 0xd0d9d8, 0x276a81, 0x19314c};
+  coating = CLOTH;
+  for (int i = 0; i <= 16; i++) {
+    float h = i / 16.f;
+    float arc = sinf(3.141593f * h);
+    for (int k = 0; k <= 18; k++) {
+      float x = k / 9.f - 1;
+      float fullness = 1 - x * x;
+      float side = (.34f * (1 - h) + .195f * arc) * x;
+      float along = .407f * (1 - h) + .461f * arc + .137f * fullness * (1 - h);
+      float up = (.24f + .069f * fullness - .036f * x) * (1 - h);
+      P cut = add(add(mul(beam, side + .117f * arc), mul(u, along)), mul(y, up));
+      section[k] = add(add(mul(p, 1 - h), mul(head, h)), cut);
+      if (!i || !k)
+        continue;
+      int strip = (k + 1) * 7 / 20;
+      Tint dye = lit(t3_color_hex(cloth[strip]), .88f + .092f * x + .084f * arc);
+      if (i == 16)
+        tri(previous[k - 1], previous[k], head, dye);
+      else
+        panel(previous[k - 1], previous[k], section[k], section[k - 1], dye);
+    }
+    if (!i)
+      for (int d = -1; d <= 1; d += 2)
+        rod(section[d < 0 ? 0 : 18], add(add(p, mul(y, .101f)), mul(beam, d * .121f)),
+            .017f, .013f, 0xa8976b, 4);
+    memcpy(previous, section, sizeof section);
+  }
+}
 static void boat(P p, float length, float angle, int sail, unsigned paint) {
   P travel = PT(sinf(angle), 0, -cosf(angle)), beam = PT(cosf(angle), 0, sinf(angle));
   P u = mul(travel, length), v = mul(beam, length), y = PT(0, length, 0);
@@ -94,14 +128,36 @@ static void boat(P p, float length, float angle, int sail, unsigned paint) {
     return;
   }
   P bow = add(add(p, mul(u, .533f)), mul(y, .118f));
-  P h = add(p, mul(y, 1.097f + .32f * rnd()));
+  float mastHeight = sail == 4 ? .953f : sail == 5 ? 1.283f : sail == 6 ? 1.636f : 1.097f + .32f * rnd();
+  P h = add(p, mul(y, mastHeight));
   P boom = add(p, mul(y, .214f));
-  P tack = add(boom, mul(u, -.422f));
+  P tack = add(boom, mul(u, sail == 4 ? -.286f : -.422f));
   rod(cabin, h, .069f, .04f, 0xe1d9c7, 7);
   rod(boom, tack, .058f, .047f, 0x544035, 5);
   rod(bow, h, .021f, .014f, 0x6e5951, 4);
   rod(h, add(add(p, mul(u, -.421f)), mul(y, .094f)), .024f, .013f, 0x493c3b, 4);
-  if (sail) {
+  if (sail == 4) {
+    // A low tanbark ketch, with a separate mizzen aft of the cabin.
+    P aft = add(p, mul(u, -.338f));
+    P foot = add(aft, mul(y, .173f)), peak = add(aft, mul(y, .74f));
+    P end = add(foot, mul(u, -.265f));
+    rod(add(aft, mul(y, .09f)), peak, .051f, .033f, 0x5b3920, 7);
+    rod(foot, end, .048f, .033f, 0x643d21, 5);
+    sheet(foot, end, peak, beam, length * .043f, 0x923317, 0x5e2818, 0);
+    sheet(boom, tack, h, beam, length * .063f, 0xb25223, 0xc8642a, 7);
+    sheet(add(boom, mul(u, .058f)), bow, add(h, mul(y, -.141f)), beam, length * .056f,
+          0xf2deac, 0xead29a, 2);
+  } else if (sail == 5) {
+    sheet(boom, tack, h, beam, length * .058f, 0xe2dfd8, 0x0f3648, 8);
+    spinnaker(p, u, v, y, h);
+  } else if (sail == 6) {
+    // A high-aspect mainsail with a squared head and carbon battens.
+    P top = add(h, mul(u, -.153f));
+    sheet(boom, tack, top, beam, length * .047f, 0x3e4955, 0xe6ba47, 1);
+    sheet(boom, h, top, beam, length * .009f, 0x384258, 0x384258, 8);
+    rod(top, h, .043f, .029f, 0x1d2637, 5);
+    rod(tack, top, .026f, .021f, 0xc4cdcd, 4);
+  } else if (sail) {
     P cinch = add(h, mul(y, -.071f));
     unsigned accent = (unsigned[]){0x2f6581, 0xce4e1c, 0x902619, 0x2a4158}[sail % 4];
     unsigned flax = sail == 3 ? 0xeab67a : 0xffedd0;

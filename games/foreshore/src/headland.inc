@@ -1,9 +1,5 @@
 // The cut bank and the water side both meet the same crown as the
 // asphalt. Finer steps at the shoulder leave room for the gravel drain.
-static float ease(float t) {
-  t = fmaxf(0, fminf(1, t));
-  return t * t * (3 - 2 * t);
-}
 static float rand2(int x, int y) {
   uint32_t w = (uint32_t)x * 0x82a92b9dU + (uint32_t)y * 0x19ee359dU;
   w = (w ^ (w >> 16)) * 0x7feb352dU;
@@ -188,6 +184,13 @@ static void banks(int first, int side) {
       const uint32_t corners[] = {a, a + 1, a + COLS + 1, a + COLS + 1, a + COLS, a};
       memcpy(indices + count, corners, sizeof corners);
       count += 6;
+    }
+  if (side > 0)
+    for (int k = 0; k < count; k += 3) {
+      P a = shelf[indices[k] / COLS][indices[k] % COLS];
+      P b = shelf[indices[k + 1] / COLS][indices[k + 1] % COLS];
+      P c = shelf[indices[k + 2] / COLS][indices[k + 2] % COLS];
+      contour(a, b, c, true);
     }
   drawBank(indices, count);
 }

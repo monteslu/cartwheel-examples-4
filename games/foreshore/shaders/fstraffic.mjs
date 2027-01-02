@@ -5,7 +5,7 @@ export const name = 'fstraffic';
 export const params = {
   ...lighting, panorama:image, grain:random,
   surround:{texture:true, wrap:'clamp', filter:'linear', mipmaps:false},
-  flank:{texture:true, wrap:'clamp', filter:'linear', mipmaps:false}, probeEye:'vec4',
+  flank:{texture:true, wrap:'clamp', filter:'linear', mipmaps:false}, probeEye:'vec4', closing:'float',
 };
 
 // The main probe faces uphill along +Z and looks 29 degrees up.
@@ -120,5 +120,8 @@ export function surface(ctx) {
   const final=air(ctx,metal).output;
   const shadeBand=smoothstep(1.113,1.384,fleck.y).mul(.129);
   const pane=clamp(fresnel.mul(.613).add(.214).add(shadeBand).add(variation.mul(.009)),.179,.798);
-  return {output:vec4(final.rgb,mix(1,pane,glass))};
+  // Opposing traffic has a higher closing speed. Keep the alpha of
+  // the transparent glazing independent from the opaque body.
+  const opaque=max(.16,final.a.oneMinus().mul(p.closing).oneMinus());
+  return {output:vec4(final.rgb,mix(opaque,pane,glass))};
 }

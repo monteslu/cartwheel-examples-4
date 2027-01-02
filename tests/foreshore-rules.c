@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include "foreshore-shield.inc"
 
 // Exercise both the free, fast line and games where the player tries
 // to push directly into the rider's path. Inspect individual samples
@@ -1395,6 +1396,7 @@ int main(int argc, char **argv) {
   shoulderControls(argc > 1 && !strcmp(argv[1], "stance"));
   packRuns(argc > 1 && !strcmp(argv[1], "pack"));
   squallHandling();
+  shieldChecks();
   sprints(argc > 1 && !strcmp(argv[1], "sprints"));
   boxIn();
   cornerDrills();

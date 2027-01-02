@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.69.0
+
+**Foreshore** adds a first-person view. Press Down during a run to
+look through the visor. Use the right stick to look into the next
+corner, check a passing car or glance down at the deck. Engine and
+wheel sounds move as you turn your head. Press Down again to return
+to the last outside camera.
+
+In Squall, passing tyres throw water onto the near side of the
+visor. Drops merge, refract headlights and shear away as you stand
+up to brake. The new shutter follows the speed and distance of
+passing surfaces. Breakers follow the actual shore, and the harbour
+fleet includes a launch, a ketch and a sloop with its sails furled.
+
+[Ride through Squall](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.69.0/foreshore-visor-0.69.0.mp4)
+
 ## 0.68.0
 
 **Skybreak** adds the brake tap. On a long jump in Open Ridge or

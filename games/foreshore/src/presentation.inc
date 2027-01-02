@@ -310,7 +310,10 @@ static void points(void) {
   char text[100];
   if (lensNotice) {
     slash(1693, 925, 173, 54, INK);
-    label(heavy, lensName[camera], 1785, 953, 26, 1, CREAM);
+    label(heavy, visorView ? "Visor" : lensName[camera], 1785, 953, 26, 1, CREAM);
+  } else if (!visorView && g.ticks < 136 && !drill.state && !practice.lesson && !g.lookBack) {
+    slash(1630, 925, 236, 54, INK);
+    prompt("{drill}  Visor", 1756, 931, 28);
   }
   if (g.mode == SLIDE_JAM) {
     jamPoints(&g);

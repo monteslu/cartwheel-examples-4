@@ -40,6 +40,8 @@ static float lensWeight[3] = {1, 0, 0}, lensOrigin[3];
 static int lensTicks, menuAxis;
 static float stick;
 static int chosen, camera, titleTicks, lensNotice;
+static int visorView;
+static float headTurn, headDip, eyeHeight, helmetGap;
 typedef struct {
   // A version 1 save already stores the Open record in the first int.
   // Keep the offsets used by the three existing classes. The shell
@@ -230,8 +232,11 @@ static void firstDemo(void) {
   oldBest = award = delta = 0;
   menuAxis = 0;
   lensTicks = 0;
+  visorView = 0;
+  headTurn = headDip = 0;
   for (int i = 0; i < 3; i++)
     lensWeight[i] = i == camera;
+  freshGlass();
   raceClass(&g, chosen);
   g.phase = TITLE;
   resetGhost();
@@ -252,7 +257,19 @@ static void menu(cw_shell_screen s, void *u) {
 static void cameraInput(void) {
   if (lensNotice)
     lensNotice--;
-  if (cw_action_just_pressed(0, buttons[5])) {
+  // Down is available during a run. Practice and replay keep their
+  // drill commands. Step into the visor in one cut to avoid moving
+  // the lens through the helmet. Keep the last outside view.
+  bool cameraKey = cw_action_just_pressed(0, buttons[5]);
+  bool down = !drill.state && !practice.lesson && cw_action_just_pressed(0, buttons[7]);
+  if (down || (visorView && cameraKey)) {
+    visorView = !visorView;
+    lensNotice = 90;
+    lensTicks = 0;
+    for (int i = 0; i < 3; ++i)
+      lensWeight[i] = i == camera;
+    cw_input_rumble(0, .049f, .122f, 39);
+  } else if (cameraKey) {
     memcpy(lensOrigin, lensWeight, sizeof lensOrigin);
     camera = (camera + 1) % 3;
     lensTicks = 17;
@@ -265,6 +282,13 @@ static void cameraInput(void) {
       lensWeight[i] = lensOrigin[i] + ((i == camera) - lensOrigin[i]) * t;
     lensTicks--;
   }
+  if (visorView) {
+    cw_vec2 look = cw_input_vector_named(0, "look_left", "look_right", "look_up", "look_down",
+                                          CW_DEADZONE_RADIAL, .18f);
+    headTurn += (look.x - headTurn) * .158f;
+    headDip += (look.y - headDip) * .158f;
+  } else
+    headTurn = headDip = 0;
 }
 static void startRun(void) {
   practice = (Practice){0};
@@ -276,6 +300,7 @@ static void startRun(void) {
   kneeError = elbowError = maxPushGap = 0;
   oldBest = award = delta = 0;
   lensNotice = 0;
+  freshGlass();
   raceClass(&g, chosen);
   resetGhost();
   if (chosen == SLALOM) {
@@ -459,6 +484,7 @@ static void readControls(void) {
     return;
   }
   cameraInput();
+  wetGlass(&g, headTurn, headDip);
   uint8_t keys = ridingButtons();
   bool tuck = keys & HOLD_TUCK, slide = keys & HAND_SLIDE;
   float previousStation = g.s;
@@ -477,6 +503,7 @@ static void readControls(void) {
     paceGhost();
   } else
     recordRide(&recording, &g, stick, keys);
+  catchSpray(&g, previousStation, headTurn);
   if (cup.state == CUP_RIDE && g.phase != RIDING && judgeStage(&cup, &book->cup, &g, &match) && cup.champion)
     cw_shell_save_commit();
   skateTrace(&g);
@@ -740,6 +767,15 @@ static void init(void *u) {
   cw_debug_i32("game.droplets", &shower.count);
   cw_debug_i32("game.ticks", &g.ticks);
   cw_debug_i32("game.camera", &camera);
+  cw_debug_i32("game.visor", &visorView);
+  cw_debug_i32("game.beads", &shield.count);
+  cw_debug_i32("game.merged", &shield.joins);
+  cw_debug_i32("game.splashes", &shield.splashes);
+  cw_debug_f32("game.sprayHit", &shield.hit);
+  cw_debug_f32("game.headTurn", &headTurn);
+  cw_debug_f32("game.headDip", &headDip);
+  cw_debug_f32("game.eyeHeight", &eyeHeight);
+  cw_debug_f32("game.helmetGap", &helmetGap);
   cw_debug_i32("game.mode", &chosen);
   cw_debug_i32("game.notice", &g.notice);
   cw_debug_i32("game.event", &g.event);

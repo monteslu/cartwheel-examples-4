@@ -2,7 +2,8 @@ import { image, random } from './fsair.mjs';
 import { inversion } from './fsinversion.mjs';
 export const name = 'fscoast';
 export const params = { panorama:image, grain:random, sun:'vec3', seconds:'float', squall:'vec2',
-  reflection:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false}, horizon:'vec2', packet:'vec2' };
+  reflection:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false}, horizon:'vec2', packet:'vec2',
+  chart:{texture:true,wrap:'clamp',filter:'linear',mipmaps:false} };
 
 // The sea is a horizontal plane 138 m below the summit. Intersect it
 // per ray so even the furthest silver glints stay in their proper place
@@ -173,7 +174,37 @@ export function surface({ TSL, p, caster }) {
   const attenuation=range.mul(mist.scatter.mul(1.17).add(p.squall.x.mul(.327)).add(1));
   const far=smoothstep(657,7340,attenuation).mul(.807).add(smoothstep(317,2419,range).mul(.193));
   const seaMist=mist.haze.mul(vec3(.877,.892,.966));
-  const waterline=mix(harbour,seaMist,far);
+  // Bending swell fronts shoal against the very same triangles as
+  // the headland and the outer islands. Break up the long wave with
+  // intersecting shorter seas, leaving lace and backwash in the lee.
+  const chartUV=q.add(vec2(240,1788)).div(vec2(1536,3072)).toVar();
+  const bed=texture(p.chart,chartUV).toVar();
+  const distance=bed.r.mul(42).toVar();
+  const onChart=smoothstep(.001,.018,min(min(chartUV.x,chartUV.y),
+    min(chartUV.x.oneMinus(),chartUV.y.oneMinus())));
+  const toe=bed.gb.mul(2).sub(1);
+  const windward=smoothstep(-.907,.681,dot(toe,vec2(.87,.491)));
+  const reach=mix(1,smoothstep(277,384,range).oneMinus(),bed.a);
+  const inSea=onChart.mul(reach).mul(smoothstep(26,40,distance).oneMinus());
+  const force=windward.mul(.51).add(.44).add(p.squall.x.mul(.497));
+  const set=field(q.mul(.024).add(vec2(t.mul(.191),t.mul(.093))).add(bays.rg.mul(.92)));
+  const runUp=distance.add(bays.r.mul(4.36)).add(set.z.mul(5.32)).add(swell.w.mul(1.75));
+  const incoming=runUp.add(sweep.g.mul(6.73)).add(bends.g.mul(3.64));
+  const pulse=field(vec2(axis.y.mul(.052).add(bays.r),
+    incoming.mul(.113).add(t.mul(.361)).add(set.b.mul(.41))));
+  const breaker=smoothstep(-.13,.332,pulse.g.add(pulse.a.mul(.324)).add(wake.w.mul(.251)));
+  const aeration=breaker.mul(13.9).add(6.14).mul(force);
+  const swash=smoothstep(0,1,runUp.div(aeration)).oneMinus();
+  const foamLine=abs(runUp.sub(aeration.mul(.819)).add(wake.z.mul(2.869)));
+  const curl=smoothstep(.46,3.28,foamLine).oneMinus().mul(breaker);
+  const strands=field(q.mul(vec2(.73,.493)).add(backwash.zx.mul(1.88))
+    .add(swell.yz).add(wake.zy).add(drift.mul(.82)));
+  const holes=smoothstep(-.581,.231,strands.r.add(crest.mul(.588)).add(ripple.z.mul(.926)));
+  const lace=clamp(swash.mul(.71).add(curl.mul(.793)).mul(holes.mul(.774).add(.364)),0,1);
+  const bubbles=mix(mix(vec3(.32,.363,.449),vec3(.824,.586,.413),golden),vec3(.551,.653,.726),p.squall.x);
+  const washTint=mix(vec3(.062,.109,.128),vec3(.093,.216,.249),force.mul(.579));
+  const surf=mix(harbour, washTint, inSea.mul(smoothstep(2,32,runUp).oneMinus()).mul(.457));
+  const waterline=mix(mix(surf,bubbles,lace.mul(inSea)),seaMist,far);
   const low=smoothstep(-.026,.009,mist.h.add(mist.scatter.mul(.017)));
   return { output:vec4(mix(waterline,mist.air,low),1) };
 }

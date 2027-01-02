@@ -36,5 +36,8 @@ export function air({ TSL, p }, surface, extra = 0) {
   const depth = smoothstep(9,395,range).mul(.55).add(smoothstep(3,131,range).mul(.193));
   const scattering = silver.mul(vec3(.108,.147,.183)).mul(smoothstep(14,191,range));
   const wet = mix(surface.add(extra).mul(vec3(.732,.879,1.051)),silver,depth).add(scattering);
-  return { output:vec4(mix(dry,wet,p.squall.x),1) };
+  // The opaque frame stores reciprocal range in its fourth channel.
+  // Transparent panels and mirrors override this with coverage.
+  const depthCode=TSL.float(.84).div(max(1,range)).oneMinus();
+  return { output:vec4(mix(dry,wet,p.squall.x),depthCode) };
 }

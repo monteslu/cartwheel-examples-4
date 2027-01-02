@@ -105,6 +105,7 @@ static void makeRidge(int i) {
   }
   for (int k = 0; k < length; k += 3) {
     int a = grid[k], b = grid[k + 1], c = grid[k + 2];
+    contour(xyz[a], xyz[b], xyz[c], false);
     P face = cross(t3_vec3_sub(xyz[b], xyz[a]), t3_vec3_sub(xyz[c], xyz[a]));
     normals[a] = add(normals[a], face);
     normals[b] = add(normals[b], face);

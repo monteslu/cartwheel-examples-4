@@ -19,3 +19,7 @@ input.ghost = pad:up
 input.drill = pad:down
 input.pause = pad:start
 input.back = pad:east
+input.look_left = axis:rx-@0.18
+input.look_right = axis:rx+@0.18
+input.look_up = axis:ry-@0.18
+input.look_down = axis:ry+@0.18

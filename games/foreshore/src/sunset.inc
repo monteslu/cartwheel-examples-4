@@ -112,7 +112,7 @@ static void sunset(void) {
   static const cw_surface_param skyParams[] = {
       {"panorama", CW_SURFACE_TEXTURE}, {"grain", CW_SURFACE_TEXTURE},      {"sun", CW_SURFACE_VEC3},
       {"seconds", CW_SURFACE_FLOAT},    {"reflection", CW_SURFACE_TEXTURE}, {"horizon", CW_SURFACE_VEC2},
-      {"packet", CW_SURFACE_VEC2},      {"squall", CW_SURFACE_VEC2}};
+      {"packet", CW_SURFACE_VEC2},      {"squall", CW_SURFACE_VEC2},      {"chart", CW_SURFACE_TEXTURE}};
   t3_render_target_options wave = t3_render_target_options_default();
   wave.type = T3_HALF_FLOAT_TYPE;
   reflection = t3_render_target_new(1024, 512, &wave);
@@ -123,6 +123,8 @@ static void sunset(void) {
   cw_surface_set_texture(sea, "fscoast", "reflection", reflection->texture);
   cw_surface_set_texture(sea, "fscoast", "panorama", cw_res_texture(surface[VISTA]));
   cw_surface_set_texture(sea, "fscoast", "grain", grain);
+  chart();
+  cw_surface_set_texture(sea, "fscoast", "chart", soundings);
   direction("fscoast", "sun", sun);
   static const cw_surface_param roadParams[] = {{"aggregate", CW_SURFACE_TEXTURE},
                                                 {"grain", CW_SURFACE_TEXTURE},
@@ -206,7 +208,8 @@ static void sunset(void) {
                                                {"grain", CW_SURFACE_TEXTURE},
                                                {"surround", CW_SURFACE_TEXTURE},
                                                {"flank", CW_SURFACE_TEXTURE},
-                                               {"probeEye", CW_SURFACE_VEC4}};
+                                               {"probeEye", CW_SURFACE_VEC4},
+                                               {"closing", CW_SURFACE_FLOAT}};
   carPaint = layer("fstraffic", carParams, sizeof carParams / sizeof *carParams);
   carWindow = t3_mesh_lambert_material_new(0xffffff);
   carWindow->side = T3_DOUBLE_SIDE;
@@ -320,6 +323,7 @@ static void clearSunset(void) {
   t3_release(sea);
   t3_release(silhouette);
   t3_release(grain);
+  t3_release(soundings);
   t3_release(tracks);
   tracks = NULL;
   t3_release(packFilm);

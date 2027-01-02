@@ -258,5 +258,5 @@ export function surface(ctx) {
   const replay = smoothstep(0,.006,p.echo);
   const halo = vec3(.103,.678,.921).mul(rim.mul(.824).add(.262));
   const trace = out.output.rgb.mul(vec3(.681,1.131,1.269)).add(halo);
-  return {output:vec4(mix(out.output.rgb,trace,replay),mix(p.motion,p.echo,replay))};
+  return {output:vec4(mix(out.output.rgb,trace,replay),mix(TSL.select(p.motion.greaterThan(0),out.output.a.oneMinus().mul(p.motion).oneMinus(),0),p.echo,replay))};
 }

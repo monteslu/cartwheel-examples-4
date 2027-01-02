@@ -103,6 +103,12 @@ the tyres meet the slope.
 
 ## Foreshore
 
+Press **Down** during a run to ride in first person. Look around
+with the right stick, or hold **Right shoulder** to check behind.
+Press **Down** again to return to the chase.
+
+[Watch a visor run in Squall](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.69.0/foreshore-visor-0.69.0.mp4) · [Visor controls](games/foreshore/README.md#ride-in-first-person)
+
 Pull the **Right trigger** on the title screen for **Slide Jam**.
 Gull Point closes to traffic for ten turns. Press **Down** to try
 the two half-speed lessons, or **South** to start scoring.

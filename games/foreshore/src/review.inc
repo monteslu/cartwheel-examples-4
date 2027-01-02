@@ -10,6 +10,8 @@ static void seekReview(int tick) {
     replay.paused = 1;
 }
 static void beginReview(int guide) {
+  visorView = lensNotice = 0;
+  headTurn = headDip = 0;
   memset(&replay, 0, sizeof replay);
   drill = (Drill){0};
   replay.active = 1;

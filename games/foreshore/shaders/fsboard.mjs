@@ -91,5 +91,5 @@ export function surface(ctx) {
   const surface = air(ctx,mix(lit,reflected,reflection).add(street).mul(contact)).output;
   const replay = smoothstep(0,.006,p.echo);
   const trace = surface.rgb.mul(vec3(.649,1.043,1.161)).add(vec3(.01,.192,.266));
-  return {output:vec4(mix(surface.rgb,trace,replay),mix(p.motion,p.echo,replay))};
+  return {output:vec4(mix(surface.rgb,trace,replay),mix(TSL.select(p.motion.greaterThan(0),surface.a.oneMinus().mul(p.motion).oneMinus(),0),p.echo,replay))};
 }

@@ -152,6 +152,17 @@ static void setupAudio(void) {
   }
   motorPitch = 1;
 }
+// Turn the stereo field with the listener. A car to the rider's
+// left can pass through the centre of the image during a glance.
+// Preserve distance and Doppler in the road frame.
+static float listenAngle(const Race *r) {
+  return r == &g && visorView && !r->lookBack && r->phase == RIDING ? 1.36f * headTurn : 0;
+}
+static float bearingPan(float across, float along, float focus, float distance, float angle) {
+  float x = across * cosf(angle) - along * sinf(angle);
+  float z = along * cosf(angle) + across * sinf(angle);
+  return x / hypotf(x, focus * fabsf(z) + distance);
+}
 // The sound of the other board is a cue for a rider catching us from
 // behind. Pan toward their actual truck position and scrub the wheels
 // into a corner even when the camera cannot see them.
@@ -169,7 +180,7 @@ static void pursuitSound(const Race *r, bool riding, float rate) {
     float speed = m ? m->speed : r->rivalSpeed;
     float ahead = (m ? m->s : r->rival) - r->s, side = (m ? m->x : r->rivalX) - r->x;
     float range = hypotf(ahead, side);
-    float pan = side / hypotf(side, .41f * fabsf(ahead) + .591f);
+    float pan = bearingPan(side, ahead, .41f, .591f, listenAngle(r));
     float relative = (r->speed - speed) * ahead + (r->vx - rider->vx) * side;
     float doppler = 1 + relative / (343 * fmaxf(range, 1));
     float gain = riding && !solo(r) ? ease((16 - range) / 12) / (1 + .32f * range) : 0;
@@ -234,7 +245,7 @@ static void foley(bool active) {
   cw_voice_set_volume(sound[SURF], !active               ? 0
                                    : run->phase == TITLE ? .201f
                                                          : .047f + .15f * ease((run->s - 836) / 247));
-  cw_voice_set_pan(sound[SURF], .419f);
+  cw_voice_set_pan(sound[SURF], .419f * cosf(listenAngle(run)));
   float nearest = 500, pan = 0, pitch = 1;
   if (riding && motorRoad(run))
     for (int i = 0; i < CARS; i++) {
@@ -242,7 +253,7 @@ static void foley(bool active) {
       if (fabsf(along) < fabsf(nearest)) {
         nearest = along;
         float across = lane(i) - run->x;
-        pan = across / hypotf(across, .262f * fabsf(along) + .84f);
+        pan = bearingPan(across, along, .262f, .84f, listenAngle(run));
         float radial = along / hypotf(along, 2.92f);
         pitch = (.792f + .137f * (i % 4)) * (1 + .003f * (12 + i % 3 + v) * radial);
       }
@@ -260,6 +271,8 @@ static void foley(bool active) {
   if (wet && riding) {
     spray = runoff(run->s, run->x) * (.127f + .265f * wind + .161f * run->slide);
     surge = .45f * ease((9 - fabsf(nearest)) / 8);
+    if (run == &g && visorView)
+      surge += .359f * fabsf(shield.hit);
   }
   cw_voice_set_pan(sound[WASH], pan * surge / (.04f + surge + spray));
   cw_voice_set_pitch(sound[WASH], rate * (.719f + .48f * wind));

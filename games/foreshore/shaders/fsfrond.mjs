@@ -53,7 +53,7 @@ export function surface(ctx) {
     const surface = dye.mul(bounce.add(warmth)).mul(autumn).mul(dappling);
     const color = air(ctx,surface).output.toVar();
     If(frondCoverage(TSL,p,uv,leaves.a).lessThan(.368),() => { Discard(); });
-    return TSL.vec4(color.rgb,p.haze);
+    return TSL.vec4(color.rgb,TSL.select(p.haze.greaterThanEqual(.999),color.a,p.haze));
   });
   return { position, output:finish() };
 }

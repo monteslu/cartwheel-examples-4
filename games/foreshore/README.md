@@ -1,5 +1,7 @@
 # Foreshore
 
+[Ride in first person](#ride-in-first-person) · [Watch a full visor run in Squall](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.69.0/foreshore-visor-0.69.0.mp4)
+
 [Watch the ten slides](https://github.com/monteslu/cartwheel-examples-4/releases/download/v0.65.0/foreshore-slide-jam-0.65.0.mp4) · [Slide Jam controls](#slide-jam)
 
 Press **South** to race the cliff road. For [Slide Jam](#slide-jam), pull the **Right trigger** on the title screen or press **left** then **up**. Choose **First slides** with **down** to learn a hand-down slide and a stand-up slide at half speed.
@@ -67,10 +69,11 @@ Use left or right on the title screen to pick a class. In Open, press **North** 
 |---|---|
 | Left stick or D-pad left and right | Carve, or select a class on the title screen |
 | D-pad up | Start a sprint match from Open or Pro, toggle your Slalom ghost, or select Slide Jam from Cruise. |
-| D-pad down | Try corner drills from the title or First slides from Slide Jam. At the finish, practise the selected Jam turn or retry the last four seconds of a race. |
+| Right stick | Look around in Visor view. Let go to face forward again. |
+| D-pad down | Enter or leave Visor view during a run. Try corner drills from the title or First slides from Slide Jam. At the finish, practise the selected Jam turn or retry the last four seconds of a race. |
 | South face button | Start, retry or hold to tuck |
 | West face button | Learn to ride from the title, hold to slide in a bend or watch your replay from the results |
-| North face button | Toggle Open and Squall on the title screen. During a run, switch between Chase, Trucks and High. |
+| North face button | Toggle Open and Squall on the title screen. During a run, leave Visor view or switch between Chase, Trucks and High. |
 | East face button | Switch between Open and Pack on the title screen. During a run, return to the title. |
 | Left shoulder | Switch between Kestrel Pass and Gull Point on the title screen. During a run, stand into the wind to slow down. |
 | Right shoulder | Open Coast Cup from the title. During a run, hold to look back up the road. |
@@ -80,6 +83,14 @@ Use left or right on the title screen to pick a class. In Open, press **North** 
 Use small stick movements for corrections and the directional pad for full steering. On controllers with rumble, feel for two kicks at launch, a short tap as you cross a raised centre marker and a pulse when you can release a slide. Tap **North** again during a camera move to head straight for the next view.
 
 ![Planting a hand beside the board on the way into a bend](art/slide.jpg)
+
+## Ride in first person
+
+Press **D-pad down** while riding. The view follows your head as you push off, tuck, plant a glove and stand up to brake. The right stick turns your head independently of the board. Look down to see your front foot, or turn toward the sea as the road rounds the headland. You can hear the other skaters change sides as you look around.
+
+Hold **Right shoulder** for a view back up the road. Release it to look through the visor again. Press **Down** or **North** to return to your previous outside view. On the title and results screens, **Down** still opens practice. The lessons and replays keep their own controls.
+
+In **Squall**, a close pass throws spray from the car’s rear tyres. Leave more room to stay clear of the spray. Hold **Left shoulder** before a tight turn to stand into the wind and shed water. Each drop moves on the race clock, so pausing holds the water in place too.
 
 ## Slide Jam
 
@@ -277,6 +288,9 @@ node tests/foreshore-cup.mjs --slalom --rain
 node tests/foreshore-cup.mjs --retry
 node tests/foreshore-cup.mjs --comeback
 node tests/foreshore-squall.mjs
+node tests/foreshore-visor.mjs gl
+node tests/foreshore-visor.mjs webgpu --rain
+node tests/foreshore-visor.mjs gl --shore
 node tests/foreshore-pursuit.mjs
 node tests/foreshore-sprints.mjs
 node tests/foreshore-slalom.mjs

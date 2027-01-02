@@ -13,7 +13,7 @@ static P cross(P a, P b) { return PT(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.
 static float dot(P a, P b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static P unit(P a) { return mul(a, 1 / sqrtf(a.x * a.x + a.y * a.y + a.z * a.z)); }
 static Tint lit(Tint a, float k) { return (Tint){a.r * k, a.g * k, a.b * k}; }
-static float ease(float t);
+#include "ease.h"
 static unsigned seed;
 static float rnd(void) {
   seed ^= seed << 13;
@@ -47,6 +47,7 @@ static bool doubleLine(float s) {
 static P xyz[MAXV];
 static Tint rgb[MAXV];
 static t3_vec2 uv[MAXV];
+#include "breakers.inc"
 #include "sunset.inc"
 #include "lens.inc"
 // Both sun cameras and the main view share each plant. Reuse a vertex
@@ -441,6 +442,7 @@ static float rollOut(Race *r, int ticks) {
   return ease((seconds - .118f) / .748f);
 }
 
+#include "visor.inc"
 // Each view keeps the road tangent centred ahead of the board. The
 // truck camera looks past the rear axle while the high view opens
 // an extra two seconds of the following bend.
@@ -474,6 +476,7 @@ static void view(const Race *run, int title) {
     sky = flush();
     course();
     buildHarbour();
+    soundings->version++;
     buildGrit();
     makeSpray();
     for (int i = 0; i < RIDERS; i++)
@@ -483,8 +486,10 @@ static void view(const Race *run, int title) {
     buildEvent();
   }
   bool onPass = run->mode == HIGH_PASS;
-  if (onPass && builtFrom)
+  if (onPass && builtFrom) {
     openPass();
+    soundings->version++;
+  }
   if (trace.run != run || run->ticks != trace.tick)
     wipeMarks();
   Race coast;
@@ -502,6 +507,10 @@ static void view(const Race *run, int title) {
   }
   bool rain = run->mode == SQUALL;
   bool rear = run->lookBack && run->phase == RIDING && title < 0 && !replay.active && !finishCam.active;
+  bool inside = visorView && run->phase == RIDING && title < 0 && !rear &&
+                !replay.active && !finishCam.active && !practice.lesson && !drill.state;
+  bool panoramic = rear || (inside && fabsf(headTurn) > .175f);
+  eyeHeight = helmetGap = 0;
   bool frontPass =
       title >= 0 && title / 426 % 3 == 0 && (motorRoad(run) || run->mode == CRUISE || run->mode == SLIDE_JAM);
   setWeather(rain, time);
@@ -515,7 +524,7 @@ static void view(const Race *run, int title) {
   for (int i = 0; i < CARS; i++) {
     float t = traffic(i, run->ticks);
     place(cars[i], t, lane(i), 0);
-    cars[i]->visible = motorRoad(run) && t > run->s - (rear || frontPass ? 310 : 24) && t < run->s + 310;
+    cars[i]->visible = motorRoad(run) && t > run->s - (panoramic || frontPass ? 310 : 24) && t < run->s + 310;
     rollCar(i, t);
     if (cars[i]->visible)
       runWipers(i, time, rain);
@@ -532,17 +541,17 @@ static void view(const Race *run, int title) {
   int gate = match.heat ? match.sector : SPRINTS - 1;
   for (int j = 0; j < SPRINTS; j++) {
     float away = sectors[j].line - s;
-    gantry[j]->visible = !onPass && j == gate && away < 492 && away > (rail || rear ? -407 : -10);
+    gantry[j]->visible = !onPass && j == gate && away < 492 && away > (rail || panoramic ? -407 : -10);
   }
   if (!builtFrom) {
-    passGate->visible = onPass && s > -492 && s < (rear || rail ? 407 : 10);
-    spanGroup->visible = onPass && (s < FAR_BANK + (rail || rear ? 475 : 83));
+    passGate->visible = onPass && s > -492 && s < (panoramic || rail ? 407 : 10);
+    spanGroup->visible = onPass && (s < FAR_BANK + (rail || panoramic ? 475 : 83));
     if (spanGroup->visible)
       indicateWind(run->ticks);
   }
   for (int part = builtFrom; part < COUNT; part++)
     sections[part]->visible = (onPass || part >= GULL) &&
-                              FIRST + part * SECTION + SECTION > s - (rail || rear || frontPass ? 407 : 10) &&
+                              FIRST + part * SECTION + SECTION > s - (rail || panoramic || frontPass ? 407 : 10) &&
                               FIRST + part * SECTION < s + 492;
   bool pack = run->mode == PACK;
   static const char *patch[RIDERS] = {"rival", "racer", "gold", "violet", "mint"};
@@ -866,6 +875,13 @@ static void view(const Race *run, int title) {
     pan = .054f;
     roll = -.035f * run->lean;
   }
+  if (inside) {
+    P lens = skateView(run, &yaw, &pitch, &roll, &span);
+    x = lens.x;
+    y = lens.y;
+    z = lens.z;
+    pan = 0;
+  }
   eye->base.up = PT(roll * cosf(yaw), 1, roll * sinf(yaw));
   eye->fov = span;
   t3_camera_update_projection_matrix(eye);
@@ -899,7 +915,25 @@ static void view(const Race *run, int title) {
     speed = rail || finishCam.paused ? 0 : speed * .5f;
   if (practice.lesson)
     speed = practice.state == TRYING ? speed / (practice.lesson == LESSON_SLIDE ? 3 : 2) : 0;
-  expose(w, h, rear ? 0 : (heading(s) - yaw) * .5f, .108f, speed, 1.077f);
+  // Express travel in the actual camera frame. A sideways glance
+  // moves the world across the screen without a vanishing point.
+  float slopeX = run->vx / fmaxf(7, run->speed);
+  P tangent = unit(t3_vec3_sub(at(s + .5f, run->x + .5f * slopeX, 0),
+                               at(s - .5f, run->x - .5f * slopeX, 0)));
+  P forward = unit(PT(sinf(yaw + pan), -pitch, -cosf(yaw + pan)));
+  P rightAxis = unit(cross(forward, eye->base.up));
+  P upAxis = cross(rightAxis, forward);
+  float closing = 1 + (12 + leadCar % 3) / fmaxf(8, run->speed);
+  cw_surface_set_global("fstraffic", "closing", &closing, 1);
+  if (inside && rain && shield.dirty) {
+    paintGlass(glassNormals->pixels);
+    glassNormals->version++;
+  }
+  float angle = inside ? .036f * headTurn + .016f * run->plant : 0;
+  float dip = inside ? .095f * headDip + .024f * run->carve.down : 0;
+  cw_surface_set(stock, "fsstock", "glass", (float[]){inside, inside && rain, angle, dip}, 4);
+  P velocity = PT(dot(tangent, rightAxis), dot(tangent, upAxis), dot(tangent, forward));
+  expose(w, h, mul(velocity, speed), tanf(span * .008726646f));
 }
 static void shutdownGame(void *u) {
   (void)u;

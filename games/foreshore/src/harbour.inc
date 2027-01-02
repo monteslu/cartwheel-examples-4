@@ -1,7 +1,8 @@
 // The finish overlooks a working harbour. Dimensions are in metres
 // above the same water plane that the sun reflects in.
-static const float anchors[][3] = {{217, 212, 17}, {318, 325, 23}, {182, 632, 15},
-                                   {284, 781, 20}, {213, 934, 19}, {153, 1041, 16}};
+static const float anchors[][4] = {{217, 212, 17, 1.944f}, {318, 325, 23, 2.431f},
+                                  {182, 632, 15, 1.111f}, {284, 781, 20, 2.75f},
+                                  {219, 912, 14, .822f}, {169, 1026, 19, 1.377f}};
 enum { FLEET = sizeof anchors / sizeof *anchors };
 static t3_object *port, *sails[FLEET];
 static P quay(float x, float h, float s) { return PT(x, h - 138, -s); }
@@ -235,9 +236,11 @@ static void buildHarbour(void) {
     const float *m = slips[i];
     boat(quay(m[0], .036f, m[1]), m[2], m[3], i == 1 || i == 2 || i == 5 || i == 7 ? -1 : 0, hull[i]);
   }
-  for (int k = 0; k < 4; k++)
-    boat(quay(138 + 23 * rnd() + k * 26, .067f, 1091 + 53 * rnd()), 11 + 5 * rnd(), 2.71f + .72f * rnd(),
-         1 + k % 2, 0xe97939);
+  // A launch off the pier, a sloop tied up with sails furled and a
+  // ketch turning across the channel out beyond the breakwater.
+  boat(quay(108, .061f, 1139), 8.29f, 1.816f, -1, 0x26464e);
+  boat(quay(171, .034f, 1184), 12.16f, 1.043f, 0, 0xe1d5be);
+  boat(quay(216, .042f, 1079), 18.83f, 3.389f, 4, 0x582b17);
   flush();
   reflectGroup(port);
   t3_release(portPaint);
@@ -251,7 +254,9 @@ static void buildHarbour(void) {
   for (int i = 0; i < FLEET; i++) {
     waterlinePaint();
     parent = sails[i] = mount((t3_object *)world, anchors[i][0], -138, -anchors[i][1]);
-    boat(PT(0, 0, 0), anchors[i][2], .75f + rnd() * 1.76f, 1 + i % 3, 0xc79c79);
+    const int rig[] = {6, 4, 1, 3, 5, -1};
+    const unsigned paint[] = {0xe2e1cc, 0x2a2728, 0xbb6234, 0x423126, 0x2b4857, 0xa0371b};
+    boat(PT(0, 0, 0), anchors[i][2], anchors[i][3], rig[i], paint[i]);
     flush();
     reflectGroup(sails[i]);
     t3_release(portPaint);
